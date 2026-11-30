@@ -8,19 +8,18 @@ namespace Bravo.Desktop.Network;
 
 internal static class NetworkServiceCollectionExtensions
 {
-    // The name under which 1.0.x keeps the credentials of the proxy server: the ones that it kept are found.
+    // The target name of 1.0.x in the Windows Credential Manager, "Bravo for Power BI/proxy". It never changes:
+    // the credentials that a user entered in 1.0.x are found after the upgrade.
     private const string CredentialTargetName = Product.Name + "/proxy";
 
     // A development build keeps its own, and neither reads nor replaces the ones of the installed application.
     internal const string DevelopmentCredentialTargetName = Product.Name + " (development)/proxy";
 
     /// <summary>
-    /// Adds what takes the connections of the host through the proxy of the settings of the user: every HTTP
-    /// client of the host gets it, with the credentials for a proxy server that asks for them. Adds the dialog
-    /// that asks the user for the credentials.
+    /// Adds what takes the connections of the host through the proxy of the settings of the user, with the
+    /// credentials for a proxy server that asks for them, and the dialog that asks the user for those
+    /// credentials.
     /// </summary>
-    /// <param name="services">The services of the host.</param>
-    /// <param name="identity">The build that was started. A development build keeps credentials of its own.</param>
     public static IServiceCollection AddNetwork(this IServiceCollection services, BuildIdentity identity)
     {
         var targetName = GetCredentialTargetName(identity);
@@ -30,6 +29,10 @@ internal static class NetworkServiceCollectionExtensions
         services.AddSingleton<ProxyCredentials>();
         services.AddSingleton(SelectProxy);
         services.AddHostedService<ProxySelectionStartup>();
+
+        // Every client of IHttpClientFactory gets this primary handler, also a client that another component
+        // registers: no component has to ask for the proxy, its credentials or the codes of a failure.
+        // https://learn.microsoft.com/dotnet/api/microsoft.extensions.dependencyinjection.httpclientfactoryservicecollectionextensions.configurehttpclientdefaults
         services.ConfigureHttpClientDefaults(http => http.ConfigurePrimaryHttpMessageHandler(CreateHandler));
 
         services.AddSingleton<IProxyCredentialDialog, ProxyCredentialDialog>();
@@ -38,9 +41,6 @@ internal static class NetworkServiceCollectionExtensions
         return services;
     }
 
-    /// <summary>
-    /// The name under which the build keeps the credentials of the proxy server in the Credential Manager.
-    /// </summary>
     public static string GetCredentialTargetName(BuildIdentity identity)
     {
         ArgumentNullException.ThrowIfNull(identity);

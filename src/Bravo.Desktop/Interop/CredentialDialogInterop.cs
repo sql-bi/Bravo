@@ -15,20 +15,18 @@ namespace Bravo.Desktop.Interop;
 /// </summary>
 internal static class CredentialDialogInterop
 {
-    // The blocks are packed as text, the form that the dialog box reads and writes when it is asked for text.
+    // A user name and a password as text: the form of the blocks of a dialog box that is opened with
+    // CREDUIWIN_GENERIC, as Prompt opens it.
     private const CRED_PACK_FLAGS PackFlags = CRED_PACK_FLAGS.CRED_PACK_GENERIC_CREDENTIALS;
 
-    // Windows opens a block that it protected for the session of the user, as 1.0.x asks it to.
+    // The flag that 1.0.x passes: Windows opens a block that it protected for the session of the user.
     private const CRED_PACK_FLAGS UnpackFlags = CRED_PACK_FLAGS.CRED_PACK_PROTECTED_CREDENTIALS;
 
     /// <summary>
-    /// Shows the dialog box over a window, which takes no input until the dialog box is closed, and returns
-    /// then. It is called on the thread of the window.
+    /// Shows the dialog box over the window of <paramref name="ownerHandle"/>, which takes no input until the
+    /// dialog box is closed, and returns then. Call it on the thread of that window. The dialog box opens with
+    /// <paramref name="userName"/> in it, or with no user name when it is <see langword="null"/>.
     /// </summary>
-    /// <param name="ownerHandle">The window that the dialog box belongs to.</param>
-    /// <param name="caption">The title that the dialog box shows.</param>
-    /// <param name="message">The text below the title.</param>
-    /// <param name="userName">The user name that the dialog box opens with, or <see langword="null"/> for none.</param>
     /// <returns>What the user entered, or <see langword="null"/> when the user cancelled.</returns>
     /// <exception cref="Win32Exception">Windows could not show the dialog box, or read what the user entered.</exception>
     public static unsafe (string UserName, string Password)? Prompt(nint ownerHandle, string caption, string message, string? userName)
@@ -67,7 +65,8 @@ internal static class CredentialDialogInterop
             }
             finally
             {
-                // What the user typed is not left readable until the memory is used again.
+                // The block holds the password that the user typed. It is zeroed before it is freed: memory that
+                // is freed keeps its content until it is used again.
                 CryptographicOperations.ZeroMemory(entered);
                 Marshal.FreeCoTaskMem((nint)block);
             }
@@ -75,14 +74,14 @@ internal static class CredentialDialogInterop
     }
 
     /// <summary>
-    /// The block that the dialog box reads the credentials that it opens with from.
+    /// Packs a user name and a password into the block that the dialog box reads them from when it opens.
     /// </summary>
     /// <exception cref="Win32Exception">Windows could not pack the credentials.</exception>
     internal static unsafe byte[] Pack(string userName, string password)
     {
         fixed (char* userNameText = userName, passwordText = password)
         {
-            // Without a block Windows tells the size of the one that it needs.
+            // The first call, with no block, only returns the size that the block needs.
             uint size = 0;
             _ = PInvoke.CredPackAuthenticationBuffer(PackFlags, userNameText, passwordText, default, ref size);
 
@@ -103,7 +102,7 @@ internal static class CredentialDialogInterop
     /// <exception cref="Win32Exception">Windows could not read the block.</exception>
     internal static (string UserName, string Password) Unpack(ReadOnlySpan<byte> block)
     {
-        // Without a text to write in, Windows tells the length of each one, with its terminator.
+        // The first call, with no text to write in, only returns the length of each text, terminator included.
         uint userNameLength = 0;
         uint domainLength = 0;
         uint passwordLength = 0;
@@ -122,7 +121,8 @@ internal static class CredentialDialogInterop
                 throw new Win32Exception(Marshal.GetLastPInvokeError());
             }
 
-            // Windows may give the domain apart: the user name is one text, as the rest of the application has it.
+            // Windows may return the domain apart from the user name. The two are joined into one text, the form
+            // that the rest of the application uses.
             var entered = new NetworkCredential(ToText(userName), string.Empty, ToText(domain));
 
             return (CredentialUserName.FromCredential(entered), ToText(password));

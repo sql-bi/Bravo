@@ -12,15 +12,12 @@ public sealed class ProxyCredentialsPrompt(IProxyCredentialDialog dialog, IProxy
     private readonly IProxyCredentialDialog _dialog = dialog;
     private readonly IProxyCredentialStore _store = store;
 
-    /// <summary>
-    /// Shows the dialog with the user name that is kept, if any, so that the user sees whose credentials the
-    /// application has.
-    /// </summary>
     /// <returns>
     /// Whether the user entered credentials. When not, the ones that were kept stay as they were.
     /// </returns>
     public async Task<bool> RunAsync(CancellationToken cancellationToken)
     {
+        // The dialog opens with the user name that is kept: the user sees whose credentials the application has.
         var kept = _store.Read();
         var userName = kept is null ? null : CredentialUserName.FromCredential(kept);
 

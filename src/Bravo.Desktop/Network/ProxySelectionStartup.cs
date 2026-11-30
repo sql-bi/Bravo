@@ -6,12 +6,15 @@ using Microsoft.Extensions.Hosting;
 namespace Bravo.Desktop.Network;
 
 /// <summary>
-/// Reads the proxy of the settings when the host starts. The connections of a run go through that proxy: a
-/// change of the settings applies at the next start, whenever the first request is made.
+/// Makes the host read the proxy settings when it starts, and not at its first request.
 /// </summary>
 internal sealed class ProxySelectionStartup : IHostedService
 {
-    // The host creates this service when it starts, and with it the selection that it asks for.
+    // ProxySelection is a singleton that reads the settings when it is created, and the host creates a
+    // singleton when something first asks for it. The host creates this service when it starts, and with it
+    // the selection that the constructor asks for. Created at the first request instead, the selection would
+    // have a change of the proxy options that the user saved before that request: a change must apply at the
+    // next start, as the options tell the user.
     public ProxySelectionStartup(ProxySelection selection)
     {
         _ = selection;

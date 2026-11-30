@@ -16,13 +16,17 @@ public sealed class ProxyCredentials(IUserSettingsStore settings, IProxyCredenti
 
     public NetworkCredential? GetCredential(Uri uri, string authType)
     {
-        // The option before the store: with the default settings nothing reads the kept credentials.
+        // The option is tested before the store is read, in this order: with the default settings nothing reads
+        // the Windows Credential Manager, so a test that builds the host reads no credential of its machine.
         if (!_settings.Current.Proxy.UseDefaultCredentials && _store.Read() is { } stored)
         {
             return stored;
         }
 
-        // The Windows user answers only the schemes that never send a password.
+        // The Windows user answers only Negotiate and NTLM, the schemes that never send a password. It answers
+        // without a setting that allows it: the engine of the webview does the same for a proxy server
+        // (https://www.chromium.org/developers/design-documents/http-authentication/). A proxy server that the
+        // settings of Windows name can therefore ask for the identity of the Windows user.
         return IsIntegrated(authType) ? CredentialCache.DefaultNetworkCredentials : null;
     }
 

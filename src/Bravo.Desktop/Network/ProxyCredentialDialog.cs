@@ -13,7 +13,7 @@ namespace Bravo.Desktop.Network;
 /// </summary>
 internal sealed class ProxyCredentialDialog(MainWindowDispatcher dispatcher) : IProxyCredentialDialog
 {
-    // The texts of 1.0.x, in English as the dialog box of Windows shows them in any language of the page.
+    // The caption and the message of 1.0.x. The dialog box shows them in English whatever language the page has.
     private const string Caption = "Enter proxy credentials";
     private const string Message = "Enter credentials to authenticate to the HTTP Proxy";
 
@@ -21,6 +21,8 @@ internal sealed class ProxyCredentialDialog(MainWindowDispatcher dispatcher) : I
 
     public Task<NetworkCredential?> ShowAsync(string? userName, CancellationToken cancellationToken)
     {
+        // On the thread of the main window, which owns the dialog box. While the application has no window the
+        // dialog box is not shown, and the result is null.
         return _dispatcher.RunAsync(windowHandle => Prompt(windowHandle, userName), cancellationToken);
     }
 
@@ -28,7 +30,7 @@ internal sealed class ProxyCredentialDialog(MainWindowDispatcher dispatcher) : I
     {
         var entered = CredentialDialogInterop.Prompt(windowHandle, Caption, Message, userName);
 
-        // An entry without a user name answers no proxy server: it is no entry.
+        // An entry with an empty user name counts as no entry: it could answer no proxy server.
         if (entered is not { UserName.Length: > 0 } credentials)
         {
             return null;

@@ -38,8 +38,8 @@ internal static class CredentialStoreInterop
         }
     }
 
-    // The block that Windows handed over is read while its handle is held, and its secret is not left
-    // readable until the memory is used again.
+    // Copies the user name and the secret out of the block of Windows, then zeroes the secret in the block:
+    // memory that is freed keeps its content until it is used again.
     private static unsafe (string UserName, string Secret) CopyAndClear(CREDENTIALW* credential)
     {
         var blob = new Span<byte>(credential->CredentialBlob, (int)credential->CredentialBlobSize);
@@ -79,7 +79,7 @@ internal static class CredentialStoreInterop
     }
 
     /// <summary>
-    /// Deletes the credential of a target name. With no such credential it does nothing.
+    /// With no credential of the target name it does nothing.
     /// </summary>
     /// <exception cref="Win32Exception">Windows could not delete the credential.</exception>
     public static void DeleteGeneric(string targetName)

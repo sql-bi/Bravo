@@ -12,7 +12,9 @@ namespace Bravo.Platform.Windows.Network;
 /// </summary>
 public sealed class ProxySelection
 {
-    // How long a connection is kept before a new one is made, which asks the name of its server again.
+    // A connection is replaced after this time, so that a change of the DNS record of its server is seen: the
+    // name is resolved only when a connection is made.
+    // https://learn.microsoft.com/dotnet/fundamentals/networking/http/httpclient-guidelines#dns-behavior
     private static readonly TimeSpan s_connectionLifetime = TimeSpan.FromMinutes(2);
 
     private readonly bool _useProxy;
@@ -30,8 +32,13 @@ public sealed class ProxySelection
 
         return settings.Type switch
         {
-            // Left to .NET, with no proxy object in between: it follows the settings of Windows, and goes on
-            // to the next proxy of a script when one does not answer.
+            // No proxy object here, and none that wraps HttpClient.DefaultProxy: the handler then uses the system
+            // proxy object of .NET itself. Only for that object .NET goes on to the next proxy when a script
+            // names several and one does not answer:
+            // https://github.com/dotnet/runtime/blob/9adc3b093f764b104046918bfabc06319a3200f6/src/libraries/System.Net.Http/src/System/Net/Http/SocketsHttpHandler/HttpConnectionPoolManager.cs#L390
+            // That object reads the environment variables HTTP_PROXY, HTTPS_PROXY, ALL_PROXY and NO_PROXY and,
+            // only when none of them names a proxy, the proxy settings of the Windows user:
+            // https://learn.microsoft.com/dotnet/api/system.net.http.httpclient.defaultproxy
             ProxyType.System => new ProxySelection(useProxy: true, proxy: null),
             ProxyType.None => new ProxySelection(useProxy: false, proxy: null),
             ProxyType.Custom => ForServer(settings),
@@ -39,22 +46,20 @@ public sealed class ProxySelection
         };
     }
 
-    /// <summary>
-    /// Whether the connections follow the proxy of the system, which the settings of Windows name.
-    /// </summary>
     public bool FollowsSystem => _useProxy && _proxy is null;
 
     /// <summary>
-    /// The proxy server that a request to an address goes through, or null when it goes to its server.
-    /// With the proxy of the system it may run the script of the system: never on the thread of a window.
+    /// The proxy server that a request to an address goes through, or <see langword="null"/> when the request
+    /// goes straight to its server. Never call it on the thread of a window: with the proxy of the system it
+    /// may run the auto-configuration script of Windows, and it returns only when the script has ended.
     /// </summary>
     public Uri? GetProxy(Uri destination)
     {
         return GetProxy(destination, HttpClient.DefaultProxy);
     }
 
-    /// <param name="destination">The address of the request.</param>
-    /// <param name="systemProxy">The default proxy that .NET found.</param>
+    // For the tests: they give a proxy of their own as systemProxy, in place of HttpClient.DefaultProxy, which
+    // is the proxy of the machine that runs them.
     internal Uri? GetProxy(Uri destination, IWebProxy systemProxy)
     {
         ArgumentNullException.ThrowIfNull(destination);
@@ -71,9 +76,6 @@ public sealed class ProxySelection
             : server;
     }
 
-    /// <summary>
-    /// A handler whose requests go through the proxy, and fail with the error of their cause.
-    /// </summary>
     /// <param name="credentials">What answers a proxy server that asks for credentials.</param>
     public NetworkFailureHandler CreateHandler(ICredentials credentials)
     {
@@ -86,8 +88,8 @@ public sealed class ProxySelection
             DefaultProxyCredentials = credentials,
             PooledConnectionLifetime = s_connectionLifetime,
 
-            // A request sent while an activity is current would tell its trace to the server, in a traceparent
-            // header: the trace stays on the machine.
+            // No traceparent header. By default .NET adds it to a request that is sent while an Activity is
+            // current, and the server would read in it the trace id of the host: the trace stays in the log.
             ActivityHeadersPropagator = null,
         };
 
@@ -106,11 +108,7 @@ public sealed class ProxySelection
         HttpClient.DefaultProxy = ForProcess(HttpClient.DefaultProxy, credentials);
     }
 
-    /// <summary>
-    /// The default proxy of the process for this selection.
-    /// </summary>
-    /// <param name="systemProxy">The default proxy that .NET found.</param>
-    /// <param name="credentials">What answers a proxy server that asks for credentials.</param>
+    // systemProxy is HttpClient.DefaultProxy as .NET made it; a test gives a proxy of its own.
     internal IWebProxy ForProcess(IWebProxy systemProxy, ICredentials credentials)
     {
         if (!_useProxy)
@@ -120,8 +118,9 @@ public sealed class ProxySelection
 
         if (_proxy is null)
         {
-            // The object of .NET stays, which follows Windows and goes on to the next proxy of a script. The
-            // credentials of a proxy named with them in an environment variable stay too.
+            // The system proxy object of .NET stays the default proxy, for the reason given in For: only for it
+            // .NET goes on to the next proxy of a script. "??=" and not "=": a proxy that an environment
+            // variable names with a user name and a password has its credentials already, and keeps them.
             systemProxy.Credentials ??= credentials;
             return systemProxy;
         }
@@ -136,6 +135,8 @@ public sealed class ProxySelection
             return new ProxySelection(useProxy: false, proxy: null);
         }
 
+        // The address is taken with any scheme. For a scheme that .NET supports for no proxy, every request then
+        // throws a NotSupportedException, which NetworkFailureHandler does not turn into an error with a code.
         var proxy = new WebProxy(address, settings.BypassOnLocal, settings.GetBypassPatterns().ToArray());
 
         return new ProxySelection(useProxy: true, proxy);

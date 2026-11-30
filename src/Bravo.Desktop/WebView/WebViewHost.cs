@@ -317,15 +317,20 @@ internal sealed partial class WebViewHost(
         e.Handled = true;
     }
 
-    // A server that asks the page for credentials, or the proxy on the way to it. Only the proxy of the server
-    // of the page gets the credentials that the user entered. Any other request is cancelled: without an
-    // answer the engine would show a window of its own, which asks the user for a password.
+    // Raised when a server, or the proxy server on the way to it, asks for credentials that the engine does not
+    // give by itself. Only the proxy server on the way to the one server that the page calls gets credentials,
+    // the ones that the user entered: WebViewProxy.GetCredential. Every other request is cancelled: for a
+    // request that is neither cancelled nor answered the engine shows a dialog box of its own, which asks the
+    // user for a password.
+    // https://learn.microsoft.com/dotnet/api/microsoft.web.webview2.core.corewebview2.basicauthenticationrequested
     private async void OnBasicAuthenticationRequested(object? sender, CoreWebView2BasicAuthenticationRequestedEventArgs e)
     {
-        // Completed, and not disposed: disposed after its completion, the deferral fails outside this handler.
+        // No "using" on the deferral: it is completed, and disposed after its completion it fails outside this
+        // handler.
         var deferral = e.GetDeferral();
         try
         {
+            // On the thread pool: GetCredential must not run on the thread of a window.
             var credential = Uri.TryCreate(e.Uri, UriKind.Absolute, out var server)
                 ? await Task.Run(() => _proxy.GetCredential(server)).ConfigureAwait(true)
                 : null;

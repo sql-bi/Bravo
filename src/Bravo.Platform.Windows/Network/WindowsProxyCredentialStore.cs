@@ -10,7 +10,8 @@ namespace Bravo.Platform.Windows.Network;
 
 /// <summary>
 /// Keeps the credentials of the proxy server as one generic credential of the Windows Credential Manager: the
-/// user name as text and the password as its UTF-16 characters, as 1.0.x keeps them.
+/// user name as text and the password as its UTF-16 characters. It is the form in which 1.0.x keeps them, and
+/// it does not change: the credentials that a user entered in 1.0.x are read after the upgrade.
 /// </summary>
 public sealed partial class WindowsProxyCredentialStore(string targetName, ILogger<WindowsProxyCredentialStore> logger)
     : IProxyCredentialStore
@@ -27,7 +28,8 @@ public sealed partial class WindowsProxyCredentialStore(string targetName, ILogg
         }
         catch (Win32Exception exception)
         {
-            // Asked while a request answers a proxy server: there, credentials that cannot be read are none.
+            // No exception: Read is called while a request answers a proxy server, and credentials that cannot
+            // be read count as none. The request goes on without them.
             LogReadFailed(exception, _targetName);
             return null;
         }

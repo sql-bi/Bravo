@@ -3,8 +3,7 @@
 namespace Bravo.Core.Network;
 
 /// <summary>
-/// The credentials that the user entered for the proxy server, kept from one start of the application to the
-/// next.
+/// The one set of credentials that the user entered, for whichever proxy server asks for them.
 /// </summary>
 public interface IProxyCredentialStore
 {
@@ -13,16 +12,13 @@ public interface IProxyCredentialStore
     /// </summary>
     NetworkCredential? Read();
 
-    /// <summary>
-    /// Keeps the credentials in place of the ones before.
-    /// </summary>
     /// <exception cref="Errors.BravoException">
     /// <see cref="Errors.ErrorCode.ProxyCredentialsStoreFailed"/>: they could not be kept.
     /// </exception>
     void Write(NetworkCredential credential);
 
     /// <summary>
-    /// Forgets the credentials. With none kept it does nothing.
+    /// With no credentials kept it does nothing.
     /// </summary>
     /// <exception cref="Errors.BravoException">
     /// <see cref="Errors.ErrorCode.ProxyCredentialsStoreFailed"/>: they could not be forgotten.

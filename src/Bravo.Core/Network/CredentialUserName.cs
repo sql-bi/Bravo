@@ -12,9 +12,6 @@ public static class CredentialUserName
 {
     private const char DomainSeparator = '\\';
 
-    /// <summary>
-    /// The credentials of a user name as text and of a password.
-    /// </summary>
     public static NetworkCredential ToCredential(string userName, string password)
     {
         ArgumentNullException.ThrowIfNull(userName);
@@ -28,9 +25,6 @@ public static class CredentialUserName
         return new NetworkCredential(parts[1], password, parts[0]);
     }
 
-    /// <summary>
-    /// The user name of credentials as text, which <see cref="ToCredential"/> reads back as the same user.
-    /// </summary>
     public static string FromCredential(NetworkCredential credential)
     {
         ArgumentNullException.ThrowIfNull(credential);

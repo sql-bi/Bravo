@@ -13,10 +13,10 @@ public static class NetworkFailure
 {
     /// <summary>
     /// The error for an exception of an HTTP request, or <see langword="null"/> when the exception tells none
-    /// of the causes: the caller then goes on with the exception.
+    /// of the causes: the caller then goes on with the exception. <paramref name="destination"/> is the address
+    /// that the request asked for, not the one of a proxy server: the message of the error names its host, and
+    /// nothing else of it.
     /// </summary>
-    /// <param name="exception">What the request failed with.</param>
-    /// <param name="destination">The address that was asked for: the error names its host.</param>
     public static BravoException? TryCreate(HttpRequestException exception, Uri destination)
     {
         ArgumentNullException.ThrowIfNull(exception);
@@ -30,6 +30,9 @@ public static class NetworkFailure
                 => ProxyAuthenticationRequired(destination, exception),
             HttpRequestError.ProxyTunnelError
                 => new BravoException(ErrorCode.ProxyConnectionRefused, $"The proxy server refused the connection to {host}.", exception),
+
+            // A proxy server that cannot be reached comes here too: .NET reports it with the same two values as a
+            // server that cannot be reached. The message then names the server, not the proxy server.
             HttpRequestError.NameResolutionError or HttpRequestError.ConnectionError
                 => new BravoException(ErrorCode.ServerUnreachable, $"The server {host} cannot be reached.", exception),
             HttpRequestError.SecureConnectionError
@@ -38,11 +41,10 @@ public static class NetworkFailure
         };
     }
 
-    /// <summary>
-    /// The error of a proxy server that answered 407: it asks for credentials.
-    /// </summary>
-    /// <param name="destination">The address that was asked for.</param>
-    /// <param name="innerException">What the request failed with, when it failed with an exception.</param>
+    /// <param name="destination">The address that the request asked for, not the one of the proxy server.</param>
+    /// <param name="innerException">
+    /// What the request failed with, or <see langword="null"/> when the 407 came as a response.
+    /// </param>
     public static BravoException ProxyAuthenticationRequired(Uri destination, Exception? innerException = null)
     {
         ArgumentNullException.ThrowIfNull(destination);
@@ -53,10 +55,11 @@ public static class NetworkFailure
     }
 
     /// <summary>
-    /// The error of a server that did not answer within the time that its client waits.
+    /// The error of a server that did not answer within <see cref="HttpClient.Timeout"/>. The component that
+    /// owns the client throws it, when a request is cancelled and the caller did not cancel it:
+    /// <see cref="TryCreate"/> never sees a time-out, which is no <see cref="HttpRequestException"/>.
+    /// <paramref name="innerException"/> is the cancellation that the client ended the request with.
     /// </summary>
-    /// <param name="destination">The address that was asked for.</param>
-    /// <param name="innerException">The cancellation that the client ended the request with.</param>
     public static BravoException TimedOut(Uri destination, Exception innerException)
     {
         ArgumentNullException.ThrowIfNull(destination);
