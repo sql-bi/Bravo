@@ -13,17 +13,14 @@ internal sealed record TelemetryOptions
 
     private const string StorageFolderName = "Telemetry";
 
-    // Where the SDKs send when the connection string names no endpoint, as the one of 1.0.x.
-    private static readonly Uri s_defaultIngestionEndpoint = new("https://dc.services.visualstudio.com/");
-
     /// <summary>
     /// The connection string of Application Insights, or null for a build that sends nothing.
     /// </summary>
     public string? ConnectionString { get; init; }
 
     /// <summary>
-    /// The server that the telemetry goes to, or null for a build that sends nothing. The page calls no other
-    /// server outside the machine.
+    /// The server that the telemetry goes to, the one that the connection string names, or null for a build that
+    /// sends nothing. The page calls no other server outside the machine.
     /// </summary>
     public Uri? IngestionEndpoint => GetIngestionEndpoint(ConnectionString);
 
@@ -69,6 +66,6 @@ internal sealed record TelemetryOptions
             }
         }
 
-        return s_defaultIngestionEndpoint;
+        return null;
     }
 }

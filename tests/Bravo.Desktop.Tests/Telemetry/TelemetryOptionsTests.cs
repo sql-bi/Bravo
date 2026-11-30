@@ -31,13 +31,17 @@ public sealed class TelemetryOptionsTests
             "An endpoint of the connection string of the releases ends with a slash: remove it.");
     }
 
-    // The webview takes the page to this server through the proxy.
+    // The webview takes the page to this server through the proxy: the regional one of the resource. The host is
+    // not printed: the connection string of the releases goes into no output of a test.
     [Fact]
-    public void For_ReleaseBuild_NamesTheServerOfTheIngestion()
+    public void For_ReleaseBuild_NamesTheRegionalServerOfTheIngestion()
     {
         var options = TelemetryOptions.For(BuildIdentity.Release("1.1.0"), s_dataFolder, developmentEndpoint: null);
 
-        Assert.Equal(Uri.UriSchemeHttps, options.IngestionEndpoint?.Scheme);
+        Assert.True(
+            options.IngestionEndpoint is { Scheme: "https" } endpoint &&
+                endpoint.Host.EndsWith(".in.applicationinsights.azure.com", StringComparison.Ordinal),
+            "The releases do not send to a regional ingestion endpoint over HTTPS.");
     }
 
     [Fact]

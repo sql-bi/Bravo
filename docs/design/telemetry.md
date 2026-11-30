@@ -90,11 +90,16 @@ code, `TelemetryIdentity`.
 characters of frames for each, keeping the frames of both ends. An aggregate of one exception is sent as that
 exception, as in 1.0.x. A run sends every exception, with no limit of its own.
 
-**Where it goes.** A release build sends to the resource of 1.0.x. A development build sends nowhere, unless it
-is started with `--dev-telemetry-endpoint=<origin>`, an origin such as `http://127.0.0.1:8097`: it then sends
-to that endpoint, under an instrumentation key of no resource, all zeros ([window and
-webview](window-and-webview.md)). The library of the packages sends to the same resource, and only a package
-runs it: its tests send to an endpoint on the loopback address ([Installer](installer.md)).
+**Where it goes.** A release build sends to the resource of 1.0.x, at the regional ingestion endpoint that the
+whole connection string of the resource names: no dependency on the global endpoint
+([connection strings](https://learn.microsoft.com/azure/azure-monitor/app/connection-strings)). 1.0.x sends to
+the global endpoint: a firewall that lets only that one through stops the telemetry of 1.1.0, which Microsoft
+lists among the hosts of the ingestion with the global ones, those deprecated
+([firewall](https://learn.microsoft.com/azure/azure-monitor/fundamentals/azure-monitor-network-access#outbound-traffic)).
+A development build sends nowhere, unless it is started with `--dev-telemetry-endpoint=<origin>`, an origin such
+as `http://127.0.0.1:8097`: it then sends to that endpoint, under an instrumentation key of no resource, all
+zeros ([window and webview](window-and-webview.md)). The library of the packages sends to the same resource,
+and only a package runs it: its tests send to an endpoint on the loopback address ([Installer](installer.md)).
 
 `GET /telemetry` gives the page the same destination and the values of the host: the user, the run, the
 version and the properties ([API](api.md)). For a build that sends nowhere the answer has no connection string.

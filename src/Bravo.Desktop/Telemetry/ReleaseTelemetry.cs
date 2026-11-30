@@ -8,7 +8,11 @@ namespace Bravo.Desktop.Telemetry
     /// </summary>
     internal static class ReleaseTelemetry
     {
-        public const string ConnectionString = "InstrumentationKey=47a8970c-6293-408a-9cce-5b7b311574d3";
+        public const string ConnectionString =
+            "InstrumentationKey=47a8970c-6293-408a-9cce-5b7b311574d3;" +
+            "IngestionEndpoint=https://centralus-0.in.applicationinsights.azure.com;" +
+            "LiveEndpoint=https://centralus.livediagnostics.monitor.azure.com;" +
+            "ApplicationId=0eb6a5e4-9bad-40c2-a9a9-b7480397b61b";
     }
 }
 #pragma warning restore IDE0161

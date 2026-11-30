@@ -58,8 +58,7 @@ namespace Bravo.Setup
         // can hold.
         private static string[] ReadPaths(Session session)
         {
-            const char Separator = '|';
-            return session["CustomActionData"].Split(Separator);
+            return session["CustomActionData"].Split(separator: '|');
         }
 
         private static ActionResult Report(Session session, string eventName)
