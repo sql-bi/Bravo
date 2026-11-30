@@ -2,8 +2,8 @@
 
 Facts that hold across several files of the system and that no single file shows. This file covers the network
 (the connections of the host and of WebView2, their proxy and its credentials), the user settings, the
-administrator policies, the diagnostics (the log, the crash reports and the crash reporter) and telemetry. The
-other parts of the system are in [`design/`](design/README.md).
+administrator policies, the diagnostics (the log, the crash reports and the crash reporter), telemetry and the
+update check. The other parts of the system are in [`design/`](design/README.md).
 
 ## Invariants
 
@@ -21,6 +21,9 @@ other parts of the system are in [`design/`](design/README.md).
 - The page calls one server outside the machine, the endpoint of its telemetry. `WebViewProxy` computes the
   proxy of the webview for that one address, and gives the credentials of the user only to the proxy server on
   the way to it. A second server needs a change of `WebViewProxy` first.
+- Code opens a web page only through `IBrowserLauncher`. `DefaultBrowserLauncher` refuses a URL that
+  `TrustedSites` does not contain, and no other code starts a process with a URL. The web UI opens a link, and
+  the download of an update, through `POST /browser/open`. No tool enforces it.
 - No test of the network under `tests/` reaches a server outside the machine, asks a name server for a name, or
   depends on the proxy that its machine has when the test starts. Its proxy is `TestProxy`, a proxy server on
   the loopback address that answers every request itself. The test names it in the settings of the
@@ -53,7 +56,9 @@ other parts of the system are in [`design/`](design/README.md).
   the computer. No test sends telemetry to an Application Insights resource: a development build has no
   connection string unless `--dev-telemetry-endpoint` names an endpoint (`TelemetryOptions.For`), which in a
   test is on the loopback address (`TestIngestion`), and the package tests disable telemetry before they
-  install a release build, with `INSTALLERTELEMETRYENABLED=0` and the `TelemetryEnabled` policy.
+  install a release build, with `INSTALLERTELEMETRYENABLED=0` and the `TelemetryEnabled` policy. No test reads
+  the published update feed: a development build has no update feed unless `--dev-update-feed` names one
+  (`AddUpdates`), and a test names a feed that the test itself serves.
 - The log never contains the API token, a password or other credentials, the body or the headers of a request,
   or the query string of a URL. Two choices keep them out: libraries are logged from `Warning`, because at
   `Information` ASP.NET Core and `HttpClient` log every request with its URL (`HostLog.Configure`), and
@@ -136,6 +141,12 @@ other parts of the system are in [`design/`](design/README.md).
   user profile path, or the text inside a sensitive tag such as `<pii>`. Pinned for the host by
   `HostExceptionTelemetryTests`: `Track_PersonalAndSensitiveTexts_NeverLeaveTheComputer` and
   `Track_AnyException_NamesTheComputerByItsHashOnly`.
+- An installed 1.1.0 finds its update as an installed 1.0.x does ([release](design/release.md)): at the same
+  feed URL, in the feed members `version`, `download` and `changelog`, and under the file name that it derives
+  from `download` for its own kind of copy. A release must therefore keep the URL, the three members and its
+  six file names while installed copies of either version exist. Pinned by
+  `UpdatesServiceCollectionExtensionsTests` (the URL), `ReleaseFeedDocumentTests` (the members),
+  `UpdateFileTests` (the names) and, for what a release writes, `release/tests/Test-Release.ps1`.
 
 ## Choices
 
@@ -175,11 +186,17 @@ other parts of the system are in [`design/`](design/README.md).
   process until the user closes it; a separate reporter executable, one more file to sign and install for
   nothing that a mode of `Bravo.exe` cannot do; memory dumps and Windows Error Reporting settings, because a
   dump holds personal data and those settings need an administrator.
+- The application reports an update and does not install it: the web UI opens the download URL in the default
+  browser, and the user runs the downloaded file. Set aside: downloading, verifying and running the MSI package in the
+  application, which needs progress reporting and temporary files and still shows an elevation prompt for a
+  per-machine installation; a silent update in the background, which needs an elevated service for a
+  per-machine installation and removes the administrators' control over the installed version.
 
 ## Checked by hand
 
 No test covers these. A change of the network is checked by hand on the first three, a change of the crash
-handling or of the crash reporter on the next three, a change of telemetry on the last one:
+handling or of the crash reporter on the next three, a change of telemetry on the seventh, a change of the
+update check on the last one:
 
 - A real proxy server of an enterprise, an auto-configuration script of an organization, and a network that
   inspects the connections with a certificate of its own.
@@ -193,3 +210,5 @@ handling or of the crash reporter on the next three, a change of telemetry on th
 - The entry that the .NET runtime writes to the Windows Event Log when the process crashes.
 - The telemetry of a release build in the Application Insights resource: the items of the host, of the web UI
   and of the installer.
+- The update check of an installed copy: the system sound, the download that opens in the default browser, and
+  the release file chosen from the `installFolder` registry value that the MSI package wrote.
