@@ -1,8 +1,9 @@
 # Architecture
 
 Facts that hold across several files of the system and that no single file shows. This file covers the network
-(the connections of the host and of WebView2, their proxy and its credentials), the user settings and the
-administrator policies. The other parts of the system are in [`design/`](design/README.md).
+(the connections of the host and of WebView2, their proxy and its credentials), the user settings, the
+administrator policies and the diagnostics (the log, the crash reports and the crash reporter). The other parts
+of the system are in [`design/`](design/README.md).
 
 ## Invariants
 
@@ -47,7 +48,26 @@ administrator policies. The other parts of the system are in [`design/`](design/
   `RegistryPolicyReaderTests.Read_ApplicationKeys_ReadsTheComputerThenTheUserValueByValue` writes the real
   policy keys (`HostedRunner.SkipElsewhere`). The package tests, `installer/tests/Test-Packages.ps1`, also run
   only on a runner: they install the release packages, write the computer policy key and write to the real
-  data folder.
+  data folder. Likewise, only on a runner does a test write to the Windows Event Log (one test of
+  `HostLogTests`) or crash a process (`BravoCrashTests`): each crash leaves a Windows Error Reporting report on
+  the computer.
+- The log never contains the API token, a password or other credentials, the body or the headers of a request,
+  or the query string of a URL. Two choices keep them out: libraries are logged from `Warning`, because at
+  `Information` ASP.NET Core and `HttpClient` log every request with its URL (`HostLog.Configure`), and
+  `BravoExceptionHandler` logs the path of a request without its query string. New logging code must keep them
+  out too. `DesktopHostApiTests.Log_SecretsThatRequestsCarry_AreNeverRecorded` sends a marker value as a bearer
+  token, in a query string and as a proxy password, and finds it in no log record. Personal names are not
+  removed from the log, which can contain a path in the user profile: `PersonalNames` is applied only to the
+  crash report and to the exceptions that the host sends as telemetry.
+- No code uploads a log file or a crash report. Telemetry, when a policy or the user allows it, sends
+  exceptions and never a file. The exception of a crash is sent by the crash reporter
+  (`CrashReportSubmission`), never by the process that crashes.
+- Code that logs outside an HTTP request starts an `Activity` of its own and stops it when its work ends, as
+  `Program.Main`, `HandOverListener`, `FileUserSettingsStore.Read` and `WebViewHost` do. `HostLogger` takes the
+  trace ID of a log record from `Activity.Current`: without an `Activity` the record has no trace ID, and an
+  `Activity` that stays current gives its trace ID to the unrelated records that follow. During a request the
+  `Activity` is the one of ASP.NET Core, whose trace ID is in the `traceId` of a problem details response: the
+  trace ID that a user reports with an error finds the log records of that request. No tool enforces it.
 
 ## Guarantees toward the outside
 
@@ -83,6 +103,19 @@ administrator policies. The other parts of the system are in [`design/`](design/
   Intune: importing a changed ADMX file with the same namespace fails until they delete the profiles that use
   the old file and the old file itself
   ([Microsoft](https://learn.microsoft.com/intune/device-configuration/settings-catalog/import-custom-admx-templates)).
+- Users and support staff read the diagnostics of a run in the log folder, `Logs` in the data folder:
+  `%LOCALAPPDATA%\Bravo\Logs` for the installed application.
+  - The log file is `Bravo-<start>-<process ID>.log`, with the start of the run in UTC as `yyyyMMdd-HHmmss`:
+    UTF-8 text without a byte order mark, with CRLF line endings. A log record is the line
+    `<UTC time> <level> <trace ID or -> <category>[<event ID>] <message>`, followed by the further lines of its
+    message and by its exception, each indented by four spaces. Pinned by `RunFilesTests` and `LogFileTests`
+    (the name), `HostLogTests` (the folder) and `LogFileLineTests` (the line). No test pins the encoding.
+  - The crash report has the name of the log file of its run with the extension `.crash.json`. It is JSON with
+    a `format` number, 2 today, which increases when a reader of the earlier format would misread a report.
+    Pinned by `CrashReportFileTests`: the name, the member names of format 2, and reading a report of format 1.
+  - Warnings and errors also go to the Application log of the Windows Event Log, under the event source
+    `.NET Runtime` with event ID 1000, where an organization can collect them with its own tools. Pinned by
+    one test of `HostLogTests`, on a GitHub Actions runner only.
 
 ## Choices
 
@@ -109,13 +142,32 @@ administrator policies. The other parts of the system are in [`design/`](design/
   the start with `ExitCode.PoliciesUnreadable`, instead of counting as not configured: a restriction that an
   administrator set would otherwise disappear without notice. Set aside: following policy changes while the
   application runs, which needs a registry change notification, a host event and a reload of the web UI.
+- An unhandled exception on any thread ends the process: the application never continues after one.
+  `LastChanceExceptionHandling` passes the first one to `CrashReporting`, which writes the crash report and a
+  critical log record, starts the crash reporter and returns. The .NET runtime then terminates the process as
+  it does for any unhandled exception. The exception of a failed `BackgroundService` is rethrown to end the
+  process the same way (`DesktopHost.ThrowIfAServiceFailed`). Three failures are logged and do not end the
+  process: an unobserved task exception, an unexpected exception in a request (status 500), and a WebView2
+  process failure that `WebViewFailurePolicy` recovers from. The crash reporter is a second process of the same
+  executable, started with `--crash-report <path>` (`CrashReporter`), because the UI thread or WebView2 of the
+  process that crashed may be broken. Set aside: the dialog in the process that crashes, as in 1.0.x, whose
+  modal message loop runs the event handlers of the broken window and keeps the runtime from terminating the
+  process until the user closes it; a separate reporter executable, one more file to sign and install for
+  nothing that a mode of `Bravo.exe` cannot do; memory dumps and Windows Error Reporting settings, because a
+  dump holds personal data and those settings need an administrator.
 
 ## Checked by hand
 
-No test covers these, and a change of the network is checked on them by hand:
+No test covers these. A change of the network is checked by hand on the first three, a change of the crash
+handling or of the crash reporter on the last three:
 
 - A real proxy server of an enterprise, an auto-configuration script of an organization, and a network that
   inspects the connections with a certificate of its own.
 - A proxy server that asks the webview for credentials with Digest, or with NTLM that the Windows user does not
   satisfy.
 - The dialog box of Windows that asks for the credentials of the proxy server: no test shows it.
+- A crash of the installed application: the crash report, the critical log record and the dialog of the crash
+  reporter.
+- The buttons of the crash reporter dialog: Send, Report on GitHub with the issue form that it opens in the
+  browser, Copy details and Open folder.
+- The entry that the .NET runtime writes to the Windows Event Log when the process crashes.
