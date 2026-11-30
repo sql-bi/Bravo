@@ -18,6 +18,7 @@ its structure as a model.
 | --- | --- |
 | [docs/backlog.md](docs/backlog.md) | The open work, in the order to take it; what comes after 1.1.0; the open decisions |
 | [docs/spec.md](docs/spec.md) | What 1.1.0 must be, the guarantees for users of 1.0.x, the rules for every component |
+| [docs/architecture.md](docs/architecture.md) | What holds across files and no one file shows, today for the network alone: the invariants, the guarantees toward the outside, the choices that shape several files. Read it before changing a connection, the proxy or its credentials |
 | [docs/decisions/](docs/decisions/) | One decision per file, with its reasons and rejected alternatives |
 | [docs/design/](docs/design/README.md) | How the redesigned system works, one document for each part: what was decided, where it lives in the code, the rules for changing it |
 | [docs/design/previous/](docs/design/previous/) | The behavior of the previous implementation: requirements and prior art for the component that replaces it |
