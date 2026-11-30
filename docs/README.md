@@ -5,7 +5,7 @@ Each fact has one home; other documents link to it.
 | Where | What lives there |
 | --- | --- |
 | [`spec.md`](spec.md) | What 1.1.0 must be: the product, the guarantees for users of 1.0.x, the rules for every component |
-| [`architecture.md`](architecture.md) | What holds across the files of the system and no one file shows, today for the network, the user settings, the policies and the diagnostics: the invariants, the guarantees toward the outside, the choices that shape several files |
+| [`architecture.md`](architecture.md) | What holds across the files of the system and no one file shows, today for the network, the user settings, the policies, the diagnostics and telemetry: the invariants, the guarantees toward the outside, the choices that shape several files |
 | [`design/`](design/README.md) | How the redesigned system works, one document for each part; `previous/` holds the design of the previous implementation, the one on `main` |
 | [`decisions/`](decisions/README.md) | Why: one decision per file, with its reasons and rejected alternatives |
 | [`backlog.md`](backlog.md) | What comes next: the open work in the order to take it, what comes after 1.1.0, the open decisions |

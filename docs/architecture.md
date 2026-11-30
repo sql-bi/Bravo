@@ -2,8 +2,8 @@
 
 Facts that hold across several files of the system and that no single file shows. This file covers the network
 (the connections of the host and of WebView2, their proxy and its credentials), the user settings, the
-administrator policies and the diagnostics (the log, the crash reports and the crash reporter). The other parts
-of the system are in [`design/`](design/README.md).
+administrator policies, the diagnostics (the log, the crash reports and the crash reporter) and telemetry. The
+other parts of the system are in [`design/`](design/README.md).
 
 ## Invariants
 
@@ -50,7 +50,10 @@ of the system are in [`design/`](design/README.md).
   only on a runner: they install the release packages, write the computer policy key and write to the real
   data folder. Likewise, only on a runner does a test write to the Windows Event Log (one test of
   `HostLogTests`) or crash a process (`BravoCrashTests`): each crash leaves a Windows Error Reporting report on
-  the computer.
+  the computer. No test sends telemetry to an Application Insights resource: a development build has no
+  connection string unless `--dev-telemetry-endpoint` names an endpoint (`TelemetryOptions.For`), which in a
+  test is on the loopback address (`TestIngestion`), and the package tests disable telemetry before they
+  install a release build, with `INSTALLERTELEMETRYENABLED=0` and the `TelemetryEnabled` policy.
 - The log never contains the API token, a password or other credentials, the body or the headers of a request,
   or the query string of a URL. Two choices keep them out: libraries are logged from `Warning`, because at
   `Information` ASP.NET Core and `HttpClient` log every request with its URL (`HostLog.Configure`), and
@@ -61,7 +64,9 @@ of the system are in [`design/`](design/README.md).
   crash report and to the exceptions that the host sends as telemetry.
 - No code uploads a log file or a crash report. Telemetry, when a policy or the user allows it, sends
   exceptions and never a file. The exception of a crash is sent by the crash reporter
-  (`CrashReportSubmission`), never by the process that crashes.
+  (`CrashReportSubmission`), never by the process that crashes. The host sends an exception only where code
+  calls `IExceptionTelemetry.Track`: no logging provider forwards log records to Application Insights, because
+  it would need rules against duplicate items and against a loop on its own log records.
 - Code that logs outside an HTTP request starts an `Activity` of its own and stops it when its work ends, as
   `Program.Main`, `HandOverListener`, `FileUserSettingsStore.Read` and `WebViewHost` do. `HostLogger` takes the
   trace ID of a log record from `Activity.Current`: without an `Activity` the record has no trace ID, and an
@@ -116,6 +121,21 @@ of the system are in [`design/`](design/README.md).
   - Warnings and errors also go to the Application log of the Windows Event Log, under the event source
     `.NET Runtime` with event ID 1000, where an organization can collect them with its own tools. Pinned by
     one test of `HostLogTests`, on a GitHub Actions runner only.
+- Queries on the Application Insights resource of 1.0.x read the telemetry of all versions together. 1.1.0
+  sends to that resource (`ReleaseTelemetry`) with the names and values of 1.0.x: the user ID, the custom
+  properties, the installer events `Install` and `Uninstall`, and the event, page view and metric names of
+  the web UI. Pinned by `TelemetryIdentityTests`, `TelemetryContextTests` and `InstallationTelemetryTests`. No
+  test pins the resource, or the names of the web UI, which are literals at the call sites of `Telemetry`
+  (`web/controllers/telemetry.ts`).
+- Telemetry is sent only with consent. The `TelemetryEnabled` policy decides when it is configured, otherwise
+  the user setting, and a change of the setting applies while the application runs. With the setting disabled
+  and no policy, the crash reporter sends a crash only when the user clicks Send. The installer events follow
+  only the choice made in the installer. Pinned by `TelemetryConsentTests`, `HostExceptionTelemetryTests`,
+  `CrashReportSubmissionTests`, `InstallationTelemetryTests` and `web/window-tests/telemetry.spec.ts`.
+- An exception that the host or the crash reporter sends never contains the computer name, the user name, the
+  user profile path, or the text inside a sensitive tag such as `<pii>`. Pinned for the host by
+  `HostExceptionTelemetryTests`: `Track_PersonalAndSensitiveTexts_NeverLeaveTheComputer` and
+  `Track_AnyException_NamesTheComputerByItsHashOnly`.
 
 ## Choices
 
@@ -159,7 +179,7 @@ of the system are in [`design/`](design/README.md).
 ## Checked by hand
 
 No test covers these. A change of the network is checked by hand on the first three, a change of the crash
-handling or of the crash reporter on the last three:
+handling or of the crash reporter on the next three, a change of telemetry on the last one:
 
 - A real proxy server of an enterprise, an auto-configuration script of an organization, and a network that
   inspects the connections with a certificate of its own.
@@ -171,3 +191,5 @@ handling or of the crash reporter on the last three:
 - The buttons of the crash reporter dialog: Send, Report on GitHub with the issue form that it opens in the
   browser, Copy details and Open folder.
 - The entry that the .NET runtime writes to the Windows Event Log when the process crashes.
+- The telemetry of a release build in the Application Insights resource: the items of the host, of the web UI
+  and of the installer.
