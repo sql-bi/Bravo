@@ -40,7 +40,7 @@ other request has the 5 seconds of the stop to end.
 | `POST /browser/open` | Opens a page of a site that the application trusts in the default browser of the user ([updates](updates.md)) |
 | `POST /network/proxy-credentials/prompt` | Asks the user for the credentials of the proxy server in a dialog of Windows, and keeps what the user enters |
 | `DELETE /network/proxy-credentials` | Forgets the credentials of the proxy server that the user entered |
-| `GET /telemetry` | Reads where the page sends its telemetry and what its items carry, the values of the host ([telemetry](telemetry.md)) |
+| `GET /telemetry` | Reads where the page sends its telemetry and what its items carry, the values of the host |
 
 - A route names a resource. An operation that is not create, read, update or delete is a `POST` on the
   resource with a verb as last segment. A `GET` changes no state, opens no dialog and starts no process.
@@ -73,7 +73,7 @@ of the API lists them in the schema `ProblemCode`, and no answer carries another
 | 401 | The token of the API is missing or wrong, and nothing else: a missing sign-in to the Power BI service is a 409 with its code | `Unauthorized` |
 | 404, 405, 415 | No such route, no such method on the route, a body that is not JSON | `NotFound`, `MethodNotAllowed`, `UnsupportedMediaType` |
 | 409 | An error that a use case foresaw: the request was right, and the application cannot carry it out as things stand | The code of the error |
-| 500 | A defect of the host. The answer tells nothing of the exception, which the log of the host records and the telemetry sends ([telemetry](telemetry.md)) | `Unexpected` |
+| 500 | A defect of the host. The answer tells nothing of the exception, which the log of the host records and the telemetry sends | `Unexpected` |
 | Any other | The status is all that tells what happened | `HttpError` |
 
 - A use case reports a foreseen error by throwing `BravoException` with a code and a message in English,
@@ -88,8 +88,7 @@ of the API lists them in the schema `ProblemCode`, and no answer carries another
 - An exception after the answer has begun cannot be answered: the server ends the connection, and the log
   records the exception as an error. The telemetry does not send it: every route returns its result, which
   ASP.NET Core writes once the route has ended, so no route can fail after its answer has begun. The first route
-  that writes its answer itself, such as a file to download, brings the telemetry of that exception with it
-  ([telemetry](telemetry.md)).
+  that writes its answer itself, such as a file to download, brings the telemetry of that exception with it.
 
 **Events.** The host tells the user interface what happens through numbered events, the first of each process
 being 1. The page asks for the events after the last number it has read; the answer has the events and
@@ -162,7 +161,7 @@ button that loads the page again.
   browser the color mode of the system.
 - It saves no option when it starts: what it shows is what the options that it has just read say.
 - It locks the option of each policy. It sends its telemetry only when the host gave it a connection string,
-  and only with the consent ([telemetry](telemetry.md)).
+  and only with the consent.
 - It has no message channel with the window: what the host tells it arrives as events.
 - It reads the events one request after the other. The number to ask next is kept in the session storage of
   the page, with the address of the host it belongs to: a page that is loaded again goes on from there, and

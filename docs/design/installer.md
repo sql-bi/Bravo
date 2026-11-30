@@ -147,7 +147,7 @@ the log of the installation.
   data of the user, as the account that installs or removes. Where a deployment tool installs in the system
   context, that account is the system: the identifier of an event is then one for the machine.
 - The library of the packages sends an event to the resource of the application with the classic SDK of
-  Application Insights, as the application does ([telemetry](telemetry.md)), once, through the proxy of the
+  Application Insights, as the application does, once, through the proxy of the
   system with the Windows credentials of that account, and waits for it 5 seconds at most: an event that was
   not sent by then, or whose send failed in any way, is lost, and nothing is kept for later; the send never
   fails the action. The send adds TLS 1.2 to the protocols that .NET Framework gives an action, those of
@@ -278,7 +278,7 @@ this document describes them above. What a package cannot do with its tables it 
   one, such as a folder of the installation chosen with one, is in the log without it.
 - The tests are built for .NET Framework 4.7.2, the oldest that xUnit v3 runs on, and run on the one of the
   machine, which a runner has in version 4.8.x: nothing runs the library on 4.6.2. The tests of the
-  events post to `TestIngestion`, on the loopback address ([telemetry](telemetry.md)).
+  events post to `TestIngestion`, on the loopback address.
 
 The packages are one WiX project, `installer/Bravo.Installer.wixproj`, on the WiX SDK 5.0.2 that its first
 line names. It is not a project of the solution: a build of the solution makes no package.
@@ -360,8 +360,7 @@ line names. It is not a project of the solution: a build of the solution makes n
   application it writes the policy of the computer `TelemetryEnabled` = 0 before its first installation,
   keeps it through the test of the policies that cannot be read, and removes it at its end. After each run
   of the application it checks that the data folder holds no telemetry waiting to be sent, and after each
-  run that opens the window that its log says that the policy turned telemetry off
-  ([telemetry](telemetry.md)).
+  run that opens the window that its log says that the policy turned telemetry off.
 - The tests take the semantic version and the file version of the build, and no version of their own.
   `New-OtherBuild` gives a copy of a package another product code and another package code, as
   `New-PackageWithFailingRemoval` adds its action to a copy: both go through `New-ChangedPackage`.

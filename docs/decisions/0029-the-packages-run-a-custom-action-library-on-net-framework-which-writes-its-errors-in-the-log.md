@@ -27,10 +27,10 @@ Microsoft asks that a custom action write its errors in the log
 - **C# 7.3**, the version of .NET Framework
   ([versioning](https://learn.microsoft.com/dotnet/csharp/language-reference/language-versioning)). Nullable
   reference types, which need C# 8, are off in this project alone.
-- **Two packages: DTF and the classic SDK of Application Insights of the application**
-  ([ADR 0028](0028-telemetry-as-in-1-0-x-on-the-classic-sdk.md)), on its channel in memory, through the proxy
-  of the system with the Windows credentials, adding TLS 1.2 to the protocols of .NET Framework 4.0 that an
-  action gets ([TLS](https://learn.microsoft.com/dotnet/framework/network-programming/tls)). JSON with
+- **Two packages: DTF and the classic SDK of Application Insights of the application**, on its channel in
+  memory, through the proxy of the system with the Windows credentials, adding TLS 1.2 to the protocols of
+  .NET Framework 4.0 that an action gets
+  ([TLS](https://learn.microsoft.com/dotnet/framework/network-programming/tls)). JSON with
   `DataContractJsonSerializer`.
 
 ## Rejected alternatives
@@ -49,5 +49,5 @@ Microsoft asks that a custom action write its errors in the log
 - The build needs no C++ build tools.
 - Two more target frameworks, 4.6.2 and 4.7.2.
 - The send of an event from an installation is checked by hand.
-- The installer sends as the application: compilation ahead of time, the reason of ADR 0028 for a sender of
-  its own, no longer holds.
+- The installer sends as the application: compilation ahead of time, the earlier reason for a sender of its
+  own, no longer holds.

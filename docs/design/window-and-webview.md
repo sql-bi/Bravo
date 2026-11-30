@@ -92,7 +92,7 @@ browser.
 An exception of an asynchronous step that is not a failure of the engine leaves the message loop, and ends the
 application like any other, with a report. The log records the process that
 failed, each recovery, and the end of the application with its exit code, before the message. The telemetry
-sends the exception of an engine or a control that cannot be created ([telemetry](telemetry.md)).
+sends the exception of an engine or a control that cannot be created.
 
 **In a browser.** For development and tests the same page runs in an ordinary browser, against a development
 build of the host. Only a development build knows seven more arguments of the command line; to a release
@@ -105,7 +105,7 @@ build they are arguments that it does not know, and so errors of the request.
 | `--dev-update-feed=<address>` | Reads the update feed at the address, an absolute `http` or `https` one: without it a development build reads none ([updates](updates.md)) |
 | `--dev-data-folder=<path>` | Keeps the data of the user in the folder, the settings and the profile of the webview, in place of `Bravo.Development` under the local application data: a test starts on data of its own |
 | `--dev-policy-key=<key>` | Reads its policies from the key under `HKEY_CURRENT_USER`, such as `Software\Bravo.Tests\Policies`: without it a development build reads none |
-| `--dev-telemetry-endpoint=<origin>` | Sends its telemetry to the endpoint at the origin, such as `http://127.0.0.1:8097`, a test on the loopback address: without it a development build sends none ([telemetry](telemetry.md)) |
+| `--dev-telemetry-endpoint=<origin>` | Sends its telemetry to the endpoint at the origin, such as `http://127.0.0.1:8097`, a test on the loopback address: without it a development build sends none |
 | `--dev-crash=<place>` | Throws an exception that nothing catches, at `start`, `window`, `thread`, `service` or `unobserved`: a test sees what a crash there leaves |
 
 A development server serves the development bundle and the static files of the page, on the loopback address

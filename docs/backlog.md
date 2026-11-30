@@ -22,7 +22,7 @@ B-10, the first item of T5. Two items of T2 wait for a release of their tools: B
 ts-loader 10, B-40 for a stable WebView2 SDK with the permission of Local Network Access. The first signed preview,
 the exit of T3 and the place where the exit of T4 is checked, waits for the maintainer: the identity that signs and
 the four variables of the repository ([guide](guides/make-a-release.md)). Telemetry sends to the instrumentation
-key of 1.0.x until the maintainer gives the connection string of its resource ([telemetry](design/telemetry.md)).
+key of 1.0.x until the maintainer gives the connection string of its resource.
 
 ## Next
 
@@ -74,14 +74,9 @@ the four guarantees of [the specification](spec.md#guarantees-for-users-of-10x).
 Exit: in the installed preview the settings are migrated, the policies are honored, the logs are visible, a
 crash produces a report, telemetry runs on a supported SDK.
 
-- [ ] B-51 Reduce the telemetry documentation to what the code cannot hold, as B-48, B-49 and B-50 did for
-  other components. The reasons in `docs/design/telemetry.md` and ADR 0028 move to comments next to the code
-  they explain. Facts that span several files go to `docs/architecture.md`. The two documents are removed. No
-  behavior changes.
 - [ ] B-46 The telemetry of the host and of the reporter on a supported SDK, before 2027-03-31 whatever the date of
   1.1.0: Microsoft then ends the support of the classic SDK of Application Insights ([classic
-  API](https://learn.microsoft.com/previous-versions/azure/azure-monitor/app/classic-api), [ADR
-  0028](decisions/0028-telemetry-as-in-1-0-x-on-the-classic-sdk.md)). Hypothesis:
+  API](https://learn.microsoft.com/previous-versions/azure/azure-monitor/app/classic-api)). Hypothesis:
   OpenTelemetry with the exporter of Azure Monitor. Explore: an offline store and the end of a run, which the
   classic channel gives today and the exporter keeps in a folder of its own, for 48 hours
   ([offline storage](https://learn.microsoft.com/azure/azure-monitor/app/opentelemetry-configuration#offline-storage-and-automatic-retries));
