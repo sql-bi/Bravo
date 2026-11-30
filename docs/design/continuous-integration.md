@@ -63,7 +63,7 @@ What a run checks beyond the commands of the table above:
   what a test must never change on the machine of a developer. They write the policies of the application,
   credentials of their own in the Windows Credential Manager, a proxy and an
   auto-configuration script in the Internet settings of the user, and put back what
-  they found. One writes an entry in the Application log of Windows ([diagnostics](diagnostics.md)), which
+  they found. One writes an entry in the Application log of Windows, which
   nothing removes.
 - The runner runs every process elevated, and an elevated webview ignores the environment variables of the
   WebView2 runtime: `test-window` gives the webview its browser argument as a policy of the machine, which its

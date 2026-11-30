@@ -2,8 +2,8 @@
 
 > This ADR describes the implementation on `main`; the paths it names exist there.
 
-- Status: Superseded by
-  [ADR 0027](0027-a-crash-leaves-a-report-beside-the-log-shown-by-bravo-started-as-its-reporter.md)
+- Status: Superseded: an unhandled exception ends the process with a crash report, which the crash reporter
+  shows from a second process ([architecture](../architecture.md), Choices)
 - Date: 2026-11-22
 
 ## Context

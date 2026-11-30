@@ -74,10 +74,6 @@ the four guarantees of [the specification](spec.md#guarantees-for-users-of-10x).
 Exit: in the installed preview the settings are migrated, the policies are honored, the logs are visible, a
 crash produces a report, telemetry runs on a supported SDK.
 
-- [ ] B-50 Reduce the diagnostics documentation (logging, crash reports and the crash reporter) to what the
-  code cannot hold, as B-48 and B-49 did for other components. The reasons in `docs/design/diagnostics.md`,
-  ADR 0026 and ADR 0027 move to comments next to the code they explain. Facts that span several files go to
-  `docs/architecture.md`. The three documents are removed. No behavior changes.
 - [ ] B-46 The telemetry of the host and of the reporter on a supported SDK, before 2027-03-31 whatever the date of
   1.1.0: Microsoft then ends the support of the classic SDK of Application Insights ([classic
   API](https://learn.microsoft.com/previous-versions/azure/azure-monitor/app/classic-api), [ADR
@@ -243,9 +239,9 @@ After 1.1.0.
   cloud; whether it tries the options on screen or the ones that are kept; how long the user waits for a
   site that does not answer.
 - B-42 A command that opens the folder of the log files, in the diagnostics pane or in the options: today the
-  user finds `%LOCALAPPDATA%\Bravo\Logs` by hand ([diagnostics](design/diagnostics.md)).
+  user finds `%LOCALAPPDATA%\Bravo\Logs` by hand.
 - B-43 A notice at the next start after a run that did not end: a stack overflow, `FailFast`, a crash of native
-  code and a hang leave no report and no end in the log of the run ([diagnostics](design/diagnostics.md)).
+  code and a hang leave no report and no end in the log of the run.
 - B-44 The application started again after a crash, when the user asks for it in the dialog of the reporter.
 - B-45 A watchdog of the thread of the window, which records a hang with its stack: today Windows shows that the
   application does not answer, and the log has nothing of it.

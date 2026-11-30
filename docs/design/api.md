@@ -35,7 +35,7 @@ other request has the 5 seconds of the stop to end.
 | `GET /options` | Reads the options of the user |
 | `PUT /options` | Replaces the options of the user, and returns them as they were kept |
 | `GET /events?after={number}` | Reads the events of the host after a number, waiting for the next one when there is none |
-| `GET /log?after={number}` | Reads the records of the log of the host after a number ([diagnostics](diagnostics.md)) |
+| `GET /log?after={number}` | Reads the records of the log of the host after a number |
 | `GET /releases/latest` | Reads the latest release from the update feed: whether it is newer, and the file of this copy ([updates](updates.md)) |
 | `POST /browser/open` | Opens a page of a site that the application trusts in the default browser of the user ([updates](updates.md)) |
 | `POST /network/proxy-credentials/prompt` | Asks the user for the credentials of the proxy server in a dialog of Windows, and keeps what the user enters |
@@ -83,7 +83,7 @@ of the API lists them in the schema `ProblemCode`, and no answer carries another
   `ProxyAuthenticationRequired`, `ProxyConnectionRefused`, `ServerUnreachable` and `SecureConnectionFailed`,
   and `ProxyCredentialsStoreFailed`.
 - The host records each foreseen error as a warning, with its cause, under the trace of the request: the answer
-  tells the code and the message alone ([diagnostics](diagnostics.md)).
+  tells the code and the message alone.
 - A route that writes a problem with a code outside the list is answered with the code of its status.
 - An exception after the answer has begun cannot be answered: the server ends the connection, and the log
   records the exception as an error. The telemetry does not send it: every route returns its result, which
@@ -108,7 +108,7 @@ being 1. The page asks for the events after the last number it has read; the ans
   once, when the host starts, if the file of the settings could not be read.
 
 **Log.** `GET /log` returns the records of the log of the host after a number, oldest first, with `next`, as the
-events are read ([diagnostics](diagnostics.md)). The host keeps the last 1000 records, and the answer never
+events are read. The host keeps the last 1000 records, and the answer never
 waits: the page asks again every 5 seconds while its diagnostics pane is on. The numbers follow the same rules
 as the ones of the events: no gaps, and a number beyond the last one brings the page back.
 

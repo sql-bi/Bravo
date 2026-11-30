@@ -6,9 +6,9 @@
 | Step | What happens |
 | --- | --- |
 | 1 | Windows Forms is configured; the DPI mode, per monitor, is a property of the project |
-| 2 | An exception that escapes, on any thread, reaches one handler, and the runtime ends the process after a report ([Diagnostics](diagnostics.md)). A start as the reporter of a crash shows the report, sends it as the telemetry allows, and ends here |
+| 2 | An exception that escapes, on any thread, reaches one handler, and the runtime ends the process after a report. A start as the reporter of a crash shows the report, sends it as the telemetry allows, and ends here |
 | 3 | The command line becomes an activation request, and the data folder is chosen: from here a crash leaves its report there. The process becomes the owner of the instance, or hands the request over to the owner and ends |
-| 4 | The log of the process is opened, and the start recorded ([Diagnostics](diagnostics.md)). The policies are read; a key that cannot be read is recorded, releases the ownership and ends the start with a message. The host is built; the process gets the proxy of the settings as its default; the host is started. It gets as instances the ownership of step 3, the policies and the log |
+| 4 | The log of the process is opened, and the start recorded. The policies are read; a key that cannot be read is recorded, releases the ownership and ends the start with a message. The host is built; the process gets the proxy of the settings as its default; the host is started. It gets as instances the ownership of step 3, the policies and the log |
 | 5 | The main window, a service of the host, runs the message loop |
 | 6 | The host is stopped: a service of the background that failed then ends the process as an exception that escapes. The end is recorded with its exit code. The host is disposed, then the log is closed and the ownership released |
 
@@ -18,7 +18,7 @@ host and no window.
 
 **Host.** It is the host of a web application, built empty: no configuration file, no environment variable, no
 logging provider and no server arrives with the builder, and every registration is validated when the host is
-built. Its logging is the log that `Main` opened ([Diagnostics](diagnostics.md)). The one server it has is the
+built. Its logging is the log that `Main` opened. The one server it has is the
 one of the [API](api.md). Its lifetime is the main window, not a console: closing the window stops the host, and
 a host that stops on its own closes the window. A stop takes at most 5 seconds, the time Windows gives an
 application when a session ends. A component registers its services in an extension method of
@@ -81,7 +81,7 @@ window was closed. The consumer publishes each request as an event of the API, w
 `--server="%server%" --database="%database%"`. A start with no arguments is valid. An error never stops the
 start: it travels with the request. The request carries what the command line gives; the parent process and
 the report name are backlog B-10. `--crash-report <report>`, these two arguments alone, starts the reporter of
-a crash ([Diagnostics](diagnostics.md)): no other command line does. In a development build only options
+a crash: no other command line does. In a development build only options
 `--dev-<name>=<value>` may follow them.
 
 **Exit codes.** An exception that escapes ends the process with the code of the runtime. The application
@@ -110,7 +110,7 @@ this document describes above. Where each part lives:
 | The main window, its colors for a theme, what ties it to the host, what reaches it from another thread, and the exit code that the window ends with | `src/Bravo.Desktop/Shell/` |
 | The webview, and everything that knows its engine | `src/Bravo.Desktop/WebView/` ([Window and webview](window-and-webview.md)) |
 | The exit codes of the process | `src/Bravo.Desktop/ExitCode.cs` |
-| What is done with an exception that escapes, and the log of the process ([Diagnostics](diagnostics.md)) | `src/Bravo.Desktop/Diagnostics/` |
+| What is done with an exception that escapes, and the log of the process | `src/Bravo.Desktop/Diagnostics/` |
 | The command line, and the consumer of the activations | `src/Bravo.Desktop/Activation/` |
 | What a development build is asked for a browser or a test: one more allowed origin, the file with the address and the token, the update feed, the data folder, the key of its policies, the endpoint of its telemetry, a crash | `src/Bravo.Desktop/Development/` |
 | The data folder, chosen once before the arbitration and passed to the handler of an exception that escapes and to `DesktopHost.Build`, which has no default for it: a test that builds the host gives it a folder of its own | `src/Bravo.Desktop/DataFolder.cs` |

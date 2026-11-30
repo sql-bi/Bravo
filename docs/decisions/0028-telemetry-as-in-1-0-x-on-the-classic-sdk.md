@@ -8,8 +8,7 @@
 1.0.x sends to Application Insights from the host, the page and the installer, under the user's option, a choice
 of who installs and the policy `TelemetryEnabled`. The classic .NET SDK
 [retires on 2027-03-31](https://learn.microsoft.com/previous-versions/azure/azure-monitor/app/classic-api). A
-crash leaves a report, which Bravo started as its reporter shows
-([ADR 0027](0027-a-crash-leaves-a-report-beside-the-log-shown-by-bravo-started-as-its-reporter.md)).
+crash leaves a report, which Bravo started as its reporter shows.
 
 ## Decision
 

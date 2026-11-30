@@ -8,7 +8,7 @@ values, and with the same consent
 
 - an exception of a request of the API that no use case foresaw, which the API answers with 500 ([API](api.md));
 - a failure of the pipe through which a second start hands its request over ([Startup](startup.md));
-- the exception of a task that failed and that nothing awaited ([Diagnostics](diagnostics.md));
+- the exception of a task that failed and that nothing awaited;
 - a failure of the engine of the webview that ends the application ([Window and webview](window-and-webview.md)).
 
 An error that a use case foresaw, answered with 409, is not sent: the answer says what happened. Nor is a
@@ -38,8 +38,8 @@ installation for a user who has no settings yet.
   `Telemetry is off: Policy.` or `Option.`, or `Telemetry is off: this build sends it nowhere.`
 - The events of the installer follow the choice of who installs alone ([Installer](installer.md)).
 
-**The crash.** The process that crashes sends nothing. The reporter, started to show its report
-([Diagnostics](diagnostics.md)), sends the exception of the report as an item of the run that crashed: its
+**The crash.** The process that crashes sends nothing. The reporter, started to show its report,
+sends the exception of the report as an item of the run that crashed: its
 session, its trace as the operation, its time, and the property `ExceptionKind`, `Unhandled`. It reads the
 policies and the settings of the process that crashed, as the host does, and writes neither:
 
@@ -50,7 +50,7 @@ policies and the settings of the process that crashed, as the host does, and wri
 | A policy turns telemetry on, or the option of the user does | Sends at once, through the folder of the host: what it could not send within 5 seconds waits there for the next start |
 | The option of the user is off, or the settings cannot be read | Sends only when the user clicks Send, which works once, through the folder of the host: what it could not send waits there, and the next start with telemetry off deletes it. The dialog says that sending failed |
 
-The dialog says what became of the crash ([Diagnostics](diagnostics.md)).
+The dialog says what became of the crash.
 
 **What an item carries.** The names and the values of 1.0.x: the queries of the resource read the items of every
 version alike.
@@ -62,7 +62,7 @@ version alike.
 | `ai.cloud.roleInstance`, `ai.internal.nodeName` | The SHA-256 of the name of the computer, in both: the SDK would send the name in the one left empty |
 | `ai.device.osVersion` | The version of Windows, as .NET writes it |
 | `ai.application.ver` | The semantic version of the build |
-| `ai.operation.id` | The trace of the work that failed, which its records in the log also carry ([Diagnostics](diagnostics.md)) |
+| `ai.operation.id` | The trace of the work that failed, which its records in the log also carry |
 | Properties | `ProductName` (`Bravo`), `Version`, `Build` (the file version), `PublishMode` (`SelfContained`, `FrameworkDependent`, or `None` for a development build), `InstallScope` (`PerMachine`, `PerUser`, or `Portable` for a copy that no package installed), `WebView2Version` |
 | Exceptions | For each exception of the chain: its type, its message, and the frames of its stack with the method, the assembly, the source file and the line |
 
