@@ -11,8 +11,8 @@ using Microsoft.ApplicationInsights.WindowsServer.TelemetryChannel;
 namespace Bravo.Desktop.Telemetry;
 
 /// <summary>
-/// The SDK of Application Insights, configured to send what it is given and nothing of its own. What it could
-/// not send waits in the folder of the store, and goes with the next pipeline on that folder.
+/// The Application Insights SDK, configured to send only the items that it is given. An item that it cannot send
+/// is saved in the telemetry store, and a later pipeline on the same folder sends it.
 /// </summary>
 internal sealed class TelemetryPipeline : ITelemetryPipeline
 {
@@ -20,7 +20,8 @@ internal sealed class TelemetryPipeline : ITelemetryPipeline
     private readonly ServerTelemetryChannel _channel;
     private readonly TelemetryClient _client;
 
-    // Set on a thread of the channel, once the endpoint accepted an item that this pipeline was given.
+    // Set on a thread of the channel, when the ingestion endpoint responds with status 200 to a transmission of
+    // this pipeline.
     private volatile bool _hasSent;
 
     private TelemetryPipeline(TelemetryConfiguration configuration, ServerTelemetryChannel channel)
@@ -29,22 +30,28 @@ internal sealed class TelemetryPipeline : ITelemetryPipeline
         _channel = channel;
         _client = new TelemetryClient(configuration);
 
-        // The channel tells it of what this pipeline gives it, not of what waited in the store.
+        // The channel calls the handler for the transmissions that it creates from the items of this pipeline, not
+        // for a transmission that it loads from the telemetry store.
         _channel.TransmissionStatusEvent = OnTransmissionStatus;
     }
 
-    /// <param name="connectionString">The connection string of the resource.</param>
-    /// <param name="storageFolder">The folder of the store, which the pipeline creates.</param>
-    /// <exception cref="IOException">The folder of the store cannot be created.</exception>
-    /// <exception cref="UnauthorizedAccessException">The folder of the store cannot be created.</exception>
+    /// <summary>
+    /// Creates the pipeline, and the <paramref name="storageFolder"/> folder if it does not exist.
+    /// </summary>
+    /// <exception cref="IOException">The folder cannot be created.</exception>
+    /// <exception cref="UnauthorizedAccessException">The folder cannot be created.</exception>
     public static TelemetryPipeline Create(string connectionString, string storageFolder)
     {
-        // The channel keeps nothing in a folder that does not exist, and chooses no other.
+        // ServerTelemetryChannel does not create StorageFolder: if the folder does not exist, the channel saves
+        // nothing and does not fall back to another folder. The defaults of the channel limit the store: once it
+        // holds 50 MB, an item that cannot be sent is dropped, and a stored file older than 2 days is deleted
+        // unsent, because the ingestion endpoint rejects items that old.
         Directory.CreateDirectory(storageFolder);
         var channel = new ServerTelemetryChannel { StorageFolder = storageFolder };
 
-        // Not CreateDefault, which adds the modules and the sampling of a server: this configuration sends the
-        // items it is given, as they are.
+        // Not TelemetryConfiguration.CreateDefault() or TelemetryConfiguration.Active: they add
+        // OperationCorrelationTelemetryInitializer and read the connection string from environment variables. This
+        // configuration adds no telemetry initializer and no module: it sends the items it is given, unchanged.
         var configuration = new TelemetryConfiguration
         {
             ConnectionString = connectionString,
@@ -56,9 +63,10 @@ internal sealed class TelemetryPipeline : ITelemetryPipeline
     }
 
     /// <summary>
-    /// Deletes the folder of the store, with what waits there.
+    /// Deletes the <paramref name="storageFolder"/> folder and the unsent items in it. Does nothing if the folder
+    /// does not exist.
     /// </summary>
-    /// <exception cref="IOException">A file of the folder is in use.</exception>
+    /// <exception cref="IOException">A file in the folder is in use.</exception>
     /// <exception cref="UnauthorizedAccessException">The folder cannot be deleted.</exception>
     public static void DeleteStore(string storageFolder)
     {
@@ -72,14 +80,14 @@ internal sealed class TelemetryPipeline : ITelemetryPipeline
     {
         _client.TrackException(item);
 
-        // Out of the buffer of the channel at once, without waiting for the sending: an exception is often
-        // followed by the end of the process.
+        // Flush() makes the channel start sending the item now instead of at its next buffer interval, and does
+        // not wait for the HTTP request: an exception is often followed by the end of the process.
         _client.Flush();
     }
 
     /// <summary>
-    /// Passes the item to the channel and waits, for the time given at most, until it is sent or kept in the
-    /// store.
+    /// Sends <paramref name="item"/> and waits, for at most <paramref name="timeout"/>, until it is sent or saved
+    /// in the telemetry store.
     /// </summary>
     public async Task<TelemetryDelivery> SendAsync(ExceptionTelemetry item, TimeSpan timeout)
     {
@@ -112,11 +120,14 @@ internal sealed class TelemetryPipeline : ITelemetryPipeline
     {
         _configuration.Dispose();
 
-        // The configuration does not own a channel that it was given.
+        // TelemetryConfiguration.Dispose() disposes only a channel that it created itself, not one assigned to its
+        // TelemetryChannel property.
         _channel.Dispose();
     }
 
-    // An item of a batch that the endpoint did not take has the status of the batch, 206 or worse.
+    // Only status 200 counts as sent: the endpoint accepted every item of the transmission. After any other
+    // status, including 206 for a partially accepted transmission, SendAsync returns Kept or NotSent, from the
+    // result of the flush.
     private void OnTransmissionStatus(object? sender, TransmissionStatusEventArgs e)
     {
         if (e.Response?.StatusCode == 200)

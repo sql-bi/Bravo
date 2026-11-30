@@ -45,7 +45,7 @@ internal static class WebViewServiceCollectionExtensions
         return services;
     }
 
-    // The server that the page calls outside the machine is the endpoint of its telemetry.
+    // The telemetry ingestion endpoint is the only server outside the computer that the web UI calls.
     private static WebViewProxy CreateProxy(IServiceProvider provider)
     {
         return new WebViewProxy(

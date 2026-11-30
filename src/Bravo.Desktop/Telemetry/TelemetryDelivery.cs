@@ -1,22 +1,23 @@
 ﻿namespace Bravo.Desktop.Telemetry;
 
 /// <summary>
-/// What became of an item that was sent and waited for.
+/// The outcome of <see cref="TelemetryPipeline.SendAsync"/>.
 /// </summary>
 internal enum TelemetryDelivery
 {
     /// <summary>
-    /// The endpoint took it.
+    /// The ingestion endpoint accepted the item.
     /// </summary>
     Sent,
 
     /// <summary>
-    /// It waits in the store, for the next start that has the consent.
+    /// The item was saved in the telemetry store. The next start of the application sends it if telemetry is
+    /// enabled, and deletes it otherwise.
     /// </summary>
     Kept,
 
     /// <summary>
-    /// It was neither sent nor kept.
+    /// The item was neither sent nor saved.
     /// </summary>
     NotSent,
 }

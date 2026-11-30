@@ -3,10 +3,10 @@
 namespace Bravo.Desktop.Telemetry;
 
 /// <summary>
-/// One run of the application, as its telemetry names it: what the host and the page of the same run send
-/// shares it.
+/// The telemetry session of one run of the application. The telemetry items of the host and of the web UI, and
+/// the crash report of the run, carry its ID.
 /// </summary>
-/// <param name="Id">A new identifier for each run, which says nothing of the user or of the computer.</param>
+/// <param name="Id">A random GUID, created for each run.</param>
 internal sealed record TelemetrySession(string Id)
 {
     public static TelemetrySession Start()

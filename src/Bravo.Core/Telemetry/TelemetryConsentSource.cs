@@ -1,17 +1,19 @@
 ﻿namespace Bravo.Core.Telemetry;
 
+// The member names are part of the log messages "Telemetry is on: {Source}." and "Telemetry is off: {Source}."
+// of HostExceptionTelemetry. installer/tests/Test-Packages.ps1 searches the log for "Telemetry is off: Policy.".
 /// <summary>
-/// Who decided whether the application sends its telemetry.
+/// What decided whether telemetry is enabled.
 /// </summary>
 public enum TelemetryConsentSource
 {
     /// <summary>
-    /// A policy of an administrator, which applies over the option of the user.
+    /// The <c>TelemetryEnabled</c> policy, which overrides the user setting.
     /// </summary>
     Policy,
 
     /// <summary>
-    /// The option of the user, since no policy is set.
+    /// The user setting, which decides when the policy is not configured.
     /// </summary>
     Option,
 }

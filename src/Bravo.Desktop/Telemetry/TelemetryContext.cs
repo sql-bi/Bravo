@@ -6,21 +6,24 @@ using Bravo.Core.Updates;
 namespace Bravo.Desktop.Telemetry;
 
 /// <summary>
-/// What every item of the telemetry of a run carries, with the names and the values of 1.0.x: the queries of
-/// its resource read the items of every version alike.
+/// The context values and the custom properties that every telemetry item of a run carries. Their names and
+/// values are those of 1.0.x, because the queries on the Application Insights resource read the items of all
+/// versions together: do not rename a property or change the format of a value, and give a new property the name
+/// that 1.0.x uses if 1.0.x has it.
 /// </summary>
 internal sealed record TelemetryContext
 {
     /// <summary>
-    /// The hash of the computer and of the user: the same for every run of one user on one computer, and it
-    /// tells neither name.
+    /// The anonymous user ID: the hash of the computer name and the user name
+    /// (<see cref="TelemetryIdentity.UserId"/>).
     /// </summary>
     public required string UserId { get; init; }
 
     public required string SessionId { get; init; }
 
     /// <summary>
-    /// The hash of the name of the computer, in place of the name that the SDK would send.
+    /// The hash of the computer name (<see cref="TelemetryIdentity.RoleInstance"/>), sent in place of the host
+    /// name that the SDK would send.
     /// </summary>
     public required string RoleInstance { get; init; }
 
@@ -32,14 +35,14 @@ internal sealed record TelemetryContext
     public required string Version { get; init; }
 
     /// <summary>
-    /// The properties of every item.
+    /// The custom properties of every item, by name.
     /// </summary>
     public required IReadOnlyDictionary<string, string> Properties { get; init; }
 
-    /// <param name="identity">The build that runs.</param>
-    /// <param name="session">The run.</param>
-    /// <param name="installation">How the copy that runs was installed.</param>
-    /// <param name="webViewVersion">The version of the WebView2 runtime, or null when none is installed.</param>
+    /// <summary>
+    /// Creates the context of the current user on this computer. <paramref name="webViewVersion"/> is the version
+    /// of the WebView2 runtime, or <see langword="null"/> when no runtime is installed.
+    /// </summary>
     public static TelemetryContext Create(
         BuildIdentity identity,
         TelemetrySession session,
@@ -69,9 +72,10 @@ internal sealed record TelemetryContext
     }
 
     /// <summary>
-    /// What the page carries in its items, the values of the host, with where it sends them.
+    /// Returns what the web UI needs for its own telemetry: the user ID, the session ID, the version and the
+    /// properties of the host, with <paramref name="connectionString"/>, which is <see langword="null"/> for a
+    /// build that sends no telemetry.
     /// </summary>
-    /// <param name="connectionString">The connection string of the build, or null for a build that sends nothing.</param>
     public PageTelemetry ForPage(string? connectionString)
     {
         return new PageTelemetry
@@ -84,7 +88,8 @@ internal sealed record TelemetryContext
         };
     }
 
-    // The values of 1.0.x, whose development builds sent None.
+    // The values that 1.0.x sends. A development build sends "None", the 1.0.x value for a build published in
+    // neither mode.
     private static string GetPublishMode(BuildIdentity identity)
     {
         if (identity.IsDevelopmentBuild)
@@ -95,7 +100,7 @@ internal sealed record TelemetryContext
         return identity.IncludesRuntime ? "SelfContained" : "FrameworkDependent";
     }
 
-    // The values of 1.0.x, which called a copy that no package installed a portable one.
+    // The values that 1.0.x sends. "Portable" is a copy that no installer package installed.
     private static string GetInstallScope(Installation installation)
     {
         return installation switch

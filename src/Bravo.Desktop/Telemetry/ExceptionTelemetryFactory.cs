@@ -7,15 +7,16 @@ using Microsoft.ApplicationInsights.Extensibility.Implementation;
 namespace Bravo.Desktop.Telemetry;
 
 /// <summary>
-/// Builds the item of Application Insights for a chain of exceptions.
+/// Creates the Application Insights exception telemetry item for an exception chain.
 /// </summary>
 internal static class ExceptionTelemetryFactory
 {
-    /// <param name="chain">The exceptions, whose texts already lost what is personal or sensitive.</param>
-    /// <param name="context">What every item of the run carries.</param>
-    /// <param name="traceId">
-    /// The trace of the work that failed, which its records in the log also have, or null.
-    /// </param>
+    /// <summary>
+    /// Creates the item from <paramref name="chain"/>, whose texts <see cref="ExceptionChain"/> already redacted,
+    /// with the context values of <paramref name="context"/>. <paramref name="traceId"/> becomes the operation ID
+    /// of the item: it is the trace ID of the log records of the operation that failed, so the item can be matched
+    /// to those log records. It can be <see langword="null"/>.
+    /// </summary>
     public static ExceptionTelemetry Create(
         IReadOnlyList<ExceptionLink> chain,
         TelemetryContext context,
@@ -24,8 +25,9 @@ internal static class ExceptionTelemetryFactory
         ArgumentNullException.ThrowIfNull(chain);
         ArgumentNullException.ThrowIfNull(context);
 
-        // Built from its details and not from the exception: the SDK would send the message and the paths of
-        // the exception as they are.
+        // The item is built from ExceptionDetailsInfo objects, never from an Exception: the SDK would convert the
+        // Exception itself and send its message and its source file paths unredacted. This is the only code that
+        // creates an exception item, for the host and for the crash reporter.
         var details = chain.Select(link => new ExceptionDetailsInfo(
             link.Id,
             link.OuterId,
@@ -52,7 +54,8 @@ internal static class ExceptionTelemetryFactory
         item.Context.Component.Version = context.Version;
         item.Context.Operation.Id = traceId;
 
-        // Both, or the SDK sends the name of the computer in the one left empty.
+        // Both properties are set: the SDK fills an empty RoleInstance with the host name of the computer, and an
+        // empty NodeName too when RoleInstance has a value.
         item.Context.Cloud.RoleInstance = context.RoleInstance;
         item.Context.GetInternalContext().NodeName = context.RoleInstance;
 

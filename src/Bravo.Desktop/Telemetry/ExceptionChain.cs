@@ -6,26 +6,30 @@ using Bravo.Desktop.Diagnostics;
 namespace Bravo.Desktop.Telemetry;
 
 /// <summary>
-/// An exception with the ones it holds, inner and aggregated, within the limits of Application Insights.
+/// Converts an exception and its inner exceptions to the form that telemetry sends and the crash report stores,
+/// with sensitive text redacted and personal names replaced.
 /// </summary>
 internal static class ExceptionChain
 {
-    // The limits of the SDK of Application Insights, which the ingestion expects.
+    // The limits that the Application Insights SDK applies when it converts an exception itself: 10 exceptions
+    // in one telemetry item, and 32,768 characters for the stack frames of each exception.
     internal const int MaxExceptions = 10;
 
     internal const int MaxStackLength = 32_768;
 
     /// <summary>
-    /// The exception, then the ones that it holds, depth first, at most <see cref="MaxExceptions"/>. An aggregate
-    /// of one exception is that exception. A message loses the text marked as sensitive and the personal names,
-    /// and the path of a source file the personal names.
+    /// Returns <paramref name="exception"/> followed by its inner exceptions, depth first, at most
+    /// <see cref="MaxExceptions"/> in total. In each message, the text inside a sensitive tag is redacted
+    /// (<see cref="SensitiveTags"/>) and the personal names are replaced. In each source file path, the personal
+    /// names are replaced.
     /// </summary>
     public static IReadOnlyList<ExceptionLink> Create(Exception exception, PersonalNames personalNames)
     {
         ArgumentNullException.ThrowIfNull(exception);
         ArgumentNullException.ThrowIfNull(personalNames);
 
-        // As 1.0.x: the exception that failed, not the aggregate of a task that holds it alone.
+        // As in 1.0.x, an AggregateException that wraps a single exception, such as the exception of a faulted
+        // task, is replaced by that exception.
         if (exception is AggregateException aggregate)
         {
             exception = aggregate.GetBaseException();
@@ -62,8 +66,8 @@ internal static class ExceptionChain
         }
     }
 
-    // The frames of both ends, as the SDK keeps them when a stack is too long: where the exception was thrown,
-    // and where the work that threw it began.
+    // When the frames exceed MaxStackLength, keeps frames from both ends of the stack trace and drops the middle,
+    // as the SDK does: the frames where the exception was thrown, and the frames where the call chain started.
     private static (IReadOnlyList<ExceptionFrame> Frames, bool HasFullStack) GetFrames(
         Exception exception,
         PersonalNames personalNames)

@@ -38,7 +38,7 @@ internal static class DesktopHost
     /// <param name="ownership">The ownership of the instance, which the caller releases after the host.</param>
     /// <param name="singleInstanceOptions">The limits that the arbitration of this process used.</param>
     /// <param name="log">The log of the process, which the caller closes after the host.</param>
-    /// <param name="session">The run, as the telemetry names it.</param>
+    /// <param name="session">The telemetry session of this run.</param>
     public static WebApplication Build(
         BuildIdentity identity,
         DataFolder dataFolder,
@@ -55,7 +55,8 @@ internal static class DesktopHost
         var builder = WebApplication.CreateEmptyBuilder(options);
         builder.Services.AddHostLog(log);
 
-        // The first service of the background: it stops after the others, whose exceptions it sends.
+        // Registered before every other hosted service, so that it stops last and can still send the exceptions
+        // of the other services while they stop.
         builder.Services.AddTelemetry(identity, dataFolder, session, development.TelemetryEndpoint);
 
         // A service that cannot be created fails the start, not the first use.

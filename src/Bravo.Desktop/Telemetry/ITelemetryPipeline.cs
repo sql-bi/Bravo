@@ -6,19 +6,20 @@ using Microsoft.ApplicationInsights.DataContracts;
 namespace Bravo.Desktop.Telemetry;
 
 /// <summary>
-/// What the telemetry of the host gives its items to. Its disposal loses what it holds and has not sent:
-/// <see cref="FlushAsync"/> first keeps it.
+/// Sends the telemetry items of the host. <see cref="IDisposable.Dispose"/> discards the items that are not sent
+/// yet: call <see cref="FlushAsync"/> first to send them or to save them in the telemetry store.
 /// </summary>
 internal interface ITelemetryPipeline : IDisposable
 {
     /// <summary>
-    /// Passes the item to the channel, which sends it in the background.
+    /// Passes <paramref name="item"/> to the telemetry channel, which sends it in the background.
     /// </summary>
     void Send(ExceptionTelemetry item);
 
     /// <summary>
-    /// Waits, for the time given at most, until what the channel holds is sent or kept in the store.
+    /// Waits, for at most <paramref name="timeout"/>, until the items that the channel holds are sent or saved in
+    /// the telemetry store. Returns <see langword="false"/> if an item was neither sent nor saved in that time,
+    /// or if <paramref name="cancellationToken"/> was canceled.
     /// </summary>
-    /// <returns>False when something was neither sent nor kept in time, or the wait was cancelled.</returns>
     Task<bool> FlushAsync(TimeSpan timeout, CancellationToken cancellationToken);
 }

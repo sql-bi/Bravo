@@ -3,13 +3,15 @@
 namespace Bravo.Core.Telemetry;
 
 /// <summary>
-/// Sends an exception that the application did not foresee to the telemetry of Bravo.
+/// Sends unexpected exceptions as telemetry. Call <see cref="Track"/> only for an exception that no code
+/// expected, next to the code that logs it. An expected error, such as a <c>BravoException</c>, is not sent: the
+/// response or the message that reports it already says what happened.
 /// </summary>
 public interface IExceptionTelemetry
 {
     /// <summary>
-    /// Sends the exception, when the build has a destination and a policy or the user allows it; otherwise it
-    /// does nothing. It never throws.
+    /// Sends <paramref name="exception"/> if the build has a telemetry endpoint and a policy or the user setting
+    /// enables telemetry; otherwise does nothing. Never throws.
     /// </summary>
     void Track(Exception exception);
 }

@@ -2,19 +2,20 @@
 using System.Security.Cryptography;
 using System.Text;
 
-// The library of the installer compiles this file as well, in C# 7.3, which has no file-scoped namespace.
+// Bravo.Setup, the custom action library of the installer, also compiles this file, as C# 7.3, which has no
+// file-scoped namespaces.
 #pragma warning disable IDE0161
 namespace Bravo.Desktop.Telemetry
 {
     /// <summary>
-    /// The identifiers that telemetry sends in place of the names of the computer and of the user, computed as
-    /// 1.0.x computes them: one user on one computer is the same user in every version, to the application and to
-    /// the installer.
+    /// The hashes that telemetry sends in place of the computer name and the user name. The application and the
+    /// installer both compute them with this class. The user ID is computed as in 1.0.x, so a user on a computer
+    /// has the same user ID in every version.
     /// </summary>
     internal static class TelemetryIdentity
     {
         /// <summary>
-        /// The same for every run of one user on one computer; it tells neither name.
+        /// Returns the anonymous user ID: the hash of <c>machineName\userName</c>.
         /// </summary>
         public static string UserId(string machineName, string userName)
         {
@@ -22,20 +23,21 @@ namespace Bravo.Desktop.Telemetry
         }
 
         /// <summary>
-        /// In place of the name of the computer, which the SDK would send.
+        /// Returns the hash of <paramref name="machineName"/>, which is sent as the role instance and as the node
+        /// name in place of the host name of the computer.
         /// </summary>
         public static string RoleInstance(string machineName)
         {
             return Hash(machineName);
         }
 
-        // The SHA-256 of the text in UTF-8, as lowercase hexadecimal digits.
+        // The SHA-256 hash of the UTF-8 bytes of the text, as lowercase hexadecimal digits.
         private static string Hash(string text)
         {
             var bytes = Encoding.UTF8.GetBytes(text);
 #if NETFRAMEWORK
-            // The implementation of Windows: in an action of the installer SHA256.Create() gives the managed one,
-            // which throws where the policy allows only FIPS algorithms.
+            // SHA256Cng is the Windows CNG implementation. In a custom action, SHA256.Create() returns the managed
+            // implementation, which throws on a computer where the FIPS policy of Windows is enabled.
             using (var sha256 = new SHA256Cng())
             {
                 return BitConverter.ToString(sha256.ComputeHash(bytes)).Replace("-", string.Empty).ToLowerInvariant();

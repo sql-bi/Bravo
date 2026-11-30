@@ -10,15 +10,12 @@ namespace Bravo.Desktop.Telemetry;
 internal static class TelemetryServiceCollectionExtensions
 {
     /// <summary>
-    /// Adds the telemetry of the host. A release build sends it to the resource of the releases; a development
-    /// build only to the endpoint that its command line names, and without one it sends nothing.
+    /// Adds the telemetry of the host. Call it before any other method that registers a hosted service: hosted
+    /// services start in registration order and stop in reverse order, so <see cref="HostExceptionTelemetry"/>
+    /// stops last and can still send the exceptions of the other services while they stop.
+    /// <paramref name="developmentEndpoint"/> is the telemetry endpoint of a development build
+    /// (<see cref="TelemetryOptions.For"/>).
     /// </summary>
-    /// <param name="services">The services of the host. Call it before any other hosted service: it starts
-    /// first and stops last, after the services whose exceptions it sends.</param>
-    /// <param name="identity">The build that was started.</param>
-    /// <param name="dataFolder">The data folder, which holds the store of the telemetry.</param>
-    /// <param name="session">The run, which the page shares.</param>
-    /// <param name="developmentEndpoint">The endpoint that the command line of a development build named.</param>
     public static IServiceCollection AddTelemetry(
         this IServiceCollection services,
         BuildIdentity identity,
@@ -36,7 +33,7 @@ internal static class TelemetryServiceCollectionExtensions
         services.AddSingleton(provider => provider.GetRequiredService<TelemetryContext>().ForPage(options.ConnectionString));
         services.AddSingleton<Func<PersonalNames>>(PersonalNames.OfCurrentUser);
 
-        // Called only for a build that has a connection string.
+        // HostExceptionTelemetry calls this factory only in a build that has a connection string.
         services.AddSingleton<Func<ITelemetryPipeline>>(
             () => TelemetryPipeline.Create(options.ConnectionString!, options.StorageFolder));
         services.AddSingleton<HostExceptionTelemetry>();

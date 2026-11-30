@@ -17,9 +17,9 @@
   </ItemGroup>
 
   <!--
-    What the application and the installer must have alike is written once, in files of the application that
-    the library compiles too: where the telemetry of a release goes, and the identifiers that stand for the
-    names of the computer and of the user. The library references no project.
+    The library compiles two source files of the application instead of referencing its project: the Application
+    Insights connection string of the releases, and the hashes that telemetry sends in place of the computer name
+    and the user name. The application and the installer therefore send to the same resource, with the same user ID.
   -->
   <ItemGroup>
     <Compile Include="..\Bravo.Desktop\Telemetry\ReleaseTelemetry.cs" Link="Telemetry\ReleaseTelemetry.cs" />

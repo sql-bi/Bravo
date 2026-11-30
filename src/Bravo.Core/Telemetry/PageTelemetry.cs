@@ -3,13 +3,13 @@
 namespace Bravo.Core.Telemetry;
 
 /// <summary>
-/// What the page needs to send its own telemetry: where it goes, and what its items carry, the same as the items
-/// of the host. The values do not change while the application runs.
+/// What the web UI needs to send its own telemetry: the connection string, and the context values that its
+/// telemetry items share with the items of the host. The values do not change while the application runs.
 /// </summary>
 public sealed record PageTelemetry
 {
     /// <summary>
-    /// The connection string of Application Insights, or null for a build that sends nothing.
+    /// The Application Insights connection string, or <see langword="null"/> for a build that sends no telemetry.
     /// </summary>
     public string? ConnectionString { get; init; }
 
@@ -23,7 +23,7 @@ public sealed record PageTelemetry
     public required string Version { get; init; }
 
     /// <summary>
-    /// The properties of every item.
+    /// The custom properties added to every telemetry item, by name.
     /// </summary>
     public required IReadOnlyDictionary<string, string> Properties { get; init; }
 }

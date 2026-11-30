@@ -9,7 +9,8 @@ internal static class ProblemsServiceCollectionExtensions
 {
     /// <summary>
     /// Makes every error answer a problem details body with a code, whatever produced it: a route, the
-    /// validation, a middleware, an exception. An exception that no use case foresaw goes to the telemetry.
+    /// validation, a middleware, an exception. An exception that is not a <c>BravoException</c> is also sent as
+    /// telemetry.
     /// </summary>
     public static IServiceCollection AddApiProblems(this IServiceCollection services)
     {

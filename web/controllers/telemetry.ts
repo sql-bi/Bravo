@@ -10,7 +10,7 @@ import { Utils } from '../helpers/utils';
 import { optionsController, debug } from '../main';
 import { TelemetryDetails } from '../generated/bravo';
 
-/** What is told of an error that the page raises itself. */
+/** The details of an error that the web UI reports as telemetry. */
 export interface TrackedProblem {
    status?: number
    title?: string
@@ -26,8 +26,9 @@ export class Telemetry {
    idle: Idle;
 
    /**
-    * @param details Where the telemetry goes and what its items carry, as the host gives them. Without a
-    * connection string nothing is ever sent, whatever the option of the user says: the build sends it nowhere.
+    * @param details The connection string and the context values of the telemetry items, from `GET /telemetry`.
+    * Without a connection string the build has no telemetry endpoint: nothing is sent, whatever the telemetry
+    * option is.
     */
    constructor(private readonly details: TelemetryDetails) {
 
@@ -37,15 +38,16 @@ export class Telemetry {
 
       this.applyConsent();
 
-      // The option of the user, which a policy locks, decides at once, both ways
+      // A change of the telemetry option applies immediately, whether it enables or disables telemetry
       optionsController.on("telemetryEnabled.change", () => this.applyConsent());
 
       window.addEventListener('beforeunload', () => this.destroy());
    }
 
    /**
-    * Follows the consent. On, the page creates its sender when it has none, and sends from then. Off, nothing
-    * more is sent, not even what waits to be sent.
+    * Applies the telemetry option, which `getOption` reads from the `TelemetryEnabled` policy when that policy is
+    * configured. Enabled: creates the SDK instance if there is none, and tracks the `Start` event once per page load.
+    * Disabled: nothing more is sent, and the items that wait to be sent are discarded.
     */
    private applyConsent() {
       this.enabled = optionsController.getOption("telemetryEnabled");
@@ -54,7 +56,10 @@ export class Telemetry {
          this.appInsights = this.createSender();
 
       if (this.appInsights) {
-         // The SDK reads it at each item and at each send: off, it takes no item, and a send drops what waits
+         // The SDK reads `disableTelemetry` for each item and for each send. While it is true, the SDK drops a new
+         // item, and a send clears the buffers, including their copy in the session storage, without sending:
+         // `flush` runs that send. This is the behavior of version 2.8.18, which package.json pins. Check it again
+         // before changing the version: web/tests/controllers/telemetry.test.ts covers it
          this.appInsights.config.disableTelemetry = !this.enabled;
          if (!this.enabled)
             this.appInsights.flush(false);
@@ -65,9 +70,11 @@ export class Telemetry {
 
    private createSender(): ApplicationInsights {
 
-      // Configuration options at https://learn.microsoft.com/azure/azure-monitor/app/javascript-sdk-configuration.
-      // As in 1.0.x, the SDK sends what the page tracks and its own critical errors, and keeps what waits in the
-      // session storage of the page, which it sends again when the page loads again. No cookie, no automatic item
+      // Configuration options: https://learn.microsoft.com/azure/azure-monitor/app/javascript-sdk-configuration.
+      // These are the options of 1.0.x. The SDK sends only the items that this class tracks, and its own critical
+      // internal errors as trace items, one of which contains the user agent of WebView2. Automatic collection is
+      // disabled: unhandled exceptions, fetch and XMLHttpRequest calls, route changes and page visit time. The SDK
+      // sets no cookie. It keeps the unsent items in the session storage, and sends them when the page is reloaded
       const appInsights = new ApplicationInsights({ config: {
          connectionString: this.details.connectionString,
          disableCookiesUsage: true,
@@ -81,13 +88,14 @@ export class Telemetry {
       } });
       appInsights.loadAppInsights();
 
-      // The values of the host: the items of the page and of the host share the user, the run and the version
+      // The values come from the host, so the items of the web UI and of the host have the same user ID, session
+      // ID and version
       appInsights.context.application.ver = this.details.version;
       appInsights.context.session.id = this.details.sessionId;
       appInsights.context.user.id = this.details.userId;
 
       appInsights.addTelemetryInitializer((item: ITelemetryItem) => {
-         // The SDK times the first page view by itself
+         // The SDK creates a page view performance item for the first page view on its own: drop it
          if (item.baseType === "PageviewPerformanceData")
             return false;
 

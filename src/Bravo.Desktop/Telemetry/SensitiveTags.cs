@@ -3,15 +3,14 @@
 namespace Bravo.Desktop.Telemetry;
 
 /// <summary>
-/// Redacts the text that Analysis Services and other libraries mark as sensitive in their messages, with the
-/// tags <![CDATA[<pii>, <oii>, <euii>, <eupi>, <conn>]]>.
+/// Redacts the text that Analysis Services and other libraries mark as sensitive in their messages with the tags
+/// <![CDATA[<pii>, <oii>, <euii>, <eupi> and <conn>]]>: the text inside a tag becomes <c>[REDACTED]</c>.
 /// </summary>
-/// <remarks>
-/// The page removes the same tags when it copies a message, in <c>web/helpers/utils.ts</c>: a test checks that
-/// both lists match.
-/// </remarks>
 internal static partial class SensitiveTags
 {
+    // web/helpers/utils.ts removes the same tags when the web UI copies an error message: change the list there
+    // too. SensitiveTagsTests.TagNames_MatchTheTagsThatThePageRemovesWhenItCopiesAMessage fails when the two
+    // lists differ.
     internal const string TagNames = "pii|oii|euii|eupi|conn";
 
     private const string RedactedText = "[REDACTED]";
@@ -24,7 +23,8 @@ internal static partial class SensitiveTags
         }
         catch (RegexMatchTimeoutException)
         {
-            // A text too costly to scan, such as one with many unclosed tags, is withheld rather than let through.
+            // The regular expression timed out after one second, for example on a text with many unclosed tags.
+            // The whole text is replaced with "[REDACTED]", because the unredacted text could contain sensitive data.
             return RedactedText;
         }
     }

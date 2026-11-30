@@ -4,37 +4,39 @@ using System.IO;
 namespace Bravo.Desktop.Telemetry;
 
 /// <summary>
-/// Where the telemetry of the build goes, and the folder where it keeps what it could not send yet.
+/// The telemetry destination of the build, and its telemetry store.
 /// </summary>
 internal sealed record TelemetryOptions
 {
-    // No resource has it: a development build sends only to the endpoint that its command line names.
+    // An instrumentation key of no Application Insights resource, for the connection string of a development
+    // build, which sends only to the endpoint given with --dev-telemetry-endpoint.
     internal const string DevelopmentInstrumentationKey = "00000000-0000-0000-0000-000000000000";
 
     private const string StorageFolderName = "Telemetry";
 
     /// <summary>
-    /// The connection string of Application Insights, or null for a build that sends nothing.
+    /// The Application Insights connection string, or <see langword="null"/> for a build that sends no telemetry.
     /// </summary>
     public string? ConnectionString { get; init; }
 
     /// <summary>
-    /// The server that the telemetry goes to, the one that the connection string names, or null for a build that
-    /// sends nothing. The page calls no other server outside the machine.
+    /// The ingestion endpoint in <see cref="ConnectionString"/>, or <see langword="null"/> for a build that sends
+    /// no telemetry. It is the only server outside the computer that the web UI calls.
     /// </summary>
     public Uri? IngestionEndpoint => GetIngestionEndpoint(ConnectionString);
 
     /// <summary>
-    /// The folder of the data folder where the telemetry waits until it is sent.
+    /// The telemetry store: the <c>Telemetry</c> folder in the data folder, where the SDK saves the items that it
+    /// could not send.
     /// </summary>
     public required string StorageFolder { get; init; }
 
-    /// <param name="identity">The build that was started.</param>
-    /// <param name="dataFolder">The data folder of the build.</param>
-    /// <param name="developmentEndpoint">
-    /// The origin of the endpoint that the command line of a development build named, such as the one of a
-    /// test on the loopback address.
-    /// </param>
+    /// <summary>
+    /// A release build sends to <see cref="ReleaseTelemetry.ConnectionString"/>. A development build sends only to
+    /// <paramref name="developmentEndpoint"/>, the origin given with <c>--dev-telemetry-endpoint</c>, such as
+    /// <c>http://127.0.0.1:8097</c>, and sends nothing when it is <see langword="null"/>: a development build never
+    /// sends to the Application Insights resource of the releases.
+    /// </summary>
     public static TelemetryOptions For(BuildIdentity identity, DataFolder dataFolder, string? developmentEndpoint)
     {
         var connectionString = identity.IsDevelopmentBuild

@@ -13,12 +13,14 @@ using Microsoft.Extensions.Logging;
 namespace Bravo.Desktop.Telemetry;
 
 /// <summary>
-/// Sends the exceptions of the host that nothing foresaw, while a policy or the user allows it: the pipeline
-/// exists only then. When the user turns telemetry off, what waits in the store is deleted with it.
+/// Sends the unexpected exceptions of the host as telemetry while a policy or the user setting enables
+/// telemetry, and follows the user setting while the host runs. When telemetry is disabled, it disposes the
+/// pipeline and deletes the telemetry store, so the items that wait there are never sent. When telemetry is
+/// enabled, it creates a new pipeline.
 /// </summary>
 internal sealed partial class HostExceptionTelemetry : IExceptionTelemetry, IHostedService, IDisposable
 {
-    // Within the stop of the host, which takes at most 5 seconds.
+    // Shorter than HostOptions.ShutdownTimeout, which AddDesktopLifetime sets to 5 seconds.
     private static readonly TimeSpan s_flushTimeout = TimeSpan.FromSeconds(3);
 
     private readonly TelemetryOptions _options;
@@ -35,17 +37,11 @@ internal sealed partial class HostExceptionTelemetry : IExceptionTelemetry, IHos
     private bool _isStopped;
     private ITelemetryPipeline? _pipeline;
 
-    /// <param name="options">Where the telemetry goes, and its store.</param>
-    /// <param name="createPipeline">
-    /// Creates the pipeline, on the store of the options, each time telemetry turns on with a destination.
-    /// </param>
-    /// <param name="context">What every item of the run carries.</param>
-    /// <param name="policies">What an administrator set, which applies over the option of the user.</param>
-    /// <param name="settings">The settings of the user, whose option is read again when they change.</param>
-    /// <param name="personalNames">
-    /// What the texts of an exception lose, read at the first one: Windows is not asked for them at every start.
-    /// </param>
-    /// <param name="logger">The log of the host.</param>
+    /// <summary>
+    /// <paramref name="createPipeline"/> is called each time telemetry is enabled, and only in a build that has a
+    /// connection string. <paramref name="personalNames"/> is called once, when the first exception is sent, so
+    /// a run that sends no exception does not read the names.
+    /// </summary>
     public HostExceptionTelemetry(
         TelemetryOptions options,
         Func<ITelemetryPipeline> createPipeline,
@@ -89,8 +85,8 @@ internal sealed partial class HostExceptionTelemetry : IExceptionTelemetry, IHos
                 return;
             }
 
-            // Built outside the gate: the symbols and the scan of the texts would hold up a change of the settings
-            // and the stop.
+            // The item is created outside the lock: reading the debug symbols and redacting the texts takes time,
+            // and inside the lock it would delay a settings change and the stop of the host.
             var chain = ExceptionChain.Create(exception, _personalNames.Value);
             var item = ExceptionTelemetryFactory.Create(chain, _context, HostLogger.GetTraceId(Activity.Current));
             lock (_gate)
@@ -114,8 +110,10 @@ internal sealed partial class HostExceptionTelemetry : IExceptionTelemetry, IHos
 
     public void Dispose()
     {
-        // A host whose start failed is disposed without a stop: what the channel holds is kept all the same. On the
-        // thread pool, as the stop of the host runs: the thread that disposes may have a message loop.
+        // A host that failed to start is disposed without a call to StopAsync: flush here too, so the items that
+        // the channel holds are sent or saved in the telemetry store. The flush runs on a thread pool thread, as
+        // the stop of the host does in DesktopHost.Run: the disposing thread can be the UI thread, and the awaited
+        // tasks must not resume on it.
         if (Stop() is { } pipeline)
         {
             Task.Run(() => FlushAsync(pipeline, CancellationToken.None)).GetAwaiter().GetResult();
@@ -128,8 +126,9 @@ internal sealed partial class HostExceptionTelemetry : IExceptionTelemetry, IHos
         }
     }
 
-    // A change of the settings that is still running no longer turns the pipeline off while it is flushed. Gives
-    // the pipeline to flush, the first time only.
+    // Returns the pipeline to flush, on the first call only. From then on a settings change no longer creates or
+    // disposes the pipeline (Apply checks _isStopped): a Changed handler that is still running would otherwise
+    // dispose the pipeline while it is flushed. The next start applies the changed setting.
     private ITelemetryPipeline? Stop()
     {
         _settings.Changed -= OnSettingsChanged;
@@ -146,8 +145,9 @@ internal sealed partial class HostExceptionTelemetry : IExceptionTelemetry, IHos
         }
     }
 
-    // What the channel holds is sent, or kept for the next start: on .NET it keeps nothing when the process ends.
-    // The flush of the client empties only its buffer; this one also keeps what the channel could not send yet.
+    // Waits until the items that the channel holds are sent or saved in the telemetry store. Without this flush
+    // they are lost: on .NET, ServerTelemetryChannel saves nothing when it is disposed or when the process exits.
+    // TelemetryClient.Flush() is not enough: it does not wait until the items are sent or saved.
     private async Task FlushAsync(ITelemetryPipeline pipeline, CancellationToken cancellationToken)
     {
         if (!await pipeline.FlushAsync(s_flushTimeout, cancellationToken).ConfigureAwait(false))
@@ -156,7 +156,8 @@ internal sealed partial class HostExceptionTelemetry : IExceptionTelemetry, IHos
         }
     }
 
-    // On the thread that replaced the settings: the change applies before the answer to the page.
+    // IUserSettingsStore.ReplaceAsync raises Changed before it completes: the new consent is applied before
+    // PUT /options responds to the web UI.
     private void OnSettingsChanged(object? sender, EventArgs e)
     {
         Apply();
@@ -184,7 +185,7 @@ internal sealed partial class HostExceptionTelemetry : IExceptionTelemetry, IHos
         }
     }
 
-    // What the store kept from an earlier run goes with the new pipeline.
+    // A new pipeline also sends the items that an earlier run left in the telemetry store.
     private void TurnOn(TelemetryConsentSource source)
     {
         try
@@ -198,7 +199,8 @@ internal sealed partial class HostExceptionTelemetry : IExceptionTelemetry, IHos
         }
     }
 
-    // Nothing is sent from now on, not even what waits.
+    // From now on nothing is sent: the pipeline is disposed, and the items that wait in the telemetry store are
+    // deleted with its folder.
     private void TurnOff(TelemetryConsentSource source)
     {
         _pipeline?.Dispose();

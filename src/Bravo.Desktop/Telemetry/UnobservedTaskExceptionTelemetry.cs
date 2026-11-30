@@ -7,8 +7,9 @@ using Microsoft.Extensions.Hosting;
 namespace Bravo.Desktop.Telemetry;
 
 /// <summary>
-/// Sends to the telemetry the exception of a task that failed and that nothing awaited, while the host runs.
-/// <see cref="UnobservedTaskExceptionLog"/> records it, from the start of the process to its end.
+/// Sends unobserved task exceptions as telemetry while the host runs. <see cref="UnobservedTaskExceptionLog"/>
+/// logs them from before the host starts until after it stops: an exception that the runtime raises before the
+/// host starts or after it stops is logged but not sent.
 /// </summary>
 internal sealed class UnobservedTaskExceptionTelemetry(IExceptionTelemetry telemetry) : IHostedService
 {
@@ -28,7 +29,9 @@ internal sealed class UnobservedTaskExceptionTelemetry(IExceptionTelemetry telem
 
     internal void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
     {
-        // The runtime raises the event on the thread of the finalizers, which the send must not hold.
+        // The runtime raises the event on the finalizer thread, which must not block: the exception is sent from a
+        // thread pool thread. An exception raised while the host stops can therefore reach the pipeline after
+        // HostExceptionTelemetry has flushed it, and may then never be sent.
         ThreadPool.QueueUserWorkItem(
             static state => state.Telemetry.Track(state.Exception), (Telemetry: _telemetry, e.Exception), preferLocal: false);
     }

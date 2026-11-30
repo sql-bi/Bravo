@@ -6,24 +6,25 @@ namespace Bravo.Api.Telemetry;
 // Public, as every type that travels: the validation and the descriptions of the document are generated
 // for public types only.
 /// <summary>
-/// What the page needs to send its telemetry, with the values of the telemetry of the host. The page sends it
-/// only when the user or a policy turned it on. The values do not change while the application runs.
+/// What the web UI needs to send its own telemetry: the connection string, and the context values that its
+/// telemetry items share with the items of the host. The web UI sends telemetry only while a policy or the user
+/// setting enables it. The values do not change while the application runs.
 /// </summary>
 public sealed record TelemetryDetails
 {
     /// <summary>
-    /// The connection string of Application Insights, with no slash at the end of its ingestion endpoint. Absent
-    /// for a build that sends nothing, such as a development build started without an endpoint.
+    /// The Application Insights connection string. Its ingestion endpoint has no trailing slash. Absent for a
+    /// build that sends no telemetry, such as a development build started without a telemetry endpoint.
     /// </summary>
     public string? ConnectionString { get; init; }
 
     /// <summary>
-    /// The identifier of the user on the computer, which tells neither name.
+    /// The anonymous user ID: a hash of the computer name and the user name.
     /// </summary>
     public required string UserId { get; init; }
 
     /// <summary>
-    /// The identifier of the run of the application, the same for the host and the page.
+    /// The ID of this run of the application, the same in the telemetry of the host and of the web UI.
     /// </summary>
     public required string SessionId { get; init; }
 
@@ -33,7 +34,7 @@ public sealed record TelemetryDetails
     public required string Version { get; init; }
 
     /// <summary>
-    /// The properties that every item carries, by their names.
+    /// The custom properties to add to every telemetry item, by name.
     /// </summary>
     public required IReadOnlyDictionary<string, string> Properties { get; init; }
 

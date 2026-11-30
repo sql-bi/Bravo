@@ -413,7 +413,8 @@ internal sealed partial class WebViewHost(
                 _hasEnded = true;
                 LogEnded(error, failure, decision.ExitCode);
 
-                // A runtime that is not installed is foreseen: the message tells the user to install it.
+                // A missing WebView2 runtime is an expected failure and is not sent as telemetry: the error message
+                // tells the user to install the runtime.
                 if (error is not null && failure != WebViewFailure.RuntimeMissing)
                 {
                     _telemetry.Track(error);

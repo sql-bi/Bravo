@@ -1001,15 +1001,15 @@
         "properties": {
           "connectionString": {
             "type": "string",
-            "description": "The connection string of Application Insights, with no slash at the end of its ingestion endpoint. Absent for a build that sends nothing, such as a development build started without an endpoint."
+            "description": "The Application Insights connection string. Its ingestion endpoint has no trailing slash. Absent for a build that sends no telemetry, such as a development build started without a telemetry endpoint."
           },
           "userId": {
             "type": "string",
-            "description": "The identifier of the user on the computer, which tells neither name."
+            "description": "The anonymous user ID: a hash of the computer name and the user name."
           },
           "sessionId": {
             "type": "string",
-            "description": "The identifier of the run of the application, the same for the host and the page."
+            "description": "The ID of this run of the application, the same in the telemetry of the host and of the web UI."
           },
           "version": {
             "type": "string",
@@ -1020,10 +1020,10 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "The properties that every item carries, by their names."
+            "description": "The custom properties to add to every telemetry item, by name."
           }
         },
-        "description": "What the page needs to send its telemetry, with the values of the telemetry of the host. The page sends it only when the user or a policy turned it on. The values do not change while the application runs."
+        "description": "What the web UI needs to send its own telemetry: the connection string, and the context values that its telemetry items share with the items of the host. The web UI sends telemetry only while a policy or the user setting enables it. The values do not change while the application runs."
       },
       "Theme": {
         "enum": [

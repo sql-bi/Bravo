@@ -8,8 +8,9 @@ using Microsoft.AspNetCore.Http;
 namespace Bravo.Api.Problems;
 
 /// <summary>
-/// Sends to the telemetry an exception that no handler before it answered, which nothing foresaw, and leaves
-/// it to the default, which records it and answers 500.
+/// Sends the unexpected exception of a request as telemetry: an exception that
+/// <see cref="BravoExceptionHandler"/> did not handle. It returns <see langword="false"/>, so the exception
+/// handler middleware of ASP.NET Core still logs the exception and responds with status 500.
 /// </summary>
 internal sealed class UnexpectedExceptionTelemetry(IExceptionTelemetry telemetry) : IExceptionHandler
 {

@@ -49,7 +49,7 @@ export class Debug {
         }
     }
 
-    /** Writes an item of the telemetry to the console of a development build, which sends it all the same. */
+    /** Logs a telemetry item to the console in a development build. The item is sent all the same. */
     logTelemetry(action: string, data: any, props?: any) {
         if (!this.enabled) return;
 

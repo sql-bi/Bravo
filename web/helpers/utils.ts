@@ -533,7 +533,8 @@ export namespace Utils {
                 return prop;
             };
         
-            // The same tags as src/Bravo.Desktop/Telemetry/SensitiveTags.cs, which redacts them in the telemetry of the host; a test there checks both lists.
+            // The same tags as SensitiveTags.TagNames in src/Bravo.Desktop/Telemetry/SensitiveTags.cs, which redacts
+            // them in the telemetry of the host: change both lists together. SensitiveTagsTests fails when they differ.
             const removePii = (value: string) => {
                 return value.replace(/<(pii|oii|euii|eupi|conn)>[\s\S]*?<\/\1>/gi, anonChar + anonChar + anonChar);
             };

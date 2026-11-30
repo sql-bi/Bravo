@@ -44,8 +44,8 @@ internal sealed record DevelopmentOptions
     public string? PolicyKeyName { get; init; }
 
     /// <summary>
-    /// The origin of the endpoint that receives the telemetry of the build, such as the one of a test on the
-    /// loopback address. A development build has no other: without this one it sends nothing.
+    /// The origin of the telemetry ingestion endpoint of the build, such as a test endpoint on the loopback
+    /// address. Without it, a development build sends no telemetry.
     /// </summary>
     public string? TelemetryEndpoint { get; init; }
 

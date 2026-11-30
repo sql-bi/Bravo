@@ -3,15 +3,18 @@
 namespace Bravo.Desktop.Telemetry;
 
 /// <summary>
-/// One exception of a chain, as the telemetry sends it: its texts lose what is personal or marked as
-/// sensitive.
+/// One exception of an exception chain, in the form that telemetry sends and the crash report stores. Sensitive
+/// text is already redacted and personal names are already replaced in its message and in its frames.
 /// </summary>
-/// <param name="Id">Its number in the chain, from 1.</param>
-/// <param name="OuterId">The number of the exception that holds it, or 0 for the first one.</param>
-/// <param name="TypeName">The full name of its type.</param>
-/// <param name="Message">Its message.</param>
-/// <param name="HasFullStack">False when frames in the middle of its stack were left out, for its length.</param>
-/// <param name="Frames">Its stack, from where it was thrown.</param>
+/// <param name="Id">The 1-based position of the exception in the chain.</param>
+/// <param name="OuterId">The <c>Id</c> of the exception that contains this one, or 0 for the first exception.</param>
+/// <param name="TypeName">The full name of the exception type.</param>
+/// <param name="Message">The exception message.</param>
+/// <param name="HasFullStack">
+/// <see langword="false"/> when frames in the middle of the stack trace were dropped to stay within
+/// <see cref="ExceptionChain.MaxStackLength"/>.
+/// </param>
+/// <param name="Frames">The stack frames, starting with the frame that threw the exception.</param>
 internal sealed record ExceptionLink(
     int Id,
     int OuterId,
