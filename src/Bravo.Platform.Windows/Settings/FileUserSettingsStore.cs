@@ -12,9 +12,10 @@ using Microsoft.Extensions.Logging;
 namespace Bravo.Platform.Windows.Settings;
 
 /// <summary>
-/// The settings of the user in the file that 1.0.x reads and writes as well, read once, at the first use, and
-/// replaced whole at every change. Without a file the settings are the defaults, with the choice of telemetry
-/// that the installation recorded. A file that cannot be read counts as none, and the next change replaces it.
+/// Stores the user settings in a JSON file, the same file that 1.0.x reads and writes. The file is read once,
+/// on first access, and replaced as a whole on every change. If the file does not exist, the settings are the
+/// defaults, except for telemetry, which takes the choice that the installer recorded. A file that cannot be
+/// read is treated as missing: it is left as it is, and the next save overwrites it.
 /// </summary>
 public sealed partial class FileUserSettingsStore : IUserSettingsStore, IDisposable
 {
@@ -23,13 +24,12 @@ public sealed partial class FileUserSettingsStore : IUserSettingsStore, IDisposa
     private readonly FileReplacer _replacer;
     private readonly ILogger<FileUserSettingsStore> _logger;
     private readonly Lazy<Snapshot> _read;
+
+    // Serializes saves within this process. There is deliberately no lock across processes: if a 1.0.x and a
+    // 1.1.x run at the same time, each one writes the whole file and the last write wins.
     private readonly SemaphoreSlim _gate = new(1, 1);
     private volatile Snapshot? _replaced;
 
-    /// <param name="path">The file of the settings.</param>
-    /// <param name="installationReader">Where the choice of telemetry of the installation is read.</param>
-    /// <param name="replacer">What writes the file.</param>
-    /// <param name="logger">Where a file that cannot be read or written is told.</param>
     public FileUserSettingsStore(
         string path,
         IInstallationReader installationReader,
@@ -50,8 +50,8 @@ public sealed partial class FileUserSettingsStore : IUserSettingsStore, IDisposa
     public UserSettings Current => Latest.Settings;
 
     /// <summary>
-    /// Whether there was a file that could not be read: the settings started from the defaults, and the next change
-    /// replaces the file.
+    /// <see langword="true"/> if the file exists but could not be read or parsed. The settings then started
+    /// from the defaults.
     /// </summary>
     public bool ReadFailed => _read.Value.ReadFailed;
 
@@ -92,8 +92,10 @@ public sealed partial class FileUserSettingsStore : IUserSettingsStore, IDisposa
 
     private Snapshot Read()
     {
-        // The file is read at its first use, which the start of the host makes outside any request: a failure is
-        // recorded under a trace of its own. Inside a request the activity is a child, with the trace of the request.
+        // The first access normally happens at host startup, outside any HTTP request, where there may be no
+        // current Activity. Starting one here ensures that the log record of a failed read has a trace ID. If
+        // the first access happens inside a request, this Activity is a child of the Activity of the request
+        // and shares its trace ID.
         using var activity = new Activity("Bravo.ReadSettings").Start();
 
         try
@@ -120,8 +122,10 @@ public sealed partial class FileUserSettingsStore : IUserSettingsStore, IDisposa
         return new Snapshot(new UserSettingsDocument(), settings);
     }
 
-    /// <param name="Document">The file as it was read or last written, with the members that are no setting.</param>
-    /// <param name="Settings">The settings that it holds.</param>
-    /// <param name="ReadFailed">Whether there was a file and it could not be read.</param>
+    /// <summary>
+    /// The settings together with the document that they were read from or last saved as.
+    /// <paramref name="Document"/> is kept so that the next save writes back the members of the file that this
+    /// version does not know.
+    /// </summary>
     private sealed record Snapshot(UserSettingsDocument Document, UserSettings Settings, bool ReadFailed = false);
 }

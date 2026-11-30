@@ -5,25 +5,27 @@ using System.Threading.Tasks;
 namespace Bravo.Core.Settings;
 
 /// <summary>
-/// The settings of the user, as one value that is read and replaced as a whole.
+/// Holds the user settings as a single immutable <see cref="UserSettings"/> value, which is read and replaced
+/// as a whole.
 /// </summary>
 public interface IUserSettingsStore
 {
     /// <summary>
-    /// Raised after the settings were replaced, on the thread that replaced them. It says that they changed,
-    /// not how: a handler reads <see cref="Current"/> when it acts, so that replacements close in time leave
-    /// it with the last one, in whatever order it was told.
+    /// Raised after <see cref="ReplaceAsync"/> has replaced the settings, on the thread that completed the
+    /// replacement. The event carries no data: a handler must read <see cref="Current"/> when it runs. The
+    /// events of concurrent replacements can arrive in any order, and a handler that reads
+    /// <see cref="Current"/> still ends up with the latest settings.
     /// </summary>
     event EventHandler? Changed;
 
     UserSettings Current { get; }
 
     /// <summary>
-    /// Keeps the settings, then makes them the current ones.
+    /// Saves the settings, then makes them the value of <see cref="Current"/>.
     /// </summary>
     /// <exception cref="Errors.BravoException">
-    /// With the code <see cref="Errors.ErrorCode.SettingsSaveFailed"/>: the settings could not be kept, and the
-    /// current ones stay as they were.
+    /// <see cref="Errors.ErrorCode.SettingsSaveFailed"/>: the settings could not be saved, and
+    /// <see cref="Current"/> is unchanged.
     /// </exception>
     Task ReplaceAsync(UserSettings settings, CancellationToken cancellationToken);
 }

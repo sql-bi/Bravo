@@ -1,14 +1,19 @@
 ﻿namespace Bravo.Core.Policies;
 
 /// <summary>
-/// What an administrator set for the application, read once at the start. A member without a value is a
-/// policy that is not configured: the choice of the user applies. A policy applies over the settings of the
-/// user and is never written in them.
+/// The policies that an administrator configured for the application, read once at startup. A
+/// <see langword="null"/> property is a policy that is not configured: the user setting applies. A configured
+/// policy overrides the user setting wherever the setting is used. It is never written to the user settings.
 /// </summary>
 public sealed record ApplicationPolicies
 {
+    // To add a policy, add a property here and to PolicyDetails, and read it in RegistryPolicyReader. A policy
+    // that administrators configure with the Group Policy editor also needs an entry in policies/bravo.admx and
+    // its strings in policies/en-US/bravo.adml.
+
     /// <summary>
-    /// No policy configured, as for a development build that is given none.
+    /// No policy is configured. A development build gets this value unless a policy key is passed on its
+    /// command line.
     /// </summary>
     public static ApplicationPolicies None { get; } = new();
 
@@ -23,8 +28,8 @@ public sealed record ApplicationPolicies
     public bool? CustomTemplatesEnabled { get; init; }
 
     /// <summary>
-    /// The folder of the templates of the organization, as the administrator wrote it: environment variables
-    /// are not expanded.
+    /// The folder of the organization's templates, exactly as the administrator entered it. Environment
+    /// variables are not expanded.
     /// </summary>
     public string? CustomTemplatesOrganizationRepositoryPath { get; init; }
 }

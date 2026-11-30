@@ -30,7 +30,9 @@ public sealed class UpdateCheck(
     /// </exception>
     public async Task<UpdateCheckResult> CheckAsync(CancellationToken cancellationToken)
     {
-        // The setting of the user only decides whether the page checks at its start: the policy stops every request.
+        // The UpdateCheckEnabled user setting is deliberately not checked here: it only controls whether the web UI
+        // checks at startup, and the user can still check from the options dialog. The policy, when it is off,
+        // blocks every check, so that the host sends no request to the update feed.
         if (_policies.UpdateCheckEnabled == false)
         {
             throw new BravoException(ErrorCode.UpdateCheckDisabled, "A policy of the administrator turned the update check off.");

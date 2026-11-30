@@ -69,7 +69,8 @@ internal static partial class Program
             var logger = log.Factory.CreateLogger(typeof(Program).FullName!);
             LogStarted(logger, identity, log.FilePath);
 
-            // Read once: a change made while the application runs applies at its next start.
+            // The policies are read once, here. A policy that changes while the application runs takes effect at
+            // the next start.
             ApplicationPolicies policies;
             try
             {
@@ -79,8 +80,10 @@ internal static partial class Program
             {
                 LogPoliciesUnreadable(logger, exception);
 
-                // Released before the message: a start meanwhile reads the policies itself, and is not handed
-                // over to a process that has no host to take it.
+                // Release the single-instance ownership before showing the message box. A second process that
+                // starts while the message box is open then becomes the owner, reads the policies itself and
+                // shows the same message. Otherwise it would hand its activation over to this process, which has
+                // no host to receive it.
                 arbitration.Ownership.Dispose();
                 var failureExitCode = PolicyReadFailureDialog.End(exception);
                 LogEnded(logger, failureExitCode);

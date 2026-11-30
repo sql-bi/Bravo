@@ -9,8 +9,10 @@ namespace Bravo.Desktop.Policies;
 internal static class PolicyKeys
 {
     /// <summary>
-    /// The keys where a build reads its policies: a release build the ones that administrators set, a development
-    /// build only the one that its command line names, so that the policies of the machine never reach a test.
+    /// Returns the registry keys that this build reads its policies from. A release build reads
+    /// <see cref="RegistryPolicyReader.ApplicationKeys"/>. A development build reads only the key passed with
+    /// <c>--dev-policy-key</c>, or no key at all, so that the policies configured on the machine never affect a
+    /// test.
     /// </summary>
     public static IReadOnlyList<RegistryPolicyKey> For(BuildIdentity identity, DevelopmentOptions development)
     {

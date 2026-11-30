@@ -3,12 +3,13 @@
 namespace Bravo.Core.Settings;
 
 /// <summary>
-/// What the user chose in the options of the application. A value is never changed: a new one replaces it.
+/// The user settings. An instance is immutable: a change creates a new instance, which replaces the
+/// current one through <see cref="IUserSettingsStore.ReplaceAsync"/>.
 /// </summary>
 public sealed record UserSettings
 {
     /// <summary>
-    /// The settings of a user who has chosen nothing yet.
+    /// The default value of every setting.
     /// </summary>
     public static UserSettings Default { get; } = new();
 
@@ -27,7 +28,7 @@ public sealed record UserSettings
     public ProxySettings Proxy { get; init; } = new();
 
     /// <summary>
-    /// The options that only the user interface reads: the host keeps them as it received them.
+    /// Options that only the web UI reads. The host stores and returns this JSON value unchanged.
     /// </summary>
     public JsonElement? CustomOptions { get; init; }
 }

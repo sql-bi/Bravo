@@ -4,8 +4,9 @@ using System.Text.Json;
 namespace Bravo.Platform.Windows.Settings;
 
 /// <summary>
-/// A member of the file of the settings, read as a value of the settings: a member that is missing, of another
-/// type or out of range is the default of its setting. An enum is its number, as 1.0.x writes it.
+/// Converts a JSON member of the settings file to the value of a setting. A member that is missing, has the
+/// wrong JSON type or is out of range yields the default value of that setting, so an invalid member never
+/// invalidates the rest of the file. An enum is read from its number, which is how 1.0.x writes it.
 /// </summary>
 internal static class DocumentMember
 {
@@ -33,7 +34,8 @@ internal static class DocumentMember
     }
 
     /// <summary>
-    /// A text that is only blank is no text, as the API reads it.
+    /// Returns the string value of the member, or <see langword="null"/> if the member is missing, is not a
+    /// string, or is empty or white space. The API also reads an empty or white-space string as no value.
     /// </summary>
     public static string? ToText(JsonElement? member)
     {

@@ -7,8 +7,8 @@ namespace Bravo.Desktop.Policies;
 internal static class PoliciesServiceCollectionExtensions
 {
     /// <summary>
-    /// Adds the policies of the application, which were read before the host was built and do not change while it
-    /// runs.
+    /// Registers the policies as a singleton. They were read before the host was built and do not change while
+    /// the application runs.
     /// </summary>
     public static IServiceCollection AddPolicies(this IServiceCollection services, ApplicationPolicies policies)
     {

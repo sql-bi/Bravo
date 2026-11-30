@@ -6,12 +6,25 @@ using Bravo.Core.Settings;
 namespace Bravo.Platform.Windows.Settings;
 
 /// <summary>
-/// The file of the settings as 1.0.x writes and reads it: the members by their JSON names and in its order, the
-/// enums as numbers, comments and trailing commas allowed. A member that is missing, of another type or out of
-/// range is the default of its setting.
+/// The JSON document of the settings file, in the format of 1.0.x: the same member names in the same order,
+/// enums as numbers, indented. 1.0.x reads and writes the same file, for example as a portable copy or after a
+/// downgrade, so 1.0.x must be able to read what this type writes.
 /// </summary>
 internal sealed record UserSettingsDocument
 {
+    // Every member is a JsonElement instead of a typed property. A typed property would make the
+    // deserialization of the whole file fail when its member has the wrong JSON type. With JsonElement,
+    // DocumentMember converts each member on its own and falls back to the default of that one setting.
+    //
+    // To add a setting, add a property here and to UserSettings. Its JSON name can never change afterwards.
+    // 1.0.x does not preserve the members that it does not know: once a 1.0.x has saved the file, a setting
+    // that 1.0.x does not know is missing from the file and reads as its default.
+    //
+    // The file deliberately has no format version member. The format cannot change while a 1.0.x may still
+    // read the file, and 1.0.x would drop the member on its next save.
+
+    // The same options as 1.0.x. Deliberately no JsonStringEnumConverter: 1.0.x reads an enum only as a number.
+    // An enum written as a name makes 1.0.x discard the whole file and start with the default settings.
     private static readonly JsonSerializerOptions s_options = new()
     {
         ReadCommentHandling = JsonCommentHandling.Skip,
@@ -44,8 +57,8 @@ internal sealed record UserSettingsDocument
     public JsonElement? CustomOptions { get; init; }
 
     /// <summary>
-    /// What a later version, or an earlier one, wrote and this one does not know, such as <c>updateChannel</c>
-    /// of 1.0.x: it is written back, after the members that this version knows.
+    /// The members that this version does not know, such as <c>updateChannel</c> of 1.0.x or a setting that a
+    /// later version added. They are preserved and written back on save, after the known members.
     /// </summary>
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? UnknownMembers { get; init; }
@@ -82,7 +95,8 @@ internal sealed record UserSettingsDocument
     }
 
     /// <summary>
-    /// The document of the settings, with the members of this one that this version does not know.
+    /// Returns a document with the values of <paramref name="settings"/>. The unknown members of this document
+    /// are preserved.
     /// </summary>
     public UserSettingsDocument WithSettings(UserSettings settings)
     {

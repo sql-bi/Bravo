@@ -9,11 +9,13 @@ namespace Bravo.Desktop.Settings;
 
 internal static class SettingsServiceCollectionExtensions
 {
-    // The name that 1.0.x reads and writes in the same folder.
+    // The file name that 1.0.x uses, in the same data folder. Do not change it: both versions must read and
+    // write the same file, so that the settings survive an upgrade and a downgrade.
     private const string FileName = "usersettings.json";
 
     /// <summary>
-    /// Adds the settings of the user, kept in the file of 1.0.x in the data folder and read when the host starts.
+    /// Registers the user settings store, backed by the settings file in the data folder, and the hosted service
+    /// that reads the file at host startup.
     /// </summary>
     public static IServiceCollection AddUserSettings(this IServiceCollection services, DataFolder dataFolder)
     {
@@ -29,7 +31,7 @@ internal static class SettingsServiceCollectionExtensions
     }
 
     /// <summary>
-    /// The file of the settings of a data folder.
+    /// Returns the path of the settings file in <paramref name="dataFolder"/>.
     /// </summary>
     public static string GetFilePath(DataFolder dataFolder)
     {

@@ -7,8 +7,9 @@ using Microsoft.Extensions.Hosting;
 namespace Bravo.Desktop.Settings;
 
 /// <summary>
-/// Reads the settings when the host starts and, when their file could not be read, tells the page: the user
-/// would otherwise find the defaults with no reason.
+/// Forces the settings file to be read at host startup. If the file could not be read, publishes the
+/// <c>SettingsReadFailed</c> host event, so that the web UI tells the user why the settings are back to their
+/// defaults.
 /// </summary>
 internal sealed class SettingsReadFailureNotice(FileUserSettingsStore store, IHostEventPublisher events) : IHostedService
 {

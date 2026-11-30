@@ -107,8 +107,9 @@ export class HostEvents {
     }
 
     /**
-     * The host could not read the file of the settings and started with the defaults: the user is told, or
-     * would find the options changed with no reason. The next change of an option replaces the file.
+     * The host could not read the settings file and started with the default settings. Notify the user, who
+     * would otherwise find the options reset for no apparent reason. The file is overwritten the next time an
+     * option changes.
      */
     settingsReadFailed() {
         logger.log("Settings: the file cannot be read", undefined, DiagnosticLevel.Basic, 0, "errorMessage", true);

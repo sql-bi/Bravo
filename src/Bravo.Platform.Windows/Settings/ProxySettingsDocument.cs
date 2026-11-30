@@ -6,7 +6,8 @@ using Bravo.Core.Settings;
 namespace Bravo.Platform.Windows.Settings;
 
 /// <summary>
-/// The member <c>proxy</c> of the file of the settings, in the order of 1.0.x.
+/// The <c>proxy</c> object of the settings file. Its properties are declared in the order in which 1.0.x
+/// writes them, so that the file keeps that order.
 /// </summary>
 internal sealed record ProxySettingsDocument
 {
@@ -26,14 +27,16 @@ internal sealed record ProxySettingsDocument
     public JsonElement? BypassList { get; init; }
 
     /// <summary>
-    /// What a later version, or an earlier one, wrote and this one does not know: it is written back.
+    /// The members that this version does not know, written by a later or an earlier version. They are
+    /// preserved and written back on save.
     /// </summary>
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? UnknownMembers { get; init; }
 
     /// <summary>
-    /// The proxy settings of the member. An address or a bypass list that the API would refuse makes them all
-    /// the defaults, as 1.0.x reads them.
+    /// Converts the <c>proxy</c> member of the settings file to proxy settings. If the API would reject the
+    /// address or the bypass list, all proxy settings fall back to their defaults. 1.0.x reads such a file in
+    /// the same way.
     /// </summary>
     public static ProxySettings ToSettings(JsonElement? member)
     {
@@ -58,8 +61,8 @@ internal sealed record ProxySettingsDocument
     }
 
     /// <summary>
-    /// The member that holds the proxy settings, with the members that the earlier one had and that this
-    /// version does not know.
+    /// Converts proxy settings to the <c>proxy</c> member of the settings file. The unknown members of
+    /// <paramref name="previous"/>, the <c>proxy</c> member that the file had, are preserved.
     /// </summary>
     public static JsonElement FromSettings(ProxySettings settings, JsonElement? previous)
     {
@@ -75,7 +78,8 @@ internal sealed record ProxySettingsDocument
         return JsonSerializer.SerializeToElement(document);
     }
 
-    // 1.0.x writes null until the user changes the proxy, and any other value that is not an object is none.
+    // 1.0.x writes "proxy": null until the user changes a proxy setting. Null, like any other value that is not
+    // a JSON object, is read as an empty document, which yields the default proxy settings.
     private static ProxySettingsDocument Parse(JsonElement? member)
     {
         if (member is not { ValueKind: JsonValueKind.Object } value)

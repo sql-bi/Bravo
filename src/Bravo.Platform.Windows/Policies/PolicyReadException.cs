@@ -3,13 +3,11 @@
 namespace Bravo.Platform.Windows.Policies;
 
 /// <summary>
-/// A key of the policies exists and cannot be read: the application does not run without the restrictions that
-/// an administrator may have set there.
+/// Thrown when a policy registry key exists but cannot be read. The application must not start in that case:
+/// it would run without the restrictions that an administrator may have configured in that key.
 /// </summary>
 public sealed class PolicyReadException : Exception
 {
-    /// <param name="keyName">The key that cannot be read, as an administrator reads it.</param>
-    /// <param name="innerException">What the registry answered.</param>
     public PolicyReadException(string keyName, Exception innerException)
         : base($"The policies of the key {keyName} cannot be read.", innerException)
     {
@@ -17,7 +15,8 @@ public sealed class PolicyReadException : Exception
     }
 
     /// <summary>
-    /// The key that cannot be read, such as <c>HKEY_LOCAL_MACHINE\Software\Policies\SQLBI\Bravo\OptionSettings</c>.
+    /// The full name of the key that cannot be read, such as
+    /// <c>HKEY_LOCAL_MACHINE\Software\Policies\SQLBI\Bravo\OptionSettings</c>.
     /// </summary>
     public string KeyName { get; }
 }

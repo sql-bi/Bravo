@@ -8,11 +8,12 @@ using Microsoft.Win32;
 namespace Bravo.Platform.Windows.Updates;
 
 /// <summary>
-/// Reads how the copy was installed from the value that each package writes, <c>installFolder</c>: under
-/// <c>HKEY_LOCAL_MACHINE</c> for the package per machine, under <c>HKEY_CURRENT_USER</c> for the one per user.
-/// A value counts only when it names the folder of the copy that runs: another copy may be installed too.
+/// Reads how the running copy of the application was installed, from the <c>installFolder</c> registry value
+/// that each installer package writes: in <c>HKEY_LOCAL_MACHINE</c> for the per-machine package, in
+/// <c>HKEY_CURRENT_USER</c> for the per-user package. A value counts only if it is the folder of the running
+/// copy, because another copy may be installed as well.
 /// </summary>
-/// <param name="applicationFolder">The folder of the copy that runs.</param>
+/// <param name="applicationFolder">The folder of the running copy.</param>
 public sealed class RegistryInstallationReader(string applicationFolder) : IInstallationReader
 {
     private const string KeyName = @"Software\SQLBI\Bravo";
@@ -30,8 +31,8 @@ public sealed class RegistryInstallationReader(string applicationFolder) : IInst
     }
 
     /// <summary>
-    /// Reads the choice under the key of the installation of the copy that runs, as every earlier version
-    /// does.
+    /// Reads the <c>applicationTelemetryEnabled</c> registry value in the hive where the running copy is
+    /// installed, per machine or per user, as 1.0.x does.
     /// </summary>
     public bool? ReadTelemetryEnabled()
     {
@@ -52,8 +53,8 @@ public sealed class RegistryInstallationReader(string applicationFolder) : IInst
     }
 
     /// <summary>
-    /// What the two values say of a folder. The package per machine is asked first, as by every earlier
-    /// version.
+    /// Determines how <paramref name="applicationFolder"/> was installed from the two <c>installFolder</c>
+    /// values. The per-machine value is checked first, as in 1.0.x.
     /// </summary>
     internal static Installation Classify(string? machineFolder, string? userFolder, string applicationFolder)
     {
@@ -71,15 +72,16 @@ public sealed class RegistryInstallationReader(string applicationFolder) : IInst
     }
 
     /// <summary>
-    /// What a recorded choice says: a number other than zero is yes, and any other text is no. The packages
-    /// write "1" or nothing.
+    /// Parses the recorded telemetry choice: an integer other than zero means enabled, and any other string
+    /// means disabled. The installer packages write <c>1</c> for enabled.
     /// </summary>
     internal static bool IsTelemetryEnabled(string text)
     {
         return int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) && number != 0;
     }
 
-    // A value that is not a string is no value, as for every earlier version: not even an expandable string.
+    // Only a REG_SZ value counts. A value of any other type, including REG_EXPAND_SZ, is treated as missing, as
+    // in 1.0.x.
     private static string? ReadText(RegistryKey root, string valueName)
     {
         try
@@ -93,7 +95,7 @@ public sealed class RegistryInstallationReader(string applicationFolder) : IInst
         }
     }
 
-    // Windows Installer writes the folder with a separator at its end, and a folder name has no case.
+    // Windows Installer writes the folder with a trailing separator, and Windows paths are case-insensitive.
     private static bool IsSameFolder(string? recorded, string applicationFolder)
     {
         if (string.IsNullOrWhiteSpace(recorded))

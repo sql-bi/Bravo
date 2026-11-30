@@ -2,8 +2,12 @@
 
 namespace Bravo.Api.Policies;
 
-// Public, as every type that travels: the validation and the descriptions of the document are generated
-// for public types only.
+// Public, like every type that the API sends or receives: validation and the OpenAPI descriptions are generated
+// only for public types.
+//
+// A policy that overrides a user option has the same property name as that option in UserOptions. The web UI
+// finds the policy of an option by the name of the option (OptionsController.optionPolicy in
+// web/controllers/options.ts). With a different name, the option would not be locked.
 /// <summary>
 /// The policies that an administrator set for the application, read when it started. A member that is absent is
 /// a policy that is not configured: the option of the user applies. A member that is present is the value of the

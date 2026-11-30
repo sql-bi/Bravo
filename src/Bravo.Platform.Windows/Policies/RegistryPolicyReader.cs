@@ -8,27 +8,32 @@ using Microsoft.Win32;
 namespace Bravo.Platform.Windows.Policies;
 
 /// <summary>
-/// Reads the policies of the application from keys of the registry, with the names and the values that the
-/// templates write and that 1.0.x reads. A value of a key wins over the same value of the keys after it. A
-/// switch is a DWORD of 1 or 0 and the folder a string: a value of another kind or number is not configured in
-/// that key.
+/// Reads the application policies from registry keys. The value names and the values are the ones that the
+/// administrative templates in <c>policies/</c> write and that 1.0.x reads. Each policy is resolved on its own:
+/// the first key in the list that configures it wins. A boolean policy is a <c>REG_DWORD</c> of 1 or 0, and
+/// the one string policy, <c>CustomTemplatesOrganizationRepositoryPath</c>, is a <c>REG_SZ</c>. A value of any
+/// other type, or any other number, counts as not configured in that key.
 /// </summary>
 public static class RegistryPolicyReader
 {
+    // This is the key that the administrative templates of 1.0.x write. Do not change it: administrators would
+    // have to deploy their policies again.
     /// <summary>
-    /// The key of the policies of the application, under each of the two roots.
+    /// The path of the policy key, in both <c>HKEY_LOCAL_MACHINE</c> and <c>HKEY_CURRENT_USER</c>.
     /// </summary>
     public const string KeyName = @"Software\Policies\SQLBI\Bravo\OptionSettings";
 
     /// <summary>
-    /// Where an administrator sets the policies of the application: for the computer, which wins, then for the
-    /// user.
+    /// The keys where administrators configure the policies, in order of precedence: the computer key in
+    /// <c>HKEY_LOCAL_MACHINE</c>, then the user key in <c>HKEY_CURRENT_USER</c>.
     /// </summary>
     public static IReadOnlyList<RegistryPolicyKey> ApplicationKeys { get; } =
         [new(Registry.LocalMachine, KeyName), new(Registry.CurrentUser, KeyName)];
 
-    /// <param name="keys">The keys, the one that wins first. A key that does not exist sets nothing.</param>
-    /// <exception cref="PolicyReadException">A key exists and cannot be read.</exception>
+    /// <param name="keys">
+    /// The keys to read, in order of precedence. A key that does not exist configures nothing.
+    /// </param>
+    /// <exception cref="PolicyReadException">A key exists but cannot be read.</exception>
     public static ApplicationPolicies Read(IReadOnlyList<RegistryPolicyKey> keys)
     {
         ArgumentNullException.ThrowIfNull(keys);
@@ -42,7 +47,8 @@ public static class RegistryPolicyReader
         return policies;
     }
 
-    // A value that a key before this one set stays; this key sets the others.
+    // A policy that an earlier key configured is kept. This key supplies only the policies that are still not
+    // configured.
     private static ApplicationPolicies ReadKey(RegistryPolicyKey location, ApplicationPolicies policies)
     {
         try
@@ -53,6 +59,8 @@ public static class RegistryPolicyReader
                 return policies;
             }
 
+            // UpdateChannel, which the templates of 1.0.x also write, is deliberately not read: releases have no
+            // update channels.
             return new ApplicationPolicies
             {
                 TelemetryEnabled = policies.TelemetryEnabled ?? ReadSwitch(key, "TelemetryEnabled"),
@@ -71,7 +79,8 @@ public static class RegistryPolicyReader
         }
     }
 
-    // A DWORD comes as an int; another kind comes as another type, a QWORD of 1 as a long.
+    // RegistryKey.GetValue returns a REG_DWORD as an int. A value of another type comes back as another .NET
+    // type, for example a REG_QWORD of 1 as a long, and matches neither 1 nor 0.
     private static bool? ReadSwitch(RegistryKey key, string name)
     {
         return key.GetValue(name) switch
@@ -82,7 +91,8 @@ public static class RegistryPolicyReader
         };
     }
 
-    // An expandable string is another kind, as for 1.0.x, and a string is kept as it was written.
+    // Only a REG_SZ counts, as in 1.0.x: a REG_EXPAND_SZ is treated as not configured. The string is returned
+    // exactly as written, including an empty string.
     private static string? ReadText(RegistryKey key, string name)
     {
         var value = key.GetValue(name, defaultValue: null, RegistryValueOptions.DoNotExpandEnvironmentNames);
@@ -97,7 +107,8 @@ public static class RegistryPolicyReader
         }
         catch (IOException)
         {
-            // Removed since it was read, as a refresh of Group Policy can do: not configured, as if never read.
+            // The value was deleted between GetValue and GetValueKind, which a Group Policy refresh can cause.
+            // Treat it as not configured.
             return null;
         }
     }
