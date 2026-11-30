@@ -179,7 +179,7 @@ is the removal of the system, which has no such folder: it leaves the data folde
 
 **A running application.** A silent installation closes, through Restart Manager, the applications that
 hold the files it replaces, and the application ends when asked to
-([a request to end](startup.md)): an upgrade over a running application needs no
+([architecture](../architecture.md), Guarantees toward the outside): an upgrade over a running application needs no
 restart of Windows. The application is not started again.
 
 **How the packages are built.** One WiX project makes the four, from one source for the two contexts. It
@@ -200,7 +200,7 @@ silence, on a machine of its own that is thrown away: a first installation per m
 installed application, the same with policies of the computer that it cannot read,
 another build of the same version installed while the application runs, the
 public properties given to 1.0.14 and to this version, the upgrade from 1.0.14 with the data of a user and
-the version hidden in the title of the window ([startup](startup.md)), a package of the other context, the
+the version hidden in the title of the window (`RegistryWindowTitleSettings`), a package of the other context, the
 packages that carry the runtime, and every removal. Three removals more: one that fails after its files and
 the registration are removed, which leaves the installation, the data of the user and the registration as
 they were; one with rollback disabled, which removes them; and one while a file of the data folder is in

@@ -5,7 +5,7 @@ The main window shows the user interface in a webview, WebView2
 the engine is in one folder of `Bravo.Desktop`: a shell on another engine rewrites that folder.
 
 **Window.** The icon of the application, the title of the
-[build identity](startup.md), the size that Windows gives a new window, in the
+build identity (`BuildIdentity.GetWindowTitle`), the size that Windows gives a new window, in the
 middle of the screen. The webview stays hidden until the first document has loaded: until then the window
 shows the background of the user interface, so nothing flashes white. Nothing of the window is kept from one
 start to the next (backlog B-34).
@@ -43,7 +43,7 @@ The application calls no function that Windows exports by number alone.
 reserved for names that are no site ([RFC 6761](https://www.rfc-editor.org/rfc/rfc6761.html#section-6.4)). No
 other origin can read those files. The window opens `https://bravo.invalid/index.html`: the origin is the same
 at every start, so what the page stores is found again. The engine keeps its data in the folder `WebView2` of
-the data folder of the build ([Startup](startup.md)). Its one browser argument is the proxy of the setting, for
+the data folder of the build (`DataFolder`). Its one browser argument is the proxy of the setting, for
 the endpoint of the telemetry, which is the one server outside the machine that the page calls; a build that
 sends no telemetry gives none.
 The folder that 1.0.x used, `Bravo\.temp`, is neither read nor written, nor removed after an upgrade (backlog

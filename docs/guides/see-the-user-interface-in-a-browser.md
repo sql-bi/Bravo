@@ -22,7 +22,6 @@ To see the user interface in a browser, against a real host
   not matter: it is another instance.
 - `web/.dev/host.json` holds the token of that host while it runs. Git ignores the folder; the host deletes
   the file when it stops.
-- The two arguments exist only in a development build
-  ([Startup and single instance](../design/startup.md)).
+- The two arguments exist only in a development build.
 
 The commands and the rules of the user interface: [web/AGENTS.md](../../web/AGENTS.md).

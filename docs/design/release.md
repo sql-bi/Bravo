@@ -148,7 +148,7 @@ to Azure, Key Vault and AzureSignTool, the trust of the signature, or the creati
   commit before it.
 - The version that a user reads is the semantic version. The package computes it in a target of the build,
   so `Bravo.Desktop.csproj` writes it in the metadata of the assembly, `BravoVersion`, after that target;
-  `BuildIdentity` reads it once ([Startup](startup.md)). The informational version that the package writes
+  `BuildIdentity` reads it once. The informational version that the package writes
   has the height in it, and is not shown.
 - The names of the six files are written twice: in `Bravo.Installer.wixproj`, which builds them, and in
   `Get-RequestedFileName` of `Release.psm1`, which is what an installed 1.0.x adds to the name of the
