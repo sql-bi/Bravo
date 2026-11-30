@@ -1,7 +1,7 @@
 ﻿namespace Bravo.Api.Diagnostics;
 
 /// <summary>
-/// How serious what a record tells is, from the least to the most.
+/// The severity of a log record, from the least to the most severe.
 /// </summary>
 public enum LogRecordLevel
 {

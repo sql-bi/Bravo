@@ -14,27 +14,33 @@ using Bravo.Desktop.Telemetry;
 namespace Bravo.Desktop.Diagnostics;
 
 /// <summary>
-/// Tells the user that the application closed because of an error, with what support asks first in view, for
-/// a screenshot, and offers the form of a bug report, the details to paste and the folder of the report.
+/// The task dialog of the crash reporter. It tells the user that the application closed because of an error, and
+/// shows what support needs first without expanding anything, because users send a screenshot of the dialog. Its
+/// buttons open a GitHub bug report, copy the details and open the folder of the crash report.
 /// </summary>
 internal static class CrashReportDialog
 {
     /// <summary>
-    /// How many lines of the text of the exception the details show: a dialog does not scroll, and Copy details
-    /// has them all.
+    /// The number of lines of the exception text that the expanded details show. A task dialog does not scroll;
+    /// Copy details copies all the lines.
     /// </summary>
     public const int MaxDetailLines = 20;
 
     /// <summary>
-    /// How many lines of the message the text shows. A message can hold a whole query.
+    /// The number of lines of the exception message that the dialog text shows. A message can be long: it can
+    /// contain a whole query.
     /// </summary>
     public const int MaxMessageLines = 3;
 
     /// <summary>
-    /// The longest line that the dialog shows whole: a longer one is cut, and Copy details has it whole.
+    /// The maximum length of a line in the dialog. A longer line is truncated with an ellipsis; Copy details
+    /// copies it whole.
     /// </summary>
     public const int MaxLineLength = 300;
 
+    // The bug report form of the repository, .github/ISSUE_TEMPLATE/bug_report.yml, with the labels of that
+    // template. CreateIssueAddress fills in the fields application-version and logs by their ids: a field that is
+    // renamed in the template must be renamed in CreateIssueAddress too.
     private const string IssueFormAddress =
         "https://github.com/sql-bi/Bravo/issues/new?labels=bug%2Cuntriaged&template=bug_report.yml";
 
@@ -50,7 +56,7 @@ internal static class CrashReportDialog
     {
         var reportName = Path.GetFileName(reportPath);
 
-        // What became of the telemetry of the crash, then whether Copy details worked.
+        // The footnote has two lines: the telemetry status of the crash, then the result of Copy details.
         var status = DescribeMode(submission.Mode);
         string? copied = null;
         var footnote = new TaskDialogFootnote(CreateFootnote(status, copied));
@@ -66,7 +72,8 @@ internal static class CrashReportDialog
             UpdateFootnote();
         }
 
-        // The dialog stays open after each of these: the user can report and then copy, or open the folder.
+        // These buttons do not close the dialog, so the user can use several of them: for example, open the bug
+        // report and then copy the details.
         var send = new TaskDialogButton("&Send") { AllowCloseDialog = false };
         var reportIssue = new TaskDialogButton("&Report on GitHub") { AllowCloseDialog = false };
         var copyDetails = new TaskDialogButton("&Copy details") { AllowCloseDialog = false };
@@ -114,8 +121,9 @@ internal static class CrashReportDialog
             page.Created += async (_, _) => await SendCrashAsync().ConfigureAwait(true);
         }
 
-        // The dialog runs its own message loop, which the context posts to. Never disposed: a send that ends while
-        // the reporter ends would post to a context being disposed.
+        // The awaits in the handlers above resume on this thread through its SynchronizationContext, which posts to
+        // the message loop that the dialog runs. The context is never disposed: a send that completes while the
+        // reporter exits would otherwise post to a context that is being disposed.
         if (SynchronizationContext.Current is null)
         {
             SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
@@ -134,12 +142,14 @@ internal static class CrashReportDialog
     }
 
     /// <summary>
-    /// What support asks first, in view for a screenshot: the message and the short type of the exception, the
-    /// version, the time and the trace of the record of the crash.
+    /// Creates the main text of the dialog, which is what a screenshot of the dialog shows: the exception message
+    /// with the short name of the exception type, the version, the time in UTC, and the trace ID, which finds the
+    /// crash in the log file.
     /// </summary>
     internal static string CreateText(CrashReport report)
     {
-        // The name of a generic type ends with its arguments, whose names and versions have dots as well.
+        // The full name of a generic type ends with its type arguments in brackets, and their assembly-qualified
+        // names contain dots too: cut them off before taking the last segment.
         var type = report.Exception.Type.Split('[')[0];
         var shortType = type[(type.LastIndexOf('.') + 1)..];
         string[] lines =
@@ -154,8 +164,9 @@ internal static class CrashReportDialog
     }
 
     /// <summary>
-    /// Sends the crash and says what became of it. Send stays off, whatever the end: the submission sends once.
-    /// The send never throws, and its end comes back to the thread of the dialog.
+    /// Sends the crash and shows the outcome in the footnote. The Send button stays disabled whatever the outcome,
+    /// because <see cref="CrashReportSubmission.SendAsync"/> sends only once. <paramref name="sendCrash"/> must
+    /// return a task that never faults. The method resumes on the UI thread of the dialog.
     /// </summary>
     internal static async Task SendAsync(
         TaskDialogButton send,
@@ -169,7 +180,7 @@ internal static class CrashReportDialog
     }
 
     /// <summary>
-    /// What the footnote says of the telemetry of the crash before any send.
+    /// Returns the telemetry status that the footnote shows before any send.
     /// </summary>
     internal static string DescribeMode(CrashReportSubmissionMode mode)
     {
@@ -186,7 +197,7 @@ internal static class CrashReportDialog
     }
 
     /// <summary>
-    /// What the footnote says once a send ended.
+    /// Returns the telemetry status that the footnote shows after a send completed.
     /// </summary>
     internal static string DescribeDelivery(TelemetryDelivery delivery)
     {
@@ -200,8 +211,8 @@ internal static class CrashReportDialog
     }
 
     /// <summary>
-    /// The footnote: what became of the telemetry of the crash, then whether Copy details worked, or what the
-    /// report leaves out.
+    /// Creates the footnote: the telemetry status of the crash, then the result of Copy details or, before the
+    /// user copied anything, the note that the report holds no name of the user or of the computer.
     /// </summary>
     internal static string CreateFootnote(string status, string? copied)
     {
@@ -228,7 +239,8 @@ internal static class CrashReportDialog
     }
 
     /// <summary>
-    /// What Copy details gives the user to paste: the facts of the dialog, then the whole text of the exception.
+    /// Creates the text that Copy details puts on the clipboard: the product name with the version, the time, the
+    /// trace ID and the names of the log file and of the report, then the full exception text.
     /// </summary>
     internal static string CreateCopiedText(CrashReport report, string reportName)
     {
@@ -246,8 +258,9 @@ internal static class CrashReportDialog
     }
 
     /// <summary>
-    /// The form of a bug report that the page opens too, with the version and the trace that the dialog shows. The
-    /// message and the stack stay out of the address: the user pastes or attaches them.
+    /// Creates the URL of the GitHub bug report form, the form that the web UI also opens, with the version and
+    /// the trace ID filled in. The exception message and the stack trace are deliberately left out of the URL:
+    /// the user pastes them or attaches the crash report.
     /// </summary>
     internal static Uri CreateIssueAddress(CrashReport report)
     {
@@ -265,7 +278,7 @@ internal static class CrashReportDialog
         return string.Create(CultureInfo.InvariantCulture, $"Time: {report.Time.UtcDateTime:yyyy-MM-dd HH:mm:ss} UTC");
     }
 
-    // The first lines of the message, with an ellipsis where it goes on.
+    // Returns the first MaxMessageLines lines of the message, with an ellipsis if the message has more lines.
     private static string Shorten(string message)
     {
         var lines = message.ReplaceLineEndings("\n").Split('\n');
@@ -280,13 +293,14 @@ internal static class CrashReportDialog
             return line;
         }
 
-        // Not between the two halves of a character.
+        // Do not cut between the two chars of a surrogate pair.
         var length = char.IsHighSurrogate(line[MaxLineLength - 1]) ? MaxLineLength - 1 : MaxLineLength;
         return line[..length] + Ellipsis;
     }
 
-    // The same icon and heading whether the report can be read or not. Wide enough for a whole path, which
-    // Windows shortens otherwise.
+    // Shows a page with the icon and the heading that are the same for a crash report and for a crash report that
+    // cannot be read. SizeToContent makes the dialog wide enough for a whole path, which Windows would otherwise
+    // shorten.
     private static void ShowPage(TaskDialogPage page)
     {
         using var icon = CreateIcon();
@@ -298,8 +312,10 @@ internal static class CrashReportDialog
         _ = TaskDialog.ShowDialog(page);
     }
 
-    // The icon of the application with the overlay of an error, which Windows allows in place of the icon of an
-    // error when the subject of the message has an icon of its own.
+    // The application icon with an error overlay. The Windows guidelines for error messages allow it in place of
+    // the standard error icon when the problem is for a feature that has an icon of its own
+    // (https://learn.microsoft.com/windows/win32/uxguide/mess-error). The same guidelines put the technical
+    // details behind a Show details button, as the expander of the dialog does.
     private static TaskDialogIcon CreateIcon()
     {
         var size = SystemInformation.IconSize;
@@ -316,15 +332,15 @@ internal static class CrashReportDialog
         return new TaskDialogIcon(bitmap);
     }
 
-    // Explorer, with the report selected.
+    // Opens File Explorer with the crash report selected.
     private static void ShowInFolder(string reportPath)
     {
         var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
         Process.Start(explorer, $"/select,\"{reportPath}\"")?.Dispose();
     }
 
-    // The clipboard can be held by another program, the browser or Explorer can fail to start: the user can try
-    // again, and the dialog stays.
+    // Runs an action that can fail for a reason outside the application: another program holds the clipboard, or
+    // the browser or File Explorer does not start. The dialog stays open, so the user can try again.
     private static bool Try(Action action)
     {
         try

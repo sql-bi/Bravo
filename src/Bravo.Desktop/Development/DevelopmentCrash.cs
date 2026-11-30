@@ -1,8 +1,8 @@
 ﻿namespace Bravo.Desktop.Development;
 
 /// <summary>
-/// Where a development build throws an exception that nothing catches, when its command line asks for it with
-/// <c>--dev-crash</c>: a test sees what a crash there leaves.
+/// The place where a development build throws an unhandled exception when its command line has
+/// <c>--dev-crash</c>. Tests use it to check what a crash at that place leaves behind.
 /// </summary>
 internal enum DevelopmentCrash
 {
@@ -12,22 +12,22 @@ internal enum DevelopmentCrash
     Start,
 
     /// <summary>
-    /// On the thread of the window, once it is shown.
+    /// On the UI thread, once the main window is shown.
     /// </summary>
     Window,
 
     /// <summary>
-    /// On a thread of its own.
+    /// On a new background thread.
     /// </summary>
     Thread,
 
     /// <summary>
-    /// In a service of the background, once the window is shown: it stops the host.
+    /// In a background service, once the main window is shown. The failure stops the host.
     /// </summary>
     Service,
 
     /// <summary>
-    /// In a task that nothing awaits: it is recorded, and the application goes on.
+    /// In a task that no code awaits. The exception is logged, and the application keeps running.
     /// </summary>
     Unobserved,
 }

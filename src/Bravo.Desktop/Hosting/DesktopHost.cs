@@ -122,8 +122,9 @@ internal static class DesktopHost
     }
 
     /// <summary>
-    /// Starts the host. A service of the background that fails meanwhile stops the host, which cancels the start
-    /// of the services after it: the exception of the service is thrown, not that cancellation.
+    /// Starts the host. If a <see cref="BackgroundService"/> fails while the host starts, the host stops and
+    /// cancels the start of the hosted services that have not started yet. This method then throws the exception of the failed
+    /// service, not the <see cref="OperationCanceledException"/> of that cancellation.
     /// </summary>
     internal static void Start(WebApplication host)
     {
@@ -138,10 +139,17 @@ internal static class DesktopHost
         }
     }
 
+    // On .NET 10, a host that stopped because a BackgroundService failed completes StopAsync without an exception,
+    // and the process would exit as if nothing had failed. .NET 11 throws from StopAsync itself
+    // (https://learn.microsoft.com/dotnet/core/compatibility/extensions/11/ihost-runasync-stopasync-throw-backgroundservice-failure):
+    // remove the call after StopAsync in Run when the application moves to .NET 11. That breaking change does not
+    // mention the start of the host: keep the call in Start until a test shows that .NET throws the exception of
+    // the service there too.
     /// <summary>
-    /// Throws the exception of a service of the background that failed, or, when several failed, an
-    /// <see cref="AggregateException"/> of theirs, as .NET 11 does. The host stopped when the first failed, and
-    /// the window closed: the process ends as it does for any exception that nothing caught, with a report.
+    /// Throws the exception of a <see cref="BackgroundService"/> that failed or, if several failed, an
+    /// <see cref="AggregateException"/> of their exceptions, as .NET 11 does. Does nothing if none failed. The
+    /// host stopped when the first service failed, and the main window closed: the thrown exception is unhandled,
+    /// so the process ends with a crash report.
     /// </summary>
     internal static void ThrowIfAServiceFailed(IServiceProvider services)
     {
@@ -155,7 +163,8 @@ internal static class DesktopHost
 
         if (failures.Count == 1)
         {
-            // The exception itself, with its stack, and not the aggregate of the task.
+            // Rethrow the exception of the service with its original stack trace, not the AggregateException of
+            // its task.
             ExceptionDispatchInfo.Throw(failures[0]);
         }
 

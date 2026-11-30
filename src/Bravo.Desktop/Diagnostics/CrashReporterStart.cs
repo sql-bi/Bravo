@@ -3,11 +3,11 @@
 namespace Bravo.Desktop.Diagnostics;
 
 /// <summary>
-/// What the command line of the reporter says.
+/// The parsed command line of the crash reporter.
 /// </summary>
-/// <param name="ReportPath">The file of the report.</param>
+/// <param name="ReportPath">The path of the crash report file.</param>
 /// <param name="Development">
-/// The options of the process that crashed, in a development build: where the reporter finds its data folder,
-/// its policies and the endpoint of its telemetry.
+/// The development options of the process that crashed, set only in a development build: the data folder, the
+/// policy key and the telemetry endpoint that the reporter uses.
 /// </param>
 internal sealed record CrashReporterStart(string ReportPath, DevelopmentOptions Development);

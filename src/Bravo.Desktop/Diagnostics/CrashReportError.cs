@@ -4,24 +4,26 @@ using Bravo.Desktop.Telemetry;
 namespace Bravo.Desktop.Diagnostics;
 
 /// <summary>
-/// The exception of a crash.
+/// The exception in a crash report.
 /// </summary>
 internal sealed record CrashReportError
 {
     /// <summary>
-    /// The full name of its type.
+    /// The full name of the exception type.
     /// </summary>
     public required string Type { get; init; }
 
     public required string Message { get; init; }
 
     /// <summary>
-    /// The lines of its text: its type, its message, its causes and the stacks of all of them.
+    /// The lines of <see cref="System.Exception.ToString"/>: the type, the message, the inner exceptions and all
+    /// their stack traces.
     /// </summary>
     public required IReadOnlyList<string> Text { get; init; }
 
     /// <summary>
-    /// The exception and the ones that it holds, as the telemetry sends them, or null in a report of format 1.
+    /// The exception and its inner exceptions in the form that telemetry sends, or <see langword="null"/> in a
+    /// report of format 1.
     /// </summary>
     public IReadOnlyList<ExceptionLink>? Chain { get; init; }
 }

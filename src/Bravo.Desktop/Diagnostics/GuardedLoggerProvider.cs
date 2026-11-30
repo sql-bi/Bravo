@@ -3,8 +3,9 @@
 namespace Bravo.Desktop.Diagnostics;
 
 /// <summary>
-/// A provider whose failures stay inside it: a log that cannot be written never fails the code that writes to it.
-/// It passes on the scopes of the factory, which carry the trace, to a provider that writes them.
+/// Wraps a logger provider and swallows the exceptions that its loggers throw, so that a log record that cannot
+/// be written never fails the code that logs. It forwards the scope provider of the logger factory to the wrapped
+/// provider, if that provider supports external scopes: the scopes carry the trace ID.
 /// </summary>
 internal sealed class GuardedLoggerProvider(ILoggerProvider inner) : ILoggerProvider, ISupportExternalScope
 {

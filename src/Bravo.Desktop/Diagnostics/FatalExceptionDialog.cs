@@ -4,13 +4,15 @@ using System.Windows.Forms;
 namespace Bravo.Desktop.Diagnostics;
 
 /// <summary>
-/// Tells the user, from the process that crashes, that the application is ending because of an error: when no
-/// report could be written, or the reporter could not start.
+/// The message box that the crashing process itself shows when the crash reporter cannot show the crash: no crash
+/// report was written, or the reporter did not start.
 /// </summary>
 internal static class FatalExceptionDialog
 {
-    /// <param name="exception">The exception that nothing caught.</param>
-    /// <param name="reportPath">The report of the crash, or null when none was written.</param>
+    /// <summary>
+    /// Shows the message box for <paramref name="exception"/>. <paramref name="reportPath"/> is the path of the
+    /// crash report, or <see langword="null"/> if none was written.
+    /// </summary>
     public static void Show(Exception exception, string? reportPath)
     {
         _ = MessageBox.Show(

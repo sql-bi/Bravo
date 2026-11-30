@@ -3,53 +3,57 @@
 namespace Bravo.Api.Diagnostics;
 
 /// <summary>
-/// What the host recorded, of its own work or of a library that it uses.
+/// A log record of the host, written by the code of the host or by a library that it uses.
 /// </summary>
 public sealed record LogRecord
 {
     /// <summary>
-    /// The number of the record, in the order that the host wrote them: the first of each process is 1.
+    /// The sequence number of the record. The host numbers its records in the order it writes them, starting at 1
+    /// in each process.
     /// </summary>
     public required int Number { get; init; }
 
     /// <summary>
-    /// When the host wrote the record, in UTC.
+    /// The time when the host wrote the record, in UTC.
     /// </summary>
     public required DateTimeOffset Time { get; init; }
 
     /// <summary>
-    /// How serious what the record tells is.
+    /// The severity of the record.
     /// </summary>
     public required LogRecordLevel Level { get; init; }
 
     /// <summary>
-    /// What wrote the record: the full name of a type of the host or of a library.
+    /// The log category of the record: usually the full name of the type, in the host or in a library, that wrote
+    /// it.
     /// </summary>
     public required string Category { get; init; }
 
     /// <summary>
-    /// What happened, as the number that the category gives it, or 0.
+    /// The event ID that identifies the log message within its category, or 0 if the message has none.
     /// </summary>
     public required int EventId { get; init; }
 
     /// <summary>
-    /// What happened, as the name that the category gives it.
+    /// The event name that identifies the log message within its category, if it has one.
     /// </summary>
     public string? EventName { get; init; }
 
     /// <summary>
-    /// What happened, in English.
+    /// The log message, in English.
     /// </summary>
     public required string Message { get; init; }
 
     /// <summary>
-    /// The trace of the work that the record belongs to, as 32 hexadecimal digits: for a request, the middle part
-    /// of the traceId of its error answer.
+    /// The W3C trace ID of the operation that the record belongs to, as 32 hexadecimal digits. For a record written
+    /// while a request is handled, it is the trace ID inside the traceId of that request's problem details response,
+    /// which has the form 00-{trace ID}-{span ID}-{flags}.
     /// </summary>
     public string? TraceId { get; init; }
 
     /// <summary>
-    /// The exception that the record tells of, with its causes and where each one was thrown.
+    /// The exception attached to the record, as text: its type, its message, its inner exceptions and their stack
+    /// traces.
     /// </summary>
     public string? Exception { get; init; }
 }

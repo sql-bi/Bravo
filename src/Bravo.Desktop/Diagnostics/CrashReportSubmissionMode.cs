@@ -1,38 +1,39 @@
 ﻿namespace Bravo.Desktop.Diagnostics;
 
 /// <summary>
-/// Whether the reporter sends the crash of its report, and how.
+/// Whether and how the crash reporter sends the crash as telemetry.
 /// </summary>
 internal enum CrashReportSubmissionMode
 {
     /// <summary>
-    /// The build sends no telemetry.
+    /// The build has no telemetry connection string, so it sends no telemetry.
     /// </summary>
     NoTelemetry,
 
     /// <summary>
-    /// An earlier build wrote the report, without the exception as the telemetry sends it.
+    /// The report has format 1, which lacks the telemetry session and the exception chain that a telemetry item
+    /// needs.
     /// </summary>
     EarlierFormat,
 
     /// <summary>
-    /// The policies cannot be read, and the application would not start: nothing is sent.
+    /// The policies cannot be read. Nothing is sent: the application itself does not start in that state.
     /// </summary>
     PoliciesUnreadable,
 
     /// <summary>
-    /// A policy turns telemetry off.
+    /// A policy disables telemetry.
     /// </summary>
     Forbidden,
 
     /// <summary>
-    /// A policy or the option of the user turns telemetry on: the reporter sends at once.
+    /// A policy or the user setting enables telemetry: the reporter sends the crash as soon as its dialog opens.
     /// </summary>
     Automatic,
 
     /// <summary>
-    /// The option of the user is off, or the settings cannot be read: the reporter sends this report alone if the
-    /// user asks.
+    /// The user setting disables telemetry, or the user settings cannot be read: the reporter sends this one
+    /// crash only if the user clicks Send.
     /// </summary>
     OnRequest,
 }

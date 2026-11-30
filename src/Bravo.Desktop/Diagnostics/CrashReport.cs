@@ -3,52 +3,55 @@ using Bravo.Desktop.Telemetry;
 
 namespace Bravo.Desktop.Diagnostics;
 
+// The report deliberately has no command line, environment variable, setting, credential or memory dump, and
+// PersonalNames removes the names of the user and of the computer from its texts. The crash dialog tells the user
+// that the report holds no name of the user or of the computer, and the user may attach the report to a public
+// GitHub issue.
 /// <summary>
-/// What a crash leaves for the user and for support: the build, the time, the run, the trace that its record in
-/// the log has, the file of that log, and the exception with its causes and their stacks. It holds no name of the
-/// user or of the computer, no command line, no environment, no setting and nothing of the memory of the process.
+/// The content of a crash report file, for the user and for support: the version of the build, the time of the
+/// crash, the telemetry session of the run, the trace ID of the crash in the log, the name of the log file, and
+/// the exception with its inner exceptions and their stack traces.
 /// </summary>
 internal sealed record CrashReport
 {
     /// <summary>
-    /// The format of the reports that this build writes. A change that a reader of an earlier report would
-    /// misread is a new format.
+    /// The format version of the reports that this build writes. Increase it for a change that would make a
+    /// reader of the earlier format misread a report.
     /// </summary>
     public const int CurrentFormat = 2;
 
     public int Format { get; init; } = CurrentFormat;
 
     /// <summary>
-    /// The version of the build that crashed, as the user reads it.
+    /// The version of the build that crashed, in the form that is shown to the user.
     /// </summary>
     public required string Version { get; init; }
 
     public required DateTimeOffset Time { get; init; }
 
     /// <summary>
-    /// The run that crashed, as its telemetry names it, or null in a report of format 1.
+    /// The ID of the telemetry session of the run that crashed, or <see langword="null"/> in a report of format 1.
     /// </summary>
     public string? Session { get; init; }
 
     /// <summary>
-    /// The trace of the record of the crash in the log, or null when there was none.
+    /// The trace ID of the log record of the crash, or <see langword="null"/> if the crash had none.
     /// </summary>
     public string? Trace { get; init; }
 
     /// <summary>
-    /// The name of the file of the log of the run, in the same folder, or null when the run had none.
+    /// The file name of the log file of the run, which is in the same folder as the report, or
+    /// <see langword="null"/> if the run had no log file.
     /// </summary>
     public string? LogFile { get; init; }
 
     public required CrashReportError Exception { get; init; }
 
-    /// <param name="exception">The exception that nothing caught.</param>
-    /// <param name="version">The version of the build.</param>
-    /// <param name="session">The run, as its telemetry names it.</param>
-    /// <param name="time">When the exception was caught.</param>
-    /// <param name="trace">The trace of the record of the crash.</param>
-    /// <param name="logFile">The name of the file of the log of the run.</param>
-    /// <param name="personalNames">What the texts of the exception lose: a message can name a path or a user.</param>
+    /// <summary>
+    /// Creates the report of <paramref name="exception"/>. <paramref name="personalNames"/> removes the names of
+    /// the user and of the computer from the texts of the exception: an exception message can contain a path or a
+    /// user name.
+    /// </summary>
     public static CrashReport Create(
         Exception exception,
         string version,
@@ -74,7 +77,8 @@ internal sealed record CrashReport
                 Type = exception.GetType().FullName ?? exception.GetType().Name,
                 Message = personalNames.RemoveFrom(exception.Message),
 
-                // The text of the runtime, with the causes and the stacks; a line of the file for each of its lines.
+                // Exception.ToString(), which includes the inner exceptions and the stack traces, split into lines:
+                // the JSON file then has one line for each line of that text.
                 Text = personalNames.RemoveFrom(exception.ToString()).ReplaceLineEndings("\n").Split('\n'),
                 Chain = ExceptionChain.Create(exception, personalNames),
             },

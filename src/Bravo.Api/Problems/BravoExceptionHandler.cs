@@ -10,8 +10,11 @@ using Microsoft.Extensions.Logging;
 namespace Bravo.Api.Problems;
 
 /// <summary>
-/// Answers an error that a use case foresaw with its code and its message, and records it with its cause. Any
-/// other exception is left to the default, which records it and answers 500, telling nothing of the exception.
+/// Handles a <see cref="BravoException"/>, an error that a use case expected: responds with a problem details
+/// object that carries its error code and its message, and logs it as a warning with the exception and its inner
+/// exceptions. A use case therefore does not log the <see cref="BravoException"/> that it throws. Any other
+/// exception is left to the exception handler middleware of ASP.NET Core, which logs it as an error and responds
+/// with status 500 and no detail of the exception.
 /// </summary>
 internal sealed partial class BravoExceptionHandler(
     IProblemDetailsService problemDetails,
@@ -34,7 +37,9 @@ internal sealed partial class BravoExceptionHandler(
             return false;
         }
 
-        // The answer tells the code and the message alone: the cause is in the record, under the same trace.
+        // The response carries only the error code and the message. The exception and its inner exceptions go to
+        // the log, in a record that has the trace ID of the response. The path is logged without the query string,
+        // which can carry a value that must not be logged.
         LogForeseenError(known, httpContext.Request.Method, httpContext.Request.Path, known.Code);
 
         var problem = new ProblemDetails { Status = StatusCode, Detail = known.Message };

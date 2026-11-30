@@ -7,8 +7,9 @@ using System.Text.RegularExpressions;
 namespace Bravo.Desktop.Diagnostics;
 
 /// <summary>
-/// Removes from a text the names that tell who the user is and which computer it is: the folder of the profile,
-/// the name of the user and the names of the computer. Each becomes the variable of Windows that holds it.
+/// Replaces the names that identify the user and the computer in a text: the user profile folder, the user name
+/// and the computer names. Each is replaced by the Windows environment variable that holds it:
+/// <c>%USERPROFILE%</c>, <c>%USERNAME%</c> or <c>%COMPUTERNAME%</c>.
 /// </summary>
 internal sealed class PersonalNames
 {
@@ -16,15 +17,16 @@ internal sealed class PersonalNames
     private readonly string _userName;
     private readonly string[] _machineNames;
 
-    /// <param name="userProfile">The folder of the profile of the user.</param>
-    /// <param name="userName">The name with which the user signed in.</param>
-    /// <param name="machineNames">The names of the computer, for Windows and on the network.</param>
+    /// <summary>
+    /// <paramref name="machineNames"/> are the names of the computer, such as its NetBIOS name and its DNS host
+    /// name.
+    /// </summary>
     public PersonalNames(string userProfile, string userName, params string[] machineNames)
     {
         _userProfile = userProfile.TrimEnd('\\');
         _userName = userName;
 
-        // The longer first: the name of Windows can be the first 15 characters of the one on the network.
+        // Longer names are replaced first: the NetBIOS name can be the first 15 characters of the DNS host name.
         _machineNames =
         [
             .. machineNames.Distinct(StringComparer.OrdinalIgnoreCase).OrderByDescending(name => name.Length),
@@ -32,7 +34,7 @@ internal sealed class PersonalNames
     }
 
     /// <summary>
-    /// The names of the user who runs the process, on this computer.
+    /// Returns the names of the current user and of this computer.
     /// </summary>
     public static PersonalNames OfCurrentUser()
     {
@@ -47,7 +49,7 @@ internal sealed class PersonalNames
     {
         ArgumentNullException.ThrowIfNull(text);
 
-        // The folder first: it has the name of the user in it.
+        // Replace the profile folder first: its path usually contains the user name.
         text = ReplaceWord(text, _userProfile, "%USERPROFILE%");
         text = ReplaceWord(text, _userName, "%USERNAME%");
         foreach (var machineName in _machineNames)
@@ -58,7 +60,7 @@ internal sealed class PersonalNames
         return text;
     }
 
-    // The name of the computer on the network, which can be longer than the one of Windows.
+    // The DNS host name of the computer, which can be longer than its NetBIOS name.
     private static string GetHostName()
     {
         try
@@ -71,7 +73,8 @@ internal sealed class PersonalNames
         }
     }
 
-    // Only as a whole word: a name can also be a part of another word, and a folder the start of another one.
+    // Match whole words only: a user name can also occur inside another word, and the profile folder can be the
+    // prefix of another folder, as C:\Users\anna is of C:\Users\annabel.
     private static string ReplaceWord(string text, string word, string replacement)
     {
         if (word.Length == 0)

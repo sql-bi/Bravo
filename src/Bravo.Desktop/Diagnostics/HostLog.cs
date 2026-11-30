@@ -8,19 +8,20 @@ using Microsoft.Extensions.Logging.EventLog;
 namespace Bravo.Desktop.Diagnostics;
 
 /// <summary>
-/// The log of the process, opened after the arbitration, before anything else of the application writes, and
-/// closed last. Every record goes to the buffer that the diagnostics pane reads and to the file of the run;
-/// warnings and errors also go to the Event Log of Windows, when the log is asked to.
+/// The log of the process. <c>Program.Main</c> opens it after the single-instance arbitration, before any other
+/// code of the application logs, and disposes it after the host. Every record goes to the in-memory buffer that
+/// the diagnostics pane reads and to the log file of the run. Warnings and errors also go to the Windows Event
+/// Log, if the log was opened with <c>writeToEventLog</c>.
 /// </summary>
 internal sealed partial class HostLog : IDisposable
 {
     /// <summary>
-    /// The folder of the files of the log, in the data folder.
+    /// The name of the log folder inside the data folder.
     /// </summary>
     public const string FolderName = "Logs";
 
     /// <summary>
-    /// The folder of the files of the log of a data folder, where the reports of the crashes are too.
+    /// Returns the log folder of <paramref name="dataFolder"/>. The crash reports are written to the same folder.
     /// </summary>
     public static string GetFolder(DataFolder dataFolder)
     {
@@ -29,8 +30,8 @@ internal sealed partial class HostLog : IDisposable
         return Path.Combine(dataFolder.Path, FolderName);
     }
 
-    // The categories of the application, whose information tells what it did. Of the libraries only what went
-    // wrong is recorded: their information tells of every request, with its address.
+    // The prefix of the log categories of the application, which are logged from Information. The categories of
+    // libraries are logged from Warning: at Information, ASP.NET Core and HttpClient log every request with its URL.
     private const string ApplicationCategories = "Bravo";
 
     private readonly LogFile? _file;
@@ -45,26 +46,26 @@ internal sealed partial class HostLog : IDisposable
     }
 
     /// <summary>
-    /// What creates the loggers of the process, with the rules of the log.
+    /// The logger factory of the process, configured with the providers and the level filters of this log.
     /// </summary>
     public ILoggerFactory Factory { get; }
 
     /// <summary>
-    /// The last records, which the diagnostics pane reads.
+    /// The in-memory buffer of the most recent records, which the diagnostics pane reads through <c>GET /log</c>.
     /// </summary>
     public LogBuffer Buffer { get; }
 
     /// <summary>
-    /// The file of this run, or null when it could not be created.
+    /// The path of the log file of this run, or <see langword="null"/> if the file could not be created.
     /// </summary>
     public string? FilePath => _file?.Path;
 
-    /// <param name="dataFolder">The data folder of the build, which keeps the files of the last runs.</param>
-    /// <param name="writeToEventLog">
-    /// Whether warnings and errors also go to the Event Log of Windows. Not for a development build, which runs
-    /// the tests on the computer of a developer.
-    /// </param>
-    /// <param name="timeProvider">The clock of the records.</param>
+    /// <summary>
+    /// Opens the log, with its file in the log folder of <paramref name="dataFolder"/>. If the file cannot be
+    /// created, the failure is logged as a warning and the log works without a file. With
+    /// <paramref name="writeToEventLog"/>, warnings and errors also go to the Windows Event Log. A development
+    /// build passes <see langword="false"/>, so that tests on the machine of a developer write nothing there.
+    /// </summary>
     public static HostLog Open(DataFolder dataFolder, bool writeToEventLog, TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(dataFolder);
@@ -84,6 +85,10 @@ internal sealed partial class HostLog : IDisposable
 
         var buffer = new LogBuffer();
         var host = new HostLogProvider(buffer, file, timeProvider);
+
+        // With its default settings the provider writes to the Application log under the event source
+        // ".NET Runtime", and gives every entry the event ID 1000. The application registers no event source of
+        // its own: that requires administrator rights, which the per-user installation does not have.
         var eventLog = writeToEventLog ? new GuardedLoggerProvider(new EventLogLoggerProvider()) : null;
         var factory = LoggerFactory.Create(builder => Configure(builder, host, eventLog));
 
@@ -97,7 +102,8 @@ internal sealed partial class HostLog : IDisposable
 
     public void Dispose()
     {
-        // The factory first: nothing writes once the file is closed.
+        // Dispose the factory first, so that no logger writes after the file is closed. The factory does not
+        // dispose a provider that was added as an instance, so the Event Log provider is disposed here.
         Factory.Dispose();
         _eventLog?.Dispose();
         _file?.Dispose();
@@ -105,15 +111,23 @@ internal sealed partial class HostLog : IDisposable
 
     private static void Configure(ILoggingBuilder builder, ILoggerProvider host, ILoggerProvider? eventLog)
     {
+        // These levels are fixed. The diagnostic level of the user settings (DiagnosticLevel) does not change what
+        // is logged: it only filters what the diagnostics pane shows. The log file therefore always has the
+        // records that support asks for, whatever the user selected.
         builder.SetMinimumLevel(LogLevel.Warning);
         builder.AddFilter(ApplicationCategories, LogLevel.Information);
         builder.AddProvider(host);
 
         if (eventLog is not null)
         {
-            // An entry of the Event Log has no field for the trace: its text names it, among the scopes.
+            // An Event Log entry has no field for a trace ID. With this option the logger factory adds the trace
+            // ID of the current Activity to the scopes of a record, and the Event Log provider writes the scopes
+            // into the entry text, before the message.
             builder.Configure(options => options.ActivityTrackingOptions = ActivityTrackingOptions.TraceId);
             builder.AddProvider(eventLog);
+
+            // Only warnings and errors go to the Event Log, which is not intended as a tracing tool
+            // (https://learn.microsoft.com/windows/win32/eventlog/logging-guidelines).
             builder.AddFilter<GuardedLoggerProvider>(category: null, LogLevel.Warning);
         }
     }

@@ -21,7 +21,9 @@ internal static partial class Program
     {
         ApplicationConfiguration.Initialize();
 
-        // Until the data folder is known, a crash is a message of this process.
+        // Install the handler of unhandled exceptions as soon as Windows Forms is configured. Until WriteReportsIn
+        // is called below, a crash writes no report and only shows a message box in this process. That includes
+        // a crash of the crash reporter, which returns before that call.
         var crashReporting = new CrashReporting(
             TimeProvider.System,
             new CrashReporterProcess(),
@@ -32,7 +34,8 @@ internal static partial class Program
         // Read once: a development build is another instance than the installed application.
         var identity = BuildIdentity.FromAssembly(typeof(Program).Assembly);
 
-        // Started by a process that crashed, to show its report: nothing else of the application runs.
+        // A process that crashed started this one to show its crash report: run the crash reporter and nothing
+        // else of the application.
         if (CrashReporter.IsRequested(args, identity, out var reporterStart))
         {
             return CrashReporter.Run(reporterStart, identity, new DefaultBrowserLauncher());
@@ -41,7 +44,8 @@ internal static partial class Program
         var start = ActivationCommandLine.Parse(args, identity);
         var dataFolder = DataFolder.For(identity, start.Development);
 
-        // The run, as its telemetry names it: what the host and the page send, and the report of a crash, share it.
+        // The telemetry session of this run. The telemetry of the host, the telemetry of the web UI and the crash
+        // report all carry its ID.
         var session = TelemetrySession.Start();
         crashReporting.WriteReportsIn(dataFolder, identity.Version, session, start.Development);
 
@@ -58,11 +62,13 @@ internal static partial class Program
         // Released last, after the host is disposed: until then no other process becomes the owner.
         using (arbitration.Ownership)
         {
-            // The records of the start share a trace, the one of a log file that cannot be created included. It
-            // ends before the host starts, whose requests and services have traces of their own.
+            // All the log records of the startup get the trace ID of this Activity, including the warning for a
+            // log file that cannot be created. It is stopped before the host starts: an Activity that stays
+            // current would give its trace ID to the requests and the services of the host.
             using var startActivity = new Activity("Bravo.Start").Start();
 
-            // Closed after the host: what the host writes while it stops is recorded.
+            // Declared before the host, so it is disposed after the host: the records that the host writes while
+            // it stops are still logged.
             using var log = HostLog.Open(dataFolder, writeToEventLog: !identity.IsDevelopmentBuild, TimeProvider.System);
             using var crashLog = crashReporting.AttachLog(log);
             using var unobservedTaskExceptionLog = UnobservedTaskExceptionLog.Attach(log.Factory);

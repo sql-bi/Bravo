@@ -5,9 +5,10 @@ using Microsoft.Extensions.Logging;
 namespace Bravo.Desktop.Diagnostics;
 
 /// <summary>
-/// Records the exception of a task that failed and that nothing awaited. The process goes on: the runtime
-/// raises the exception after a collection of the memory, long after the work that failed, and on the thread
-/// of the finalizers, where nothing may wait.
+/// Logs unobserved task exceptions: the exceptions of faulted tasks that no code awaited or otherwise observed.
+/// Unlike an unhandled exception, an unobserved task exception does not end the process. The runtime raises
+/// <see cref="TaskScheduler.UnobservedTaskException"/> only when the garbage collector finalizes the task, which
+/// can be long after the failure, and on the finalizer thread, which must not block.
 /// </summary>
 internal sealed partial class UnobservedTaskExceptionLog : IDisposable
 {
@@ -18,7 +19,10 @@ internal sealed partial class UnobservedTaskExceptionLog : IDisposable
         _logger = logger;
     }
 
-    /// <returns>What stops the records: dispose it before the log.</returns>
+    /// <summary>
+    /// Starts logging unobserved task exceptions to a logger of <paramref name="loggerFactory"/>. Dispose the
+    /// returned object to stop, before the log itself is disposed.
+    /// </summary>
     public static UnobservedTaskExceptionLog Attach(ILoggerFactory loggerFactory)
     {
         ArgumentNullException.ThrowIfNull(loggerFactory);

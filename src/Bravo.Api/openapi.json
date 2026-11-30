@@ -774,15 +774,15 @@
             "items": {
               "$ref": "#/components/schemas/LogRecord"
             },
-            "description": "The records after the number of the request, oldest first. When the first number is not the one that follows the number of the request, the records between the two are no longer kept."
+            "description": "The records with a number greater than the requested one, oldest first. If the number of the first record is not the requested number plus one, the host no longer holds the records in between."
           },
           "next": {
             "type": "integer",
-            "description": "The number to send with the next request: the one of the last record of the host.",
+            "description": "The number to pass in the next request: the number of the last record that the host has written.",
             "format": "int32"
           }
         },
-        "description": "The answer to a request for the records of the log after a number."
+        "description": "The response to a request for the log records that follow a given record number."
       },
       "LogRecord": {
         "required": [
@@ -797,45 +797,45 @@
         "properties": {
           "number": {
             "type": "integer",
-            "description": "The number of the record, in the order that the host wrote them: the first of each process is 1.",
+            "description": "The sequence number of the record. The host numbers its records in the order it writes them, starting at 1 in each process.",
             "format": "int32"
           },
           "time": {
             "type": "string",
-            "description": "When the host wrote the record, in UTC.",
+            "description": "The time when the host wrote the record, in UTC.",
             "format": "date-time"
           },
           "level": {
-            "description": "How serious what the record tells is.",
+            "description": "The severity of the record.",
             "$ref": "#/components/schemas/LogRecordLevel"
           },
           "category": {
             "type": "string",
-            "description": "What wrote the record: the full name of a type of the host or of a library."
+            "description": "The log category of the record: usually the full name of the type, in the host or in a library, that wrote it."
           },
           "eventId": {
             "type": "integer",
-            "description": "What happened, as the number that the category gives it, or 0.",
+            "description": "The event ID that identifies the log message within its category, or 0 if the message has none.",
             "format": "int32"
           },
           "eventName": {
             "type": "string",
-            "description": "What happened, as the name that the category gives it."
+            "description": "The event name that identifies the log message within its category, if it has one."
           },
           "message": {
             "type": "string",
-            "description": "What happened, in English."
+            "description": "The log message, in English."
           },
           "traceId": {
             "type": "string",
-            "description": "The trace of the work that the record belongs to, as 32 hexadecimal digits: for a request, the middle part of the traceId of its error answer."
+            "description": "The W3C trace ID of the operation that the record belongs to, as 32 hexadecimal digits. For a record written while a request is handled, it is the trace ID inside the traceId of that request's problem details response, which has the form 00-{trace ID}-{span ID}-{flags}."
           },
           "exception": {
             "type": "string",
-            "description": "The exception that the record tells of, with its causes and where each one was thrown."
+            "description": "The exception attached to the record, as text: its type, its message, its inner exceptions and their stack traces."
           }
         },
-        "description": "What the host recorded, of its own work or of a library that it uses."
+        "description": "A log record of the host, written by the code of the host or by a library that it uses."
       },
       "LogRecordLevel": {
         "enum": [
@@ -847,7 +847,7 @@
           "Critical"
         ],
         "type": "string",
-        "description": "How serious what a record tells is, from the least to the most."
+        "description": "The severity of a log record, from the least to the most severe."
       },
       "OpenInBrowserRequest": {
         "required": [

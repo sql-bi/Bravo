@@ -3,15 +3,14 @@
 namespace Bravo.Desktop.Diagnostics;
 
 /// <summary>
-/// Starts the reporter: the application again, in a process of its own, to show the report of a crash.
+/// Starts the crash reporter: a new process of the application's executable that shows a crash report.
 /// </summary>
 internal interface ICrashReporterLauncher
 {
     /// <summary>
-    /// Starts the reporter and returns at once.
+    /// Starts the crash reporter for the report at <paramref name="reportPath"/> and returns without waiting for
+    /// it. <paramref name="development"/> holds the development options of the crashed process, which are passed
+    /// on to the reporter. Returns <see langword="false"/> if the reporter could not be started.
     /// </summary>
-    /// <param name="reportPath">The file of the report.</param>
-    /// <param name="development">The options of a development build that the reporter is started with.</param>
-    /// <returns>Whether the reporter started.</returns>
     bool TryStart(string reportPath, DevelopmentOptions development);
 }

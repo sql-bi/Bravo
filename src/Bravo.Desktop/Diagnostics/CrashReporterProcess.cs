@@ -6,7 +6,7 @@ using Bravo.Desktop.Development;
 namespace Bravo.Desktop.Diagnostics;
 
 /// <summary>
-/// Starts the executable of this process as the reporter.
+/// Starts the crash reporter as a new process of the executable of the current process.
 /// </summary>
 internal sealed class CrashReporterProcess : ICrashReporterLauncher
 {

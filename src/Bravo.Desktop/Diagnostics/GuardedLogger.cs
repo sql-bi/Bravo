@@ -31,8 +31,9 @@ internal sealed class GuardedLogger(ILogger inner) : ILogger
         }
         catch (Exception)
         {
-            // Whatever the log answers, the record is lost and the caller goes on: the logging library would
-            // otherwise throw it to the caller, which never expects an exception from a log.
+            // Swallow every exception of the wrapped logger: the record is lost, and the caller continues. The
+            // logger factory would otherwise rethrow it to the code that logs, which does not expect logging to
+            // throw.
         }
     }
 }

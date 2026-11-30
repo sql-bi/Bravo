@@ -6,19 +6,21 @@ using Bravo.Platform.Windows.Diagnostics;
 namespace Bravo.Desktop.Diagnostics;
 
 /// <summary>
-/// The file of the report of a crash: JSON, in the folder of the log, named after the file of the log of the
-/// run. The folder keeps the reports of the last crashes.
+/// Reads and writes crash report files: JSON files in the log folder, each named after the log file of its run.
+/// The folder keeps the reports of the most recent crashes.
 /// </summary>
 internal static class CrashReportFile
 {
     /// <summary>
-    /// How many reports the folder keeps, the new one included.
+    /// The number of crash reports kept in the folder, including the new one.
     /// </summary>
     public const int MaxFiles = 10;
 
     private const string Extension = ".crash.json";
 
-    // A member that the type does not let be null is not null in a report that is read either.
+    // The camelCase member names of JsonSerializerDefaults.Web are part of the report format. With
+    // RespectNullableAnnotations, reading fails if a member that is declared non-nullable is null in the file, so
+    // a report that was read has every value that its type requires.
     private static readonly JsonSerializerOptions s_options = new(JsonSerializerDefaults.Web)
     {
         WriteIndented = true,
@@ -26,12 +28,10 @@ internal static class CrashReportFile
     };
 
     /// <summary>
-    /// The name of the report of a run: the one of its log with another extension, or, for a run that has no
-    /// file of the log, one with the time of the crash.
+    /// Returns the file name of the crash report of a run: the name of its log file, <paramref name="logFilePath"/>,
+    /// with the extension <c>.crash.json</c>. A run without a log file gets a name built from
+    /// <paramref name="time"/>, the time of the crash, and <paramref name="processId"/>.
     /// </summary>
-    /// <param name="logFilePath">The file of the log of the run, or null.</param>
-    /// <param name="time">When the crash happened.</param>
-    /// <param name="processId">The process that crashed.</param>
     public static string GetName(string? logFilePath, DateTimeOffset time, int processId)
     {
         return logFilePath is null
@@ -40,11 +40,12 @@ internal static class CrashReportFile
     }
 
     /// <summary>
-    /// Writes a report, and deletes the oldest reports of the folder beyond the ones that it keeps.
+    /// Writes <paramref name="report"/> to the file <paramref name="name"/> in <paramref name="folder"/> and
+    /// returns its path. Deletes the oldest crash reports in the folder, so that at most <see cref="MaxFiles"/>
+    /// remain.
     /// </summary>
-    /// <returns>The path of the report.</returns>
     /// <exception cref="IOException">The folder or the file cannot be written.</exception>
-    /// <exception cref="UnauthorizedAccessException">The user may not write in the folder.</exception>
+    /// <exception cref="UnauthorizedAccessException">The user is not allowed to write to the folder.</exception>
     public static string Write(string folder, string name, CrashReport report)
     {
         RunFiles.MakeRoom(folder, Extension, MaxFiles);
@@ -55,8 +56,8 @@ internal static class CrashReportFile
     }
 
     /// <exception cref="IOException">The file cannot be read.</exception>
-    /// <exception cref="UnauthorizedAccessException">The user may not read the file.</exception>
-    /// <exception cref="JsonException">The file is not a report.</exception>
+    /// <exception cref="UnauthorizedAccessException">The user is not allowed to read the file.</exception>
+    /// <exception cref="JsonException">The file is not a valid crash report.</exception>
     public static CrashReport Read(string path)
     {
         return JsonSerializer.Deserialize<CrashReport>(File.ReadAllText(path), s_options)

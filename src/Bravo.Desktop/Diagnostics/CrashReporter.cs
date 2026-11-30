@@ -11,22 +11,24 @@ using Bravo.Desktop.Development;
 namespace Bravo.Desktop.Diagnostics;
 
 /// <summary>
-/// The application started to show the report of a crash of another of its processes, and to send it with the
-/// telemetry. It takes no instance, opens no log and builds no host: it shows the report, and ends.
+/// The crash reporter mode of the application: a process started by a process of the application that crashed, to
+/// show its crash report and to send the crash as telemetry. It skips the single-instance arbitration, opens no
+/// log and builds no host: it shows the report and exits.
 /// </summary>
 internal static class CrashReporter
 {
     /// <summary>
-    /// The switch of the command line that starts the reporter, followed by the path of the report.
+    /// The command-line switch that starts the crash reporter. The path of the crash report file follows it.
     /// </summary>
     public const string SwitchName = "--crash-report";
 
-    // How long the reporter waits, once the user closed its dialog, for a send that has not ended.
+    // The time that the reporter waits, after the user closed its dialog, for a send that is still in progress.
     private static readonly TimeSpan s_sendingWait = TimeSpan.FromSeconds(5);
 
     /// <summary>
-    /// Whether the command line starts the reporter, with which report and, in a development build, with the
-    /// options of the process that crashed.
+    /// Returns <see langword="true"/> if <paramref name="args"/> is a command line of the crash reporter:
+    /// <see cref="SwitchName"/>, the path of the report and, in a development build only, the development options
+    /// of the process that crashed. <paramref name="start"/> then holds the path and those options.
     /// </summary>
     public static bool IsRequested(
         string[] args,
@@ -42,8 +44,9 @@ internal static class CrashReporter
             return false;
         }
 
-        // The external tool of Power BI Desktop starts the application with arguments of its own: only options of
-        // a development build, each with its value, follow the report.
+        // Nothing may follow the report path except --dev-name=value options, and those only in a development
+        // build. Any other command line is not a start of the reporter: Power BI Desktop, for example, starts the
+        // application as an external tool with arguments of its own.
         if (options.Length > 0 && (!identity.IsDevelopmentBuild || !options.All(IsDevelopmentOption)))
         {
             return false;
@@ -57,8 +60,10 @@ internal static class CrashReporter
     }
 
     /// <summary>
-    /// The command line of the reporter of a report: in a development build, with the options of the process
-    /// that crashed that the reporter needs to send it, its data folder, its policies and its endpoint.
+    /// Creates the command-line arguments that start the crash reporter for the report at
+    /// <paramref name="reportPath"/>. The development options that the reporter needs to send the crash are passed
+    /// on, each only if it is set: the data folder, the policy key and the telemetry endpoint of the process that
+    /// crashed.
     /// </summary>
     public static List<string> CreateArguments(string reportPath, DevelopmentOptions development)
     {
@@ -72,9 +77,10 @@ internal static class CrashReporter
     }
 
     /// <summary>
-    /// Shows the report until the user closes it, and sends it as the telemetry allows.
+    /// Shows the crash report in a dialog until the user closes it, and sends the crash as telemetry if
+    /// <see cref="CrashReportSubmission"/> allows it. Returns the exit code of the process, which is always
+    /// <see cref="ExitCode.Success"/>.
     /// </summary>
-    /// <returns>The exit code of the process.</returns>
     public static int Run(CrashReporterStart start, BuildIdentity identity, IBrowserLauncher browserLauncher)
     {
         ArgumentNullException.ThrowIfNull(start);

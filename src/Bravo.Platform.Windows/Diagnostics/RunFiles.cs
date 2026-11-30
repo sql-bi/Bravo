@@ -6,20 +6,19 @@ using System.Linq;
 namespace Bravo.Platform.Windows.Diagnostics;
 
 /// <summary>
-/// The files that a run leaves in the folder of the log, one of each kind: the log itself, and the report of a
-/// crash. A name begins with the time of the start of the run, so the order of the names is the order of the
-/// runs.
+/// Names and prunes the files that a run of the application leaves in the log folder: its log file and, if the
+/// run crashed, its crash report. A file name starts with a UTC time, so the files of one kind sort by name from
+/// the oldest to the newest. <see cref="MakeRoom"/> relies on that order to find the oldest files.
 /// </summary>
 public static class RunFiles
 {
     private const string NamePrefix = "Bravo-";
 
     /// <summary>
-    /// The name of the file of a run, for example <c>Bravo-20261122-093015-4242.log</c>.
+    /// Returns the file name of a run, for example <c>Bravo-20261122-093015-4242.log</c>: <paramref name="start"/>
+    /// in UTC as <c>yyyyMMdd-HHmmss</c>, then <paramref name="processId"/>, which distinguishes two runs that
+    /// start in the same second, then <paramref name="extension"/>, which includes its leading dot.
     /// </summary>
-    /// <param name="start">When the run started.</param>
-    /// <param name="processId">The process of the run: two runs can start in the same second.</param>
-    /// <param name="extension">The kind of the file, with its dot.</param>
     public static string GetName(DateTimeOffset start, int processId, string extension)
     {
         ArgumentException.ThrowIfNullOrEmpty(extension);
@@ -30,15 +29,14 @@ public static class RunFiles
     }
 
     /// <summary>
-    /// Makes room for a new file of a kind: creates the folder, and deletes the oldest files of that kind, so that
-    /// with the new one the folder holds at most <paramref name="maxFiles"/>. What cannot be listed or deleted
-    /// stays, and a later run removes it: another run may still have a file open.
+    /// Prepares <paramref name="folder"/> for a new file with the extension <paramref name="extension"/>, which
+    /// includes its leading dot. Creates the folder if it does not exist and deletes the oldest files with that
+    /// extension, so that the folder holds at most <paramref name="maxFiles"/> of them once the new file is added.
+    /// A file that cannot be deleted, for example because another process has it open, is left in place: a later
+    /// run deletes it.
     /// </summary>
-    /// <param name="folder">The folder of the files, created when it does not exist.</param>
-    /// <param name="extension">The kind of the files, with its dot.</param>
-    /// <param name="maxFiles">How many files of the kind the folder keeps, the new one included.</param>
     /// <exception cref="IOException">The folder cannot be created.</exception>
-    /// <exception cref="UnauthorizedAccessException">The user may not create the folder.</exception>
+    /// <exception cref="UnauthorizedAccessException">The user is not allowed to create the folder.</exception>
     public static void MakeRoom(string folder, string extension, int maxFiles)
     {
         ArgumentException.ThrowIfNullOrEmpty(folder);
@@ -56,7 +54,7 @@ public static class RunFiles
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // The new file is written all the same.
+            // Deleting old files is best effort: the caller creates the new file anyway.
         }
     }
 
@@ -68,7 +66,7 @@ public static class RunFiles
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // Open in another run.
+            // The file may be open in another process. A later run deletes it.
         }
     }
 }

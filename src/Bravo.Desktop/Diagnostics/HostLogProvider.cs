@@ -5,8 +5,11 @@ using Microsoft.Extensions.Logging;
 
 namespace Bravo.Desktop.Diagnostics;
 
+// A provider of this repository, not a logging library. The runtime libraries of .NET have no logging provider
+// that writes to a file (https://learn.microsoft.com/dotnet/core/extensions/logging-providers), and the log file
+// needs no more than this provider, LogFileLine and LogFile: a library would add a package for it.
 /// <summary>
-/// Writes every record of the process to the buffer that the diagnostics pane reads and to the file of the run.
+/// The logger provider that writes each log record to the in-memory buffer and to the log file of the run.
 /// </summary>
 internal sealed class HostLogProvider(LogBuffer buffer, LogFile? file, TimeProvider timeProvider) : ILoggerProvider
 {
@@ -19,7 +22,8 @@ internal sealed class HostLogProvider(LogBuffer buffer, LogFile? file, TimeProvi
         return new HostLogger(categoryName, _buffer, _file, _timeProvider);
     }
 
-    // The buffer and the file belong to the log, which closes the file after the last record.
+    // Nothing to dispose: HostLog owns the buffer and the file, and closes the file after it has disposed the
+    // logger factory.
     public void Dispose()
     {
     }

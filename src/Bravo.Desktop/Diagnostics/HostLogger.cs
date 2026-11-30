@@ -7,8 +7,9 @@ using Microsoft.Extensions.Logging;
 namespace Bravo.Desktop.Diagnostics;
 
 /// <summary>
-/// The records of one category. A record carries the trace of the activity that is current when it is written:
-/// for a request, the one of the traceId of its error answer.
+/// The logger of one category. Each record gets the W3C trace ID of the <see cref="Activity"/> that is current
+/// when the record is written. While a request is handled, that is the trace ID inside the <c>traceId</c> of the
+/// request's problem details response.
 /// </summary>
 internal sealed class HostLogger(string category, LogBuffer buffer, LogFile? file, TimeProvider timeProvider) : ILogger
 {
@@ -23,6 +24,7 @@ internal sealed class HostLogger(string category, LogBuffer buffer, LogFile? fil
         return null;
     }
 
+    // The level filters are not applied here: the logger factory applies the ones that HostLog.Configure sets.
     public bool IsEnabled(LogLevel logLevel)
     {
         return logLevel != LogLevel.None;
@@ -63,7 +65,7 @@ internal sealed class HostLogger(string category, LogBuffer buffer, LogFile? fil
         _file?.Write(LogFileLine.Format(record));
     }
 
-    // An identifier of the hierarchical format, which a process may choose instead of W3C, has no trace.
+    // An Activity in the hierarchical ID format, which a process can select instead of W3C, has no trace ID.
     internal static string? GetTraceId(Activity? activity)
     {
         if (activity is null || activity.IdFormat != ActivityIdFormat.W3C)

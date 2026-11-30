@@ -9,7 +9,8 @@ using Microsoft.Extensions.Hosting;
 namespace Bravo.Desktop.Development;
 
 /// <summary>
-/// Throws an exception that nothing catches at the place that the command line of a development build named.
+/// Throws an unhandled exception at the place that <c>--dev-crash</c> selects on the command line of a
+/// development build.
 /// </summary>
 internal sealed class DevelopmentCrashTrigger(DevelopmentCrash crash, MainWindowDispatcher dispatcher)
     : BackgroundService
@@ -31,7 +32,7 @@ internal sealed class DevelopmentCrashTrigger(DevelopmentCrash crash, MainWindow
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        // Off the thread that starts the host.
+        // Yield, so that the rest of the method does not run on the thread that starts the host.
         await Task.Yield();
 
         switch (_crash)
@@ -45,7 +46,8 @@ internal sealed class DevelopmentCrashTrigger(DevelopmentCrash crash, MainWindow
                 break;
 
             case DevelopmentCrash.Service:
-                // While the application runs: once the window is shown, the host has started.
+                // Wait until the main window is shown: the host has started by then, so the service fails while
+                // the application is running.
                 await RunOnWindowAsync(_ => string.Empty, stoppingToken).ConfigureAwait(false);
                 throw CreateException();
 
@@ -62,7 +64,7 @@ internal sealed class DevelopmentCrashTrigger(DevelopmentCrash crash, MainWindow
         return new InvalidOperationException($"A crash that the command line asked for: {_crash}.");
     }
 
-    // On the thread of the window, once it is shown.
+    // Runs the action on the UI thread, once the main window is shown.
     private async Task RunOnWindowAsync(Func<nint, string> action, CancellationToken cancellationToken)
     {
         while (await _dispatcher.RunAsync(action, cancellationToken).ConfigureAwait(false) is null)
@@ -71,14 +73,16 @@ internal sealed class DevelopmentCrashTrigger(DevelopmentCrash crash, MainWindow
         }
     }
 
-    // A delegate posted to the message loop, as a callback of the window is.
+    // Posts a delegate that throws to the message loop of the UI thread, where the event handlers of the window
+    // run too.
     private string Post(nint handle)
     {
         Control.FromHandle(handle)!.BeginInvoke(() => throw CreateException());
         return string.Empty;
     }
 
-    // Not inlined: no frame of the caller keeps the task, which the collection of the memory then finalizes.
+    // NoInlining keeps the faulted task out of the stack frame of the caller, so that the garbage collection that
+    // follows can finalize it.
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void LeaveFailedTask()
     {

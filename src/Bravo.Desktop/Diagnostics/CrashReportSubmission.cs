@@ -22,21 +22,22 @@ using ExceptionTelemetry = Microsoft.ApplicationInsights.DataContracts.Exception
 namespace Bravo.Desktop.Diagnostics;
 
 /// <summary>
-/// Sends the crash of a report with the telemetry, as an exception of the run that crashed rebuilt from the
-/// report: by itself when a policy or the option of the user turns telemetry on, at the request of the user when
-/// the option is off, never when a policy turns it off. It reads the policies and the settings, and writes
-/// neither.
+/// Sends the crash of a crash report as telemetry: one exception item, rebuilt from the report and attributed to
+/// the telemetry session of the run that crashed. The crash is sent automatically if a policy or the user setting
+/// enables telemetry, only when the user clicks Send if the user setting disables it, and never if a policy
+/// disables it. The class reads the policies and the user settings and never writes them.
 /// </summary>
 internal sealed class CrashReportSubmission
 {
     /// <summary>
-    /// The property that tells a crash from the other exceptions that the host sends.
+    /// The name of the telemetry property that distinguishes a crash from the other exceptions that the host
+    /// sends.
     /// </summary>
     internal const string KindPropertyName = "ExceptionKind";
 
     internal const string UnhandledKind = "Unhandled";
 
-    // How long a send waits for the endpoint, or for the store.
+    // The time that a send waits for the telemetry SDK to transmit the item or to save it in the telemetry store.
     private static readonly TimeSpan s_sendTimeout = TimeSpan.FromSeconds(5);
 
     private readonly Destination? _destination;
@@ -52,12 +53,13 @@ internal sealed class CrashReportSubmission
     public CrashReportSubmissionMode Mode { get; }
 
     /// <summary>
-    /// What the reporter does with the telemetry of the report, as the build, the policies and the settings of
-    /// the process that crashed decide.
+    /// Decides whether and how the crash reporter sends the crash of <paramref name="report"/>, from the build,
+    /// the policies and the user settings that applied to the process that crashed.
     /// </summary>
     public static CrashReportSubmission For(CrashReport report, CrashReporterStart start, BuildIdentity identity)
     {
-        // In the process of the reporter alone.
+        // ApplyToProcess sets the default proxy of the whole process, so it is passed only here, for the reporter
+        // process. A test passes its own prepareNetwork to the overload below.
         return For(
             report,
             start,
@@ -65,10 +67,10 @@ internal sealed class CrashReportSubmission
             static (settings, credentials) => ProxySelection.For(settings).ApplyToProcess(credentials));
     }
 
-    /// <param name="report">The report.</param>
-    /// <param name="start">The command line of the reporter.</param>
-    /// <param name="identity">The build, the one of the process that crashed.</param>
-    /// <param name="prepareNetwork">What gives the process the proxy of the settings, with its credentials.</param>
+    /// <summary>
+    /// <paramref name="prepareNetwork"/> applies the proxy of the user settings, with its credentials, to the
+    /// process before the crash is sent.
+    /// </summary>
     internal static CrashReportSubmission For(
         CrashReport report,
         CrashReporterStart start,
@@ -106,8 +108,9 @@ internal sealed class CrashReportSubmission
             return new CrashReportSubmission(CrashReportSubmissionMode.Forbidden);
         }
 
-        // As the host reads them: without a file, the choice of the installation. A file that cannot be read gives
-        // no consent of the user, and stays as it is.
+        // Read the user settings as the host does: without a settings file, the telemetry setting is the choice
+        // that the installer recorded. If the file cannot be read, the choice of the user is unknown: the crash is
+        // then sent only on request, and the file is left unchanged.
         var installation = new RegistryInstallationReader(AppContext.BaseDirectory);
         var settings = new FileUserSettingsStore(
             SettingsServiceCollectionExtensions.GetFilePath(dataFolder),
@@ -134,7 +137,7 @@ internal sealed class CrashReportSubmission
             destination);
     }
 
-    // The exception of the chain of the report, with the time and the trace of the crash.
+    // Builds the telemetry item from the exception chain of the report, with the time and the trace ID of the crash.
     private static ExceptionTelemetry CreateItem(
         CrashReport report,
         IReadOnlyList<ExceptionLink> chain,
@@ -148,11 +151,12 @@ internal sealed class CrashReportSubmission
     }
 
     /// <summary>
-    /// Sends the crash once, on a thread of the pool, and waits for the endpoint at most 5 seconds. A later call
-    /// returns that send, whatever its end: a second send would find the crash of the first in the store as well,
-    /// and send both. It never throws.
+    /// Sends the crash once, on a thread pool thread, and waits at most 5 seconds for it to be transmitted. A
+    /// later call returns the task of the first send, whatever its outcome: a second send would also find the item
+    /// that the first one left in the telemetry store, and the crash would be sent twice. The returned task never
+    /// faults.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The mode sends nothing.</exception>
+    /// <exception cref="InvalidOperationException"><see cref="Mode"/> is a mode that sends nothing.</exception>
     public Task<TelemetryDelivery> SendAsync()
     {
         if (_destination is not { } destination)
@@ -169,7 +173,8 @@ internal sealed class CrashReportSubmission
     }
 
     /// <summary>
-    /// Waits, for the time given at most, for a send that has not ended.
+    /// Blocks until a send in progress completes, for at most <paramref name="timeout"/>. Returns at once if no
+    /// send was started.
     /// </summary>
     public void WaitForSending(TimeSpan timeout)
     {
@@ -186,26 +191,29 @@ internal sealed class CrashReportSubmission
     {
         try
         {
-            // Before each send: the SDK takes the default proxy of the process at its first one.
+            // Apply the proxy before sending: the Application Insights SDK takes the default proxy of the process
+            // when it sends its first request.
             destination.PrepareNetwork();
             using var pipeline = TelemetryPipeline.Create(destination.ConnectionString, destination.StorageFolder);
             var delivery = await pipeline.SendAsync(destination.CreateItem(), s_sendTimeout).ConfigureAwait(false);
 
-            // Send is offered only while telemetry is off, and the next start with it off deletes the store: what
-            // waits there is not sent later.
+            // The Send button exists only while telemetry is disabled, and the next start of the application with
+            // telemetry disabled deletes the telemetry store. An item that was left in the store would therefore
+            // never be sent: report it as not sent.
             return onRequest && delivery == TelemetryDelivery.Kept ? TelemetryDelivery.NotSent : delivery;
         }
         catch (Exception)
         {
-            // Whatever fails, from the proxy to the disk, the dialog says that nothing was sent.
+            // Whatever fails, from applying the proxy to writing the telemetry store, the dialog reports that the
+            // crash was not sent.
             return TelemetryDelivery.NotSent;
         }
     }
 
-    /// <param name="ConnectionString">Where the telemetry of the build goes.</param>
-    /// <param name="StorageFolder">The store of the telemetry, where what is not sent waits.</param>
-    /// <param name="CreateItem">The item of the crash.</param>
-    /// <param name="PrepareNetwork">What gives the process the proxy of the settings.</param>
+    /// <summary>
+    /// What a send needs. <paramref name="StorageFolder"/> is the telemetry store, the folder where the items
+    /// that could not be transmitted wait.
+    /// </summary>
     private sealed record Destination(
         string ConnectionString,
         string StorageFolder,

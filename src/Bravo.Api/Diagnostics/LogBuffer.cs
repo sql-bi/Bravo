@@ -6,13 +6,13 @@ using System.Threading;
 namespace Bravo.Api.Diagnostics;
 
 /// <summary>
-/// The last records of the log of the host, numbered in the order they were written, which the diagnostics pane
-/// of the page reads.
+/// Holds the most recent log records of the host in memory, numbered in the order they were written. The
+/// diagnostics pane of the web UI reads them through <c>GET /log</c>.
 /// </summary>
 public sealed class LogBuffer
 {
     /// <summary>
-    /// How many records are kept: more than a run writes, unless something goes wrong again and again.
+    /// The default number of records held. It is meant to exceed what a run normally logs.
     /// </summary>
     public const int DefaultCapacity = 1000;
 
@@ -30,10 +30,9 @@ public sealed class LogBuffer
     }
 
     /// <summary>
-    /// Adds a record, which takes the place of the oldest one when the buffer is full.
+    /// Appends the record that <paramref name="create"/> builds from the next record number, and returns it. When
+    /// the buffer is full, the oldest record is dropped.
     /// </summary>
-    /// <param name="create">Creates the record from the number it gets.</param>
-    /// <returns>The record that was added.</returns>
     public LogRecord Append(Func<int, LogRecord> create)
     {
         ArgumentNullException.ThrowIfNull(create);
@@ -54,9 +53,9 @@ public sealed class LogBuffer
     }
 
     /// <summary>
-    /// Reads the records after <paramref name="after"/>.
+    /// Returns the records with a number greater than <paramref name="after"/>, the number of the last record that
+    /// the caller has read. Pass 0 to get all the records still held.
     /// </summary>
-    /// <param name="after">The number of the last record that the caller has read, or 0 for all that are kept.</param>
     public LogBatch Read(int after)
     {
         lock (_gate)

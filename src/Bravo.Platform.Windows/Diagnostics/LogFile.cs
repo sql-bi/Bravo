@@ -6,19 +6,20 @@ using System.Threading;
 namespace Bravo.Platform.Windows.Diagnostics;
 
 /// <summary>
-/// The file of the log of one run, in a folder that keeps the files of the last runs. Each text reaches the
-/// file when it is written, so that what a run wrote is there after the run ended, however it ended. Writing
-/// never fails the caller: a file that cannot be written is closed, and the log goes on without it.
+/// The log file of one run of the application, in a folder that keeps the log files of the most recent runs.
+/// <see cref="Write"/> passes each text to the operating system before it returns, so what the run has written
+/// is in the file even if the process then crashes or is terminated. An I/O error never reaches the caller of
+/// <see cref="Write"/>: the file is closed, and the run continues without a log file.
 /// </summary>
 public sealed class LogFile : IDisposable
 {
     /// <summary>
-    /// How many files the folder keeps, the one of this run included.
+    /// The default number of log files kept in the folder, including the file of the current run.
     /// </summary>
     public const int DefaultMaxFiles = 10;
 
     /// <summary>
-    /// How large a file grows: a run that writes more is one where something goes wrong again and again.
+    /// The default size limit of a file. It is meant to be reached only by a run that logs a failure repeatedly.
     /// </summary>
     public const long DefaultMaxBytes = 5 * 1024 * 1024;
 
@@ -41,22 +42,16 @@ public sealed class LogFile : IDisposable
         _maxBytes = maxBytes;
     }
 
-    /// <summary>
-    /// The path of the file.
-    /// </summary>
     public string Path { get; }
 
     /// <summary>
-    /// Creates the file of a run, named after its start and its process, and removes the oldest files of the
-    /// folder beyond the ones that it keeps.
+    /// Creates the log file of a run in <paramref name="folder"/>, which is created if it does not exist, and
+    /// deletes the oldest log files there, so that the folder holds at most <paramref name="maxFiles"/> files
+    /// including the new one. The file name is built from <paramref name="start"/> and
+    /// <paramref name="processId"/> by <see cref="RunFiles.GetName"/>.
     /// </summary>
-    /// <param name="folder">The folder of the files, created when it does not exist.</param>
-    /// <param name="start">When the run started.</param>
-    /// <param name="processId">The process of the run: two runs can start in the same second.</param>
-    /// <param name="maxFiles">How many files the folder keeps, this one included.</param>
-    /// <param name="maxBytes">How large the file grows.</param>
     /// <exception cref="IOException">The folder or the file cannot be created.</exception>
-    /// <exception cref="UnauthorizedAccessException">The user may not write in the folder.</exception>
+    /// <exception cref="UnauthorizedAccessException">The user is not allowed to write to the folder.</exception>
     public static LogFile Create(
         string folder,
         DateTimeOffset start,
@@ -71,15 +66,19 @@ public sealed class LogFile : IDisposable
         RunFiles.MakeRoom(folder, Extension, maxFiles);
         var path = System.IO.Path.Combine(folder, RunFiles.GetName(start, processId, Extension));
 
-        // No buffer of its own: a text reaches the file when it is written. A reader may open the file meanwhile.
+        // bufferSize 0 turns off the buffer of FileStream, so every Write call goes to the operating system at
+        // once. FileShare.Read lets other processes read the file while it is open here. Because this handle has
+        // write access, a reader must open the file with FileShare.ReadWrite: File.ReadAllText, which shares the
+        // file for reading only, fails with a sharing violation.
         var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read, bufferSize: 0);
 
         return new LogFile(path, stream, maxBytes);
     }
 
     /// <summary>
-    /// Writes a text, which can have more than one line, and an end of line. Once the file reaches its limit,
-    /// it says so and writes nothing else.
+    /// Writes <paramref name="text"/>, which can span several lines, followed by a line break. If the text would
+    /// exceed the size limit of the file, a notice that the limit was reached is written instead and the file is
+    /// closed: later calls do nothing.
     /// </summary>
     public void Write(string text)
     {
@@ -94,7 +93,7 @@ public sealed class LogFile : IDisposable
 
             try
             {
-                // One write for the whole text, its lines and its end.
+                // One write call for the whole text, with all its lines and the final line break.
                 var bytes = s_encoding.GetBytes(text + NewLine);
                 if (_stream.Position + bytes.Length > _maxBytes)
                 {

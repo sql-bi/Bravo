@@ -70,8 +70,8 @@ export class Logger extends Dispatchable {
             this.enabled = (optionsController.options.diagnosticLevel !== DiagnosticLevel.None);
         });
 
-        // What the code of the page throws, or a promise that it rejects, and nothing catches: in the window
-        // nobody sees the console of the webview
+        // Show the uncaught errors and the unhandled promise rejections of the web UI in the diagnostics pane: in
+        // the application window the user does not see the console of WebView2.
         window.addEventListener("error", event => this.logPageError(event.error ?? event.message));
         window.addEventListener("unhandledrejection", event => this.logPageError(event.reason));
     }
@@ -79,12 +79,14 @@ export class Logger extends Dispatchable {
     check(): Promise<void> {
         if (!this.enabled || this.checking) return Promise.resolve();
 
-        // The host keeps its records, so the cursor alone decides what is new: a reload reads the newest ones again.
+        // The host holds its most recent log records, so the cursor alone determines which records are new. After a
+        // reload of the page the cursor is 0 again, and the page reads every record that the host still holds.
         this.checking = true;
         return host.getLog(this.hostCursor)
             .then((batch: LogBatch) => {
-                // The pane keeps the newest of the ones that the level shows: the others that it shows, and the ones
-                // that the host no longer keeps, whatever their level, are counted.
+                // Of the records that match the diagnostic level, the pane shows the newest MaxMessages. The matching
+                // records beyond that number, and the records that the host no longer holds, whatever their level,
+                // are only counted, and one message reports the count.
                 const shown = batch.records.filter(record => Logger.LevelMatch(Logger.HostRecordLevel(record)));
                 const records = shown.slice(-Logger.MaxMessages);
                 const notKept = batch.next - this.hostCursor - batch.records.length;
@@ -99,10 +101,13 @@ export class Logger extends Dispatchable {
             .finally(() => this.checking = false);
     }
 
-    // The levels are names: which ones tell of a problem is said here, and not by the order of two numbers.
+    // The values of LogRecordLevel are strings, which cannot be compared by severity: list the levels that
+    // indicate a problem.
     static HostProblemLevels: readonly LogRecordLevel[] = [LogRecordLevel.Warning, LogRecordLevel.Error, LogRecordLevel.Critical];
 
-    // A problem is shown from the level Basic, the other records from Verbose.
+    // Warnings and errors are shown at the diagnostic level Basic and at Verbose, the other records only at
+    // Verbose. The diagnostic level only filters what the pane shows: the host logs the same records at every
+    // level.
     static HostRecordLevel(record: LogRecord): DiagnosticLevel {
         return (Logger.HostProblemLevels.includes(record.level) ? DiagnosticLevel.Basic : DiagnosticLevel.Verbose);
     }
@@ -110,11 +115,12 @@ export class Logger extends Dispatchable {
     logHostRecord(record: LogRecord) {
         const level = Logger.HostRecordLevel(record);
         const isProblem = (level === DiagnosticLevel.Basic);
-        // Generic arguments are dropped first: they contain dots of their own.
+        // Remove the generic type arguments before taking the last segment of the category: they contain dots too.
         const category = record.category.replace(/<.*$/, "").split(".").pop();
         const name = `${ Logger.HostPrefix } ${ category }${ record.eventName ? `.${ record.eventName }` : "" }`;
 
-        // The trace is the middle part of the traceId of the error that the request answered.
+        // For a record written while a request was handled, this trace ID is the second field of the traceId in
+        // the problem details response of that request.
         const content: Dic<string> = { Message: record.message };
         if (record.traceId)
             content.TraceId = record.traceId;
@@ -124,6 +130,8 @@ export class Logger extends Dispatchable {
         this.log(name, { content: content }, level, Date.parse(record.time), (isProblem || record.exception) ? "errorMessage" : "");
     }
 
+    // A message that the web UI logs stays in the diagnostics pane and is never sent to the host, which has no
+    // route to receive it. The failure that these messages most often describe is a host that does not respond.
     log(name: string, obj?: LogMessageObj, level: DiagnosticLevel = DiagnosticLevel.Basic, time?: number, className?: string, forceLogging = false): string {
 
         if (!forceLogging) {
@@ -259,6 +267,8 @@ export class Logger extends Dispatchable {
         }
     }
 
+    // The query parameters application-version, describe-problem and logs are ids of fields of the bug report
+    // form, .github/ISSUE_TEMPLATE/bug_report.yml: a field that is renamed there must be renamed here too.
     static GithubIssueUrl(message: string, context: string = "") {
         const version = (app ? app.currentVersion.toString() : "");
         const problem = encodeURIComponent(message);
