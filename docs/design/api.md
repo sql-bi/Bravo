@@ -38,8 +38,8 @@ other request has the 5 seconds of the stop to end.
 | `GET /log?after={number}` | Reads the records of the log of the host after a number ([diagnostics](diagnostics.md)) |
 | `GET /releases/latest` | Reads the latest release from the update feed: whether it is newer, and the file of this copy ([updates](updates.md)) |
 | `POST /browser/open` | Opens a page of a site that the application trusts in the default browser of the user ([updates](updates.md)) |
-| `POST /network/proxy-credentials/prompt` | Asks the user for the credentials of the proxy server in a dialog of Windows, and keeps what the user enters ([network](network.md)) |
-| `DELETE /network/proxy-credentials` | Forgets the credentials of the proxy server that the user entered ([network](network.md)) |
+| `POST /network/proxy-credentials/prompt` | Asks the user for the credentials of the proxy server in a dialog of Windows, and keeps what the user enters |
+| `DELETE /network/proxy-credentials` | Forgets the credentials of the proxy server that the user entered |
 | `GET /telemetry` | Reads where the page sends its telemetry and what its items carry, the values of the host ([telemetry](telemetry.md)) |
 
 - A route names a resource. An operation that is not create, read, update or delete is a `POST` on the
@@ -81,7 +81,7 @@ of the API lists them in the schema `ProblemCode`, and no answer carries another
   The codes are `UpdateCheckFailed` and `UpdateCheckDisabled` ([updates](updates.md)), `SettingsSaveFailed`
   ([settings](settings.md)), the four causes of a request that does not reach its server,
   `ProxyAuthenticationRequired`, `ProxyConnectionRefused`, `ServerUnreachable` and `SecureConnectionFailed`,
-  and `ProxyCredentialsStoreFailed` ([network](network.md)).
+  and `ProxyCredentialsStoreFailed`.
 - The host records each foreseen error as a warning, with its cause, under the trace of the request: the answer
   tells the code and the message alone ([diagnostics](diagnostics.md)).
 - A route that writes a problem with a code outside the list is answered with the code of its status.

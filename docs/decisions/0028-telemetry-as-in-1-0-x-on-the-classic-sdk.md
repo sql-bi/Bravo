@@ -23,8 +23,7 @@ crash leaves a report, which Bravo started as its reporter shows
 - **Crash.** The process that crashes sends nothing. The reporter sends the exception rebuilt from the report:
   by itself with consent, else once with a Send button; never against a policy.
 - **Offline.** What is not sent waits in the data folder, deleted when telemetry is off.
-- **Proxy.** The host, the reporter and the page send through the proxy of the settings
-  ([ADR 0025](0025-system-proxy-followed-as-it-is-windows-credentials-first.md)).
+- **Proxy.** The host, the reporter and the page send through the proxy of the settings.
 - **Destination.** The connection string is in the sources; only a release build uses it. Tests send to the
   loopback address.
 

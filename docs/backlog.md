@@ -74,11 +74,6 @@ the four guarantees of [the specification](spec.md#guarantees-for-users-of-10x).
 Exit: in the installed preview the settings are migrated, the policies are honored, the logs are visible, a
 crash produces a report, telemetry runs on a supported SDK.
 
-- [ ] B-48 A trial on the network component: its documents reduced to what the code cannot hold. The reasons
-  written in `docs/design/network.md` and in ADR 0025 move to comments beside the code that they explain; what no
-  one file shows goes to a new `docs/architecture.md`; the two documents are removed. No behavior changes. Done
-  when the maintainer has compared the component before and after, and has decided whether the other components
-  follow.
 - [ ] B-46 The telemetry of the host and of the reporter on a supported SDK, before 2027-03-31 whatever the date of
   1.1.0: Microsoft then ends the support of the classic SDK of Application Insights ([classic
   API](https://learn.microsoft.com/previous-versions/azure/azure-monitor/app/classic-api), [ADR
@@ -107,7 +102,7 @@ Exit: sign-in, the lists of reports and datasets, a model opened from Power BI D
   Hypothesis: they read the default proxy of the process
   ([`HttpClient.DefaultProxy`](https://learn.microsoft.com/dotnet/api/system.net.http.httpclient.defaultproxy)),
   which the host and the reporter of a crash set from the settings before they send; to prove with a proxy of
-  a test ([network](design/network.md)).
+  a test.
 - [ ] B-12 (was M-03) Sign-in and the Power BI service. Hypothesis: interaction behind a port. Explore: the
   guidance for desktop applications; the Windows authentication broker (#879). Also: the account that the page
   remembers stays in the storage of the page, and is lost once at the upgrade from 1.0.x; an activation whose
@@ -119,8 +114,8 @@ Exit: sign-in, the lists of reports and datasets, a model opened from Power BI D
   its HTTP client from the factory of the host
   ([`WithHttpClientFactory`](https://learn.microsoft.com/entra/msal/dotnet/advanced/httpclient)), so that its
   requests have the proxy of the settings, its credentials and the codes of a failure; a sign-in window, of
-  the library or of the system, is a browser, which follows the proxy of Windows
-  ([network](design/network.md)). To decide with the design: a client reports its own time-out as
+  the library or of the system, is a browser, which follows the proxy of Windows.
+  To decide with the design: a client reports its own time-out as
   `ServerUnreachable`, which a library that is given a client cannot do; the handler of every client could
   keep the time instead.
 
@@ -130,7 +125,7 @@ Exit, for each feature: the same results as `main` on the sample models; its row
 
 - [ ] B-13 (was F-01) Analyze Model.
 - [ ] B-14 (was F-02) Format DAX. From B-6: its requests go through a client of `IHttpClientFactory`, which has
-  the proxy and the codes of a failure ([network](design/network.md)).
+  the proxy and the codes of a failure.
 - [ ] B-15 (was F-03) Export Data. The export is the first operation that reports progress: a resource of its
   own, created, read and cancelled through its routes
   ([ADR 0014](decisions/0014-api-conventions-and-a-contract-kept-as-a-file.md)).
@@ -171,8 +166,8 @@ Exit, for each feature: the same results as `main` on the sample models; its row
   the engine (storage and cookies of another origin, permissions), and what the window tests can prove without
   reaching the network. Also, from B-6 and B-9: the webview is given the proxy of the user as it applies to the
   endpoint of the telemetry, the one server outside the machine that the page calls today, and gives the
-  credentials of the user only to the proxy that the settings choose for that endpoint
-  ([network](design/network.md)). A player in the webview goes another way than the settings in two cases:
+  credentials of the user only to the proxy that the settings choose for that endpoint.
+  A player in the webview goes another way than the settings in two cases:
   exclusions of a Custom proxy that leave out the endpoint and not the player send the player direct, and the
   other way round through the proxy against its exclusion; a script of the system that sends the player to
   another proxy has the request for credentials of that proxy cancelled. A player that stays in the webview so
@@ -242,7 +237,7 @@ After 1.1.0.
   maintainer: it is at commit `5f8b931b`. To decide before it returns: which sites it asks, the ones of the
   sign-in, of the Power BI service, of DAX Formatter, of the updates and of the telemetry, and of which
   cloud; whether it tries the options on screen or the ones that are kept; how long the user waits for a
-  site that does not answer ([network](design/network.md)).
+  site that does not answer.
 - B-42 A command that opens the folder of the log files, in the diagnostics pane or in the options: today the
   user finds `%LOCALAPPDATA%\Bravo\Logs` by hand ([diagnostics](design/diagnostics.md)).
 - B-43 A notice at the next start after a run that did not end: a stack overflow, `FailFast`, a crash of native

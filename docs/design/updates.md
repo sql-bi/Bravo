@@ -19,7 +19,7 @@ release writes is UTF-8 with none. Of the JSON object the host reads three membe
 When the feed cannot be read, the check fails, and whether a newer version exists is not known:
 
 - A request that does not reach the feed fails with the code of its cause, such as a proxy server that asks
-  for credentials ([network](network.md)). No answer within the 100 seconds that an HTTP client of .NET waits,
+  for credentials. No answer within the 100 seconds that an HTTP client of .NET waits,
   as 1.0.x waits, is `ServerUnreachable`.
 - An answer of the feed that is not a success, a charset that .NET does not know, or a text without the three
   members as the table reads them is `UpdateCheckFailed`.
@@ -48,7 +48,7 @@ file of its own kind from it, as 1.0.x names it, so that a copy gets a file of i
 
 **When.** The page asks at its start, when the option of the update check is on, and tells a newer release in
 a notification. A failure there tells nothing, but for a proxy server that asks for credentials, which is told
-in a notification with a link to the proxy options ([network](network.md)). The section About of the options
+in a notification with a link to the proxy options. The section About of the options
 asks again while no newer release is known; when the check fails it says so, and says the cause when the
 request did not reach the feed. Nothing asks at intervals.
 
@@ -96,7 +96,7 @@ start nor offers the check in its options; on, the page checks at its start what
 
 - The feed is read through one typed client of `IHttpClientFactory`, `HttpReleaseFeed`: it gets the proxy of the
   settings, its credentials and the codes of a request that does not reach its server from the handler of
-  every client ([network](network.md)). `HttpReleaseFeed` itself reports only the time-out of its client.
+  every client. `HttpReleaseFeed` itself reports only the time-out of its client.
 - The members of the feed and the names of the six files are the ones of 1.0.x, and `release/Release.psm1`
   writes the feed and checks it as 1.0.x reads it. `UpdateFile`, `ReleaseFeedDocument` and that module change
   together, and the names only when no installed copy builds them.

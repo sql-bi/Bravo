@@ -42,11 +42,11 @@ errors of the host, at Verbose also its information, at None nothing.
   ([policies](policies.md)).
 - An error that a use case foresaw, as a warning of `BravoExceptionHandler`: the method, the path without the
   query, the code and the exception with its causes, such as what .NET reported of a request that did not reach
-  its server ([network](network.md)). A defect of the host, the answer 500, as an error of ASP.NET Core with its
+  its server. A defect of the host, the answer 500, as an error of ASP.NET Core with its
   exception.
 - The warnings of the components: a settings file that cannot be read or written ([settings](settings.md)), a
   pipe of the single instance that cannot be created ([startup](startup.md)), credentials of the proxy server
-  that cannot be read ([network](network.md)).
+  that cannot be read.
 
 **Trace.** A record carries the trace of the work that it belongs to: the W3C trace ID of the current activity,
 32 hexadecimal digits.
@@ -58,7 +58,7 @@ errors of the host, at Verbose also its information, at None nothing.
   the engine of the webview. A record outside any activity, such as one of a library while the host stops, has
   no trace.
 - An exception that the telemetry sends carries the trace of its record ([telemetry](telemetry.md)). A request
-  of the host to a server carries no header of the trace ([network](network.md)).
+  of the host to a server carries no header of the trace.
 
 **The file.** UTF-8, the line ends of Windows, one line for each record, with its time in UTC, its level, its
 trace or `-`, its category with the event ID, and its message:

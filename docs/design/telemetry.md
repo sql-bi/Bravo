@@ -115,9 +115,9 @@ what the SDK could not send is lost. The SDK also drops a file that has waited f
 which the resource would refuse: it accepts no item older than 48 hours
 ([missing telemetry](https://learn.microsoft.com/troubleshoot/azure/azure-monitor/app-insights/telemetry/investigate-missing-telemetry)).
 The SDK sends through the default proxy of the process, which the host and the reporter set from the settings,
-with the credentials of the Credential Manager ([Network](network.md)); a proxy that refuses them loses that
+with the credentials of the Credential Manager; a proxy that refuses them loses that
 batch. The page sends through the proxy that the host gives the webview, which answers with the same credentials
-only the proxy server of the endpoint ([Network](network.md)). The page keeps what waits, and what it posted
+only the proxy server of the endpoint. The page keeps what waits, and what it posted
 without an answer, in the session storage of the webview, and sends it when the page loads again. The installer
 sends each event once, through the proxy of the system with the Windows credentials of who installs, and keeps
 nothing: an installation waits for it 5 seconds at most.

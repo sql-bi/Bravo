@@ -45,7 +45,7 @@ other origin can read those files. The window opens `https://bravo.invalid/index
 at every start, so what the page stores is found again. The engine keeps its data in the folder `WebView2` of
 the data folder of the build ([Startup](startup.md)). Its one browser argument is the proxy of the setting, for
 the endpoint of the telemetry, which is the one server outside the machine that the page calls; a build that
-sends no telemetry gives none ([network](network.md)).
+sends no telemetry gives none.
 The folder that 1.0.x used, `Bravo\.temp`, is neither read nor written, nor removed after an upgrade (backlog
 B-35).
 
