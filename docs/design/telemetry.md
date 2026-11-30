@@ -26,9 +26,9 @@ The reporter of a crash sends the exception of its report (below). The custom ac
 packages run, `Bravo.Setup.CA.dll`, sends the two events of 1.0.x, `Install` and `Uninstall`
 ([Installer](installer.md)).
 
-**Consent.** A policy `TelemetryEnabled` of an administrator decides, on or off, whatever the user chose
-([Policies](policies.md)). Without one, the option of the user decides: on by default, or the choice of the
-installation for a user who has no settings yet ([Settings](settings.md)).
+**Consent.** A policy `TelemetryEnabled` of an administrator decides, on or off, whatever the user chose.
+Without one, the option of the user decides: on by default, or the choice of the
+installation for a user who has no settings yet.
 
 - The host and the page follow the option when the user changes it. Turned off, they stop at once: nothing
   more is sent, not even what waits to be sent, which they drop. Turned on, they send from then, and the host

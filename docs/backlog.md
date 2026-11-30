@@ -74,10 +74,6 @@ the four guarantees of [the specification](spec.md#guarantees-for-users-of-10x).
 Exit: in the installed preview the settings are migrated, the policies are honored, the logs are visible, a
 crash produces a report, telemetry runs on a supported SDK.
 
-- [ ] B-49 Reduce the documentation of user settings and administrator policies to what the code cannot hold,
-  as B-48 did for the network. The reasons in `docs/design/settings.md`, `docs/design/policies.md`, ADR 0023 and
-  ADR 0024 move to comments next to the code they explain. Facts that span several files, and the guarantees for
-  1.0.x users, go to `docs/architecture.md`. The four documents are removed. No behavior changes.
 - [ ] B-46 The telemetry of the host and of the reporter on a supported SDK, before 2027-03-31 whatever the date of
   1.1.0: Microsoft then ends the support of the classic SDK of Application Insights ([classic
   API](https://learn.microsoft.com/previous-versions/azure/azure-monitor/app/classic-api), [ADR
@@ -114,7 +110,7 @@ Exit: sign-in, the lists of reports and datasets, a model opened from Power BI D
   code of its own, which the page answers with the sign-in dialog: it no longer takes a 401 for one, and at its
   start it still tries the sign-in with the account that it remembers, a call that has no route. Also, from
   B-5: the policy `UseSystemBrowserForAuthentication` is read and returned by `GET /policies`, and the page
-  locks its option; the sign-in honors it ([policies](design/policies.md)). Also, from B-6: the sign-in library takes
+  locks its option; the sign-in honors it. Also, from B-6: the sign-in library takes
   its HTTP client from the factory of the host
   ([`WithHttpClientFactory`](https://learn.microsoft.com/entra/msal/dotnet/advanced/httpclient)), so that its
   requests have the proxy of the settings, its credentials and the codes of a failure; a sign-in window, of
@@ -136,11 +132,11 @@ Exit, for each feature: the same results as `main` on the sample models; its row
 - [ ] B-16 (was F-04) Manage Dates. To settle: where the date templates live; `README.md` links them at their
   path on `main`. Also, from B-5: the policy `BuiltInTemplatesEnabled` is read and returned by
   `GET /policies`, and has no template, as in 1.0.x: it enters `bravo.admx` with the feature, in a new
-  revision of the templates ([policies](design/policies.md)).
+  revision of the templates.
 - [ ] B-17 (was F-05) Template Development. From B-5: the policies `CustomTemplatesEnabled` and
   `CustomTemplatesOrganizationRepositoryPath` are read and returned by `GET /policies`, the folder as the
   administrator wrote it; the page locks the option of the first. The folder has no template, as in 1.0.x: it
-  enters `bravo.admx` with the feature, in a new revision of the templates ([policies](design/policies.md)).
+  enters `bravo.admx` with the feature, in a new revision of the templates.
   The Visual Studio Code extension as published
   (`sql-bi/BravoTemplateEditor` 1.0.1, commit `31e4793`) must keep working unchanged
   ([ADR 0012](decisions/0012-http-on-loopback-between-user-interface-and-host.md)). What it expects from the host:

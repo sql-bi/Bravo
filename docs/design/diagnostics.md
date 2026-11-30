@@ -38,13 +38,12 @@ errors of the host, at Verbose also its information, at None nothing.
   information; the end of the application because of its webview, as an error, before its message.
 - A crash, as critical, with the path of its report (below). A task that failed and that nothing awaited, as an
   error, when the runtime finds it after a collection of the memory: the process goes on.
-- A key of the policies that cannot be read, as an error, before the message and the exit code 5
-  ([policies](policies.md)).
+- A key of the policies that cannot be read, as an error, before the message and the exit code 5.
 - An error that a use case foresaw, as a warning of `BravoExceptionHandler`: the method, the path without the
   query, the code and the exception with its causes, such as what .NET reported of a request that did not reach
   its server. A defect of the host, the answer 500, as an error of ASP.NET Core with its
   exception.
-- The warnings of the components: a settings file that cannot be read or written ([settings](settings.md)), a
+- The warnings of the components: a settings file that cannot be read or written, a
   pipe of the single instance that cannot be created ([startup](startup.md)), credentials of the proxy server
   that cannot be read.
 

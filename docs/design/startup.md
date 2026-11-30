@@ -8,7 +8,7 @@
 | 1 | Windows Forms is configured; the DPI mode, per monitor, is a property of the project |
 | 2 | An exception that escapes, on any thread, reaches one handler, and the runtime ends the process after a report ([Diagnostics](diagnostics.md)). A start as the reporter of a crash shows the report, sends it as the telemetry allows, and ends here |
 | 3 | The command line becomes an activation request, and the data folder is chosen: from here a crash leaves its report there. The process becomes the owner of the instance, or hands the request over to the owner and ends |
-| 4 | The log of the process is opened, and the start recorded ([Diagnostics](diagnostics.md)). The policies are read ([Policies](policies.md)); a key that cannot be read is recorded, releases the ownership and ends the start with a message. The host is built; the process gets the proxy of the settings as its default; the host is started. It gets as instances the ownership of step 3, the policies and the log |
+| 4 | The log of the process is opened, and the start recorded ([Diagnostics](diagnostics.md)). The policies are read; a key that cannot be read is recorded, releases the ownership and ends the start with a message. The host is built; the process gets the proxy of the settings as its default; the host is started. It gets as instances the ownership of step 3, the policies and the log |
 | 5 | The main window, a service of the host, runs the message loop |
 | 6 | The host is stopped: a service of the background that failed then ends the process as an exception that escapes. The end is recorded with its exit code. The host is disposed, then the log is closed and the ownership released |
 
@@ -58,7 +58,7 @@ before the arbitration.
 | Data folder, under the local application data of the user | `Bravo` | `Bravo.Development`, or the folder that `--dev-data-folder` names |
 | Window title | `Bravo for Power BI - v<version>`, or `Bravo for Power BI` for a user who hid the version | The same, followed by `[development build]` |
 | Update feed | The one of the releases | None, unless it is given `--dev-update-feed` ([Updates](updates.md)) |
-| Policies | The keys of the policies, of the computer and of the user | None, unless it is given `--dev-policy-key` ([Policies](policies.md)) |
+| Policies | The keys of the policies, of the computer and of the user | None, unless it is given `--dev-policy-key` |
 | Telemetry | The resource of 1.0.x | None, unless it is given `--dev-telemetry-endpoint` ([Telemetry](telemetry.md)) |
 
 The version is the semantic version of the build, such as `1.1.0` or `1.1.0-beta.1`, which the build
@@ -119,8 +119,8 @@ this document describes above. Where each part lives:
 | The identity of the build: release or development, with its instance identifier, data folder and window title, its versions, and whether it carries the runtime | `src/Bravo.Desktop/BuildIdentity.cs` |
 | The choice of the user that hides the version in the title, read from the registry | `src/Bravo.Desktop/Shell/RegistryWindowTitleSettings.cs` |
 | The listener as a service of the host, the message of a failed hand-over, the end of a second process | `src/Bravo.Desktop/SingleInstance/` |
-| The settings of the user, kept in a file of the data folder ([Settings](settings.md)) | `src/Bravo.Core/Settings/` and `src/Bravo.Platform.Windows/Settings/`, registered in `src/Bravo.Desktop/Settings/` |
-| The policies, read once before the host is built ([Policies](policies.md)) | `src/Bravo.Core/Policies/` and `src/Bravo.Platform.Windows/Policies/`, registered in `src/Bravo.Desktop/Policies/` |
+| The settings of the user, kept in a file of the data folder | `src/Bravo.Core/Settings/` and `src/Bravo.Platform.Windows/Settings/`, registered in `src/Bravo.Desktop/Settings/` |
+| The policies, read once before the host is built | `src/Bravo.Core/Policies/` and `src/Bravo.Platform.Windows/Policies/`, registered in `src/Bravo.Desktop/Policies/` |
 | The proxy of the connections, read from the settings when the host starts | `src/Bravo.Core/Network/` and `src/Bravo.Platform.Windows/Network/`, registered in `src/Bravo.Desktop/Network/` |
 | The telemetry of the host, and the run that it names, which `Main` creates and passes to `DesktopHost.Build` ([Telemetry](telemetry.md)) | `src/Bravo.Core/Telemetry/` and `src/Bravo.Desktop/Telemetry/` |
 | The Windows functions of a project, listed in its `NativeMethods.txt` and wrapped by capability | `Interop/` in `Bravo.Desktop` and in `Bravo.Platform.Windows` |

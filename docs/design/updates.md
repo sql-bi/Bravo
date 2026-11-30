@@ -66,7 +66,7 @@ or `https` one. To a release build the argument is one that it does not know, an
 ([window and webview](window-and-webview.md)).
 
 **Turned off.** The option of the user turns off the check at the start of the page. The policy
-`UpdateCheckEnabled` of 1.0.x applies over it ([policies](policies.md)): off, it stops every request to the
+`UpdateCheckEnabled` of 1.0.x applies over it: off, it stops every request to the
 feed, the route answers the 409 `UpdateCheckDisabled` and reads nothing, and the page neither checks at its
 start nor offers the check in its options; on, the page checks at its start whatever the option.
 

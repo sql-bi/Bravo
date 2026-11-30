@@ -78,8 +78,8 @@ of the API lists them in the schema `ProblemCode`, and no answer carries another
 
 - A use case reports a foreseen error by throwing `BravoException` with a code and a message in English,
   which becomes the `detail` of the problem. The code is a member of one list, which admits no other value.
-  The codes are `UpdateCheckFailed` and `UpdateCheckDisabled` ([updates](updates.md)), `SettingsSaveFailed`
-  ([settings](settings.md)), the four causes of a request that does not reach its server,
+  The codes are `UpdateCheckFailed` and `UpdateCheckDisabled` ([updates](updates.md)), `SettingsSaveFailed`,
+  the four causes of a request that does not reach its server,
   `ProxyAuthenticationRequired`, `ProxyConnectionRefused`, `ServerUnreachable` and `SecureConnectionFailed`,
   and `ProxyCredentialsStoreFailed`.
 - The host records each foreseen error as a warning, with its cause, under the trace of the request: the answer
@@ -105,7 +105,7 @@ being 1. The page asks for the events after the last number it has read; the ans
 - An event is one type for every kind: `kind` names the kind, and the member with the data of that kind is
   the one present. `Activation` is published at every start of the application, the first included, with the
   server, the database and the errors of the command line. `SettingsReadFailed`, with no data, is published
-  once, when the host starts, if the file of the settings could not be read ([settings](settings.md)).
+  once, when the host starts, if the file of the settings could not be read.
 
 **Log.** `GET /log` returns the records of the log of the host after a number, oldest first, with `next`, as the
 events are read ([diagnostics](diagnostics.md)). The host keeps the last 1000 records, and the answer never
@@ -115,12 +115,12 @@ as the ones of the events: no gaps, and a number beyond the last one brings the 
 **Options.** The options are the settings of the user: theme, telemetry, update check, custom templates,
 sign-in with the system browser, diagnostic level, proxy, and the options that only the user interface reads,
 which the host keeps as any JSON value. A proxy address must be the address of a server, and each entry of the
-bypass list a regular expression; blank text is no value. They are kept in the file of 1.0.x
-([settings](settings.md)): when it cannot be written, the answer is the 409 `SettingsSaveFailed` and the options
+bypass list a regular expression; blank text is no value. They are kept in the file of 1.0.x:
+when it cannot be written, the answer is the 409 `SettingsSaveFailed` and the options
 stay as they were.
 
-**Policies.** `GET /policies` returns the policies that an administrator set, read when the application started
-([policies](policies.md)); a member that is absent is not set. A policy applies over an option and is not one:
+**Policies.** `GET /policies` returns the policies that an administrator set, read when the application started;
+a member that is absent is not set. A policy applies over an option and is not one:
 `/options` returns and replaces the choices of the user alone, and the page applies the policies over them.
 
 **Contract.** `src/Bravo.Api/openapi.json` is the OpenAPI 3.1 document of the API. A test produces it from the

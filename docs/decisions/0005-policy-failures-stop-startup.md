@@ -2,9 +2,8 @@
 
 > This ADR describes the implementation on `main`; the paths it names exist there.
 
-- Status: Accepted; partly superseded by
-  [ADR 0024](0024-policies-read-once-at-the-start-and-applied-over-the-settings.md) for a policy key that cannot
-  be read
+- Status: Accepted; partly superseded for a policy key that cannot be read, which stops the start with a
+  message and exit code 5 ([architecture](../architecture.md), Choices)
 - Date: 2026-11-20
 
 ## Context

@@ -37,7 +37,7 @@ Four Windows Installer packages, built with WiX, install the application
 
 - The files are the application published for `win-x64` with the identity of a release build,
   `wwwroot`: the static files of the page with the release bundle, and `policies`: the templates of the
-  policies, for administrators ([policies](policies.md)).
+  policies, for administrators.
 - Three things of a publish are left out, because nothing reads them when the application runs: the
   documentation files of the assemblies, the texts of System.CommandLine in other languages, so that an
   error of the command line is in English, and the second copy of the loader of WebView2, under `runtimes`:
@@ -154,8 +154,8 @@ the log of the installation.
   version 4.0, unless the machine lets the system choose. Only a package runs the library: its tests send to
   an endpoint on the loopback address.
 - As in 1.0.x, the choice of who installs alone decides whether the events are sent: the policy
-  `TelemetryEnabled` is for the application, and the text that administrators read speaks of it alone
-  ([policies](policies.md)). A removal follows the choice of the installation, which the registry keeps,
+  `TelemetryEnabled` is for the application, and the text that administrators read speaks of it alone.
+  A removal follows the choice of the installation, which the registry keeps,
   where 1.0.x sent the event `Uninstall` whatever was chosen.
 - On a server of Remote Desktop, Windows Installer runs an action of a package per machine as the system
   unless the action is
@@ -197,8 +197,8 @@ file. The build validates each package against the rules of Windows Installer, a
 
 **Tests.** Continuous integration builds the packages and then installs them for real, each time in
 silence, on a machine of its own that is thrown away: a first installation per machine and per user, the
-installed application, the same with policies of the computer that it cannot read
-([policies](policies.md)), another build of the same version installed while the application runs, the
+installed application, the same with policies of the computer that it cannot read,
+another build of the same version installed while the application runs, the
 public properties given to 1.0.14 and to this version, the upgrade from 1.0.14 with the data of a user and
 the version hidden in the title of the window ([startup](startup.md)), a package of the other context, the
 packages that carry the runtime, and every removal. Three removals more: one that fails after its files and
