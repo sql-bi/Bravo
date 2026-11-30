@@ -75,6 +75,8 @@ Which rule applies to new code, in order of precedence:
 3. The Microsoft [.NET design guidelines](https://learn.microsoft.com/dotnet/standard/design-guidelines/) for
    names and API design.
 
+The comments and documents of this repository were written in a compressed style that is not a model. Write new text in plain technical English, with the technical name of each concept: "PAC script", "UI thread", "WebView2".
+
 ## Commands
 
 The commands run at the root of the repository and need the .NET SDK that `global.json` names.
