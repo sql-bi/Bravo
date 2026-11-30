@@ -8,13 +8,13 @@ namespace Bravo.Api.Browser;
 // Public, as every type that travels: the validation and the descriptions of the document are generated
 // for public types only.
 /// <summary>
-/// The page to open in the default browser of the user.
+/// A request to open a web page in the default browser.
 /// </summary>
 public sealed record OpenInBrowserRequest : IValidatableObject
 {
     /// <summary>
-    /// The address of the page: absolute, with the scheme <c>https</c> or <c>http</c>, on a site that the
-    /// application trusts.
+    /// The URL of the page: an absolute <c>https</c> or <c>http</c> URL whose host is one of the trusted sites
+    /// of the application, or a subdomain of one. The host rejects any other URL with a validation error.
     /// </summary>
     public required Uri Address { get; init; }
 

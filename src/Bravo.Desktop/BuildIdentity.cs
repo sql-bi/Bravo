@@ -25,8 +25,9 @@ internal sealed record BuildIdentity
     public const string VersionMetadataName = "BravoVersion";
 
     /// <summary>
-    /// The name of the assembly metadata that the build writes: <c>true</c> for a build that carries the .NET
-    /// runtime, which the build property <c>SelfContained</c> asks for.
+    /// The name of the assembly metadata that marks a self-contained build, one that includes the .NET runtime.
+    /// The project writes it with the value <c>true</c> when the <c>SelfContained</c> build property is
+    /// <c>true</c>.
     /// </summary>
     public const string SelfContainedMetadataName = "BravoSelfContained";
 
@@ -53,12 +54,14 @@ internal sealed record BuildIdentity
     public string Version { get; }
 
     /// <summary>
-    /// The file version of the build, four numbers, which Windows Installer and the update feed compare.
+    /// The four-part file version of the build, from <see cref="AssemblyFileVersionAttribute"/>. The update
+    /// check compares it with the version in the update feed, and it is the version of the MSI package.
     /// </summary>
     public Version FileVersion { get; init; } = s_unknownFileVersion;
 
     /// <summary>
-    /// Whether the build carries the .NET runtime, and does not use the one installed on the machine.
+    /// Whether the build is self-contained: it includes the .NET runtime and does not use the one installed on
+    /// the computer. The update check then offers a release file that includes the runtime too.
     /// </summary>
     public bool IncludesRuntime { get; init; }
 

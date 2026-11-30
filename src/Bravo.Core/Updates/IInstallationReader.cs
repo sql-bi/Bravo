@@ -3,8 +3,8 @@
 public interface IInstallationReader
 {
     /// <summary>
-    /// Reads how the copy that runs was installed. A record of the installation that cannot be read, or that
-    /// names another folder, is no installation.
+    /// Returns how the running copy of the application was installed. Returns <see cref="Installation.None"/>
+    /// when no installation record names the folder of the running copy, or the record cannot be read.
     /// </summary>
     Installation Read();
 

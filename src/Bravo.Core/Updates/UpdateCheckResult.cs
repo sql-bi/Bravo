@@ -3,10 +3,9 @@
 namespace Bravo.Core.Updates;
 
 /// <summary>
-/// The release that the update feed names, as the copy that runs sees it.
+/// The result of an update check. <paramref name="Version"/> is the version in the update feed.
+/// <paramref name="IsNewer"/> is true when that version is greater than the file version of the running build.
+/// <paramref name="DownloadAddress"/> is the URL of the release file for the running copy of the application,
+/// which is not always the URL in the feed.
 /// </summary>
-/// <param name="Version">The file version of the release, four numbers.</param>
-/// <param name="IsNewer">Whether the release is newer than the build that runs.</param>
-/// <param name="DownloadAddress">The address of the file of the release for the copy that runs.</param>
-/// <param name="ReleaseNotesAddress">The address of the page that tells what the release changes.</param>
 public sealed record UpdateCheckResult(Version Version, bool IsNewer, Uri DownloadAddress, Uri ReleaseNotesAddress);

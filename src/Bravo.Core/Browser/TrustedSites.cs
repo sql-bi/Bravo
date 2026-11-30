@@ -5,13 +5,13 @@ using System.Linq;
 namespace Bravo.Core.Browser;
 
 /// <summary>
-/// The sites whose pages the application opens in the browser: its own, the ones of its documentation and of
-/// its releases, and the ones that its features link to. Any other address may come from content that a
-/// model or a file brought into the page.
+/// The websites that the application opens in the default browser: its own site, its documentation, its
+/// releases, and the sites that its features link to. A URL on any other site is refused, because it may come
+/// from text in a model or in a file that the web UI displays.
 /// </summary>
 public static class TrustedSites
 {
-    // A site is its host and every host below it: sqlbi.com is also docs.sqlbi.com.
+    // Each entry matches the host itself and its subdomains: "sqlbi.com" also matches "docs.sqlbi.com".
     private static readonly ImmutableArray<string> s_hosts =
     [
         "bravo.bi",
@@ -25,8 +25,8 @@ public static class TrustedSites
     ];
 
     /// <summary>
-    /// Whether an address is the one of a web page on a trusted site: absolute, with the scheme
-    /// <c>https</c> or <c>http</c>, on a host of the list or below one.
+    /// Returns whether <paramref name="address"/> is an absolute <c>https</c> or <c>http</c> URL whose host is a
+    /// trusted site or a subdomain of one. A loopback address is never trusted.
     /// </summary>
     public static bool Contains(Uri address)
     {

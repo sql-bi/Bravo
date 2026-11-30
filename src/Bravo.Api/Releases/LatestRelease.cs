@@ -5,37 +5,36 @@ namespace Bravo.Api.Releases;
 // Public, as every type that travels: the validation and the descriptions of the document are generated
 // for public types only.
 /// <summary>
-/// The latest release of the application, as the update feed names it, for the copy of the application that
-/// answers.
+/// The latest release in the update feed, with the download URL for the running copy of the application.
 /// </summary>
 public sealed record LatestRelease
 {
     /// <summary>
-    /// The version of the release as a user reads it, such as <c>1.1.0</c>.
+    /// The version of the release in the form shown to the user, such as <c>1.1.0</c>.
     /// </summary>
     public required string Version { get; init; }
 
     /// <summary>
-    /// Whether the release is newer than the application that answers.
+    /// Whether the release is newer than the running application.
     /// </summary>
     public required bool IsNewer { get; init; }
 
     /// <summary>
-    /// The address of the file of the release for this copy of the application: the package of its kind, or the
-    /// archive for a copy that no package installed. Absolute, with every character that an address cannot
-    /// hold escaped.
+    /// The absolute, percent-encoded URL of the release file for the running copy of the application: the MSI
+    /// package of the same kind (per machine or per user, with or without the .NET runtime), or the ZIP archive
+    /// for a copy that no MSI package installed.
     /// </summary>
     public required string DownloadAddress { get; init; }
 
     /// <summary>
-    /// The address of the page that tells what the release changes. Absolute, with every character that an
-    /// address cannot hold escaped.
+    /// The absolute, percent-encoded URL of the release notes.
     /// </summary>
     public required string ReleaseNotesAddress { get; init; }
 
     internal static LatestRelease FromResult(UpdateCheckResult result)
     {
-        // The fourth number orders the builds of a version: a user reads three.
+        // The user sees at most three parts of the version, such as 1.1.0. The fourth part, Version.Revision,
+        // only distinguishes the builds of one version. A version with two parts is shown as it is.
         var version = result.Version.Build < 0 ? result.Version.ToString(2) : result.Version.ToString(3);
 
         return new LatestRelease

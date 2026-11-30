@@ -1,12 +1,14 @@
 ﻿namespace Bravo.Core.Updates;
 
 /// <summary>
-/// How the copy that runs came to its folder, which tells which file of a release is its update.
+/// How a copy of the application was installed. The update check uses it to select the release file for that
+/// copy.
 /// </summary>
 public enum Installation
 {
     /// <summary>
-    /// No package installed the folder: an archive was extracted there, or a build wrote it.
+    /// No MSI package installed the copy: it was extracted from the ZIP archive of a release, or it is the
+    /// output of a build. Its update is the ZIP archive.
     /// </summary>
     None,
 

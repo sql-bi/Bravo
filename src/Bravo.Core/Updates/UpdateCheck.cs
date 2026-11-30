@@ -6,8 +6,8 @@ using Bravo.Core.Policies;
 namespace Bravo.Core.Updates;
 
 /// <summary>
-/// Tells whether the update feed names a release newer than the build that runs, and which of its files is the
-/// update of this copy. A newer release is also told with the beep of the system.
+/// Checks the update feed for a release newer than the running build, and selects the release file that matches
+/// the running copy of the application.
 /// </summary>
 public sealed class UpdateCheck(
     IReleaseFeed feed,
@@ -23,10 +23,10 @@ public sealed class UpdateCheck(
     private readonly ApplicationPolicies _policies = policies;
 
     /// <exception cref="BravoException">
-    /// With <see cref="ErrorCode.UpdateCheckDisabled"/>: a policy turned the check off, and nothing is read.
-    /// With <see cref="ErrorCode.UpdateCheckFailed"/>: the build has no feed, the feed cannot be read, or what
-    /// it holds names no release. With the code of a cause of <see cref="Network.NetworkFailure"/>: the
-    /// request did not reach the feed.
+    /// <see cref="ErrorCode.UpdateCheckDisabled"/> when the <c>UpdateCheckEnabled</c> policy disables the check:
+    /// no request is sent. <see cref="ErrorCode.UpdateCheckFailed"/> when the build has no update feed, or the
+    /// feed cannot be downloaded or is not a valid update feed. One of the error codes of
+    /// <see cref="Network.NetworkFailure"/> when the request did not reach the server and the cause is known.
     /// </exception>
     public async Task<UpdateCheckResult> CheckAsync(CancellationToken cancellationToken)
     {
@@ -48,10 +48,13 @@ public sealed class UpdateCheck(
         var installation = _installationReader.Read();
         var downloadAddress = UpdateFile.GetAddress(release.Download, installation, _options.IncludesRuntime);
 
-        // Four numbers on both sides: a preview is older than the release of its version.
+        // All four parts of the two versions are compared. A preview build of a version, such as 1.1.0.187, is
+        // therefore older than the release of that version, 1.1.0.188, and is offered the release.
         var isNewer = release.Version > _options.FileVersion;
         if (isNewer)
         {
+            // As in 1.0.x, every check that finds a newer release plays the system sound: the check when the web
+            // UI starts and each check from the options dialog.
             _beep.Play();
         }
 

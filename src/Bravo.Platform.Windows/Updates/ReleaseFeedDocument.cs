@@ -6,15 +6,19 @@ using Bravo.Core.Updates;
 
 namespace Bravo.Platform.Windows.Updates;
 
+// Installed copies of 1.0.x read the same three members from the same feed, so their names and their JSON type
+// cannot change. New-UpdateFeed and Confirm-UpdateFeed in release/Release.psm1 write the feed of a release and
+// check it: change them together with this class.
 /// <summary>
-/// The update feed as installed copies of every version read it: a JSON object whose members <c>version</c>,
-/// <c>download</c> and <c>changelog</c> are text. Other members are ignored. The two addresses open in the
-/// browser, so each one is a page of a site that the application trusts.
+/// Parses the update feed: a JSON object with the string members <c>version</c>, <c>download</c> and
+/// <c>changelog</c>. Other members, such as <c>channel</c>, are ignored. <c>version</c> must have two to four
+/// numeric parts. <c>download</c> and <c>changelog</c> are opened in the default browser, so each must be a URL
+/// that <see cref="TrustedSites"/> contains.
 /// </summary>
 internal static class ReleaseFeedDocument
 {
     /// <exception cref="BravoException">
-    /// With <see cref="ErrorCode.UpdateCheckFailed"/>: the text is not JSON, or names no release.
+    /// <see cref="ErrorCode.UpdateCheckFailed"/> when <paramref name="text"/> is not a valid update feed.
     /// </exception>
     public static PublishedRelease Parse(string text)
     {

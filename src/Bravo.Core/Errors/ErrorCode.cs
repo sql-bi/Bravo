@@ -10,8 +10,8 @@ public enum ErrorCode
     // The first member takes the value 1: zero, the value of a variable that nobody set, is no code.
 
     /// <summary>
-    /// The update feed cannot be read, or what it holds names no release: whether a newer version exists is
-    /// not known.
+    /// The update feed could not be downloaded or is not a valid update feed, or the build has no update feed.
+    /// Whether a newer release exists is unknown.
     /// </summary>
     UpdateCheckFailed = 1,
 
@@ -21,7 +21,8 @@ public enum ErrorCode
     SettingsSaveFailed = 2,
 
     /// <summary>
-    /// An administrator turned the update check off with a policy: no request is made to the update feed.
+    /// The <c>UpdateCheckEnabled</c> policy disables the update check: the host sends no request to the update
+    /// feed.
     /// </summary>
     UpdateCheckDisabled = 3,
 

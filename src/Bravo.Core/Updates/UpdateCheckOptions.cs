@@ -3,23 +3,25 @@
 namespace Bravo.Core.Updates;
 
 /// <summary>
-/// What the update check knows of the build that runs.
+/// The properties of the running build that the update check uses.
 /// </summary>
 public sealed record UpdateCheckOptions
 {
     /// <summary>
-    /// The address of the update feed; none for a build that does not check.
+    /// The URL of the update feed, or <see langword="null"/> for a build that has no update feed: its check
+    /// fails with <c>UpdateCheckFailed</c>.
     /// </summary>
     public Uri? FeedAddress { get; init; }
 
     /// <summary>
-    /// The file version of the build, four numbers: the last one orders a preview before the release of its
-    /// version.
+    /// The four-part file version of the running build. The check compares it with the version in the update
+    /// feed.
     /// </summary>
     public required Version FileVersion { get; init; }
 
     /// <summary>
-    /// Whether the build carries the .NET runtime: the file of its update carries it too.
+    /// Whether the running build is self-contained: it includes the .NET runtime. The check then selects a
+    /// release file that includes the runtime too.
     /// </summary>
     public required bool IncludesRuntime { get; init; }
 }

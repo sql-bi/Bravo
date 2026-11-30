@@ -3,9 +3,8 @@
 namespace Bravo.Core.Updates;
 
 /// <summary>
-/// The release that the update feed names.
+/// The release that the update feed describes. <paramref name="Version"/> is the version in the feed: a release
+/// writes its four-part file version there. <paramref name="Download"/> is the URL of the per-machine MSI
+/// package that includes the .NET runtime. <paramref name="ReleaseNotes"/> is the URL of the release notes.
 /// </summary>
-/// <param name="Version">The file version of the release, four numbers.</param>
-/// <param name="Download">The address of the package per machine of the release that carries the runtime.</param>
-/// <param name="ReleaseNotes">The address of the page that tells what the release changes.</param>
 public sealed record PublishedRelease(Version Version, Uri Download, Uri ReleaseNotes);

@@ -745,22 +745,22 @@
         "properties": {
           "version": {
             "type": "string",
-            "description": "The version of the release as a user reads it, such as `1.1.0`."
+            "description": "The version of the release in the form shown to the user, such as `1.1.0`."
           },
           "isNewer": {
             "type": "boolean",
-            "description": "Whether the release is newer than the application that answers."
+            "description": "Whether the release is newer than the running application."
           },
           "downloadAddress": {
             "type": "string",
-            "description": "The address of the file of the release for this copy of the application: the package of its kind, or the archive for a copy that no package installed. Absolute, with every character that an address cannot hold escaped."
+            "description": "The absolute, percent-encoded URL of the release file for the running copy of the application: the MSI package of the same kind (per machine or per user, with or without the .NET runtime), or the ZIP archive for a copy that no MSI package installed."
           },
           "releaseNotesAddress": {
             "type": "string",
-            "description": "The address of the page that tells what the release changes. Absolute, with every character that an address cannot hold escaped."
+            "description": "The absolute, percent-encoded URL of the release notes."
           }
         },
-        "description": "The latest release of the application, as the update feed names it, for the copy of the application that answers."
+        "description": "The latest release in the update feed, with the download URL for the running copy of the application."
       },
       "LogBatch": {
         "required": [
@@ -857,11 +857,11 @@
         "properties": {
           "address": {
             "type": "string",
-            "description": "The address of the page: absolute, with the scheme `https` or `http`, on a site that the application trusts.",
+            "description": "The URL of the page: an absolute `https` or `http` URL whose host is one of the trusted sites of the application, or a subdomain of one. The host rejects any other URL with a validation error.",
             "format": "uri"
           }
         },
-        "description": "The page to open in the default browser of the user."
+        "description": "A request to open a web page in the default browser."
       },
       "PolicyDetails": {
         "type": "object",

@@ -5,7 +5,8 @@ using Bravo.Core.Browser;
 namespace Bravo.Platform.Windows.Browser;
 
 /// <summary>
-/// Opens an address with the program that Windows associates with web addresses, the default browser.
+/// Opens a URL in the default browser: the program that Windows associates with the <c>https</c> and
+/// <c>http</c> URL schemes.
 /// </summary>
 public sealed class DefaultBrowserLauncher : IBrowserLauncher
 {
@@ -13,8 +14,10 @@ public sealed class DefaultBrowserLauncher : IBrowserLauncher
     {
         ArgumentNullException.ThrowIfNull(address);
 
-        // The shell starts whatever a text names, a program as well as a page: only a web address of a
-        // trusted site reaches it, written with every character escaped.
+        // With UseShellExecute, Process.Start runs whatever the string names: a program or a document as well as
+        // a URL. The address is therefore checked here too, although POST /browser/open has already validated
+        // its request: other code calls this class directly. The shell gets Uri.AbsoluteUri, the canonical,
+        // percent-encoded form of the URL.
         if (!TrustedSites.Contains(address))
         {
             throw new ArgumentException("The address is not the one of a page on a trusted site.", nameof(address));

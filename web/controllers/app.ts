@@ -395,8 +395,13 @@ export class App {
         this.updatePanels();
     }
 
+    // The automatic check runs once, when the web UI starts. The About section of the options dialog checks
+    // again each time it opens, until a newer release is found. The check is not repeated on a timer, because
+    // Bravo typically runs for a short time.
     checkForUpdates(automatic = false) {
 
+        // The updateCheckEnabled option disables only the automatic check. getOption returns the value of the
+        // UpdateCheckEnabled policy when the policy is configured, so the policy overrides the user setting.
         if (automatic && !optionsController.getOption("updateCheckEnabled")) return;
 
         const check = host.getLatestRelease()
@@ -419,11 +424,11 @@ export class App {
                 return newVersion;
             });
 
-        // The check that the user asks for, in the options, shows the failure there
+        // A check from the options dialog returns the rejected promise: the About section shows the error
         if (!automatic) return check;
 
-        // The check that the page starts by itself tells nothing when it fails, but for a proxy server that
-        // asks for credentials: the user can enter them, and is shown where
+        // The automatic check fails silently, except when the proxy server requires credentials: the
+        // notification then links to the proxy options, where the user can enter them
         return check.catch((error: AppError) => {
             if (error.code === ProblemCode.ProxyAuthenticationRequired) {
                 const action = `<span class="link" data-options-section="proxy">${i18n(strings.optionProxyOpen)}</span>`;

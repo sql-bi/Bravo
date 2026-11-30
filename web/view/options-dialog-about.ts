@@ -20,6 +20,8 @@ export class OptionsDialogAbout {
         return !optionsController.optionIsPolicyLocked("updateCheckEnabled");
     }
 
+    // False only when the UpdateCheckEnabled policy disables the update check: the host would answer each check
+    // with the error UpdateCheckDisabled. When only the user option is off, the user can still check here.
     get canCheckForUpdates() {
         return (this.canChangeCheckForUpdates || optionsController.getOption("updateCheckEnabled"));
     }
@@ -81,6 +83,9 @@ export class OptionsDialogAbout {
     checkForUpdates() {
         if (!this.canCheckForUpdates) return;
 
+        // The web UI downloads nothing itself. The download button and the release notes link are elements with
+        // an href attribute: the click handler that App registers for such elements opens the URL in the default
+        // browser, through host.navigateTo.
         const statusHtml = (newVersion: AppVersion) => 
             newVersion ? `
                 <div>
@@ -102,8 +107,9 @@ export class OptionsDialogAbout {
                 })
                 .catch((error: AppError) => {
 
-                    // An error that the host foresaw has the text of its cause, such as a proxy that asks for
-                    // credentials: it tells the user what to do
+                    // A Managed error has a known error code, and its message is the localized text for that
+                    // code: for example, that the proxy server requires credentials. Any other error is shown
+                    // with the generic text
                     const text = (error.type == AppErrorType.Managed ? error.message : i18n(strings.errorCheckForUpdates));
                     this.updateStatusDiv.innerHTML = `<div class="notice">${text}</div>`;
  

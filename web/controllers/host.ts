@@ -463,7 +463,8 @@ export class Host extends Dispatchable {
             });
     }
 
-    // Its callers go on without waiting: a page that does not open is only logged.
+    // Opens a URL in the default browser, through POST /browser/open. Callers do not wait for the result: a
+    // failure, such as a URL that is not on a trusted site, is only logged.
     navigateTo(url: string) {
         return this.apiClientCall("OpenInBrowser", init => hostApi.openInBrowser({ address: url }, init))
             .catch((error: AppError) => logger.logError(error));

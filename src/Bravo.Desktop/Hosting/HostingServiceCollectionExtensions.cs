@@ -44,8 +44,9 @@ internal static class HostingServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Adds what the registry records of the installation of this copy: the update check names the file of its
-    /// kind from it, and the settings start from its choice of telemetry.
+    /// Registers the reader of the installation record that an MSI package writes to the registry. The update
+    /// check uses the record to select the release file for this copy, and the user settings take their initial
+    /// telemetry choice from it.
     /// </summary>
     public static IServiceCollection AddInstallation(this IServiceCollection services)
     {

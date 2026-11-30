@@ -8,17 +8,19 @@ namespace Bravo.Desktop.Updates;
 
 internal static class UpdatesServiceCollectionExtensions
 {
-    // The feed that every installed copy reads, of whatever version: its address cannot change.
+    // Every installed copy, of 1.0.x and of this version, has this URL compiled in: it cannot change. The feed is
+    // not replaced with the GitHub REST API, which limits unauthenticated requests to 60 per hour for each IP
+    // address: all the users behind one proxy server share that limit.
+    // https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api
     private static readonly Uri s_releaseFeedAddress =
         new("https://bravorelease.blob.core.windows.net/bravo-public/currentversion.json");
 
     /// <summary>
-    /// Adds the update check. A release build reads the feed of the releases; a development build reads only
-    /// the one that its command line names, and without one it does not check.
+    /// Registers the update check. A release build reads the update feed of the releases. A development build
+    /// reads only <paramref name="developmentFeedAddress"/>, the URL that <c>--dev-update-feed</c> names on its
+    /// command line: without it the build has no update feed, and every check fails with
+    /// <c>UpdateCheckFailed</c>.
     /// </summary>
-    /// <param name="services">The services of the host.</param>
-    /// <param name="identity">The build that was started.</param>
-    /// <param name="developmentFeedAddress">The feed that the command line of a development build named.</param>
     public static IServiceCollection AddUpdates(
         this IServiceCollection services,
         BuildIdentity identity,

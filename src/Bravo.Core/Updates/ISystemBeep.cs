@@ -3,7 +3,7 @@
 public interface ISystemBeep
 {
     /// <summary>
-    /// Plays the beep of the system, the sound that the user chose for it.
+    /// Plays the default system sound: on Windows, the Default Beep sound of the user's sound scheme.
     /// </summary>
     void Play();
 }

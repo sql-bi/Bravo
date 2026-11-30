@@ -26,8 +26,8 @@ internal sealed record DevelopmentOptions
     public string? ConnectionFilePath { get; init; }
 
     /// <summary>
-    /// The update feed that the build checks. A development build has no other: without this one it does not
-    /// check.
+    /// The URL of the update feed, from <c>--dev-update-feed</c>. A development build has no other update feed:
+    /// without this option its update check fails.
     /// </summary>
     public Uri? UpdateFeedAddress { get; init; }
 

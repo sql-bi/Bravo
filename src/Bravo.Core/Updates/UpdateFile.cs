@@ -3,10 +3,13 @@ using System.IO;
 
 namespace Bravo.Core.Updates;
 
+// Installed copies of 1.0.x derive the file name with the same suffixes, and so will installed copies of this
+// version: every release must publish its six files under these names. Get-RequestedFileName in
+// release/Release.psm1 derives the same names to check a release. Change both together, and only when no
+// installed copy derives the old names any longer.
 /// <summary>
-/// The rule by which a copy names the file of its update. The update feed names one file, the package per
-/// machine that carries the runtime; a copy of another kind adds to its name what it is. Installed copies of
-/// earlier versions follow the same rule, so the names of the files of a release cannot change.
+/// Derives the download URL of the release file for a copy of the application from the one URL in the update
+/// feed, which is for the per-machine MSI package that includes the .NET runtime.
 /// </summary>
 public static class UpdateFile
 {
@@ -16,11 +19,13 @@ public static class UpdateFile
     private const string ArchiveExtension = ".zip";
 
     /// <summary>
-    /// The address of the file of a release for a copy of a kind.
+    /// Returns the URL of the release file for the copy that <paramref name="installation"/> and
+    /// <paramref name="includesRuntime"/> describe. It is <paramref name="download"/>, the URL from the update
+    /// feed, with another file name. For example, <c>Bravo.1.1.0.x64.msi</c> becomes
+    /// <c>Bravo.1.1.0.x64-frameworkdependent-userinstaller.msi</c> for a per-user installation without the .NET
+    /// runtime, and <c>Bravo.1.1.0.x64-portable.zip</c> for a copy with the runtime that no MSI package
+    /// installed.
     /// </summary>
-    /// <param name="download">The address of the package that the update feed names.</param>
-    /// <param name="installation">How the copy was installed.</param>
-    /// <param name="includesRuntime">Whether the copy carries the runtime.</param>
     public static Uri GetAddress(Uri download, Installation installation, bool includesRuntime)
     {
         ArgumentNullException.ThrowIfNull(download);

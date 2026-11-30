@@ -8,12 +8,12 @@ namespace Bravo.Core.Updates;
 public interface IReleaseFeed
 {
     /// <summary>
-    /// Reads the release that the update feed at an address names.
+    /// Downloads the update feed at <paramref name="address"/> and returns the release that it describes.
     /// </summary>
     /// <exception cref="BravoException">
-    /// With <see cref="ErrorCode.UpdateCheckFailed"/>: the feed cannot be read, or what it holds names no
-    /// release. With the code of a cause of <see cref="Network.NetworkFailure"/>: the request did not reach
-    /// the feed.
+    /// <see cref="ErrorCode.UpdateCheckFailed"/> when the feed cannot be downloaded or is not a valid update
+    /// feed. One of the error codes of <see cref="Network.NetworkFailure"/> when the request did not reach the
+    /// server and the cause is known.
     /// </exception>
     Task<PublishedRelease> ReadAsync(Uri address, CancellationToken cancellationToken);
 }
