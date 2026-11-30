@@ -2,8 +2,9 @@
 
 Facts that hold across several files of the system and that no single file shows. This file covers the network
 (the connections of the host and of WebView2, their proxy and its credentials), the user settings, the
-administrator policies, the diagnostics (the log, the crash reports and the crash reporter), telemetry and the
-update check. The other parts of the system are in [`design/`](design/README.md).
+administrator policies, the diagnostics (the log, the crash reports and the crash reporter), telemetry, the
+update check, the startup sequence and the single instance. The other parts of the system are in
+[`design/`](design/README.md).
 
 ## Invariants
 
@@ -58,7 +59,10 @@ update check. The other parts of the system are in [`design/`](design/README.md)
   test is on the loopback address (`TestIngestion`), and the package tests disable telemetry before they
   install a release build, with `INSTALLERTELEMETRYENABLED=0` and the `TelemetryEnabled` policy. No test reads
   the published update feed: a development build has no update feed unless `--dev-update-feed` names one
-  (`AddUpdates`), and a test names a feed that the test itself serves.
+  (`AddUpdates`), and a test names a feed that the test itself serves. No test uses the single-instance names
+  of the installed application: a test creates names of its own (`TestInstance.CreateNames`, `OwnedInstance`),
+  and a test that starts `Bravo.exe` starts a development build, whose `BuildIdentity.ApplicationId` is
+  different.
 - The log never contains the API token, a password or other credentials, the body or the headers of a request,
   or the query string of a URL. Two choices keep them out: libraries are logged from `Warning`, because at
   `Information` ASP.NET Core and `HttpClient` log every request with its URL (`HostLog.Configure`), and
@@ -147,6 +151,20 @@ update check. The other parts of the system are in [`design/`](design/README.md)
   six file names while installed copies of either version exist. Pinned by
   `UpdatesServiceCollectionExtensionsTests` (the URL), `ReleaseFeedDocumentTests` (the members),
   `UpdateFileTests` (the names) and, for what a release writes, `release/tests/Test-Release.ps1`.
+- All releases from 1.1.0 on form one single instance for each user and Windows session: a process of one
+  release hands its activation request over to a running instance of another release. A release must therefore
+  keep `BuildIdentity.ReleaseApplicationId`, the mutex and pipe names of `InstanceNames`, the header of
+  `HandOverFrame` and the JSON payload of `ActivationPayload`. An incompatible change increments
+  `HandOverFrame.Version`, and the owner rejects a version that it does not support. Pinned by
+  `BuildIdentityTests` (the identifier), `InstanceNamesTests` (the names), `ActivationPayloadTests` (the
+  payload) and `HandOverListenerTests.RunAsync_RequestOfAnotherProtocolVersion_RefusesIt`. No test pins the
+  bytes of the header or the values of `HandOverReply`.
+- An MSI package upgrades a running application without a restart of Windows
+  ([installer](design/installer.md)), because the application closes when Restart Manager asks: it answers
+  `WM_QUERYENDSESSION` with `TRUE` and exits with code 0 after `WM_ENDSESSION`. No code handles the two
+  messages: Windows Forms does, and closes the main window. A `FormClosing` handler that cancels the close or
+  waits for the user would break a silent upgrade. Pinned by
+  `BravoProcessTests.EndSession_AskedAsRestartManagerAsks_IsAllowedAndEndsTheProcessWithSuccess`.
 
 ## Choices
 
@@ -196,7 +214,7 @@ update check. The other parts of the system are in [`design/`](design/README.md)
 
 No test covers these. A change of the network is checked by hand on the first three, a change of the crash
 handling or of the crash reporter on the next three, a change of telemetry on the seventh, a change of the
-update check on the last one:
+update check on the eighth, a change of the single instance on the last one:
 
 - A real proxy server of an enterprise, an auto-configuration script of an organization, and a network that
   inspects the connections with a certificate of its own.
@@ -212,3 +230,7 @@ update check on the last one:
   and of the installer.
 - The update check of an installed copy: the system sound, the download that opens in the default browser, and
   the release file chosen from the `installFolder` registry value that the MSI package wrote.
+- The single instance with real elevation and a real foreground window. A second start while the owner runs
+  elevated, or the reverse, shows the message box of `HandOverFailure.AccessDenied`. A second start at the same
+  elevation level brings the main window to the foreground. The tests replace the elevation with an access
+  control list that denies access, and none checks which window is in the foreground.
