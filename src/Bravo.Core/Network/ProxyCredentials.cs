@@ -25,8 +25,8 @@ public sealed class ProxyCredentials(IUserSettingsStore settings, IProxyCredenti
 
         // The Windows user answers only Negotiate and NTLM, the schemes that never send a password. It answers
         // without a setting that allows it: the engine of the webview does the same for a proxy server
-        // (https://www.chromium.org/developers/design-documents/http-authentication/). A proxy server that the
-        // settings of Windows name can therefore ask for the identity of the Windows user.
+        // (https://www.chromium.org/developers/design-documents/http-authentication/). Any proxy server that a
+        // connection goes through can therefore ask for the identity of the Windows user.
         return IsIntegrated(authType) ? CredentialCache.DefaultNetworkCredentials : null;
     }
 

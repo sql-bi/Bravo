@@ -20,11 +20,13 @@ in [`design/`](design/README.md).
 - The page calls one server outside the machine, the endpoint of its telemetry. `WebViewProxy` computes the
   proxy of the webview for that one address, and gives the credentials of the user only to the proxy server on
   the way to it. A second server needs a change of `WebViewProxy` first.
-- No test of the network reaches a server outside the machine, asks a name server for a name, or depends on the
-  proxy of the machine that runs it. Its proxy is `TestProxy`, a proxy server on the loopback address that
-  answers every request itself: the test names it in the settings, or in the variable `HTTP_PROXY` of the
-  executable that it starts. The addresses that a test asks for end in `bravo.test`, which only that proxy
-  answers. `BravoExecutable` removes the proxy variables of the environment of the tests from every start.
+- No test of the network under `tests/` reaches a server outside the machine, asks a name server for a name, or
+  depends on the proxy that its machine has when the test starts. Its proxy is `TestProxy`, a proxy server on
+  the loopback address that answers every request itself. The test names it in the settings of the
+  application, or in the variable `HTTP_PROXY` of the executable that it starts. On a runner of GitHub Actions
+  alone, `BravoSystemProxyTests` names it in the Internet settings of Windows, and puts back what it found. The
+  addresses that a test asks for end in `bravo.test`, which only that proxy answers. `BravoExecutable` removes
+  the proxy variables of the environment of the tests from every start.
 
 ## Guarantees toward the outside
 
@@ -40,8 +42,8 @@ in [`design/`](design/README.md).
   turns those settings into a proxy. It reaches the connections in three ways: the handler of every client of
   `IHttpClientFactory`; the default proxy of the process, `HttpClient.DefaultProxy`, for a client that the host
   does not create, such as the one of a library, which `DesktopHost.Run` and the reporter of a crash set before
-  any request; the browser arguments of the webview (`WebViewProxy`). So every connection of a run goes through
-  the same proxy, and a change of the proxy options applies at the next start, as the options tell the user.
+  any request; the browser arguments of the webview (`WebViewProxy`). So the proxy does not change while the
+  application runs: a change of the proxy options applies at the next start, as the options tell the user.
   Set aside: a proxy that changes while the application runs. It would replace the handlers under the requests
   in flight, and a library's own client, which takes the default proxy at its first request and keeps it, would
   not follow.

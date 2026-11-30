@@ -57,7 +57,7 @@ public static class NetworkFailure
     /// <summary>
     /// The error of a server that did not answer within <see cref="HttpClient.Timeout"/>. The component that
     /// owns the client throws it, when a request is cancelled and the caller did not cancel it:
-    /// <see cref="TryCreate"/> never sees a time-out, which is no <see cref="HttpRequestException"/>.
+    /// <see cref="TryCreate"/> never sees that time-out, which is no <see cref="HttpRequestException"/>.
     /// <paramref name="innerException"/> is the cancellation that the client ended the request with.
     /// </summary>
     public static BravoException TimedOut(Uri destination, Exception innerException)
