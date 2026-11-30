@@ -57,7 +57,7 @@ before the arbitration.
 | Instance | The identifier of 1.1.0 | An identifier of its own: it runs beside the installed application |
 | Data folder, under the local application data of the user | `Bravo` | `Bravo.Development`, or the folder that `--dev-data-folder` names |
 | Window title | `Bravo for Power BI - v<version>`, or `Bravo for Power BI` for a user who hid the version | The same, followed by `[development build]` |
-| Update feed | The one of the releases | None, unless it is given `--dev-update-feed` ([Updates](updates.md)) |
+| Update feed | The one of the releases | None, unless it is given `--dev-update-feed` |
 | Policies | The keys of the policies, of the computer and of the user | None, unless it is given `--dev-policy-key` |
 | Telemetry | The resource of 1.0.x | None, unless it is given `--dev-telemetry-endpoint` |
 

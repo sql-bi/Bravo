@@ -64,7 +64,7 @@ browser.
 - A navigation outside the origin of the page is cancelled, in the window and in a frame; a frame may hold a
   blank document.
 - No window opens, and no download starts. A link of the page, and the file of an update, open in the default
-  browser of the user, through the host ([updates](updates.md)).
+  browser of the user, through the host.
 - A permission that a document of another origin asks for is denied. For the origin of the page, reading the
   clipboard is allowed, and the permissions that the application knows and the page does not use are denied,
   each one by its name: microphone, camera, geolocation, notifications, other sensors, multiple automatic
@@ -102,7 +102,7 @@ build they are arguments that it does not know, and so errors of the request.
 | --- | --- |
 | `--dev-origin=<origin>` | Allows one more origin to call the API: the one of the development server |
 | `--dev-connection-file=<path>` | Once it has started, writes the address and the token of the API to the file, a JSON object with the members `address` and `token`; deletes the file when it stops |
-| `--dev-update-feed=<address>` | Reads the update feed at the address, an absolute `http` or `https` one: without it a development build reads none ([updates](updates.md)) |
+| `--dev-update-feed=<address>` | Reads the update feed at the address, an absolute `http` or `https` one: without it a development build reads none |
 | `--dev-data-folder=<path>` | Keeps the data of the user in the folder, the settings and the profile of the webview, in place of `Bravo.Development` under the local application data: a test starts on data of its own |
 | `--dev-policy-key=<key>` | Reads its policies from the key under `HKEY_CURRENT_USER`, such as `Software\Bravo.Tests\Policies`: without it a development build reads none |
 | `--dev-telemetry-endpoint=<origin>` | Sends its telemetry to the endpoint at the origin, such as `http://127.0.0.1:8097`, a test on the loopback address: without it a development build sends none |

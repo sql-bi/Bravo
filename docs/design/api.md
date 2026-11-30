@@ -36,8 +36,8 @@ other request has the 5 seconds of the stop to end.
 | `PUT /options` | Replaces the options of the user, and returns them as they were kept |
 | `GET /events?after={number}` | Reads the events of the host after a number, waiting for the next one when there is none |
 | `GET /log?after={number}` | Reads the records of the log of the host after a number |
-| `GET /releases/latest` | Reads the latest release from the update feed: whether it is newer, and the file of this copy ([updates](updates.md)) |
-| `POST /browser/open` | Opens a page of a site that the application trusts in the default browser of the user ([updates](updates.md)) |
+| `GET /releases/latest` | Reads the latest release from the update feed: whether it is newer, and the file of this copy |
+| `POST /browser/open` | Opens a page of a site that the application trusts in the default browser of the user |
 | `POST /network/proxy-credentials/prompt` | Asks the user for the credentials of the proxy server in a dialog of Windows, and keeps what the user enters |
 | `DELETE /network/proxy-credentials` | Forgets the credentials of the proxy server that the user entered |
 | `GET /telemetry` | Reads where the page sends its telemetry and what its items carry, the values of the host |
@@ -78,7 +78,7 @@ of the API lists them in the schema `ProblemCode`, and no answer carries another
 
 - A use case reports a foreseen error by throwing `BravoException` with a code and a message in English,
   which becomes the `detail` of the problem. The code is a member of one list, which admits no other value.
-  The codes are `UpdateCheckFailed` and `UpdateCheckDisabled` ([updates](updates.md)), `SettingsSaveFailed`,
+  The codes are `UpdateCheckFailed` and `UpdateCheckDisabled`, `SettingsSaveFailed`,
   the four causes of a request that does not reach its server,
   `ProxyAuthenticationRequired`, `ProxyConnectionRefused`, `ServerUnreachable` and `SecureConnectionFailed`,
   and `ProxyCredentialsStoreFailed`.
