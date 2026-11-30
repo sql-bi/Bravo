@@ -1,28 +1,21 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- The oldest .NET Framework that xUnit v3 runs on, and the language of the library under test (ADR 0029). -->
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net472</TargetFramework>
+    <Nullable>disable</Nullable>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Bravo.Setup\Bravo.Setup.csproj" />
   </ItemGroup>
 
-  <!-- The endpoint of the telemetry that the tests of the host use. -->
-  <ItemGroup>
-    <Compile Include="..\Bravo.Desktop.Tests\Telemetry\TestIngestion.cs" Link="Telemetry\TestIngestion.cs" />
-  </ItemGroup>
-
   <!--
-    The process tests start the executable in the output folder of its own project, where its runtime
-    configuration is beside it. They find it through this file.
+    The tests of the identifiers of telemetry, which the library compiles from a file of the application: the
+    same tests run here on .NET Framework, where the library computes them in its own way.
   -->
-  <Target Name="WriteExecutablePath" AfterTargets="ResolveAssemblyReferences">
-    <ItemGroup>
-      <SetupAssembly Include="@(ReferencePath)" Condition="'%(ReferencePath.ReferenceSourceTarget)' == 'ProjectReference' and '%(ReferencePath.Filename)' == 'Bravo.Setup'" />
-      <FileWrites Include="$(OutDir)SetupExecutable.txt" />
-    </ItemGroup>
-    <WriteLinesToFile File="$(OutDir)SetupExecutable.txt" Lines="@(SetupAssembly->'%(RootDir)%(Directory)Bravo.Setup.exe')" Overwrite="true" WriteOnlyWhenDifferent="true" />
-  </Target>
+  <ItemGroup>
+    <Compile Include="..\Bravo.Desktop.Tests\Telemetry\TelemetryIdentityTests.cs" Link="Telemetry\TelemetryIdentityTests.cs" />
+  </ItemGroup>
 
 </Project>

@@ -9,24 +9,13 @@ public sealed class TelemetryContextTests
 {
     private static readonly TelemetrySession s_session = new("session-of-the-test");
 
-    // The vectors of the tests of 1.0.x: the same user on the same computer has the same identifier in every
-    // version.
-    [Theory]
-    [InlineData("", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")]
-    [InlineData("Bravo", "8123f58e72483f148509ae2da7feda62076dbe2ae3a045323bea4458a62d0952")]
-    [InlineData(@"LAPTOP-12C9A7VU\SYSTEM", "e4f87d099028e128ea2b413f4fa6fc741426bef314de588b0920e89f22015bd0")]
-    public void Hash_IsTheHashOf10x(string text, string expected)
-    {
-        Assert.Equal(expected, TelemetryContext.Hash(text));
-    }
-
     [Fact]
     public void Create_NamesTheUserAndTheComputerByTheirHashes()
     {
         var context = TelemetryContext.Create(BuildIdentity.Development("1.1.0"), s_session, Installation.None, null);
 
-        Assert.Equal(TelemetryContext.Hash($@"{Environment.MachineName}\{Environment.UserName}"), context.UserId);
-        Assert.Equal(TelemetryContext.Hash(Environment.MachineName), context.RoleInstance);
+        Assert.Equal(TelemetryIdentity.UserId(Environment.MachineName, Environment.UserName), context.UserId);
+        Assert.Equal(TelemetryIdentity.RoleInstance(Environment.MachineName), context.RoleInstance);
         Assert.Equal(s_session.Id, context.SessionId);
     }
 

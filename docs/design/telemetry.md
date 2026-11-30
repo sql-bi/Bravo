@@ -22,8 +22,9 @@ Application Insights for JavaScript, at most 15 seconds after it tracked them. A
 its own critical errors as traces, every 10 seconds: among them the user agent of the webview, at the start and
 after each page, since without a cookie the SDK takes the user for a new one each time.
 
-The reporter of a crash sends the exception of its report (below). The program that the packages run,
-`Bravo.Setup.exe`, sends the two events of 1.0.x, `Install` and `Uninstall` ([Installer](installer.md)).
+The reporter of a crash sends the exception of its report (below). The custom action library that the
+packages run, `Bravo.Setup.CA.dll`, sends the two events of 1.0.x, `Install` and `Uninstall`
+([Installer](installer.md)).
 
 **Consent.** A policy `TelemetryEnabled` of an administrator decides, on or off, whatever the user chose
 ([Policies](policies.md)). Without one, the option of the user decides: on by default, or the choice of the
@@ -71,7 +72,9 @@ page as the name of the operation, an operation identifier of its own, and its v
 
 An event of the installer carries the user, the version of Windows and the version of the package, a session
 of its own, and the properties `InstallScope` (`perMachine` or `perUser`), `ProductName`, `Version` and
-`Build`, as in 1.0.x. It carries no role instance and no node name: nothing names the computer.
+`Build`, as in 1.0.x. Its role instance and its node name are the ones of the host, the SHA-256 of the name of
+the computer: nothing names the computer. The host and the installer compute the identifiers with the same
+code, `TelemetryIdentity`.
 
 **What never leaves the computer.**
 
@@ -90,8 +93,8 @@ exception, as in 1.0.x. A run sends every exception, with no limit of its own.
 **Where it goes.** A release build sends to the resource of 1.0.x. A development build sends nowhere, unless it
 is started with `--dev-telemetry-endpoint=<origin>`, an origin such as `http://127.0.0.1:8097`: it then sends
 to that endpoint, under an instrumentation key of no resource, all zeros ([window and
-webview](window-and-webview.md)). The program of the packages sends to the same resource; any other build of it
-sends nowhere, and has no option for an endpoint ([Installer](installer.md)).
+webview](window-and-webview.md)). The library of the packages sends to the same resource, and only a package
+runs it: its tests send to an endpoint on the loopback address ([Installer](installer.md)).
 
 `GET /telemetry` gives the page the same destination and the values of the host: the user, the run, the
 version and the properties ([API](api.md)). For a build that sends nowhere the answer has no connection string.
@@ -129,7 +132,7 @@ nothing: an installation waits for it 5 seconds at most.
 | The crash, which the reporter sends: when, and how | `src/Bravo.Desktop/Diagnostics/CrashReportSubmission.cs` |
 | The failures of the pipe of the single instance | `src/Bravo.Platform.Windows/SingleInstance/HandOverListener.cs` |
 | The version of the WebView2 runtime | `src/Bravo.Desktop/WebView/WebViewRuntime.cs` |
-| The events of the installer: the item, the sink that sends it | `src/Bravo.Setup/Telemetry/` |
+| The events of the installer: what they carry, and their send | `src/Bravo.Setup/Telemetry/` |
 
 - A site calls `IExceptionTelemetry.Track` beside the record of the exception in the log, only for an exception
   that nothing foresaw. `Track` never throws.
@@ -166,9 +169,8 @@ nothing: an installation waits for it 5 seconds at most.
   test, which keeps what the SDK posts. The tests of the installer post to `TestIngestion` as well. A
   development build has no destination of its own. The test of the packages installs release builds, with
   telemetry off ([Installer](installer.md)).
-- The program of the installer references no package, the SDK neither ([Installer](installer.md)):
-  `InstallationEventEnvelope` writes the item with the names of the SDK, and `HttpInstallationEventSink`
-  posts it.
+- The library of the installer sends with the same SDK, configured the same way, on the channel in memory,
+  which keeps nothing on the disk: `InstallationTelemetry.Send` ([Installer](installer.md)).
 - `TelemetryPipeline.SendAsync` tells a sent item from a kept one by the status that the channel reports for each
   batch that the pipeline gave it
   ([`TelemetrySerializer`](https://github.com/microsoft/ApplicationInsights-dotnet/blob/2.23.0/BASE/src/ServerTelemetryChannel/Implementation/TelemetrySerializer.cs),

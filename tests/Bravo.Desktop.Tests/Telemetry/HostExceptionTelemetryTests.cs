@@ -76,7 +76,7 @@ public sealed class HostExceptionTelemetryTests : IDisposable
         telemetry.Track(new InvalidOperationException("Something failed."));
 
         var tags = Assert.Single(await ingestion.WaitForItemsAsync(1)).GetProperty("tags");
-        var hash = TelemetryContext.Hash(Environment.MachineName);
+        var hash = TelemetryIdentity.RoleInstance(Environment.MachineName);
         Assert.Equal(hash, tags.GetProperty("ai.cloud.roleInstance").GetString());
         Assert.Equal(hash, tags.GetProperty("ai.internal.nodeName").GetString());
         Assert.DoesNotContain(Environment.MachineName, Assert.Single(ingestion.Bodies), StringComparison.OrdinalIgnoreCase);

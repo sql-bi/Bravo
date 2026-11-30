@@ -1,125 +1,102 @@
 ﻿using System;
 using System.IO;
-using System.Text.Encodings.Web;
-using System.Text.Json;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
+using System.Text;
 
-namespace Bravo.Setup.ExternalTools;
-
-/// <summary>
-/// Writes the registration file as Power BI Desktop documents it, with the name, the arguments and the icon
-/// that 1.0.x registers.
-/// </summary>
-internal sealed class ExternalToolRegistration : IExternalToolRegistration
+namespace Bravo.Setup.ExternalTools
 {
-    // In the ribbon of Power BI Desktop: the caption of the button, and its tooltip.
-    private const string ToolName = "Bravo";
-    private const string ToolDescription = "Bravo for Power BI";
-
-    // What Power BI Desktop starts the executable with: the server and the database of the open report.
-    private const string ToolArguments = "--server=\"%server%\" --database=\"%database%\"";
-
-    private const string FormatVersion = "1.0";
-    private const string IconResourceName = "Bravo.Setup.ExternalToolIcon.ico";
-
-    // The media type that 1.0.x registers the same image with.
-    private const string IconDataPrefix = "image/png;base64,";
-
-    // Quotes are written as \" and the characters of a path as they are, as a person would write the file.
-    private static readonly JsonWriterOptions s_writerOptions = new()
+    /// <summary>
+    /// The registration of the application as an external tool of Power BI Desktop: a file that names the
+    /// executable to start, in the folder that Power BI Desktop reads when it starts. It is written as Power BI
+    /// Desktop documents it, with the name, the arguments and the icon that 1.0.x registers. The caller says where
+    /// the file is.
+    /// </summary>
+    internal static class ExternalToolRegistration
     {
-        Indented = true,
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-    };
+        private const string IconResourceName = "Bravo.Setup.ExternalToolIcon.ico";
 
-    public void Register(string toolFile, string executable)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(toolFile);
-        ArgumentException.ThrowIfNullOrEmpty(executable);
+        // The media type that 1.0.x registers the same image with.
+        private const string IconDataPrefix = "image/png;base64,";
 
-        var folder = Path.GetDirectoryName(toolFile)
-            ?? throw new ArgumentException($"'{toolFile}' is not the path of a file.", nameof(toolFile));
-        Directory.CreateDirectory(folder);
-
-        // Written beside the file and then moved over it: Power BI Desktop never reads half a file.
-        var temporaryFile = toolFile + ".tmp";
-        try
+        /// <summary>
+        /// Writes the registration file, with its folder when it is missing. A file that is already there is
+        /// replaced.
+        /// </summary>
+        public static void Register(string toolFile, string executable)
         {
-            using (var stream = new FileStream(temporaryFile, FileMode.Create, FileAccess.Write, FileShare.None))
+            var tool = new ExternalTool
             {
-                Write(stream, executable);
-            }
+                Version = "1.0",
+                Name = "Bravo",
+                Description = "Bravo for Power BI",
+                ExecutablePath = executable,
+                Arguments = "--server=\"%server%\" --database=\"%database%\"",
+                IconData = IconDataPrefix + Convert.ToBase64String(ReadIcon()),
+            };
 
-            File.Move(temporaryFile, toolFile, overwrite: true);
-        }
-        finally
-        {
-            File.Delete(temporaryFile);
-        }
-    }
+            Directory.CreateDirectory(Path.GetDirectoryName(toolFile));
 
-    public void Unregister(string toolFile, string executable)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(toolFile);
-        ArgumentException.ThrowIfNullOrEmpty(executable);
-
-        if (File.Exists(toolFile) && Registers(toolFile, executable))
-        {
-            File.Delete(toolFile);
-        }
-    }
-
-    // Whether a file registers an executable. A file that is not a registration registers none.
-    private static bool Registers(string toolFile, string executable)
-    {
-        try
-        {
-            using var stream = File.OpenRead(toolFile);
-            using var tool = JsonDocument.Parse(stream);
-            var root = tool.RootElement;
-            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("path", out var path))
+            // Indented UTF-8 with no byte order mark: people read the file too.
+            using (var stream = new FileStream(toolFile, FileMode.Create, FileAccess.Write, FileShare.None))
+            using (var writer = JsonReaderWriterFactory.CreateJsonWriter(stream, Encoding.UTF8, ownsStream: false, indent: true))
             {
-                return false;
+                new DataContractJsonSerializer(typeof(ExternalTool)).WriteObject(writer, tool);
             }
-
-            return path.ValueKind == JsonValueKind.String && IsSameFile(path.GetString(), executable);
         }
-        catch (JsonException)
+
+        /// <summary>
+        /// Removes the registration file. A file that is not there is not an error. The folder stays: other tools
+        /// register in it.
+        /// </summary>
+        public static void Unregister(string toolFile)
         {
-            return false;
+            if (File.Exists(toolFile))
+            {
+                File.Delete(toolFile);
+            }
         }
-    }
 
-    // As Windows compares the paths of two files: whatever the case of their letters and the way they are
-    // written, such as a doubled separator.
-    private static bool IsSameFile(string? registered, string executable)
-    {
-        if (string.IsNullOrEmpty(registered) || !Path.IsPathFullyQualified(registered))
+        private static byte[] ReadIcon()
         {
-            return false;
+            using (var resource = typeof(ExternalToolRegistration).Assembly.GetManifestResourceStream(IconResourceName))
+            {
+                if (resource == null)
+                {
+                    throw new InvalidOperationException($"The assembly has no resource named {IconResourceName}.");
+                }
+
+                using (var icon = new MemoryStream())
+                {
+                    resource.CopyTo(icon);
+                    return icon.ToArray();
+                }
+            }
         }
 
-        return string.Equals(Path.GetFullPath(registered), Path.GetFullPath(executable), StringComparison.OrdinalIgnoreCase);
-    }
+        // The members of the file, in the order of the documentation of Power BI Desktop.
+        [DataContract]
+        private sealed class ExternalTool
+        {
+            [DataMember(Name = "version", Order = 0)]
+            public string Version { get; set; }
 
-    private static void Write(Stream stream, string executable)
-    {
-        using var writer = new Utf8JsonWriter(stream, s_writerOptions);
-        writer.WriteStartObject();
-        writer.WriteString("version", FormatVersion);
-        writer.WriteString("name", ToolName);
-        writer.WriteString("description", ToolDescription);
-        writer.WriteString("path", executable);
-        writer.WriteString("arguments", ToolArguments);
-        writer.WriteString("iconData", IconDataPrefix + Convert.ToBase64String(ReadIcon()));
-        writer.WriteEndObject();
-    }
+            // In the ribbon of Power BI Desktop: the caption of the button, and its tooltip.
+            [DataMember(Name = "name", Order = 1)]
+            public string Name { get; set; }
 
-    private static byte[] ReadIcon()
-    {
-        using var resource = typeof(ExternalToolRegistration).Assembly.GetManifestResourceStream(IconResourceName)
-            ?? throw new InvalidOperationException($"The assembly has no resource named {IconResourceName}.");
-        using var icon = new MemoryStream();
-        resource.CopyTo(icon);
-        return icon.ToArray();
+            [DataMember(Name = "description", Order = 2)]
+            public string Description { get; set; }
+
+            [DataMember(Name = "path", Order = 3)]
+            public string ExecutablePath { get; set; }
+
+            // What Power BI Desktop starts the executable with: the server and the database of the open report.
+            [DataMember(Name = "arguments", Order = 4)]
+            public string Arguments { get; set; }
+
+            [DataMember(Name = "iconData", Order = 5)]
+            public string IconData { get; set; }
+        }
     }
 }

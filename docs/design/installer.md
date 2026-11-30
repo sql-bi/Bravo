@@ -78,54 +78,81 @@ user is not touched.
   ([issue 705](https://github.com/sql-bi/Bravo/issues/705)).
 
 **What a package runs.** A package has no code of its own. What its tables cannot do, it asks of
-`Bravo.Setup.exe`, a program of the host that the package carries in itself and does not install: a command
-line, no window, and no need of the .NET runtime, so that it runs where the application could not start.
+`Bravo.Setup.CA.dll`, a custom action library of the host on .NET Framework, as 1.0.x, that the package
+carries in itself and does not install
+([ADR 0029](../decisions/0029-the-packages-run-a-custom-action-library-on-net-framework-which-writes-its-errors-in-the-log.md)):
+it needs no .NET runtime, so that it runs where the application could not start, and it writes its errors in
+the log of the installation.
 
-| Command | Options | What it does |
+| Action | Data | What it does |
 | --- | --- | --- |
-| `register-external-tool` | `--tool-file`, `--executable` | Writes the file that registers the application as an external tool of Power BI Desktop, with its folder when it is missing. A file that is there is replaced |
-| `unregister-external-tool` | `--tool-file`, `--executable` | Removes that file when it registers the executable. A file that registers another executable, such as one written by hand for another installation, or that is not a registration, stays. The folder stays: other tools register in it |
-| `report-install`, `report-uninstall` | `--scope`, `--product-name`, `--product-version`, `--product-build`, `--telemetry-enabled` | Sends the event `Install` or `Uninstall`, when the value of `--telemetry-enabled` is `1` |
-| `remove-user-data` | `--local-application-data` | Removes the data folder of the application, `Bravo`, with everything in it, from the folder of local application data that it is given, and nothing else of that folder |
+| `RegisterExternalTool` | The path of the file, the path of the executable | Writes the file that registers the application as an external tool of Power BI Desktop, with its folder when it is missing. A file that is there is replaced |
+| `UnregisterExternalTool` | The path of the file | Removes that file, whatever it registers. The folder stays: other tools register in it |
+| `ReportInstall`, `ReportUninstall` | `Scope`, `ProductVersion`, `ProductBuild`, `TelemetryEnabled` | Sends the event `Install` or `Uninstall`, when the value of `TelemetryEnabled` is `1` |
+| `RemoveUserData` | The path of the folder of local application data | Removes the data folder of the application, `Bravo`, with everything in it, from the folder of local application data that it is given, and nothing else of that folder |
 
 | When | Per machine | Per user |
 | --- | --- | --- |
-| An installation, also over an earlier version, after its files are copied | `register-external-tool` | |
-| A first installation that fails and is undone | `unregister-external-tool` | |
-| An installation, also over an earlier version, that has succeeded | `report-install` | `report-install` |
-| A removal that is not part of an upgrade and has succeeded | `unregister-external-tool`, `remove-user-data`, `report-uninstall` | `remove-user-data`, `report-uninstall` |
+| An installation, also over an earlier version, after its files are copied | `RegisterExternalTool` | |
+| An installation, also over an earlier version, that fails and is undone | `UnregisterExternalTool` | |
+| An installation, also over an earlier version, at its end | `ReportInstall` | `ReportInstall` |
+| A removal that is not part of an upgrade, at its end | `RemoveUserData`, `ReportUninstall` | `RemoveUserData`, `ReportUninstall` |
 
-- An option is `--name value`. A command gets each of its options once, and no other; a path is a full path.
-- The program finds no folder by itself and reads nothing from the registry: the package passes every
-  path, and a test passes folders of its own. One name is in the program and not in the package, the one
-  of the data folder: no command line makes the program remove another folder.
+- An action reads its data from `CustomActionData`. The two events get `Key=value` pairs separated by
+  semicolons, which DTF reads: their values are what the build wrote, and a choice. An action that takes paths
+  gets the paths alone, with a vertical bar between two: no path of Windows holds one, while DTF cuts a value
+  at a semicolon, which the name of a folder can hold.
+- The library finds no folder by itself and reads nothing from the registry: the package passes every path,
+  and a test passes folders of its own. One name is in the library and not in the package, the one of the
+  data folder: no data makes the library remove another folder.
 - The registration is the one of 1.0.x: the name `Bravo`, the arguments
   `--server="%server%" --database="%database%"`, the same icon, and the full path of the executable. Its
   description is `Bravo for Power BI`. The file is `bravo.pbitool.json`, in the folder that Power BI
   Desktop reads, under the 32-bit Common Files: the package writes there with the rights of the
   installation.
-- Every command starts the copy of the program that the package holds in itself, whoever it runs as:
-  nothing that an installation or a removal runs is a file of a folder that somebody could have written in.
-  Only the registration and its removal run with the rights of the installation.
-- What cannot be taken back is done when nothing can fail any more: the removal of the registration, the
-  removal of the data of the user and the two events are
+- A package removes the registration itself, as it removes its files: a row of its
+  [`RemoveFile` table](https://learn.microsoft.com/windows/win32/msi/removefile-table) names the file, which
+  no package installs, because it holds the path of the installed executable. Every removal takes the file
+  away, whatever it registers, as the removal of 1.0.x does; a removal that fails and is undone puts it back.
+  The removal that an upgrade starts with takes it away too, and the installation that follows writes it
+  again. That installation is a transaction of its own: when it fails, neither version is left
+  ([`MajorUpgrade`](https://docs.firegiant.com/wix/schema/wxs/majorupgrade/)), and the action that undoes the
+  registration removes the file that it wrote.
+- Every action loads the copy of the library that the package holds in itself, whoever it runs as: nothing
+  that an installation or a removal runs is a file of a folder that somebody could have written in. Only the
+  registration and its removal run with the rights of the installation. DTF runs an action in a process of
+  its own, which ends with the action: nothing of the library stays in the process of Windows Installer.
+- What cannot be taken back is done at the end of the script, where no step after it can fail: the event
+  first, which may wait for the network, and the removal of the data of the user as the last step of all. A
+  removal that fails before them and is undone leaves the data of the user as it was, and Windows Installer
+  puts the registration back. A removal that is cancelled during its last step is undone without the data of
+  the user ([ADR 0029](../decisions/0029-the-packages-run-a-custom-action-library-on-net-framework-which-writes-its-errors-in-the-log.md)).
+- They are not
   [commit actions](https://learn.microsoft.com/windows/win32/msi/commit-custom-actions), which Windows
-  Installer runs after the installation or the removal has succeeded. A removal that fails and is undone
-  leaves the data of the user and the registration as they were.
-- Where rollback is disabled, by the property `DISABLEROLLBACK` or by the policy, Windows Installer undoes
-  nothing and runs no commit action: the package then runs the same commands as the last steps of the
-  installation or of the removal.
+  Installer runs when a removal can no longer be cancelled: it runs none where rollback is disabled, by the
+  property `DISABLEROLLBACK` or by the policy, so that each action would be in a package twice, once for
+  each case.
 - An event carries what 1.0.x sends with it: its name, the scope, the name, the version and the build of the
   product, the operating system, and an identifier of who installs, the SHA-256 of the names of the machine
-  and of the account that the program runs as. It names nobody, and is computed as 1.0.x computes it, so
-  that the counts of the two versions can be compared. A package reports, and removes the data of the
-  user, as the account that installs or removes. Where a deployment tool installs in the system context,
-  that account is the system: the identifier of an event is then one for the machine.
-- The program of the packages sends an event to the resource of the application
-  ([telemetry](telemetry.md)) once, through the proxy of the system with the Windows credentials of that
-  account, and waits for it 5 seconds at most: an event that was not sent by then, or whose send failed in
-  any way, is lost, and nothing is kept for later; the send never fails the command. Any other build of
-  the program sends nothing.
+  and of the account that the action runs as. It names nobody, and is computed as 1.0.x computes it, so
+  that the counts of the two versions can be compared. In place of the name of the machine, which the SDK
+  sends when it is given nothing, the role instance and the node name are its SHA-256, as in the events of
+  the application: one file computes the identifiers for both. In the library the hash is the SHA-256 of
+  Windows: the managed one, which .NET Framework gives an action,
+  [throws](https://learn.microsoft.com/dotnet/framework/migration-guide/retargeting/4.8.x#managed-cryptography-classes-do-not-throw-a-cryptographyexception-in-fips-mode)
+  on a machine that allows only FIPS algorithms. The operating system is `Environment.OSVersion`, as in
+  1.0.x: the process of an action declares no version of Windows in its manifest, and gets
+  [Windows 8](https://learn.microsoft.com/windows/win32/sysinfo/operating-system-version), 6.2.9200, on any
+  later one. The events of the application carry the version that runs. A package reports, and removes the
+  data of the user, as the account that installs or removes. Where a deployment tool installs in the system
+  context, that account is the system: the identifier of an event is then one for the machine.
+- The library of the packages sends an event to the resource of the application with the classic SDK of
+  Application Insights, as the application does ([telemetry](telemetry.md)), once, through the proxy of the
+  system with the Windows credentials of that account, and waits for it 5 seconds at most: an event that was
+  not sent by then, or whose send failed in any way, is lost, and nothing is kept for later; the send never
+  fails the action. The send adds TLS 1.2 to the protocols that .NET Framework gives an action, those of
+  version 4.0, unless the machine lets the system choose. Only a package runs the library: its tests send to
+  an endpoint on the loopback address.
 - As in 1.0.x, the choice of who installs alone decides whether the events are sent: the policy
   `TelemetryEnabled` is for the application, and the text that administrators read speaks of it alone
   ([policies](policies.md)). A removal follows the choice of the installation, which the registry keeps,
@@ -133,17 +160,15 @@ line, no window, and no need of the .NET runtime, so that it runs where the appl
 - On a server of Remote Desktop, Windows Installer runs an action of a package per machine as the system
   unless the action is
   [TerminalServerAware](https://learn.microsoft.com/windows/win32/msi/using-windows-installer-with-a-terminal-server):
-  the two events are, so that they count who installs there too.
-- The exit code is 0 when the command was carried out, also when it found nothing to do; 1 when a file or
-  a folder could not be written or removed; 2 when the command line is not valid; 3 for an exception that
-  nothing expected, which never ends the process with an error report of Windows. A package ignores the code:
-  no command fails an installation.
-- The log of an installation has the exit code of each command, and not the text of its error. The program
-  writes that text as one line on the standard error, which only a test reads; Windows Installer keeps
-  nothing of what a program writes, and a program has no handle to the installation that would let it write
-  in the log ([Returning Error Messages from Custom Actions](https://learn.microsoft.com/windows/win32/msi/returning-error-messages-from-custom-actions)).
-  A package made for the proof, which ran a command that writes to both outputs and ends with 3 as an
-  immediate action and as a deferred one, left in its log `returned actual error code 3` and neither line.
+  the two events and the removal of the data are, so that there too an event counts who installs, and the
+  data is removed with the rights of its user.
+- An action succeeds when it was carried out, also when it found nothing to do. It fails when it throws, as
+  for a file or a folder that could not be written or removed, or for data that it cannot read: the library
+  catches nothing, DTF writes the exception in the log of the installation, with its stack trace, and Windows
+  Installer writes `returned actual error code 1603` after it. A package ignores the result: no action fails
+  an installation.
+- The message of .NET Framework can name a file without its folder, as in `'file-in-use.txt'`: the data of
+  the action, which the log holds before it, gives the folder.
 
 **Removal.** A removal takes away the files of the package, the shortcuts, the registry values, the entry
 among the installed applications and, per machine, the registration as an external tool; the folder of the
@@ -159,17 +184,14 @@ restart of Windows. The application is not started again.
 
 **How the packages are built.** One WiX project makes the four, from one source for the two contexts. It
 first lays the application out in a folder, as a package installs it: the application published for
-`win-x64` and the files of the page. The program is published apart and compiled ahead of time, to one file
-that needs the C++ build tools of Visual Studio on the machine that builds. The build
-validates each package against the rules of Windows Installer, and a warning fails it.
+`win-x64` and the files of the page. The library is built apart, and DTF packs it with what it needs into one
+file. The build validates each package against the rules of Windows Installer, and a warning fails it.
 
 - The version is the one of the build ([Release](release.md)): the semantic version names the files, the
   file version of `Bravo.exe` is the version of the product.
-- The packages of the application are the ones of its lock file: the application is restored once, in
-  locked mode on GitHub Actions, and published without another restore. The packages that compile the
-  program ahead of time are in no lock file: the .NET SDK adds them in its own version, as it adds the .NET
-  runtime that a package carries.
-- A release signs `Bravo.exe`, the assemblies of the host and the program before a package holds them,
+- The packages of the application and of the library are the ones of their lock files: the application is
+  restored once, in locked mode on GitHub Actions, and published without another restore.
+- A release signs `Bravo.exe`, the assemblies of the host and the library before a package holds them,
   and each package after it is built and validated. Any other build signs nothing.
 - The same project makes the two archives of a release: each is the folder of a runtime, as it is.
 
@@ -179,10 +201,12 @@ installed application, the same with policies of the computer that it cannot rea
 ([policies](policies.md)), another build of the same version installed while the application runs, the
 public properties given to 1.0.14 and to this version, the upgrade from 1.0.14 with the data of a user and
 the version hidden in the title of the window ([startup](startup.md)), a package of the other context, the
-packages that carry the runtime, and every removal. Two removals more: one that fails after its files are
-removed, which leaves the installation, the data of the user and the registration as they were, and one with
-rollback disabled, which removes them. The removal fails by an action that the test adds to a copy of a
-package: no package has anything that exists for a test. The dialogs are checked by hand.
+packages that carry the runtime, and every removal. Three removals more: one that fails after its files and
+the registration are removed, which leaves the installation, the data of the user and the registration as
+they were; one with rollback disabled, which removes them; and one while a file of the data folder is in
+use, which removes the application, leaves that file, and names it in its log. The removal fails by an action
+that the test adds to a copy of a package: no package has anything that exists for a test. The dialogs are
+checked by hand.
 
 - Two builds of one commit are, to Windows Installer, two products with the same version and the same
   files: they differ by the product code and the package code that each build gives a package. The test
@@ -196,36 +220,65 @@ package: no package has anything that exists for a test. The dialogs are checked
 Windows Installer packages install the application
 ([ADR 0020](../decisions/0020-windows-installer-packages-built-with-wix-which-run-a-program-of-the-host.md));
 this document describes them above. What a package cannot do with its tables it asks of
-`Bravo.Setup.exe`, the program of `src/Bravo.Setup`:
+`Bravo.Setup.CA.dll`, the custom action library of `src/Bravo.Setup`
+([ADR 0029](../decisions/0029-the-packages-run-a-custom-action-library-on-net-framework-which-writes-its-errors-in-the-log.md)):
 
 | Part | Path |
 | --- | --- |
-| The composition of the program, its last defense against an exception, its exit codes, and what carries out a command | `Program.cs`, `ProcessBoundary.cs`, `ExitCode.cs`, `SetupApplication.cs` |
-| The command line: the commands, their options, and the reader of the options | `CommandLine/` |
+| The entry points of the actions: each reads its data and calls what carries the action out | `CustomActions.cs` |
+| The runtime that the library asks of Windows Installer, and the proxy and the requests of a send | `CustomAction.config` |
 | The file that registers the application as an external tool of Power BI Desktop, and its icon | `ExternalTools/` |
-| The events of an installation and of a removal, the identifier of who installs, the item of an event and the sink that sends it | `Telemetry/` |
+| The events: what one carries, and its send with the SDK | `Telemetry/` |
 | The removal of the data folder of a user | `UserData/` |
 
-- The program finds no folder by itself: every path is an option of its command line. A test gives it a
+- The library finds no folder by itself: every path comes with the data of an action. A test gives it a
   folder of its own, under the temporary folder of the user, and nothing else to write in. The one name
-  that the program holds is the one of the data folder (`UserDataFolder.Name`): `remove-user-data` is
-  given the folder of local application data, and removes that subfolder alone.
-- What touches the disk or the network is behind an interface: `IExternalToolRegistration`,
-  `IUserDataFolder`, `IInstallationEventSink`.
-- Only a build with `-p:BravoReleaseBuild=true`, the one of the packages, defines `BRAVO_RELEASE_BUILD`,
-  with which `Program` composes the sink that sends. Any other build, the one of the tests included,
-  composes the sink that sends nothing. The connection string is a
-  constant of the program, `TelemetryDestination.ReleaseConnectionString`: a test of the architecture
-  checks that it is the one of the application, and writes neither.
-- The program has no package reference and uses no reflection: the packages carry it compiled ahead of
-  time. A new command is a record derived from `SetupCommand`, a name and a reader in `SetupCommandLine`,
-  and a case in `SetupApplication.Execute`.
-- A command never throws for a file that cannot be written: `SetupApplication.Run` answers with an exit
-  code, which the packages ignore. Any other exception, of the composition as well, stops at
-  `ProcessBoundary.Run`, the one place that catches every exception: it becomes exit code 3.
-- `SetupProcessTests` starts the `Bravo.Setup.exe` that the build wrote, as a package does: a build that
-  sends nothing, which a test proves with a proxy of the environment that gets no connection. The tests of
-  the sink that sends post to `TestIngestion`, on the loopback address ([telemetry](telemetry.md)).
+  that the library holds is the one of the data folder (`UserDataFolder.Name`): `RemoveUserData` is given
+  the folder of local application data, and removes that subfolder alone.
+- The registration, the data folder and the events are static classes, with no layer between an entry point
+  and them. A test calls them with folders of its own and with the connection string of an endpoint on the
+  loopback address. No test calls an entry point, which needs an installation: the packages that continuous
+  integration installs run them.
+- An action of an event reads its data and makes the event whatever who installs chose, and sends it only
+  for a yes. The packages that continuous integration installs, all with the events off, so prove at every
+  installation that the package and the library name the keys of the data alike, and that the SDK loads in
+  the process of an action.
+- The registration is written with `DataContractJsonSerializer`, on the JSON writer of .NET Framework:
+  indented, in UTF-8 with no byte order mark, a letter of any alphabet as it is.
+- What the application and the installer must have alike is written once, in two files of
+  `src/Bravo.Desktop/Telemetry/` that the library compiles too, and that are therefore in C# 7.3:
+  `ReleaseTelemetry.cs`, the connection string of the releases, and `TelemetryIdentity.cs`, the identifiers
+  that stand for the names of the computer and of the user. The library still references no project. Only
+  the line that computes the SHA-256 differs between the two frameworks, under `#if NETFRAMEWORK`: the tests
+  of the identifiers are one file as well, which both test projects compile, so that each framework runs the
+  vectors of 1.0.x.
+- The entry points of the events pass the connection string to the send. Every build of the library is the
+  same: only a package runs it.
+- The library is on .NET Framework 4.6.2, which Windows 10 version 1607 and Windows Server 2016
+  [have](https://learn.microsoft.com/dotnet/framework/install/on-windows-and-server), the oldest that a
+  package installs on: the compiler refuses an API that came later. Its language is C# 7.3, the version of
+  that framework, with no nullable reference types. It references two packages, DTF and the SDK of
+  Application Insights in the version of the application. An assembly of a package could need a binding
+  redirect, which only `CustomAction.config` could hold: a send loads the SDK and
+  `System.Diagnostics.DiagnosticSource` alone, which need none, and a change of the SDK or of what the
+  library calls of it is checked again for one. That file asks for version 4 with the
+  [policy of version 2.0](https://learn.microsoft.com/dotnet/framework/configure-apps/file-schema/startup/startup-element),
+  `useLegacyV2RuntimeActivationPolicy`: DTF asks for the runtime through the legacy activation, which .NET
+  Framework 4 otherwise limits to version 2.0, and no action would run. The same file gives the default
+  proxy, the one of the system, the Windows credentials
+  ([`defaultProxy`](https://learn.microsoft.com/dotnet/framework/configure-apps/file-schema/network/defaultproxy-element-network-settings)),
+  and sends the body of a request with its headers
+  ([`expect100Continue`](https://learn.microsoft.com/dotnet/framework/configure-apps/file-schema/network/servicepointmanager-element-network-settings)):
+  without it, the SDK waits for `100 Continue` before it. The library reads no clock: the SDK gives an event
+  its time.
+- A new action is a method with `[CustomAction]` in `CustomActions`, and a `SetProperty` and a `CustomAction`
+  of the same name in `Package.wxs`.
+- The library writes nothing in the log: DTF writes the exception of an action with `Session.Log`, as 1.0.x
+  wrote its own. Windows Installer reads a name in brackets in such a line as a property, so a path that holds
+  one, such as a folder of the installation chosen with one, is in the log without it.
+- The tests are built for .NET Framework 4.7.2, the oldest that xUnit v3 runs on, and run on the one of the
+  machine, which a runner has in version 4.8.x: nothing runs the library on 4.6.2. The tests of the
+  events post to `TestIngestion`, on the loopback address ([telemetry](telemetry.md)).
 
 The packages are one WiX project, `installer/Bravo.Installer.wixproj`, on the WiX SDK 5.0.2 that its first
 line names. It is not a project of the solution: a build of the solution makes no package.
@@ -233,7 +286,7 @@ line names. It is not a project of the solution: a build of the solution makes n
 | Part | File of `installer/` |
 | --- | --- |
 | Which package a build makes, its file name, the validation rules that are turned off and why, and the targets that a build is asked for | `Bravo.Installer.wixproj` |
-| The folder of the application as a package installs it, which is its publish and the files of the page, the publish of the program, and the archive of a folder | `Stage.targets` |
+| The folder of the application as a package installs it, which is its publish and the files of the page, the build of the library, and the archive of a folder | `Stage.targets` |
 | What signs a file, and with which certificate | `Sign-Files.ps1` |
 | What checks the signature of a file: after it is signed, and on the files that a package installed | `Confirm-Signature.ps1` |
 | The version that the packages of a commit get, read without building them | `Get-BuildVersion.ps1` |
@@ -251,42 +304,41 @@ line names. It is not a project of the solution: a build of the solution makes n
   computes names the files, and which is the version of the product.
 - Before a package is built, `web/` has made the release bundle: `npm ci`, then `npm run build:Release`. The
   build of the installer never runs npm, and stops with these two commands when the bundle is missing.
-- Every action of `Package.wxs` that runs the program starts it from the `Binary` table of the package: the
-  program is not installed. What an action does that cannot be taken back is a commit action
-  (`Execute="commit"`), under the condition `NOT RollbackDisabled`, with a deferred twin under
-  `RollbackDisabled` before `InstallFinalize`: Windows Installer runs no commit action when rollback is
-  disabled.
+- Every action of `Package.wxs` loads the library from the `Binary` table of the package: the library is not
+  installed. Each action has its data written by a `SetProperty` of its own name just before it. The actions
+  that cannot be taken back are scheduled one before the other up to `InstallFinalize`: `ReportInstall`,
+  `ReportUninstall`, then `RemoveUserData`. An action added after `RemoveUserData` could fail a removal that
+  has already removed the data: `tests/Test-Packages.ps1` reads in the tables of each package that none is
+  there.
 - `Package.wxs` is one source for the two contexts: the build defines `Scope`, and what differs is inside
   `<?if?>`. Its public properties, registry values, folders and product names are the ones of 1.0.x, which
   this document lists above.
-- `Stage.targets` publishes `Bravo.Desktop` and `Bravo.Setup` with `dotnet publish` for `win-x64`, into
-  `artifacts/installer-stage/`: the application into the layout of its runtime, the program into a folder
-  of its own.
+- `Stage.targets` publishes `Bravo.Desktop` with `dotnet publish` for `win-x64` into the layout of its
+  runtime, and builds `Bravo.Setup` with `dotnet build` into `artifacts/installer-stage/setup/`, where DTF
+  writes `Bravo.Setup.CA.dll`. The library is built for any processor: the stub of DTF is a 32-bit one, and
+  a runtime identifier would put a 64-bit assembly in it.
 - `Bravo.Desktop.csproj` declares `win-x64`, so its lock file holds the packages of that publish: the
   application is restored once, in locked mode on GitHub Actions as every restore, and published with
-  `--no-restore`. A restore of the application downloads the three runtime packs of `win-x64`. The publish
-  of the program reads and writes no lock file: `PublishAot` adds packages of the version of the SDK, which
-  a lock file would hold for one patch of the SDK alone.
+  `--no-restore`. A restore of the application downloads the three runtime packs of `win-x64`. The library
+  is restored by its build, from its lock file.
 - A layout is made again when a file of `src/`, of the page, of `policies/` or of the build rules is newer
   than it, when one was added or deleted, and when the build is of another commit, or asks for another
   version or another signature: the names of those files and what was asked are kept beside the layout. The
-  application has the version and the commit of its build in itself; the program is published again for
-  its files and its signature alone. The two packages of one runtime hold the same files: the second one
+  application has the version and the commit of its build in itself; the library is built again for its
+  files and its signature alone. The two packages of one runtime hold the same files: the second one
   takes the cabinet that the first one compressed, kept beside the layout and removed with it.
 - `BravoSigning` says what a build signs with, and `Sign-Files.ps1` what each value needs: `KeyVault`, the
   certificate of the publisher, for a release; `TestCertificate`, a certificate of the current user, for a
-  run that publishes nothing. `Stage.targets` signs the program, and in a layout `Bravo.exe` and every
-  `Bravo*.dll`, as part of making them: a new assembly of the host is signed by its name. The package is
+  run that publishes nothing. `Stage.targets` signs `Bravo.Setup.CA.dll`, and in a layout `Bravo.exe` and
+  every `Bravo*.dll`, as part of making them: a new assembly of the host is signed by its name. The library
+  is signed after DTF has packed it, and the signature covers the assemblies packed in it: the stub of DTF
+  finds them by reading its own file, which the signature does not change but at its end. The package is
   signed by the target `SignMsi` of the WiX SDK, after the validation and before the copy to
   `artifacts/installer`. Without `BravoSigning` nothing is signed.
 - The archive of a layout is written beside the packages, outside the layout: everything in a layout is
   installed.
-- `Bravo.Setup.exe` is published with `PublishAot`, which needs the "Desktop development with C++" workload
-  of Visual Studio: the runner has it. Without it the publish fails with "Platform linker not found";
-  `-p:BravoSetupNativeAot=false` then makes packages to look at, with the program as one file that carries
-  the .NET runtime, about 11 MB. Those are not the packages of a release.
-- A package is the release build of the application and of the program: `Stage.targets` passes
-  `-p:BravoReleaseBuild=true` to both.
+- A package is the release build of the application: `Stage.targets` passes `-p:BravoReleaseBuild=true` to
+  its publish.
   The `Bravo.exe` of a layout is therefore the same instance as an installed Bravo, with the same data
   folder.
 - The build validates a package against the rules of Windows Installer (ICE), also on a developer's
@@ -302,7 +354,7 @@ line names. It is not a project of the solution: a build of the solution makes n
   outside GitHub Actions: a package is installed on a runner, or on a machine that can be thrown away. What
   a test needs of a package that the package does not have, such as a removal that fails, it adds to a copy
   of the package (`New-PackageWithFailingRemoval`): nothing in `Package.wxs` exists for a test.
-- A package is a release build, whose program and application send to the telemetry of the product.
+- A package is a release build, whose library and application send to the telemetry of the product.
   `tests/Test-Packages.ps1` gives every installation `INSTALLERTELEMETRYENABLED=0`, and reads in the tables
   of each package that a first installation without it checks the box all the same, as in 1.0.x. For the
   application it writes the policy of the computer `TelemetryEnabled` = 0 before its first installation,

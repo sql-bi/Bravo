@@ -1,48 +1,43 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    What the installer packages run. A Windows program with a command line and no window: a console program
-    would show one for a moment while a package installs with its dialogs.
+    The custom action library that the installer packages run (ADR 0029), on the .NET Framework that the
+    oldest Windows of the packages has. The build packs it with the stub of DTF into Bravo.Setup.CA.dll, the
+    file that a package holds. C# is the version of .NET Framework, 7.3, which has no nullable reference types.
   -->
   <PropertyGroup>
-    <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net462</TargetFramework>
+    <Nullable>disable</Nullable>
   </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.ApplicationInsights" />
+    <PackageReference Include="WixToolset.Dtf.CustomAction" PrivateAssets="all" />
+    <PackageReference Include="WixToolset.Dtf.WindowsInstaller" />
+  </ItemGroup>
 
   <!--
-    Only the build of the packages, with -p:BravoReleaseBuild=true, sends the events of the installer: the
-    constant chooses what Program composes, without reflection. Any other build, the one of the tests included,
-    sends nothing.
+    What the application and the installer must have alike is written once, in files of the application that
+    the library compiles too: where the telemetry of a release goes, and the identifiers that stand for the
+    names of the computer and of the user. The library references no project.
   -->
-  <PropertyGroup Condition="'$(BravoReleaseBuild)' == 'true'">
-    <DefineConstants>$(DefineConstants);BRAVO_RELEASE_BUILD</DefineConstants>
-  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Bravo.Desktop\Telemetry\ReleaseTelemetry.cs" Link="Telemetry\ReleaseTelemetry.cs" />
+    <Compile Include="..\Bravo.Desktop\Telemetry\TelemetryIdentity.cs" Link="Telemetry\TelemetryIdentity.cs" />
+  </ItemGroup>
 
-  <!-- No culture data: the program formats nothing for a reader, and is smaller without it. -->
-  <PropertyGroup>
-    <InvariantGlobalization>true</InvariantGlobalization>
-  </PropertyGroup>
-
-  <!--
-    The packages carry this program compiled ahead of time, so that it needs no .NET runtime: the build of the
-    installer publishes it with PublishAot. These choices make that executable smaller, and apply to it alone.
-  -->
-  <PropertyGroup Condition="'$(PublishAot)' == 'true'">
-    <OptimizationPreference>Size</OptimizationPreference>
-    <StackTraceSupport>false</StackTraceSupport>
-    <UseSystemResourceKeys>true</UseSystemResourceKeys>
-    <DebuggerSupport>false</DebuggerSupport>
-  </PropertyGroup>
+  <!-- The runtime that the library asks of Windows Installer: DTF packs this file with it. -->
+  <ItemGroup>
+    <Content Include="CustomAction.config" />
+  </ItemGroup>
 
   <!-- The icon of the external tool registration, the image that 1.0.x registers. -->
   <ItemGroup>
     <EmbeddedResource Include="ExternalTools\ExternalToolIcon.ico" LogicalName="Bravo.Setup.ExternalToolIcon.ico" />
   </ItemGroup>
 
-  <!-- The second name is the assembly where NSubstitute generates the substitutes of internal interfaces. -->
   <ItemGroup>
     <InternalsVisibleTo Include="Bravo.Setup.Tests" />
-    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
   </ItemGroup>
 
 </Project>

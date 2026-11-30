@@ -8,10 +8,6 @@ namespace Bravo.Desktop.Telemetry;
 /// </summary>
 internal sealed record TelemetryOptions
 {
-    // The resource of Application Insights that 1.0.x sends to: the telemetry of every version reaches the
-    // same place. Only a release build has it.
-    internal const string ReleaseConnectionString = "InstrumentationKey=47a8970c-6293-408a-9cce-5b7b311574d3";
-
     // No resource has it: a development build sends only to the endpoint that its command line names.
     internal const string DevelopmentInstrumentationKey = "00000000-0000-0000-0000-000000000000";
 
@@ -48,7 +44,7 @@ internal sealed record TelemetryOptions
             ? developmentEndpoint is null
                 ? null
                 : $"InstrumentationKey={DevelopmentInstrumentationKey};IngestionEndpoint={developmentEndpoint}"
-            : ReleaseConnectionString;
+            : ReleaseTelemetry.ConnectionString;
 
         return new TelemetryOptions
         {

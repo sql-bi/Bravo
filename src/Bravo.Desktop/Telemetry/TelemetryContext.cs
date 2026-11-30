@@ -1,7 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Security.Cryptography;
-using System.Text;
 using Bravo.Core.Telemetry;
 using Bravo.Core.Updates;
 
@@ -53,9 +51,9 @@ internal sealed record TelemetryContext
 
         return new TelemetryContext
         {
-            UserId = Hash($@"{Environment.MachineName}\{Environment.UserName}"),
+            UserId = TelemetryIdentity.UserId(Environment.MachineName, Environment.UserName),
             SessionId = session.Id,
-            RoleInstance = Hash(Environment.MachineName),
+            RoleInstance = TelemetryIdentity.RoleInstance(Environment.MachineName),
             OperatingSystem = Environment.OSVersion.ToString(),
             Version = identity.Version,
             Properties = new Dictionary<string, string>
@@ -84,14 +82,6 @@ internal sealed record TelemetryContext
             Version = Version,
             Properties = Properties,
         };
-    }
-
-    /// <summary>
-    /// The SHA-256 of the text in UTF-8, as lowercase hexadecimal digits: the hash of 1.0.x.
-    /// </summary>
-    internal static string Hash(string text)
-    {
-        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
     }
 
     // The values of 1.0.x, whose development builds sent None.

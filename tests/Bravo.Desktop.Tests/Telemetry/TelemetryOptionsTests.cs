@@ -15,8 +15,8 @@ public sealed class TelemetryOptionsTests
     {
         var options = TelemetryOptions.For(BuildIdentity.Release("1.1.0"), s_dataFolder, developmentEndpoint: null);
 
-        Assert.True(options.ConnectionString == TelemetryOptions.ReleaseConnectionString);
-        Assert.DoesNotContain(TelemetryOptions.DevelopmentInstrumentationKey, TelemetryOptions.ReleaseConnectionString);
+        Assert.True(options.ConnectionString == ReleaseTelemetry.ConnectionString);
+        Assert.DoesNotContain(TelemetryOptions.DevelopmentInstrumentationKey, ReleaseTelemetry.ConnectionString);
     }
 
     // The SDK of the page adds the path of the endpoint to it as it is written: a slash at the end would make
@@ -24,7 +24,7 @@ public sealed class TelemetryOptionsTests
     [Fact]
     public void ReleaseConnectionString_EndpointsEndWithoutASlash()
     {
-        var fields = TelemetryOptions.ReleaseConnectionString.Split(';');
+        var fields = ReleaseTelemetry.ConnectionString.Split(';');
 
         Assert.False(
             Array.Exists(fields, field => field.Contains("Endpoint=", StringComparison.OrdinalIgnoreCase) && field.EndsWith('/')),

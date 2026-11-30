@@ -106,8 +106,10 @@
     <?if $(Scope) = perMachine ?>
       <!--
         Where Power BI Desktop reads the external tools: under the 32-bit Common Files, which needs
-        administrator rights. The package installs nothing there: the program writes the file and removes it.
+        administrator rights. The package installs nothing there: an action writes the registration, which
+        holds the path of the installed executable, and the package removes it.
       -->
+      <?define ExternalToolFileName = "bravo.pbitool.json" ?>
       <StandardDirectory Id="CommonFilesFolder">
         <Directory Id="MicrosoftShared" Name="Microsoft Shared">
           <Directory Id="PowerBIDesktop" Name="Power BI Desktop">
@@ -142,6 +144,13 @@
         <RegistryValue Root="$(RegistryRoot)" Key="$(RegistryKey)" Name="programMenuShortcutEnabled" Value="[PROGRAMMENUSHORTCUTENABLED]" Type="string" />
         <RegistryValue Root="$(RegistryRoot)" Key="$(RegistryKey)" Name="installerTelemetryEnabled" Value="[INSTALLERTELEMETRYENABLED]" Type="string" />
         <RegistryValue Root="$(RegistryRoot)" Key="$(RegistryKey)" Name="applicationTelemetryEnabled" Value="[APPLICATIONTELEMETRYENABLED]" Type="string" />
+        <?if $(Scope) = perMachine ?>
+          <!--
+            A removal takes the registration away with the files of the package, and puts it back with them
+            when it fails and is undone. The folder stays: other tools register in it.
+          -->
+          <RemoveFile Id="ExternalToolRegistration" Directory="POWERBIEXTERNALTOOLSFOLDER" Name="$(ExternalToolFileName)" On="uninstall" />
+        <?endif?>
       </Component>
     </ComponentGroup>
 
@@ -160,68 +169,66 @@
     </StandardDirectory>
 
     <!--
-      What the package asks of Bravo.Setup.exe. Every action starts the copy of the program that the package
-      holds in itself: the program is not installed, and no action starts a file of a folder that somebody
-      could have written in. No action fails an installation: the exit code is ignored, and Windows Installer
-      writes it in its log.
+      What the package asks of Bravo.Setup.CA.dll, the custom action library of src/Bravo.Setup. The package
+      holds the library in itself and does not install it: no action loads a file of a folder that somebody
+      could have written in. An action reads its data from the property of its own name, which SetProperty sets
+      before it. No action fails an installation: its result is ignored, and the log of Windows Installer says
+      why it failed. The data of an action that takes paths is the paths alone, with a vertical bar between two
+      (CustomActions.ReadPaths says why); the events take keys and values.
     -->
-    <Binary Id="SetupProgram" SourceFile="!(bindpath.Setup)\Bravo.Setup.exe" />
+    <Binary Id="SetupLibrary" SourceFile="!(bindpath.Setup)\Bravo.Setup.CA.dll" />
 
     <?if $(Scope) = perMachine ?>
-      <?define ExternalToolFile = "[POWERBIEXTERNALTOOLSFOLDER]bravo.pbitool.json" ?>
+      <?define ExternalToolFile = "[POWERBIEXTERNALTOOLSFOLDER]$(ExternalToolFileName)" ?>
 
       <!--
         With the rights of the installation: the folder of the external tools is not writable by a user. A
-        failed installation takes the registration back; a failed upgrade leaves the one of the installed
-        version, which names the same file.
+        failed installation takes the registration back, over an earlier version too: that version is removed
+        before the installation starts, and neither is left.
       -->
-      <CustomAction Id="RegisterExternalTool" BinaryRef="SetupProgram" ExeCommand="register-external-tool --tool-file &quot;$(ExternalToolFile)&quot; --executable &quot;[#BravoExe]&quot;" Execute="deferred" Impersonate="no" Return="ignore" />
-      <CustomAction Id="RollbackExternalTool" BinaryRef="SetupProgram" ExeCommand="unregister-external-tool --tool-file &quot;$(ExternalToolFile)&quot; --executable &quot;[#BravoExe]&quot;" Execute="rollback" Impersonate="no" Return="ignore" />
+      <SetProperty Id="RegisterExternalTool" Value="$(ExternalToolFile)|[#BravoExe]" Before="RegisterExternalTool" Sequence="execute" />
+      <CustomAction Id="RegisterExternalTool" BinaryRef="SetupLibrary" DllEntry="RegisterExternalTool" Execute="deferred" Impersonate="no" Return="ignore" />
+      <SetProperty Id="RollbackExternalTool" Value="$(ExternalToolFile)" Before="RollbackExternalTool" Sequence="execute" />
+      <CustomAction Id="RollbackExternalTool" BinaryRef="SetupLibrary" DllEntry="UnregisterExternalTool" Execute="rollback" Impersonate="no" Return="ignore" />
     <?endif?>
 
     <!--
-      What cannot be taken back is done when the installation or the removal has succeeded: a commit action.
-      Windows Installer runs no commit action when rollback is disabled, so each one has a deferred twin for
-      that case, at the end of the script.
+      What cannot be taken back is at the end of the script, where no step after it can fail: the event first,
+      which may wait for the network, and the removal of the data as the last step of all. A removal that fails
+      before them leaves the data of the user as it was. One that is cancelled during the last step is undone
+      without that data: a commit action would run when a removal can no longer be cancelled, but Windows
+      Installer runs none where rollback is disabled, and each action would be in the package twice.
 
       The events and the removal of the data run as who installs or removes, also in the package per machine:
       the identifier of an event is computed from the account, and the data folder is the one of that user. On a
       server of Remote Desktop, Windows Installer runs such an action of a package per machine as the system
-      unless it is TerminalServerAware, as the events are. The program knows the name of the data folder. The
-      folder of Windows ends with a backslash, which the one before the quote keeps from hiding it.
+      unless it is TerminalServerAware. The library knows the name of the data folder.
     -->
-    <?define ReportOptions = "--scope $(Scope) --product-name Bravo --product-version $(ProductVersion) --product-build !(bind.fileVersion.BravoExe)" ?>
+    <?define ReportData = "Scope=$(Scope);ProductVersion=$(ProductVersion);ProductBuild=!(bind.fileVersion.BravoExe);TelemetryEnabled=[INSTALLERTELEMETRYENABLED]" ?>
 
-    <?foreach Execute in commit;deferred ?>
-      <CustomAction Id="ReportInstall.$(Execute)" BinaryRef="SetupProgram" ExeCommand="report-install $(ReportOptions) --telemetry-enabled &quot;[INSTALLERTELEMETRYENABLED]&quot;" Execute="$(Execute)" Impersonate="yes" TerminalServerAware="yes" Return="ignore" />
-      <?if $(Scope) = perMachine ?>
-        <CustomAction Id="UnregisterExternalTool.$(Execute)" BinaryRef="SetupProgram" ExeCommand="unregister-external-tool --tool-file &quot;$(ExternalToolFile)&quot; --executable &quot;[#BravoExe]&quot;" Execute="$(Execute)" Impersonate="no" Return="ignore" />
-      <?endif?>
-      <CustomAction Id="RemoveUserData.$(Execute)" BinaryRef="SetupProgram" ExeCommand="remove-user-data --local-application-data &quot;[LocalAppDataFolder]\&quot;" Execute="$(Execute)" Impersonate="yes" Return="ignore" />
-      <CustomAction Id="ReportUninstall.$(Execute)" BinaryRef="SetupProgram" ExeCommand="report-uninstall $(ReportOptions) --telemetry-enabled &quot;[INSTALLERTELEMETRYENABLED]&quot;" Execute="$(Execute)" Impersonate="yes" TerminalServerAware="yes" Return="ignore" />
+    <?foreach Report in ReportInstall;ReportUninstall ?>
+      <SetProperty Id="$(Report)" Value="$(ReportData)" Before="$(Report)" Sequence="execute" />
+      <CustomAction Id="$(Report)" BinaryRef="SetupLibrary" DllEntry="$(Report)" Execute="deferred" Impersonate="yes" TerminalServerAware="yes" Return="ignore" />
     <?endforeach?>
+    <SetProperty Id="RemoveUserData" Value="[LocalAppDataFolder]" Before="RemoveUserData" Sequence="execute" />
+    <CustomAction Id="RemoveUserData" BinaryRef="SetupLibrary" DllEntry="RemoveUserData" Execute="deferred" Impersonate="yes" TerminalServerAware="yes" Return="ignore" />
 
     <!--
       An installation, also over an earlier version, registers and reports. A removal that is not part of an
-      upgrade takes the registration back, removes the data of the user and reports.
+      upgrade removes the data of the user and reports. Every removal takes the registration away with the files
+      of the package: the installation of an upgrade writes it again.
     -->
     <?define WhenInstalling = NOT Installed AND NOT REMOVE ?>
     <?define WhenRemoving = (NOT UPGRADINGPRODUCTCODE) AND (REMOVE="ALL") ?>
 
     <InstallExecuteSequence>
       <?if $(Scope) = perMachine ?>
-        <Custom Action="RollbackExternalTool" Before="RegisterExternalTool" Condition="$(WhenInstalling) AND NOT WIX_UPGRADE_DETECTED" />
+        <Custom Action="RollbackExternalTool" Before="RegisterExternalTool" Condition="$(WhenInstalling)" />
         <Custom Action="RegisterExternalTool" After="InstallFiles" Condition="$(WhenInstalling)" />
-
-        <Custom Action="UnregisterExternalTool.commit" Before="UnregisterExternalTool.deferred" Condition="$(WhenRemoving) AND NOT RollbackDisabled" />
-        <Custom Action="UnregisterExternalTool.deferred" Before="RemoveUserData.commit" Condition="$(WhenRemoving) AND RollbackDisabled" />
       <?endif?>
-      <Custom Action="RemoveUserData.commit" Before="RemoveUserData.deferred" Condition="$(WhenRemoving) AND NOT RollbackDisabled" />
-      <Custom Action="RemoveUserData.deferred" Before="ReportUninstall.commit" Condition="$(WhenRemoving) AND RollbackDisabled" />
-      <Custom Action="ReportUninstall.commit" Before="ReportUninstall.deferred" Condition="$(WhenRemoving) AND NOT RollbackDisabled" />
-      <Custom Action="ReportUninstall.deferred" Before="ReportInstall.commit" Condition="$(WhenRemoving) AND RollbackDisabled" />
-      <Custom Action="ReportInstall.commit" Before="ReportInstall.deferred" Condition="$(WhenInstalling) AND NOT RollbackDisabled" />
-      <Custom Action="ReportInstall.deferred" Before="InstallFinalize" Condition="$(WhenInstalling) AND RollbackDisabled" />
+      <Custom Action="ReportInstall" Before="ReportUninstall" Condition="$(WhenInstalling)" />
+      <Custom Action="ReportUninstall" Before="RemoveUserData" Condition="$(WhenRemoving)" />
+      <Custom Action="RemoveUserData" Before="InstallFinalize" Condition="$(WhenRemoving)" />
     </InstallExecuteSequence>
 
     <!-- The dialogs: the installation folder set of WiX, with the choices of the shortcuts and of telemetry. -->

@@ -138,13 +138,13 @@ function Invoke-WindowsInstaller([string] $Arguments, [string] $Name, [string] $
     $process = Start-Process -FilePath 'msiexec.exe' -ArgumentList "$Arguments /qn /norestart /l*v `"$log`"" -Wait -PassThru
     Write-Host ("    msiexec {0} -> exit code {1} in {2:N0} s" -f $Arguments, $process.ExitCode, $watch.Elapsed.TotalSeconds)
 
-    # The actions that run a program, in the order in which the log says that they went into the script. The
-    # log has no such line for the moment a commit action or a rollback action runs.
+    # The custom actions, in the order in which the log says that they went into the script. The log has no such
+    # line for the moment a rollback action runs.
     $actions = @(Select-String -Path $log -Pattern 'Executing op: CustomActionSchedule\(Action=([^,]+),' |
         ForEach-Object { $_.Matches[0].Groups[1].Value })
     if ($actions.Count -gt 0) { Write-Host "    actions in the script: $($actions -join ', ')" }
 
-    # A package ignores the exit code of what it runs, so a command that failed shows in the log alone.
+    # A package ignores the result of its actions, so an action that failed shows in the log alone.
     $failed = @(Select-String -Path $log -Pattern 'returned actual error code' | ForEach-Object { $_.Line })
     if ($ExpectedFailure -ne '') {
         $expected = "*CustomAction $ExpectedFailure returned actual error code*"
@@ -247,17 +247,20 @@ function New-ChangedPackage([string] $Package, [string] $Name, [scriptblock] $Ch
 }
 
 # A copy of a package whose removal fails when FAILREMOVAL=1 is on its command line: a program that ends with
-# an error, in the script, as the last step before the end, when the files are removed already.
+# an error, in the script, as the step after the one that removes the files and the registration, and before
+# what a package does at the end of the script, which cannot be taken back.
 function New-PackageWithFailingRemoval([string] $Package) {
     return New-ChangedPackage $Package 'failing-removal' {
         param($database)
-        $end = Invoke-PackageStatement $database 'SELECT `Sequence` FROM `InstallExecuteSequence` WHERE `Action` = ''InstallFinalize'''
+        $removeFiles = Invoke-PackageStatement $database 'SELECT `Sequence` FROM `InstallExecuteSequence` WHERE `Action` = ''RemoveFiles'''
+        $taken = Invoke-PackageStatement $database ('SELECT `Sequence` FROM `InstallExecuteSequence` WHERE `Sequence` = {0}' -f ($removeFiles + 1))
+        Assert-True ($null -eq $taken) 'no action of the package is the step after RemoveFiles'
 
         # 1074: a program that a property names (50), run in the script (1024) as who removes. Its exit code
-        # is not ignored. An action of the package with the same number is one of the last of the script too.
+        # is not ignored.
         Invoke-PackageStatement $database ('INSERT INTO `Property` (`Property`, `Value`) VALUES (''FailRemovalProgram'', ''{0}'')' -f $env:ComSpec)
         Invoke-PackageStatement $database ('INSERT INTO `CustomAction` (`Action`, `Type`, `Source`, `Target`) VALUES (''{0}'', 1074, ''FailRemovalProgram'', ''/c exit 1'')' -f $FailingAction)
-        Invoke-PackageStatement $database ('INSERT INTO `InstallExecuteSequence` (`Action`, `Condition`, `Sequence`) VALUES (''{0}'', ''REMOVE="ALL" AND FAILREMOVAL="1"'', {1})' -f $FailingAction, ($end - 1))
+        Invoke-PackageStatement $database ('INSERT INTO `InstallExecuteSequence` (`Action`, `Condition`, `Sequence`) VALUES (''{0}'', ''REMOVE="ALL" AND FAILREMOVAL="1"'', {1})' -f $FailingAction, ($removeFiles + 1))
     }
 }
 
@@ -372,7 +375,7 @@ function Assert-Installed([string] $Scope, [string] $InstallFolder, $ExpectedCho
         & (Join-Path $PSScriptRoot '..\Confirm-Signature.ps1') -Path $hostFiles -Thumbprint $SignerThumbprint | Out-Null
         Assert-True $true "the $($hostFiles.Count) installed files of the host carry the signature of the build"
     }
-    foreach ($entry in 'Bravo.Setup.exe', 'Bravo.xml', 'runtimes', 'it') {
+    foreach ($entry in 'Bravo.Setup.CA.dll', 'Bravo.Setup.dll', 'Bravo.xml', 'runtimes', 'it') {
         Assert-True (-not (Test-Path (Join-Path $InstallFolder $entry))) "$entry is not installed"
     }
     Assert-Equal $SelfContained (Test-Path (Join-Path $InstallFolder 'coreclr.dll')) 'the package carries the .NET runtime'
@@ -606,6 +609,26 @@ function Test-InstallerTelemetryDefault {
     }
 }
 
+# The removal of the data of a user cannot be taken back: it is the last step of the script, so that no step
+# after it can fail a removal that has already removed the data.
+function Test-DataRemovalIsTheLastStep {
+    Write-Step 'The removal of the data of a user is the last step of the script'
+    foreach ($scope in 'perMachine', 'perUser') {
+        foreach ($selfContained in $false, $true) {
+            $package = Get-PackagePath $scope $selfContained
+            $name = [IO.Path]::GetFileName($package)
+            Use-PackageDatabase $package 0 {
+                param($database)
+                $removal = Invoke-PackageStatement $database 'SELECT `Sequence` FROM `InstallExecuteSequence` WHERE `Action` = ''RemoveUserData'''
+                $end = Invoke-PackageStatement $database 'SELECT `Sequence` FROM `InstallExecuteSequence` WHERE `Action` = ''InstallFinalize'''
+                Assert-True ($null -ne $removal -and $removal -lt $end) "RemoveUserData of $name is in the script, before its end"
+                $after = Invoke-PackageStatement $database ('SELECT `Action` FROM `InstallExecuteSequence` WHERE `Sequence` > {0} AND `Sequence` < {1}' -f $removal, $end) -Text
+                Assert-True ($null -eq $after) "no action of $name is between RemoveUserData and the end of the script ($after)"
+            }
+        }
+    }
+}
+
 # A first installation, the application, an upgrade while the application runs, the removal.
 function Test-InstallUpgradeRemove([string] $Scope) {
     $folder = $Scopes[$Scope].InstallFolder
@@ -756,8 +779,9 @@ function Test-SelfContained([string] $Scope) {
     Remove-UserData
 }
 
-# What a removal cannot take back is done when the removal has succeeded, and all the same where Windows
-# Installer takes nothing back.
+# What a removal cannot take back is done at the end of its script: a removal that fails before it leaves the
+# data of the user, and Windows Installer puts back the files and the registration. Where it takes nothing
+# back, the removal goes to its end all the same.
 function Test-RemovalThatFails([string] $Scope) {
     $folder = $Scopes[$Scope].InstallFolder
 
@@ -779,6 +803,34 @@ function Test-RemovalThatFails([string] $Scope) {
     Remove-Item $package
 }
 
+# A removal while a file of the data folder is in use, as the webview of a running application holds its files:
+# the action that removes the folder fails, the removal does not, and the log says why. The message of .NET
+# Framework names the file without its folder.
+function Test-RemovalWithDataInUse([string] $Scope) {
+    $folder = $Scopes[$Scope].InstallFolder
+    $fileInUse = 'file-in-use.txt'
+
+    Write-Step "$Scope`: a removal while a file of the data folder is in use"
+    Remove-UserData
+    Assert-Equal 0 (Install-Package (Get-PackagePath $Scope $false) "$Scope-install-for-data-in-use") 'the exit code of the installation'
+    $product = Assert-Installed $Scope $folder $DefaultChoices $false
+    Write-UserData
+    $name = "$Scope-remove-with-data-in-use"
+    $lock = [IO.File]::Open((Join-Path $DataFolder $fileInUse), 'Create', 'Write', 'None')
+    try {
+        $exitCode = Uninstall-Product $product.Code $name '' 'RemoveUserData'
+    }
+    finally {
+        $lock.Dispose()
+    }
+    Assert-Equal 0 $exitCode 'the exit code of the removal: the action that failed is ignored'
+    Assert-Removed $Scope $folder
+    $log = Get-ChildItem -Path $LogFolder -Filter "*-$name.log"
+    Assert-True (Select-String -Path $log.FullName -SimpleMatch "'$fileInUse'" -Quiet) "the log names $fileInUse, which could not be removed"
+    Assert-True (Test-Path (Join-Path $DataFolder $fileInUse)) "$fileInUse is left"
+    Remove-UserData
+}
+
 # --- Run ----------------------------------------------------------------------------------------------------
 
 $watch = [Diagnostics.Stopwatch]::StartNew()
@@ -787,6 +839,7 @@ Write-Step 'Telemetry is forbidden on the runner'
 Set-TelemetryForbidden
 try {
     Test-InstallerTelemetryDefault
+    Test-DataRemovalIsTheLastStep
     Test-InstallUpgradeRemove 'perMachine'
     Test-InstallUpgradeRemove 'perUser'
     Test-PublicProperties
@@ -800,6 +853,7 @@ try {
     Test-SelfContained 'perUser'
     Test-RemovalThatFails 'perMachine'
     Test-RemovalThatFails 'perUser'
+    Test-RemovalWithDataInUse 'perUser'
 
     Write-Step 'Nothing is left'
     Assert-NoProduct

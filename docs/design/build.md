@@ -5,7 +5,7 @@ A rule that a tool can check fails the build or a test, and no rule has an allow
 
 | Rule | Where it is |
 | --- | --- |
-| Nullable reference types, no implicit usings, every warning an error, the analyzers at `latest-recommended` | `Directory.Build.props` |
+| Nullable reference types, no implicit usings, every warning an error, the analyzers at `latest-recommended`; `Bravo.Setup` and its tests turn nullable reference types off | `Directory.Build.props`, the two projects |
 | Code style, naming, `sealed` on internal types, no unused using, no Windows-only API in portable code | `.editorconfig`, checked by the build |
 | A project sees only the projects it references itself | `Directory.Build.props` |
 | One version for each package, also where it arrives as a dependency; a lock file in each project | `Directory.Packages.props`, `packages.lock.json` |
@@ -23,6 +23,14 @@ not break the build of an unchanged commit; it is an error only in the `audit` j
 No project sets the C# version: it follows the target framework. Each project sets its own target framework.
 `Bravo.Desktop` also declares the runtime that it is published for, `win-x64`, so that its lock file holds
 the packages of the application that a release ships ([Installer](installer.md)).
+
+`Bravo.Setup` is on .NET Framework 4.6.2, the one of the oldest Windows that a package installs on, and its
+tests on 4.7.2, the oldest that xUnit v3 runs on
+([ADR 0029](../decisions/0029-the-packages-run-a-custom-action-library-on-net-framework-which-writes-its-errors-in-the-log.md)):
+their C# is 7.3, which has no nullable reference types, so the two projects turn them off. Their build takes
+the reference assemblies from the targeting packs of the two versions, which Visual Studio installs and the
+runners of GitHub have: where a pack is missing, the .NET SDK adds a package for them, which no lock file
+holds, and a restore in locked mode fails.
 
 webpack bundles the user interface. The stylesheet is what Less writes, read by the CSS support of webpack
 and not minified: the minimizer of webpack drops the space between a color and an image, and the engine then
@@ -66,6 +74,7 @@ A project under `src/` sets its own target framework and is named in four places
 - `tests/Bravo.Architecture.Tests/Bravo.Architecture.Tests.csproj`, which builds it before the tests, among the
   portable projects or among the ones that target Windows.
 
+A project on .NET Framework, such as `net462`, targets Windows, as one whose framework ends with `-windows`.
 A test project is named in the first two, by the same condition. The architecture tests fail when a project
 of `src/` or `tests/` is missing from one of these places, and when the filter lists a project that targets
 Windows: a project that no solution lists would never be built or tested.
