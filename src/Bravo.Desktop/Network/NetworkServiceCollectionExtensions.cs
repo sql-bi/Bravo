@@ -8,17 +8,17 @@ namespace Bravo.Desktop.Network;
 
 internal static class NetworkServiceCollectionExtensions
 {
-    // The target name of 1.0.x in the Windows Credential Manager, "Bravo for Power BI/proxy". It never changes:
-    // the credentials that a user entered in 1.0.x are found after the upgrade.
+    // The Windows Credential Manager target name that 1.0.x uses, "Bravo for Power BI/proxy". Do not change it:
+    // credentials that a user stored with 1.0.x must still be found after the upgrade.
     private const string CredentialTargetName = Product.Name + "/proxy";
 
-    // A development build keeps its own, and neither reads nor replaces the ones of the installed application.
+    // A development build has its own entry, so it neither reads nor overwrites the credentials of the installed
+    // application.
     internal const string DevelopmentCredentialTargetName = Product.Name + " (development)/proxy";
 
     /// <summary>
-    /// Adds what takes the connections of the host through the proxy of the settings of the user, with the
-    /// credentials for a proxy server that asks for them, and the dialog that asks the user for those
-    /// credentials.
+    /// Registers the services that route the HTTP connections of the host through the proxy configured in the
+    /// user settings, the credentials for proxy authentication, and the dialog that prompts the user for them.
     /// </summary>
     public static IServiceCollection AddNetwork(this IServiceCollection services, BuildIdentity identity)
     {
@@ -30,8 +30,8 @@ internal static class NetworkServiceCollectionExtensions
         services.AddSingleton(SelectProxy);
         services.AddHostedService<ProxySelectionStartup>();
 
-        // Every client of IHttpClientFactory gets this primary handler, also a client that another component
-        // registers: no component has to ask for the proxy, its credentials or the codes of a failure.
+        // Every client created by IHttpClientFactory gets this primary handler, including clients that other
+        // components register. No component has to configure the proxy, its credentials or the error mapping.
         // https://learn.microsoft.com/dotnet/api/microsoft.extensions.dependencyinjection.httpclientfactoryservicecollectionextensions.configurehttpclientdefaults
         services.ConfigureHttpClientDefaults(http => http.ConfigurePrimaryHttpMessageHandler(CreateHandler));
 

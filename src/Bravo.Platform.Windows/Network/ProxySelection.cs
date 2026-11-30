@@ -7,13 +7,13 @@ using Bravo.Core.Settings;
 namespace Bravo.Platform.Windows.Network;
 
 /// <summary>
-/// The proxy that the proxy settings of the user ask for, as the connections use it: the one of the system,
-/// none, or the server that the user named.
+/// The proxy that HTTP connections use, as configured in the user settings: the system proxy, no proxy, or
+/// the proxy server that the user specified.
 /// </summary>
 public sealed class ProxySelection
 {
-    // A connection is replaced after this time, so that a change of the DNS record of its server is seen: the
-    // name is resolved only when a connection is made.
+    // Pooled connections are recycled after this time, so that DNS changes are picked up: HttpClient resolves a
+    // host name only when it opens a connection.
     // https://learn.microsoft.com/dotnet/fundamentals/networking/http/httpclient-guidelines#dns-behavior
     private static readonly TimeSpan s_connectionLifetime = TimeSpan.FromMinutes(2);
 
@@ -32,12 +32,12 @@ public sealed class ProxySelection
 
         return settings.Type switch
         {
-            // No proxy object here, and none that wraps HttpClient.DefaultProxy: the handler then uses the system
-            // proxy object of .NET itself. Only for that object .NET goes on to the next proxy when a script
-            // names several and one does not answer:
+            // Deliberately no IWebProxy of our own here, not even a wrapper around HttpClient.DefaultProxy: the
+            // handler then uses the built-in system proxy of .NET. Only with that object does .NET fail over to
+            // the next proxy when a PAC script returns several and one does not respond:
             // https://github.com/dotnet/runtime/blob/9adc3b093f764b104046918bfabc06319a3200f6/src/libraries/System.Net.Http/src/System/Net/Http/SocketsHttpHandler/HttpConnectionPoolManager.cs#L390
-            // That object reads the environment variables HTTP_PROXY, HTTPS_PROXY, ALL_PROXY and NO_PROXY and,
-            // only when none of them names a proxy, the proxy settings of the Windows user:
+            // The system proxy is configured from the environment variables HTTP_PROXY, HTTPS_PROXY, ALL_PROXY
+            // and NO_PROXY or, if they are not set, from the Windows proxy settings of the user:
             // https://learn.microsoft.com/dotnet/api/system.net.http.httpclient.defaultproxy
             ProxyType.System => new ProxySelection(useProxy: true, proxy: null),
             ProxyType.None => new ProxySelection(useProxy: false, proxy: null),
@@ -49,17 +49,18 @@ public sealed class ProxySelection
     public bool FollowsSystem => _useProxy && _proxy is null;
 
     /// <summary>
-    /// The proxy server that a request to an address goes through, or <see langword="null"/> when the request
-    /// goes straight to its server. Never call it on the thread of a window: with the proxy of the system it
-    /// may run the auto-configuration script of Windows, and it returns only when the script has ended.
+    /// Returns the proxy that a request to <paramref name="destination"/> goes through, or
+    /// <see langword="null"/> if the request goes directly to its server. Do not call it on a UI thread: with
+    /// the system proxy it may run the PAC script configured in Windows, and it blocks until the script
+    /// completes.
     /// </summary>
     public Uri? GetProxy(Uri destination)
     {
         return GetProxy(destination, HttpClient.DefaultProxy);
     }
 
-    // For the tests: they give a proxy of their own as systemProxy, in place of HttpClient.DefaultProxy, which
-    // is the proxy of the machine that runs them.
+    // For tests: they pass their own proxy as systemProxy instead of HttpClient.DefaultProxy, which is the proxy
+    // of the machine they run on.
     internal Uri? GetProxy(Uri destination, IWebProxy systemProxy)
     {
         ArgumentNullException.ThrowIfNull(destination);
@@ -76,7 +77,7 @@ public sealed class ProxySelection
             : server;
     }
 
-    /// <param name="credentials">What answers a proxy server that asks for credentials.</param>
+    /// <param name="credentials">The source of the credentials for proxy authentication.</param>
     public NetworkFailureHandler CreateHandler(ICredentials credentials)
     {
         ArgumentNullException.ThrowIfNull(credentials);
@@ -88,8 +89,9 @@ public sealed class ProxySelection
             DefaultProxyCredentials = credentials,
             PooledConnectionLifetime = s_connectionLifetime,
 
-            // No traceparent header. By default .NET adds it to a request that is sent while an Activity is
-            // current, and the server would read in it the trace id of the host: the trace stays in the log.
+            // Do not send a traceparent header. By default .NET adds it to requests that are sent while an
+            // Activity is current, which would disclose the trace ID of the host to the server. The trace stays
+            // in the log.
             ActivityHeadersPropagator = null,
         };
 
@@ -97,10 +99,10 @@ public sealed class ProxySelection
     }
 
     /// <summary>
-    /// Gives the proxy to the HTTP clients that the host does not create, such as the one of a library: such a
-    /// client takes the default proxy of the process at its first request, and keeps it.
+    /// Sets the proxy as the default proxy of the process, for the HTTP clients that the host does not create,
+    /// such as those of a library. Such a client takes the default proxy on its first request and keeps it.
     /// </summary>
-    /// <param name="credentials">What answers a proxy server that asks for credentials.</param>
+    /// <param name="credentials">The source of the credentials for proxy authentication.</param>
     public void ApplyToProcess(ICredentials credentials)
     {
         ArgumentNullException.ThrowIfNull(credentials);
@@ -108,7 +110,7 @@ public sealed class ProxySelection
         HttpClient.DefaultProxy = ForProcess(HttpClient.DefaultProxy, credentials);
     }
 
-    // systemProxy is HttpClient.DefaultProxy as .NET made it; a test gives a proxy of its own.
+    // systemProxy is HttpClient.DefaultProxy as .NET created it. Tests pass their own proxy.
     internal IWebProxy ForProcess(IWebProxy systemProxy, ICredentials credentials)
     {
         if (!_useProxy)
@@ -118,9 +120,10 @@ public sealed class ProxySelection
 
         if (_proxy is null)
         {
-            // The system proxy object of .NET stays the default proxy, for the reason given in For: only for it
-            // .NET goes on to the next proxy of a script. "??=" and not "=": a proxy that an environment
-            // variable names with a user name and a password has its credentials already, and keeps them.
+            // Keep the built-in system proxy of .NET as the default proxy, for the reason given in For: only with
+            // that object does .NET fail over between the proxies of a PAC script. "??=" instead of "=": a proxy
+            // that an environment variable specifies with a user name and a password already has its
+            // credentials, and they must be kept.
             systemProxy.Credentials ??= credentials;
             return systemProxy;
         }
@@ -135,8 +138,8 @@ public sealed class ProxySelection
             return new ProxySelection(useProxy: false, proxy: null);
         }
 
-        // The address is taken with any scheme. For a scheme that .NET supports for no proxy, every request then
-        // throws a NotSupportedException, which NetworkFailureHandler does not turn into an error with a code.
+        // The address is accepted with any scheme. If .NET does not support the scheme for a proxy, every
+        // request throws a NotSupportedException, which NetworkFailureHandler does not convert to an error code.
         var proxy = new WebProxy(address, settings.BypassOnLocal, settings.GetBypassPatterns().ToArray());
 
         return new ProxySelection(useProxy: true, proxy);

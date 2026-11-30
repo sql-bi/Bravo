@@ -9,17 +9,18 @@ using Bravo.Core.Network;
 namespace Bravo.Platform.Windows.Network;
 
 /// <summary>
-/// Makes a request that does not get the answer of its server fail with the error of its cause, for every
-/// client that sends through it.
+/// Converts the failure of a request that could not reach its server into a <see cref="BravoException"/> with
+/// the error code of the cause, for every client that sends through this handler.
 /// </summary>
 public sealed class NetworkFailureHandler : DelegatingHandler
 {
-    // No code for a time-out here. HttpClient ends a request that takes longer than its Timeout by cancelling
-    // it, and a handler cannot tell that cancellation from one of the caller. The component that owns the
-    // client can, and reports the time-out with NetworkFailure.TimedOut.
+    // Timeouts are not handled here. HttpClient enforces its Timeout by cancelling the request, and a handler
+    // cannot tell that cancellation from one requested by the caller. The component that owns the client can,
+    // and reports the timeout with NetworkFailure.TimedOut.
 
     /// <exception cref="BravoException">
-    /// With one of the codes of <see cref="NetworkFailure"/>: the request did not reach its server.
+    /// The request could not reach its server. The exception has one of the error codes of
+    /// <see cref="NetworkFailure"/>.
     /// </exception>
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -36,7 +37,7 @@ public sealed class NetworkFailureHandler : DelegatingHandler
         }
     }
 
-    // Overridden like SendAsync: a client that sends synchronously gets the same errors.
+    // Overridden as well, so that a client that sends synchronously gets the same errors as with SendAsync.
     /// <inheritdoc cref="SendAsync"/>
     protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -58,9 +59,9 @@ public sealed class NetworkFailureHandler : DelegatingHandler
         return request.RequestUri ?? throw new ArgumentException("The request has no address.", nameof(request));
     }
 
-    // A 407 always comes from a proxy server. For an "https" destination .NET throws it as an
-    // HttpRequestException, which NetworkFailure.TryCreate turns into the error. For an "http" destination .NET
-    // returns it as a response, which is turned into the same error here.
+    // A 407 always comes from a proxy. For an "https" destination .NET throws an HttpRequestException, which
+    // NetworkFailure.TryCreate converts. For an "http" destination .NET returns the 407 as a normal response,
+    // which is converted to the same error here.
     private static HttpResponseMessage RequireNoProxyChallenge(HttpResponseMessage response, Uri destination)
     {
         if (response.StatusCode != HttpStatusCode.ProxyAuthenticationRequired)

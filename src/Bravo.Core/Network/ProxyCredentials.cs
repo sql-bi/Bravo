@@ -5,9 +5,10 @@ using Bravo.Core.Settings;
 namespace Bravo.Core.Network;
 
 /// <summary>
-/// What the application answers a proxy server that asks for credentials: the ones that the user entered, when
-/// the user chose to use them, else the Windows user. It is asked at every challenge, so a choice or an entry
-/// of the user holds from the next one.
+/// Supplies the credentials for a proxy that requests authentication: the credentials that the user stored, if
+/// the user chose to use them, otherwise those of the current Windows user. .NET calls it for every
+/// authentication challenge, so a change of that choice or of the stored credentials takes effect on the next
+/// challenge, without a restart.
 /// </summary>
 public sealed class ProxyCredentials(IUserSettingsStore settings, IProxyCredentialStore store) : ICredentials
 {
@@ -16,17 +17,18 @@ public sealed class ProxyCredentials(IUserSettingsStore settings, IProxyCredenti
 
     public NetworkCredential? GetCredential(Uri uri, string authType)
     {
-        // The option is tested before the store is read, in this order: with the default settings nothing reads
-        // the Windows Credential Manager, so a test that builds the host reads no credential of its machine.
+        // Check the setting before reading the store, in this order. With the default settings nothing then
+        // reads the Windows Credential Manager, so a test that builds the host never reads the credentials of the
+        // machine it runs on.
         if (!_settings.Current.Proxy.UseDefaultCredentials && _store.Read() is { } stored)
         {
             return stored;
         }
 
-        // The Windows user answers only Negotiate and NTLM, the schemes that never send a password. It answers
-        // without a setting that allows it: the engine of the webview does the same for a proxy server
-        // (https://www.chromium.org/developers/design-documents/http-authentication/). Any proxy server that a
-        // connection goes through can therefore ask for the identity of the Windows user.
+        // The credentials of the current Windows user are offered only for Negotiate and NTLM, the schemes that
+        // never send a password. No setting has to allow this: Chromium, the browser engine of WebView2, does the
+        // same for a proxy by default (https://www.chromium.org/developers/design-documents/http-authentication/).
+        // As a result, any proxy that a connection goes through can request the Windows identity of the user.
         return IsIntegrated(authType) ? CredentialCache.DefaultNetworkCredentials : null;
     }
 

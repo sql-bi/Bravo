@@ -4,9 +4,9 @@ using System.Net;
 namespace Bravo.Core.Network;
 
 /// <summary>
-/// The user name of credentials as one text, the way a user types it and Windows keeps it:
-/// <c>domain\user</c> is a user of a domain, any other text is the user name as it is, such as a name with
-/// <c>@</c>.
+/// Converts between a <see cref="NetworkCredential"/> and the single user name string that users type and
+/// Windows stores. <c>domain\user</c> is split into a domain and a user name. Any other string, such as
+/// <c>user@domain</c>, is the user name as it is.
 /// </summary>
 public static class CredentialUserName
 {

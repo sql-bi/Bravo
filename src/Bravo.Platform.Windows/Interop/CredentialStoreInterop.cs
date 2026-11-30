@@ -9,12 +9,12 @@ using Windows.Win32.Security.Credentials;
 namespace Bravo.Platform.Windows.Interop;
 
 /// <summary>
-/// The generic credentials of the Windows Credential Manager: a user name and a secret under a target name.
-/// The secret is text, kept as its UTF-16 characters with no terminator.
+/// Reads, writes and deletes generic credentials of the Windows Credential Manager: a user name and a secret
+/// stored under a target name. The secret is a string, stored as UTF-16 without a null terminator.
 /// </summary>
 internal static class CredentialStoreInterop
 {
-    /// <returns><see langword="null"/> when no credential has the target name.</returns>
+    /// <returns><see langword="null"/> if no credential has the target name.</returns>
     /// <exception cref="Win32Exception">Windows could not read the credential.</exception>
     public static unsafe (string UserName, string Secret)? ReadGeneric(string targetName)
     {
@@ -38,8 +38,8 @@ internal static class CredentialStoreInterop
         }
     }
 
-    // Copies the user name and the secret out of the block of Windows, then zeroes the secret in the block:
-    // memory that is freed keeps its content until it is used again.
+    // Copies the user name and the secret out of the buffer that Windows returned, then zeroes the secret in
+    // that buffer: freed memory keeps its content until it is reused.
     private static unsafe (string UserName, string Secret) CopyAndClear(CREDENTIALW* credential)
     {
         var blob = new Span<byte>(credential->CredentialBlob, (int)credential->CredentialBlobSize);
@@ -56,7 +56,7 @@ internal static class CredentialStoreInterop
         }
     }
 
-    /// <exception cref="Win32Exception">Windows could not keep the credential.</exception>
+    /// <exception cref="Win32Exception">Windows could not save the credential.</exception>
     public static unsafe void WriteGeneric(string targetName, string userName, string secret)
     {
         fixed (char* target = targetName, user = userName, blob = secret)
@@ -79,7 +79,7 @@ internal static class CredentialStoreInterop
     }
 
     /// <summary>
-    /// With no credential of the target name it does nothing.
+    /// Does nothing if no credential has the target name.
     /// </summary>
     /// <exception cref="Win32Exception">Windows could not delete the credential.</exception>
     public static void DeleteGeneric(string targetName)

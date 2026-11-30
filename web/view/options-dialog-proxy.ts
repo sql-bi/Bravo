@@ -93,8 +93,8 @@ export class OptionsDialogProxy {
             Renderer.Options.render(struct, element, optionsController);
         });
 
-        // With the switch off, the link clicks the switch, and turning the switch on asks for the credentials:
-        // credentials entered while the switch is off would not be used
+        // If the switch is off, the link clicks the switch instead, and turning the switch on prompts for the
+        // credentials: credentials entered while the switch is off would not be used
         _(".edit-proxy-credentials", element).addEventListener("click", e => {
             e.preventDefault();
 
@@ -106,9 +106,9 @@ export class OptionsDialogProxy {
         });
     }
 
-    // Resolves to whether the user entered credentials in the dialog of Windows that the host shows. A request
-    // that fails is told in a notification and resolves to false, which leaves the switch as it was.
-    // One request at a time: a call made while the dialog is open gets the promise of the first call
+    // Resolves to true if the user entered credentials in the Windows dialog that the host shows. A failed
+    // request shows a notification and resolves to false, which leaves the switch unchanged.
+    // Only one request at a time: a call made while the dialog is open returns the pending promise
     askForCredentials() {
         if (!this.credentialsAsked)
             this.credentialsAsked = host.promptProxyCredentials()

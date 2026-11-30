@@ -4,8 +4,8 @@ using System.Threading.Tasks;
 namespace Bravo.Core.Network;
 
 /// <summary>
-/// Asks the user for the credentials of the proxy server and keeps what the user enters: a proxy server that
-/// asks for credentials is answered with them from its next challenge.
+/// Prompts the user for proxy credentials and stores them. They are used from the next authentication
+/// challenge of a proxy.
 /// </summary>
 public sealed class ProxyCredentialsPrompt(IProxyCredentialDialog dialog, IProxyCredentialStore store)
 {
@@ -13,11 +13,12 @@ public sealed class ProxyCredentialsPrompt(IProxyCredentialDialog dialog, IProxy
     private readonly IProxyCredentialStore _store = store;
 
     /// <returns>
-    /// Whether the user entered credentials. When not, the ones that were kept stay as they were.
+    /// <see langword="true"/> if the user entered credentials. Otherwise the stored credentials, if any, are
+    /// left unchanged.
     /// </returns>
     public async Task<bool> RunAsync(CancellationToken cancellationToken)
     {
-        // The dialog opens with the user name that is kept: the user sees whose credentials the application has.
+        // Pre-fill the dialog with the stored user name, so that the user sees which account is stored.
         var kept = _store.Read();
         var userName = kept is null ? null : CredentialUserName.FromCredential(kept);
 
