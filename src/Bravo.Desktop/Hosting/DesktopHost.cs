@@ -27,18 +27,15 @@ using Microsoft.Extensions.Hosting;
 namespace Bravo.Desktop.Hosting;
 
 /// <summary>
-/// The host of the application: the one place where its services are put together.
+/// The composition root of the application: <see cref="Build"/> is the only code that creates the host, and
+/// every service is registered from it.
 /// </summary>
 internal static class DesktopHost
 {
-    /// <param name="identity">The build that was started.</param>
-    /// <param name="dataFolder">Where the host keeps the data of the user.</param>
-    /// <param name="development">What the command line of a development build asked its host for.</param>
-    /// <param name="policies">What an administrator set for the application, read at the start.</param>
-    /// <param name="ownership">The ownership of the instance, which the caller releases after the host.</param>
-    /// <param name="singleInstanceOptions">The limits that the arbitration of this process used.</param>
-    /// <param name="log">The log of the process, which the caller closes after the host.</param>
-    /// <param name="session">The telemetry session of this run.</param>
+    /// <summary>
+    /// Builds the host from the objects that <c>Program.Main</c> created before it. The host does not dispose
+    /// <paramref name="ownership"/> or <paramref name="log"/>: the caller disposes both after the host.
+    /// </summary>
     public static WebApplication Build(
         BuildIdentity identity,
         DataFolder dataFolder,
@@ -49,8 +46,8 @@ internal static class DesktopHost
         HostLog log,
         TelemetrySession session)
     {
-        // An empty builder: no configuration file, no environment variable, no logging provider and no
-        // server arrives with it. The host has what is added here, wherever the process was started from.
+        // CreateEmptyBuilder adds no configuration source, no logging provider and no server. The host has only
+        // what this method adds, so no appsettings.json file and no environment variable changes its behavior.
         var options = new WebApplicationOptions { ContentRootPath = AppContext.BaseDirectory };
         var builder = WebApplication.CreateEmptyBuilder(options);
         builder.Services.AddHostLog(log);
@@ -59,7 +56,8 @@ internal static class DesktopHost
         // of the other services while they stop.
         builder.Services.AddTelemetry(identity, dataFolder, session, development.TelemetryEndpoint);
 
-        // A service that cannot be created fails the start, not the first use.
+        // Validate the container when the host is built: a service with a missing dependency then fails the start,
+        // not the first request that needs it.
         builder.Host.UseDefaultServiceProvider(provider =>
         {
             provider.ValidateOnBuild = true;
@@ -68,6 +66,8 @@ internal static class DesktopHost
 
         builder.WebHost.UseLoopbackServer();
 
+        // Each component registers its services in its own extension method on IServiceCollection. A new
+        // component adds its method, and its call here.
         builder.Services.AddDesktopLifetime();
         builder.Services.AddApplicationInfo(identity);
         builder.Services.AddInstallation();
@@ -89,14 +89,14 @@ internal static class DesktopHost
     }
 
     /// <summary>
-    /// Starts the host, runs the main window until it is closed, and stops the host.
+    /// Starts the host, runs the message loop of the main window on the calling thread until the window closes,
+    /// and stops the host. Call it on the STA thread. Returns the exit code of the process. The caller disposes
+    /// <paramref name="host"/>.
     /// </summary>
-    /// <param name="host">The host, which the caller disposes.</param>
-    /// <param name="firstRequest">What the start of this process asked for.</param>
-    /// <returns>The exit code of the process.</returns>
     public static int Run(WebApplication host, ActivationRequest firstRequest)
     {
-        // The first start is an activation like the others, and the first of the queue.
+        // The request of this process goes through the same channel as the requests of later processes. It is
+        // posted before the host starts HandOverListener, so it is the first in the queue.
         _ = host.Services.GetRequiredService<IActivationChannel>().Post(firstRequest);
 
         // Before any request: a client that the host does not create takes the default proxy of the process at
@@ -112,8 +112,8 @@ internal static class DesktopHost
         }
         finally
         {
-            // On the thread pool: what the services await must not resume on this thread, which has no
-            // message loop any longer.
+            // StopAsync runs on the thread pool so that no await in a service resumes on this thread: its message
+            // loop has ended, and this call blocks it.
             Task.Run(() => host.StopAsync()).GetAwaiter().GetResult();
         }
 

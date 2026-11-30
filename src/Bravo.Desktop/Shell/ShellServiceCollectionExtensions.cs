@@ -7,12 +7,11 @@ namespace Bravo.Desktop.Shell;
 internal static class ShellServiceCollectionExtensions
 {
     /// <summary>
-    /// Adds the main window, what runs it, and the default browser, where the links of its page open.
+    /// Registers the main window, the services that run it and reach it, and <see cref="IBrowserLauncher"/>.
     /// </summary>
-    /// <param name="services">The services of the host.</param>
-    /// <param name="identity">Read before the host exists. It tells which build the window belongs to.</param>
     public static IServiceCollection AddShell(this IServiceCollection services, BuildIdentity identity)
     {
+        // The only registration of BuildIdentity: every service that takes it as a dependency gets this instance.
         services.AddSingleton(identity);
         services.AddSingleton<ShellExit>();
         services.AddSingleton<ISystemAppMode, RegistrySystemAppMode>();

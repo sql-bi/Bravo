@@ -7,8 +7,10 @@ using Bravo.Core.Activation;
 namespace Bravo.Platform.Windows.SingleInstance;
 
 /// <summary>
-/// An activation request as the payload of a hand-over: a JSON object in UTF-8. A change that an owner of
-/// another version would misread needs a new version of the protocol.
+/// Encodes an <see cref="ActivationRequest"/> as the payload of a hand-over message: a JSON object in UTF-8,
+/// with camelCase property names and without the properties that are null. The owner that decodes it can be
+/// another version of the application: a change that it would misread must increment
+/// <see cref="HandOverFrame.Version"/>.
 /// </summary>
 public static class ActivationPayload
 {
@@ -37,7 +39,8 @@ public static class ActivationPayload
             return false;
         }
 
-        // A null in place of the list leaves it without a value.
+        // A JSON null for commandLineErrors leaves the ImmutableArray uninitialized, and enumerating it would
+        // throw: such a payload is rejected.
         if (request is null || request.CommandLineErrors.IsDefault)
         {
             request = null;

@@ -6,10 +6,10 @@ namespace Bravo.Desktop.SingleInstance;
 internal static class SecondInstance
 {
     /// <summary>
-    /// Ends a process that is not the owner of the instance: in silence when the owner took its request, with
-    /// a message when it did not.
+    /// Returns the exit code of a process that is not the single-instance owner. When the owner accepted its
+    /// request, it shows nothing and returns <see cref="ExitCode.Success"/>. Otherwise it shows a warning message
+    /// box and returns <see cref="ExitCode.ActivationNotDelivered"/>.
     /// </summary>
-    /// <returns>The exit code of the process.</returns>
     public static int End(ArbitrationResult arbitration)
     {
         if (arbitration.Failure is not { } failure)

@@ -3,12 +3,12 @@
 namespace Bravo.Platform.Windows.SingleInstance;
 
 /// <summary>
-/// What the owner does with the request of a second process.
+/// Handles the payload that a second process delivered to the single-instance owner.
 /// </summary>
 public interface IHandOverReceiver
 {
     /// <summary>
-    /// Takes a request, or refuses it. The answer goes back to the process that sent it.
+    /// Processes <paramref name="payload"/> and returns the reply that the listener sends to the second process.
     /// </summary>
     HandOverReply Receive(ReadOnlyMemory<byte> payload);
 }

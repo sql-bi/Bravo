@@ -6,7 +6,7 @@ namespace Bravo.Platform.Windows.Interop;
 internal static class NamedPipeInterop
 {
     /// <summary>
-    /// The process at the other end of a pipe that a client has connected.
+    /// Gets the ID of the server process of a named pipe from the handle of a connected client.
     /// </summary>
     public static bool TryGetServerProcessId(SafePipeHandle pipe, out int processId)
     {

@@ -5,20 +5,18 @@ using System.Threading.Tasks;
 namespace Bravo.Desktop.Shell;
 
 /// <summary>
-/// Reaches the main window from a thread that is not its own, such as the one of a request of the API. The
-/// window is there while its message loop runs: a service never asks the container for the window, which is
-/// created on its own thread.
+/// Gives a service access to the main window from any thread, such as the thread of an API request. A service
+/// takes this class as a dependency, never <see cref="IMainWindow"/>. <see cref="MainWindowRunner"/> attaches
+/// the window while its message loop runs.
 /// </summary>
 internal sealed class MainWindowDispatcher
 {
     private volatile IMainWindow? _window;
 
     /// <summary>
-    /// Runs a function on the thread of the window, with the handle of the window, and returns its result.
+    /// Runs <paramref name="action"/> on the UI thread with the window handle, and returns its result. Returns
+    /// <see langword="null"/> without running the action when no window is attached or the window has no handle.
     /// </summary>
-    /// <returns>
-    /// The result of the function, or <see langword="null"/> when there is no window to run it on.
-    /// </returns>
     public Task<T?> RunAsync<T>(Func<nint, T?> action, CancellationToken cancellationToken)
         where T : class
     {

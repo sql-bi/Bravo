@@ -5,12 +5,10 @@ namespace Bravo.Desktop.Activation;
 
 internal static class ActivationServiceCollectionExtensions
 {
-    // More starts than a user makes before the window can serve them: a start beyond these is told to retry.
+    // Requests wait in the channel only until the main window is shown and ActivationPump starts. 16 is more
+    // than a user starts in that time. When the channel is full, a second process is answered Busy and retries.
     private const int Capacity = 16;
 
-    /// <summary>
-    /// Adds the queue of the activations and its consumer.
-    /// </summary>
     public static IServiceCollection AddActivation(this IServiceCollection services)
     {
         services.AddSingleton<IActivationChannel>(_ => new ActivationChannel(Capacity));

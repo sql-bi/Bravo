@@ -1,17 +1,18 @@
 ﻿namespace Bravo.Desktop;
 
 /// <summary>
-/// The exit codes of the process. An exception that escapes ends the process with the code of the runtime.
+/// The exit codes that <c>Program.Main</c> returns. An unhandled exception ends the process with the exit code
+/// of the .NET runtime instead, and the crash reporter always returns <see cref="Success"/>.
 /// </summary>
 internal static class ExitCode
 {
     /// <summary>
-    /// The application ran and was closed, or this process handed its start over to the running instance.
+    /// The main window was closed, or this process delivered its activation request to the running instance.
     /// </summary>
     public const int Success = 0;
 
     /// <summary>
-    /// Another process owns the instance and this start could not be handed over to it.
+    /// Another process owns the single instance, and this process could not deliver its activation request to it.
     /// </summary>
     public const int ActivationNotDelivered = 1;
 

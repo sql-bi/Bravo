@@ -4,8 +4,9 @@ using Bravo.Desktop.Development;
 namespace Bravo.Desktop;
 
 /// <summary>
-/// The folder where the application keeps the data of the user: the settings and the profile of the webview.
-/// Chosen once at the start and passed to what needs it.
+/// The folder where the application stores the data of the user, such as the user settings file, the log files
+/// and the WebView2 user data folder. <c>Program.Main</c> creates one instance and passes it to every component
+/// that needs the path. <c>DesktopHost.Build</c> has no default for it, so a test passes a folder of its own.
 /// </summary>
 internal sealed record DataFolder
 {
@@ -19,8 +20,8 @@ internal sealed record DataFolder
     public string Path { get; }
 
     /// <summary>
-    /// The folder of a build: the one that the command line of a development build names, otherwise the folder of
-    /// the build under the local application data of the user.
+    /// Returns the folder that <c>--dev-data-folder</c> names in a development build, otherwise the folder
+    /// <see cref="BuildIdentity.DataFolderName"/> under <c>%LOCALAPPDATA%</c>.
     /// </summary>
     public static DataFolder For(BuildIdentity identity, DevelopmentOptions development)
     {

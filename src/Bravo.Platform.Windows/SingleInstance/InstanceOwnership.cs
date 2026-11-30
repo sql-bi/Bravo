@@ -4,12 +4,10 @@ using System.Threading;
 namespace Bravo.Platform.Windows.SingleInstance;
 
 /// <summary>
-/// The ownership of the instance: one process at a time holds it, from the moment it is acquired until it is
-/// disposed or the process ends.
+/// The ownership of the single instance: a named mutex that one process at a time holds, from
+/// <see cref="TryAcquire"/> until <see cref="Dispose"/> or until the process ends. A mutex is owned by a thread:
+/// call <see cref="Dispose"/> on the thread that called <see cref="TryAcquire"/>.
 /// </summary>
-/// <remarks>
-/// A mutex belongs to a thread: the ownership is disposed on the thread that acquired it.
-/// </remarks>
 public sealed class InstanceOwnership : IDisposable
 {
     private readonly Mutex _mutex;
@@ -24,15 +22,17 @@ public sealed class InstanceOwnership : IDisposable
     public InstanceNames Names { get; }
 
     /// <summary>
-    /// Takes the ownership, waiting at most <paramref name="wait"/> for the owner to release it.
+    /// Acquires the ownership, waiting up to <paramref name="wait"/> for the current owner to release it. Returns
+    /// <see langword="null"/> when another process still holds it.
     /// </summary>
-    /// <returns>The ownership, or <see langword="null"/> when another owner holds it.</returns>
-    /// <exception cref="UnauthorizedAccessException">The mutex exists and this process may not open it.</exception>
-    /// <exception cref="WaitHandleCannotBeOpenedException">The mutex exists and is not of the current user.</exception>
+    /// <exception cref="UnauthorizedAccessException">The mutex exists and denies access to this process.</exception>
+    /// <exception cref="WaitHandleCannotBeOpenedException">The mutex exists and does not belong to the current user.</exception>
     public static InstanceOwnership? TryAcquire(InstanceNames names, TimeSpan wait)
     {
         ArgumentNullException.ThrowIfNull(names);
 
+        // One instance per user and per Windows session: a user with two sessions on the same computer, as on a
+        // Remote Desktop server, runs one instance in each.
         var options = new NamedWaitHandleOptions { CurrentUserOnly = true, CurrentSessionOnly = true };
         var mutex = new Mutex(initiallyOwned: false, names.MutexName, options);
         try
@@ -45,7 +45,8 @@ public sealed class InstanceOwnership : IDisposable
         }
         catch (AbandonedMutexException)
         {
-            // The owner ended without releasing the mutex, which now belongs to this thread.
+            // The previous owner ended without releasing the mutex, for example in a crash. WaitOne has still
+            // acquired the mutex for this thread, so this process is the owner.
         }
         catch
         {

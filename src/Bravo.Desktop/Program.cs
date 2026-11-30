@@ -15,7 +15,9 @@ namespace Bravo.Desktop;
 
 internal static partial class Program
 {
-    // Synchronous: an asynchronous entry point does not run on the STA thread that Windows Forms needs.
+    // Main is synchronous on purpose. [STAThread] has no effect on an async Main, and the code after an await
+    // continues on another thread. Windows Forms needs the STA thread for the main window and its message loop,
+    // and InstanceOwnership must be disposed on the thread that acquired it.
     [STAThread]
     private static int Main(string[] args)
     {
@@ -31,7 +33,8 @@ internal static partial class Program
             PersonalNames.OfCurrentUser);
         LastChanceExceptionHandling.Install(crashReporting);
 
-        // Read once: a development build is another instance than the installed application.
+        // Read once and passed on. The identity selects the single-instance names and the data folder below, so
+        // that a development build runs next to the installed application.
         var identity = BuildIdentity.FromAssembly(typeof(Program).Assembly);
 
         // A process that crashed started this one to show its crash report: run the crash reporter and nothing
@@ -49,7 +52,10 @@ internal static partial class Program
         var session = TelemetrySession.Start();
         crashReporting.WriteReportsIn(dataFolder, identity.Version, session, start.Development);
 
-        // Before the application reads or writes anything of its own: a second process ends in the arbitration.
+        // The single-instance arbitration comes before any code that opens the log, reads the policies or the user
+        // settings, or creates the WebView2 profile. A second process returns here, so only the owner of the
+        // instance reads and writes the data of the application. Add a startup step that does I/O after this
+        // block, not before it. The one exception is a crash before this point, which writes its crash report.
         var names = InstanceNames.ForCurrentUserSession(identity.ApplicationId);
         var options = new SingleInstanceOptions();
         var arbiter = new SingleInstanceArbiter(names, options, TimeProvider.System);
@@ -59,7 +65,8 @@ internal static partial class Program
             return SecondInstance.End(arbitration);
         }
 
-        // Released last, after the host is disposed: until then no other process becomes the owner.
+        // Disposed last, after the host and the log: no other process becomes the owner while this one is still
+        // stopping its services or writing its log.
         using (arbitration.Ownership)
         {
             // All the log records of the startup get the trace ID of this Activity, including the warning for a

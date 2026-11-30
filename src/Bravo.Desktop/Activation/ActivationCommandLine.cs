@@ -10,27 +10,29 @@ using Bravo.Desktop.Development;
 namespace Bravo.Desktop.Activation;
 
 /// <summary>
-/// The command line of the executable, as the external tool registration of Power BI Desktop writes it:
-/// <c>--server</c> or <c>-s</c>, <c>--database</c> or <c>-d</c>, and <c>--ppid</c>. A development build also
-/// knows <c>--dev-origin</c>, <c>--dev-connection-file</c>, <c>--dev-update-feed</c>, <c>--dev-data-folder</c>,
-/// <c>--dev-policy-key</c>, <c>--dev-telemetry-endpoint</c> and <c>--dev-crash</c>.
+/// Parses the command line of the application into an <see cref="ActivationRequest"/> and, in a development
+/// build, into the <c>--dev-*</c> options.
 /// </summary>
 internal static class ActivationCommandLine
 {
-    // The options of a development build that the reporter of a crash is started with as well.
+    // Public contract: --server (alias -s), --database (alias -d) and --ppid keep their names. Power BI Desktop
+    // starts the application with the arguments of its external tool registration,
+    // --server="%server%" --database="%database%" (ExternalToolRegistration in Bravo.Setup), and 1.0.x accepts
+    // the same three options. ActivationCommandLineTests.Parse_ValuesAfterAnEqualsSign_ReturnsThem parses the
+    // arguments in that form.
+
+    // The development options that CrashReporter.CreateArguments also passes to the crash reporter.
     internal const string DataFolderOptionName = "--dev-data-folder";
     internal const string PolicyKeyOptionName = "--dev-policy-key";
     internal const string TelemetryEndpointOptionName = "--dev-telemetry-endpoint";
 
     /// <summary>
-    /// Reads the arguments. An argument that is wrong becomes an error of the request and never stops the
-    /// start; a start with no arguments is valid.
+    /// Parses <paramref name="args"/>, the command-line arguments without the program name. An invalid argument
+    /// never stops the start: each parse error is added to <see cref="ActivationRequest.CommandLineErrors"/>,
+    /// and the request keeps the values that are valid. An empty command line is valid. The <c>--dev-*</c>
+    /// options exist only when <paramref name="identity"/> is a development build: a release build reports them
+    /// as unknown arguments.
     /// </summary>
-    /// <param name="args">The arguments, without the name of the program.</param>
-    /// <param name="identity">
-    /// The build that was started. Only a development build has the development options: to a release build
-    /// they are arguments that it does not know, and so errors of the request.
-    /// </param>
     public static StartArguments Parse(string[] args, BuildIdentity identity)
     {
         ArgumentNullException.ThrowIfNull(args);
@@ -41,7 +43,8 @@ internal static class ActivationCommandLine
             return new StartArguments(ParseActivation(args, developmentErrors: []), DevelopmentOptions.None);
         }
 
-        // The development options are read first, and what is left is the command line of every build.
+        // The --dev-* options are parsed first. The unmatched tokens are then parsed as the command line of a
+        // release build.
         var origin = new Option<string>("--dev-origin");
         var connectionFile = new Option<string>("--dev-connection-file");
         var updateFeed = new Option<string>("--dev-update-feed");
@@ -87,7 +90,8 @@ internal static class ActivationCommandLine
         var database = new Option<string>("--database", "-d") { Required = true };
         var parentProcessId = new Option<int>("--ppid");
 
-        // Not a root command, which adds the help and version options of a console program.
+        // Command, not RootCommand: RootCommand also defines --help and --version, which this application reports
+        // as unknown arguments.
         var command = new Command("Bravo") { server, database, parentProcessId };
         var result = command.Parse(args, CreateConfiguration());
 
@@ -100,7 +104,9 @@ internal static class ActivationCommandLine
         };
     }
 
-    // No response file: an argument never makes the parser read the disk.
+    // Response files are disabled: by default System.CommandLine replaces an argument that starts with @ with the
+    // content of the file that it names. Parsing must not read the disk, because it runs before the
+    // single-instance arbitration.
     private static ParserConfiguration CreateConfiguration()
     {
         return new ParserConfiguration { ResponseFileTokenReplacer = null };

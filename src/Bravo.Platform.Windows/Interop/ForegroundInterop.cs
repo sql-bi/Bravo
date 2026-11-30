@@ -5,9 +5,10 @@ namespace Bravo.Platform.Windows.Interop;
 internal static class ForegroundInterop
 {
     /// <summary>
-    /// Lets a process bring one of its windows to the foreground.
+    /// Calls <c>AllowSetForegroundWindow</c>: allows the process <paramref name="processId"/> to call
+    /// <c>SetForegroundWindow</c>. Returns <see langword="false"/> when the calling process is not allowed to set
+    /// the foreground window itself.
     /// </summary>
-    /// <returns><see langword="false"/> when this process could not come to the foreground itself.</returns>
     public static bool TryAllowSetForeground(int processId)
     {
         return PInvoke.AllowSetForegroundWindow((uint)processId);

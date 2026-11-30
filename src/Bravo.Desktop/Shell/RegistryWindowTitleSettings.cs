@@ -6,8 +6,9 @@ using Microsoft.Win32;
 namespace Bravo.Desktop.Shell;
 
 /// <summary>
-/// Reads the value of the registry with which a user of 1.0.x hides the version in the title of the window,
-/// where 1.0.x reads it. No package and no option writes it: the user does.
+/// Reads the registry value that hides the version in the title of the main window. Users set it by hand: no
+/// MSI package and no option of the application writes it. 1.0.x reads the same value, so the key, the value
+/// name and the meaning of the value must not change.
 /// </summary>
 internal sealed class RegistryWindowTitleSettings : IWindowTitleSettings
 {
@@ -30,8 +31,8 @@ internal sealed class RegistryWindowTitleSettings : IWindowTitleSettings
     }
 
     /// <summary>
-    /// What a value of the registry says, as 1.0.x reads it: a DWORD of 1 hides the version, and anything else
-    /// shows it.
+    /// Returns <see langword="true"/> only for a DWORD value of 1, as 1.0.x does. A missing value, another
+    /// number or a value of another type shows the version.
     /// </summary>
     internal static bool IsVersionHiddenValue(object? value)
     {

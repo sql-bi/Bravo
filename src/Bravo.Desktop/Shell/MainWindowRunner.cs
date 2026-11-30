@@ -6,9 +6,9 @@ using Microsoft.Extensions.Hosting;
 namespace Bravo.Desktop.Shell;
 
 /// <summary>
-/// Ties the main window to the host for as long as the window lives. A host that stops on its own closes the
-/// window; a window that the user closes lets the caller stop the host. While the window is shown, the
-/// activations are served.
+/// Runs the main window and ties it to the lifetime of the host. If the host stops first, the window closes.
+/// If the window closes first, <see cref="Run"/> returns and the caller stops the host. Activation requests are
+/// processed from the moment the window is shown until it closes.
 /// </summary>
 internal sealed class MainWindowRunner(
     IHostApplicationLifetime lifetime,
@@ -22,8 +22,8 @@ internal sealed class MainWindowRunner(
     private readonly MainWindowDispatcher _dispatcher = dispatcher;
 
     /// <summary>
-    /// Runs the message loop of the window. Returns when the window has been closed, at once when the host is
-    /// already stopping.
+    /// Runs the message loop of <paramref name="window"/> on the calling thread and returns when the window has
+    /// closed. Returns immediately, without showing the window, when the host is already stopping.
     /// </summary>
     public void Run(IMainWindow window)
     {
@@ -35,12 +35,13 @@ internal sealed class MainWindowRunner(
                 return;
             }
 
-            // A window that is shown is ready: the requests that waited, and the later ones, are served from
-            // here on. An error of the consumer escapes, and ends the application like any other.
+            // The pump starts when the window is shown: the requests posted before that wait in the channel. The
+            // handler is async void, so an exception of the pump is unhandled and ends the process like any other
+            // unhandled exception.
             window.Shown += async (_, _) => await _pump.RunAsync(window, closed.Token).ConfigureAwait(false);
 
-            // The registration ends with the message loop, before the caller stops the host: that stop finds
-            // nothing to close.
+            // The registration is disposed when the message loop ends. The caller then stops the host, and that
+            // stop no longer calls RequestClose.
             using (_lifetime.ApplicationStopping.Register(window.RequestClose))
             {
                 _dispatcher.Attach(window);
@@ -51,7 +52,9 @@ internal sealed class MainWindowRunner(
         {
             _dispatcher.Detach();
 
-            // Without a window no request is served: from here on a second start is told so.
+            // Stop the pump and complete the channel. From now on Post returns Closed, and HandOverListener
+            // answers a second process with ShuttingDown: that process retries until this one has released the
+            // single-instance ownership.
             closed.Cancel();
             _activations.Complete();
         }

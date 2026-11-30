@@ -8,7 +8,7 @@ using Bravo.Platform.Windows.Interop;
 namespace Bravo.Platform.Windows.SingleInstance;
 
 /// <summary>
-/// The side of a second process: sends its request to the owner and reads the answer.
+/// The pipe client of a second process: sends its request to the single-instance owner and reads the reply.
 /// </summary>
 internal sealed class HandOverClient(InstanceNames names, SingleInstanceOptions options, TimeProvider timeProvider)
 {
@@ -34,6 +34,8 @@ internal sealed class HandOverClient(InstanceNames names, SingleInstanceOptions 
             }
             catch (UnauthorizedAccessException)
             {
+                // CurrentUserOnly verifies the user account and the elevation level of the pipe server. The usual
+                // cause is an owner that runs elevated while this process does not, or the reverse.
                 return new HandOverResult(HandOverStatus.AccessDenied);
             }
             catch (Exception exception) when (exception is TimeoutException or IOException)
@@ -66,8 +68,10 @@ internal sealed class HandOverClient(InstanceNames names, SingleInstanceOptions 
         }
     }
 
-    // Windows lets a process come to the foreground when a process that could do it grants the right: here
-    // the one the user has just started. Without the grant the window of the owner flashes in the taskbar.
+    // Windows restricts which processes can call SetForegroundWindow. A process that the user has just started
+    // usually can, and AllowSetForegroundWindow passes that right to the owner. Without it, Windows only flashes
+    // the taskbar button of the owner's window.
+    // https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setforegroundwindow#remarks
     private static void AllowOwnerToTakeTheForeground(NamedPipeClientStream pipe)
     {
         if (NamedPipeInterop.TryGetServerProcessId(pipe.SafePipeHandle, out var ownerProcessId))

@@ -10,16 +10,16 @@ namespace Bravo.Desktop.Hosting;
 
 internal static class HostingServiceCollectionExtensions
 {
-    // The time Windows gives an application to end with its session. A user who closes the window waits no
-    // longer than this for the process to end, and a start that follows waits for it.
+    // The time that the hosted services have to stop after the main window closes. 5 seconds is also the time
+    // that Windows gives an application to respond to WM_ENDSESSION
+    // (https://learn.microsoft.com/windows/win32/shutdown/shutdown-changes-for-windows-vista). A process that
+    // starts during the stop retries for longer than this: see SingleInstanceOptions.ArbitrationTimeout.
     private static readonly TimeSpan s_shutdownTimeout = TimeSpan.FromSeconds(5);
 
-    /// <summary>
-    /// Makes the host one of a desktop application: its lifetime is the main window, and its stop is short.
-    /// </summary>
     public static IServiceCollection AddDesktopLifetime(this IServiceCollection services)
     {
-        // The host uses the last lifetime registered: this one replaces the console lifetime of the builder.
+        // The builder has already registered ConsoleLifetime. The host resolves one IHostLifetime, the last
+        // one registered, so this registration replaces it.
         services.AddSingleton<IHostLifetime, DesktopHostLifetime>();
         services.Configure<HostOptions>(options => options.ShutdownTimeout = s_shutdownTimeout);
 
@@ -27,8 +27,9 @@ internal static class HostingServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Adds what the application is, as the API tells it: the version and the kind of its build, and the
-    /// culture of the thread that starts the application, which is the culture of the user.
+    /// Registers the <see cref="ApplicationInfo"/> that <c>GET /application</c> returns: the version, whether
+    /// the build is a development build, and <see cref="CultureInfo.CurrentCulture"/> of the calling thread,
+    /// which is the regional format of the Windows user.
     /// </summary>
     public static IServiceCollection AddApplicationInfo(this IServiceCollection services, BuildIdentity identity)
     {

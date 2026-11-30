@@ -5,24 +5,26 @@ using System.Threading;
 namespace Bravo.Core.Activation;
 
 /// <summary>
-/// The queue of the activations, their one path. Whoever receives a start adds a request; a single consumer
-/// reads the requests in the order they were added. A request added before the consumer exists waits for it.
+/// The bounded queue that every activation request goes through. Any number of producers post requests, and a
+/// single consumer reads them in the order in which they were posted. A request posted before the consumer
+/// starts waits for it.
 /// </summary>
 public interface IActivationChannel
 {
     /// <summary>
-    /// Adds a request without waiting. A request that is not accepted is not kept.
+    /// Adds a request without waiting. A request that is not accepted is discarded.
     /// </summary>
     ActivationPostResult Post(ActivationRequest request);
 
     /// <summary>
-    /// The requests, as they arrive, until the queue is closed and empty.
+    /// Returns the requests in the order in which they were posted. The sequence ends when the channel is
+    /// completed and empty.
     /// </summary>
     /// <exception cref="InvalidOperationException">The queue already has its consumer.</exception>
     IAsyncEnumerable<ActivationRequest> ReadAllAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// Closes the queue: from now on no request is accepted.
+    /// Completes the channel: from now on <see cref="Post"/> returns <see cref="ActivationPostResult.Closed"/>.
     /// </summary>
     void Complete();
 }

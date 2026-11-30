@@ -1,22 +1,26 @@
 ﻿namespace Bravo.Platform.Windows.SingleInstance;
 
 /// <summary>
-/// Why a second process could not hand its request over to the owner of the instance.
+/// The reason why a second process could not deliver its request to the single-instance owner.
 /// </summary>
 public enum HandOverFailure
 {
     /// <summary>
-    /// The owner runs where this process has no access, as when their privilege levels differ.
+    /// The mutex or the pipe of the owner denied access to this process, as when one of the two processes runs
+    /// elevated and the other does not.
     /// </summary>
     AccessDenied,
 
     /// <summary>
-    /// The owner did not take the request within the time limit: it could not be reached, or did not answer.
+    /// The owner did not accept the request within <see cref="SingleInstanceOptions.ArbitrationTimeout"/>: its
+    /// pipe could not be reached, it did not reply, or it kept replying <see cref="HandOverReply.Busy"/> or
+    /// <see cref="HandOverReply.ShuttingDown"/>.
     /// </summary>
     NotResponding,
 
     /// <summary>
-    /// The owner refused the request, as an owner of another version does.
+    /// The owner rejected the request. An owner of another version of the application rejects a protocol
+    /// version that it does not support.
     /// </summary>
     Refused,
 }

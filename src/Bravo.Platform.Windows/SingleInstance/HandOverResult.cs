@@ -3,22 +3,24 @@
 internal enum HandOverStatus
 {
     /// <summary>
-    /// The owner answered: see <see cref="HandOverResult.Reply"/>.
+    /// The owner replied: see <see cref="HandOverResult.Reply"/>.
     /// </summary>
     Answered,
 
     /// <summary>
-    /// No pipe of the owner could be reached in time.
+    /// The client could not connect to the pipe of the owner within
+    /// <see cref="SingleInstanceOptions.ConnectTimeout"/>.
     /// </summary>
     Unreachable,
 
     /// <summary>
-    /// The pipe exists and this process may not use it.
+    /// The pipe exists, and this process is not allowed to connect to it.
     /// </summary>
     AccessDenied,
 
     /// <summary>
-    /// The owner was reached and did not answer in time.
+    /// The client connected, and the owner did not reply within
+    /// <see cref="SingleInstanceOptions.ExchangeTimeout"/>.
     /// </summary>
     NoAnswer,
 }
@@ -28,7 +30,7 @@ internal readonly record struct HandOverResult(HandOverStatus Status, HandOverRe
     public bool IsAccepted => Status == HandOverStatus.Answered && Reply == HandOverReply.Accepted;
 
     /// <summary>
-    /// Whether the same request can succeed later: the owner may be starting, busy or ending.
+    /// Whether sending the same request again can succeed: the owner may be starting, busy or shutting down.
     /// </summary>
     public bool CanRetry
     {

@@ -10,11 +10,13 @@ using Microsoft.Extensions.Logging;
 namespace Bravo.Platform.Windows.SingleInstance;
 
 /// <summary>
-/// The side of the owner: reads the request of one second process at a time and answers it.
+/// The pipe server of the single-instance owner: reads the request of one second process at a time and writes
+/// the reply.
 /// </summary>
 public sealed partial class HandOverListener
 {
-    // A request is small: with a buffer, neither process waits for the other to read.
+    // A request is usually smaller than the pipe buffer, so a write completes without waiting for the other
+    // process to read.
     private const int BufferSize = 4096;
 
     private static readonly TimeSpan s_recreateDelay = TimeSpan.FromMilliseconds(250);
@@ -27,7 +29,8 @@ public sealed partial class HandOverListener
     private readonly ILogger<HandOverListener> _logger;
 
     /// <summary>
-    /// Only the owner of the instance listens: the pipe takes its name from the ownership.
+    /// Takes <paramref name="ownership"/> so that only a process that owns the single instance can create a
+    /// listener. The pipe name comes from <see cref="InstanceOwnership.Names"/>.
     /// </summary>
     public HandOverListener(
         InstanceOwnership ownership,
@@ -48,8 +51,9 @@ public sealed partial class HandOverListener
     }
 
     /// <summary>
-    /// Listens until <paramref name="cancellationToken"/> is canceled. Returns at once, after logging it, when
-    /// the pipe cannot be created: the owner goes on without a hand-over.
+    /// Listens until <paramref name="cancellationToken"/> is canceled. If the pipe cannot be created, it logs a
+    /// warning and returns: the application keeps running as the owner, and a second process cannot deliver its
+    /// request.
     /// </summary>
     public async Task RunAsync(CancellationToken cancellationToken)
     {
@@ -88,7 +92,9 @@ public sealed partial class HandOverListener
 
     private NamedPipeServerStream CreatePipe()
     {
-        // The first and only instance with this name: no other process can answer for the owner.
+        // FirstPipeInstance makes the creation fail when a pipe with this name already exists: the owner then
+        // runs without a pipe (see RunAsync) instead of becoming a second server of a pipe that another process
+        // created. CurrentUserOnly accepts only clients of the same user at the same elevation level.
         const PipeOptions Options =
             PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly | PipeOptions.FirstPipeInstance;
 
@@ -102,7 +108,8 @@ public sealed partial class HandOverListener
             outBufferSize: BufferSize);
     }
 
-    // Returns when the listener is stopped, or when the pipe failed and has to be created again.
+    // Serves one client after another on the same pipe. Returns when the listener is canceled, or when the pipe
+    // failed and must be created again.
     private async Task ServeAsync(NamedPipeServerStream pipe, CancellationToken cancellationToken)
     {
         while (true)
@@ -143,7 +150,8 @@ public sealed partial class HandOverListener
 
     private async Task ExchangeAsync(NamedPipeServerStream pipe, CancellationToken cancellationToken)
     {
-        // A client that does not finish in time leaves the pipe to the next one.
+        // ExchangeTimeout bounds each exchange: a client that connects and then stalls cannot keep the pipe from
+        // the next client.
         using var timeout = new CancellationTokenSource(_options.ExchangeTimeout, _timeProvider);
         using var exchange = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
         try
@@ -189,8 +197,9 @@ public sealed partial class HandOverListener
         return _receiver.Receive(payload);
     }
 
-    // Disconnecting discards what the client has not read yet, so the client closes first, after it has read
-    // the answer. What it sent beyond a refused header is read and dropped here.
+    // Disconnect discards the bytes that the client has not read yet, so the server waits until the client has
+    // read the reply and closed its end of the pipe. The loop also drains the bytes that the client sent after
+    // a header that the server rejected.
     private static async Task WaitForClientToCloseAsync(Stream pipe, CancellationToken cancellationToken)
     {
         var discarded = new byte[BufferSize];

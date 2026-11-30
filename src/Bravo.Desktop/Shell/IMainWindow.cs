@@ -5,41 +5,40 @@ using System.Threading.Tasks;
 namespace Bravo.Desktop.Shell;
 
 /// <summary>
-/// The main window, as the code that decides when it lives and when it comes forward sees it.
+/// The operations on the main window that the host needs. The implementation is a Windows Forms form, which
+/// belongs to the thread that creates it: only <c>DesktopHost.Run</c> resolves this interface from the
+/// container, on the STA thread. A service that needs the window takes <see cref="MainWindowDispatcher"/>.
 /// </summary>
 internal interface IMainWindow
 {
     /// <summary>
-    /// Raised once, on the thread of the window, when the window is first shown.
+    /// Raised once, on the UI thread, when the window is first shown.
     /// </summary>
     event EventHandler? Shown;
 
     /// <summary>
-    /// Shows the window and returns when it has been closed.
+    /// Shows the window and runs its message loop on the calling thread. Returns when the window has closed.
     /// </summary>
     void RunMessageLoop();
 
     /// <summary>
-    /// Asks the window to close. It can be called from any thread, before the window is shown and after it
-    /// was closed.
+    /// Asks the window to close. Can be called from any thread, also before the window is shown and after it has
+    /// closed.
     /// </summary>
     void RequestClose();
 
     /// <summary>
-    /// Restores the window if it is minimized and brings it in front of the other windows. It can be called
-    /// from any thread, and does nothing once the window was closed.
+    /// Restores the window if it is minimized and brings it to the foreground. Can be called from any thread.
+    /// Does nothing when the window has no handle: it is not shown yet, or it has closed.
     /// </summary>
     void BringToForeground();
 
     /// <summary>
-    /// Runs a function on the thread of the window, with the handle of the window, and returns its result. It
-    /// can be called from any thread. A function that shows a dialog of the window returns when the dialog is
-    /// closed.
+    /// Runs <paramref name="action"/> on the UI thread with the window handle, and returns its result. Can be
+    /// called from any thread. An action that shows a modal dialog returns when the dialog closes. Returns
+    /// <see langword="null"/> without running the action when the window has no handle: it is not shown yet, or
+    /// it has closed.
     /// </summary>
-    /// <returns>
-    /// The result of the function, or <see langword="null"/> when the window has no thread to run it on: it is
-    /// not shown yet, or was closed.
-    /// </returns>
     Task<T?> RunOnWindowAsync<T>(Func<nint, T?> action, CancellationToken cancellationToken)
         where T : class;
 }

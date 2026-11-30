@@ -5,8 +5,8 @@ using Microsoft.Extensions.Hosting;
 namespace Bravo.Desktop.Hosting;
 
 /// <summary>
-/// The lifetime of a host in a process with a window and no console: the message loop of the main window
-/// decides when the application ends, and no console signal stops the host.
+/// An <see cref="IHostLifetime"/> that does nothing. It replaces <c>ConsoleLifetime</c>, which stops the host on
+/// Ctrl+C or SIGTERM: this process has no console, and <c>MainWindowRunner</c> ties the host to the main window.
 /// </summary>
 internal sealed class DesktopHostLifetime : IHostLifetime
 {

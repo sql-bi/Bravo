@@ -11,11 +11,12 @@ public sealed class ActivationChannel : IActivationChannel
     private int _hasConsumer;
     private volatile bool _isClosed;
 
-    /// <param name="capacity">How many requests can wait for the consumer.</param>
     public ActivationChannel(int capacity)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
 
+        // Post never waits: with FullMode.Wait, TryWrite returns false when the channel is full. The other
+        // modes would accept the request and drop one.
         var options = new BoundedChannelOptions(capacity)
         {
             FullMode = BoundedChannelFullMode.Wait,

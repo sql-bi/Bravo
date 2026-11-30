@@ -55,7 +55,8 @@ internal sealed class MainWindow : Form, IMainWindow
 
     public void RequestClose()
     {
-        // Read when the window is shown: a request that comes before the window has a handle is not lost.
+        // PostToWindow does nothing while the window has no handle. The flag keeps a request that arrives before
+        // that: OnShown reads it and closes the window.
         _closeRequested = true;
         PostToWindow(Close);
     }
@@ -177,8 +178,8 @@ internal sealed class MainWindow : Form, IMainWindow
         Close();
     }
 
-    // Runs an action on the thread of the window, whatever thread asks for it. A window without a handle, not
-    // shown yet or already closed, has no thread to run it on.
+    // Queues an action to the UI thread. Can be called from any thread. Does nothing when the window has no
+    // handle: it is not shown yet, or it has closed.
     private void PostToWindow(Action action)
     {
         if (!IsHandleCreated)

@@ -3,34 +3,37 @@
 namespace Bravo.Platform.Windows.SingleInstance;
 
 /// <summary>
-/// The limits of the arbitration and of the hand-over. The owner and a second process use the same values.
+/// The size limit and the time-outs of the single-instance arbitration and of the hand-over. The owner and a
+/// second process use the same values.
 /// </summary>
 public sealed record SingleInstanceOptions
 {
     /// <summary>
-    /// The largest request that the owner reads.
+    /// The largest payload that the owner accepts, in bytes. The owner rejects a larger one without reading it.
     /// </summary>
     public int MaxPayloadBytes { get; init; } = 1024 * 1024;
 
     /// <summary>
-    /// How long one attempt waits for the pipe of the owner. An owner that ends during this wait is noticed
-    /// when the wait is over: only then the process tries again to become the owner.
+    /// How long one attempt waits to connect to the pipe of the owner. If the owner ends during this wait, the
+    /// second process notices it only when the wait is over, and then tries to acquire the ownership.
     /// </summary>
     public TimeSpan ConnectTimeout { get; init; } = TimeSpan.FromSeconds(1);
 
     /// <summary>
-    /// How long a request and its answer may take once the two processes are connected.
+    /// The time limit for sending a request and reading its reply, once the pipe is connected.
     /// </summary>
     public TimeSpan ExchangeTimeout { get; init; } = TimeSpan.FromSeconds(3);
 
     /// <summary>
-    /// How long a second process keeps trying before it gives up. Longer than the time the owner takes to
-    /// shut down, so that a start that follows a close finds the instance free.
+    /// How long a second process keeps retrying before it gives up. It must be longer than the time that the
+    /// owner takes to shut down, so that a user who closes the application and starts it again at once gets a
+    /// new instance, not an error. The host of the application stops within 5 seconds
+    /// (<c>HostOptions.ShutdownTimeout</c>, set in <c>AddDesktopLifetime</c>).
     /// </summary>
     public TimeSpan ArbitrationTimeout { get; init; } = TimeSpan.FromSeconds(10);
 
     /// <summary>
-    /// How long a second process waits for the ownership between two attempts.
+    /// How long a second process waits on the mutex between two attempts.
     /// </summary>
     public TimeSpan RetryInterval { get; init; } = TimeSpan.FromMilliseconds(100);
 }

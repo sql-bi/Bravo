@@ -1,8 +1,9 @@
 ﻿namespace Bravo.Desktop.Shell;
 
 /// <summary>
-/// The exit code of the process when the main window was closed. A window that the user closes leaves it as
-/// it is; a window that ends the application for a failure of its own sets the code of that failure.
+/// Holds the exit code that <c>DesktopHost.Run</c> returns after the main window has closed. It stays
+/// <see cref="ExitCode.Success"/> unless <c>WebViewHost</c> ends the application: <c>MainWindow.OnWebViewEnded</c>
+/// then sets the exit code of that failure and closes the window.
 /// </summary>
 internal sealed class ShellExit
 {

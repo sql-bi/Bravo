@@ -8,14 +8,10 @@ namespace Bravo.Desktop.SingleInstance;
 internal static class SingleInstanceServiceCollectionExtensions
 {
     /// <summary>
-    /// Adds what the owner of the instance needs to take the requests of the processes started after it.
+    /// Registers the hand-over listener of the single-instance owner. <paramref name="ownership"/> was acquired
+    /// before the host was built. It is registered as an instance, which the container does not dispose:
+    /// <c>Program.Main</c> disposes it after the host, on the thread that acquired it.
     /// </summary>
-    /// <param name="services">The services of the host.</param>
-    /// <param name="ownership">
-    /// Acquired before the host exists. The container uses this instance and does not dispose it: the entry
-    /// point releases the ownership, after the host.
-    /// </param>
-    /// <param name="options">The limits that the arbitration of this process used.</param>
     public static IServiceCollection AddSingleInstance(
         this IServiceCollection services,
         InstanceOwnership ownership,

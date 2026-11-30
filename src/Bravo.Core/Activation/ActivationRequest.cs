@@ -3,11 +3,15 @@
 namespace Bravo.Core.Activation;
 
 /// <summary>
-/// What a start of the application asks for. Every start is one request: the one that opens the window, and
-/// the ones that a later process hands over to the running instance.
+/// What one start of the application asks for, parsed from its command line. Every start produces one request:
+/// the start of the process that becomes the single-instance owner, and each later start, whose process hands
+/// its request over to the owner.
 /// </summary>
 public sealed class ActivationRequest
 {
+    // The property names are part of the hand-over protocol: ActivationPayload serializes this class as JSON for
+    // the single-instance owner, which can be another version of the application.
+
     /// <summary>
     /// A start with no arguments.
     /// </summary>
@@ -20,7 +24,7 @@ public sealed class ActivationRequest
     public int? ParentProcessId { get; init; }
 
     /// <summary>
-    /// What was wrong in the command line. A request with errors is delivered like any other.
+    /// The parse errors of the command line. A request with errors is delivered like any other.
     /// </summary>
     public ImmutableArray<string> CommandLineErrors { get; init; } = [];
 }

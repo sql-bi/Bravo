@@ -6,15 +6,18 @@ using System.Reflection;
 namespace Bravo.Desktop;
 
 /// <summary>
-/// What tells a build of the application from another one: a build that the release pipeline produced, or
-/// a development build, which runs beside the installed application as an instance of its own, with its
-/// own data. Read once at the start and passed to what needs it.
+/// Identifies the running build: a release build or a development build, and its versions. A release build is
+/// built with <c>-p:BravoReleaseBuild=true</c>, which only the build of the installer packages passes
+/// (<c>installer/Stage.targets</c>). Every other build is a development build, including a Release configuration
+/// built on a developer's machine. A development build has single-instance names and a data folder of its own,
+/// so it runs next to the installed application. <c>Program.Main</c> reads the identity once and passes it on:
+/// no other code detects the kind of build in another way, such as <c>#if DEBUG</c>.
 /// </summary>
 internal sealed record BuildIdentity
 {
     /// <summary>
-    /// The name of the assembly metadata that the build writes: <c>true</c> for a build of the release
-    /// pipeline, which sets the build property of the same name.
+    /// The name of the assembly metadata that marks a release build. The project writes it with the value
+    /// <c>true</c> when the <c>BravoReleaseBuild</c> build property is <c>true</c>.
     /// </summary>
     public const string ReleaseBuildMetadataName = "BravoReleaseBuild";
 
@@ -35,8 +38,11 @@ internal sealed record BuildIdentity
 
     private static readonly Version s_unknownFileVersion = new(0, 0, 0, 0);
 
-    // The identifier of the release stays the same from one release to the next, so that two versions are
-    // one instance; a change of the messages between instances is a new protocol version.
+    // Public contract: every release from 1.1.0 on keeps ReleaseApplicationId. The names of the single-instance
+    // mutex and pipe start with it (InstanceNames), so a process of a later version finds a running instance of
+    // an earlier one only while the identifier stays the same. A change to the hand-over messages increments
+    // HandOverFrame.Version instead. 1.0.x uses another identifier: a 1.0.x instance and a 1.1.0 instance do not
+    // detect each other.
     private const string ReleaseApplicationId = "Bravo.BEA7871EE59F4086A72C06950412689B";
     private const string DevelopmentApplicationId = "Bravo.Development.3D8293D0F27C4574B1CA1D86AF3FF096";
 
@@ -66,28 +72,26 @@ internal sealed record BuildIdentity
     public bool IncludesRuntime { get; init; }
 
     /// <summary>
-    /// What the names of the mutex and of the pipe of the instance begin with.
+    /// The prefix of the names of the single-instance mutex and pipe.
     /// </summary>
     public string ApplicationId => IsDevelopmentBuild ? DevelopmentApplicationId : ReleaseApplicationId;
 
     /// <summary>
-    /// The name of the folder of the application under the local application data of the user.
+    /// The name of the data folder under <c>%LOCALAPPDATA%</c>.
     /// </summary>
     public string DataFolderName => IsDevelopmentBuild ? "Bravo.Development" : "Bravo";
 
     /// <summary>
-    /// The title of the main window, which tells a development build from the installed application.
+    /// Returns the title of the main window. It ends with <c>[development build]</c> in a development build, so
+    /// that a user can tell its window from the window of the installed application.
+    /// <paramref name="versionHidden"/> is the choice of the user that <c>IWindowTitleSettings</c> reads.
     /// </summary>
-    /// <param name="versionHidden">Whether the user chose a title without the version.</param>
     public string GetWindowTitle(bool versionHidden)
     {
         var title = versionHidden ? Product.Name : $"{Product.Name} - v{Version}";
         return IsDevelopmentBuild ? $"{title} [development build]" : title;
     }
 
-    /// <summary>
-    /// The identity of a build of the release pipeline.
-    /// </summary>
     public static BuildIdentity Release(string version)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(version);
@@ -95,9 +99,6 @@ internal sealed record BuildIdentity
         return new BuildIdentity(isDevelopmentBuild: false, version);
     }
 
-    /// <summary>
-    /// The identity of any other build.
-    /// </summary>
     public static BuildIdentity Development(string version)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(version);
@@ -106,9 +107,8 @@ internal sealed record BuildIdentity
     }
 
     /// <summary>
-    /// Reads the identity that the build wrote in the metadata of an assembly: its versions, the mark of a
-    /// release build and the one of a build that carries the runtime. An assembly without the first mark is a
-    /// development build.
+    /// Reads the identity from the assembly metadata that <c>Bravo.Desktop.csproj</c> writes. An assembly without
+    /// the <see cref="ReleaseBuildMetadataName"/> metadata is a development build.
     /// </summary>
     public static BuildIdentity FromAssembly(Assembly assembly)
     {
@@ -118,7 +118,8 @@ internal sealed record BuildIdentity
         var version = metadata.Find(entry => entry.Key == VersionMetadataName)?.Value;
         if (string.IsNullOrWhiteSpace(version))
         {
-            // Every build of the application writes its version: an assembly without one was not built here.
+            // Bravo.Desktop.csproj writes the version in every build. Only an assembly that this project did not
+            // build, such as one that a test creates, has none.
             version = UnknownVersion;
         }
 

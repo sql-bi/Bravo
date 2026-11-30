@@ -3,8 +3,8 @@
 namespace Bravo.Platform.Windows.SingleInstance;
 
 /// <summary>
-/// What a process is after the arbitration: the owner of the instance, a second process whose request the
-/// owner took, or a second process that could not deliver it.
+/// The result of <see cref="SingleInstanceArbiter.Arbitrate"/>: this process is the single-instance owner, or it
+/// delivered its request to the owner, or it could not deliver it.
 /// </summary>
 public sealed class ArbitrationResult
 {
@@ -15,12 +15,14 @@ public sealed class ArbitrationResult
     }
 
     /// <summary>
-    /// The ownership, which the caller disposes as its last act; <see langword="null"/> in a second process.
+    /// The ownership when this process is the owner, otherwise <see langword="null"/>. The caller disposes it
+    /// last, on the thread that called <see cref="SingleInstanceArbiter.Arbitrate"/>.
     /// </summary>
     public InstanceOwnership? Ownership { get; }
 
     /// <summary>
-    /// Why the request was not delivered; <see langword="null"/> in the owner and after a delivery.
+    /// The reason why the request was not delivered. It is <see langword="null"/> for the owner and after a
+    /// successful delivery.
     /// </summary>
     public HandOverFailure? Failure { get; }
 

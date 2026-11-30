@@ -4,10 +4,9 @@ using Bravo.Desktop.Development;
 namespace Bravo.Desktop.Activation;
 
 /// <summary>
-/// What the command line of a start says.
+/// The parsed command line. <paramref name="Request"/> is the activation request, which the single-instance
+/// owner processes: this process, or the running instance that receives it. <paramref name="Development"/>
+/// holds the <c>--dev-*</c> options. They apply only to this process: they are not part of the request, so the
+/// running instance that receives the request never sees them.
 /// </summary>
-/// <param name="Request">What the start asks the application for: handed over to the instance that runs.</param>
-/// <param name="Development">
-/// What the start asks its own host for, in a development build. A start that is handed over leaves it unused.
-/// </param>
 internal sealed record StartArguments(ActivationRequest Request, DevelopmentOptions Development);

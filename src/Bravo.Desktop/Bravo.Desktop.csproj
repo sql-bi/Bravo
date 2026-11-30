@@ -29,10 +29,11 @@
   </PropertyGroup>
 
   <!--
-    A build is a development build unless the release pipeline builds it, with -p:BravoReleaseBuild=true. The
-    property is not the configuration: a Release configuration built on a developer's machine is a development
-    build. The application reads what was built from this metadata: see BuildIdentity.cs. It also reads whether
-    the build is self-contained, which decides the release file that the update check offers.
+    A build is a development build unless it is built with -p:BravoReleaseBuild=true, which only the build of the
+    installer packages passes (installer/Stage.targets). The property is not the configuration: a Release
+    configuration built on a developer's machine is a development build. The application reads what was built from
+    this metadata: see BuildIdentity.cs. It also reads whether the build is self-contained, which decides the
+    release file that the update check offers.
   -->
   <ItemGroup>
     <AssemblyMetadata Include="BravoReleaseBuild" Value="$(BravoReleaseBuild)" Condition="'$(BravoReleaseBuild)' == 'true'" />

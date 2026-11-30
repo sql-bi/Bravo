@@ -4,7 +4,8 @@ using Bravo.Platform.Windows.SingleInstance;
 namespace Bravo.Desktop.SingleInstance;
 
 /// <summary>
-/// What the user reads when a start finds a running instance and cannot reach it.
+/// The text of the message box that a second process shows when it cannot deliver its request to the running
+/// instance.
 /// </summary>
 internal static class HandOverFailureMessage
 {

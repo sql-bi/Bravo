@@ -5,12 +5,12 @@ public enum ActivationPostResult
     Accepted,
 
     /// <summary>
-    /// The queue holds as many requests as it can: the consumer is not reading.
+    /// The channel is full: the consumer has not started yet, or reads more slowly than requests arrive.
     /// </summary>
     Full,
 
     /// <summary>
-    /// The queue was closed: its consumer is gone.
+    /// The channel was completed: no consumer reads it any longer.
     /// </summary>
     Closed,
 }
