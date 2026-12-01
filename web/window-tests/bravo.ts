@@ -124,6 +124,15 @@ export class Bravo {
     }
 
     /**
+     * Fulfills GET /reports in place of the host with `reports`, the reports that Power BI Desktop has open. A
+     * test that needs a known list calls it first: the host would list what the computer of the test has open,
+     * nothing on a GitHub Actions runner and any report on the computer of a developer.
+     */
+    async answerReportRequests(reports: unknown[]) {
+        await this.answerInPlaceOfHost('/reports', () => ({ status: 200, json: reports }));
+    }
+
+    /**
      * Fulfills the requests to the host API whose path starts with `prefix`. A second call for the same prefix
      * replaces the answer. Only a test that needs it adds a route. While a page has a route, Playwright
      * disables the HTTP cache (https://playwright.dev/docs/api/class-page#page-route) and fulfills every CORS

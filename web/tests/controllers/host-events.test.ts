@@ -7,16 +7,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // main.ts is mocked, so the web UI does not start: HostEvents gets the logger and the notification center of the
-// mock. getEvents, the function of the generated API client that HostEvents calls, is mocked as well.
-vi.mock("../../main", async () => (await import("../main-mock")).createMainMock());
+// mock, a host that lists the reports that the test gives it, and an application that records the report that it
+// is asked to open. getEvents, the function of the generated API client that HostEvents calls, is mocked as well.
+vi.mock("../../main", async () => (await import("../main-mock")).createMainMock({
+    app: { openReport: vi.fn() },
+    host: { listReports: vi.fn() }
+}));
 vi.mock("../../generated/bravo", async importOriginal => ({
     ...(await importOriginal<typeof import('../../generated/bravo')>()),
     getEvents: vi.fn()
 }));
 
 import { HostEvents } from '../../controllers/host-events';
-import { EventBatch, getEvents, HostEvent } from '../../generated/bravo';
-import { logger, notificationCenter } from '../../main';
+import { EventBatch, getEvents, HostEvent, LocalReportDetails } from '../../generated/bravo';
+import { app, host, logger, notificationCenter } from '../../main';
 
 const address = "http://127.0.0.1:50000";
 
@@ -38,7 +42,10 @@ describe("HostEvents", () => {
         vi.useFakeTimers();
         sessionStorage.clear();
         vi.mocked(logger.log).mockReset();
+        vi.mocked(logger.logError).mockReset();
         vi.mocked(notificationCenter.add).mockReset();
+        vi.mocked(app.openReport).mockReset();
+        vi.mocked(host.listReports).mockReset().mockResolvedValue([]);
 
         requests = [];
         vi.mocked(getEvents).mockReset().mockImplementation((params, options) =>
@@ -67,8 +74,8 @@ describe("HostEvents", () => {
         return JSON.parse(sessionStorage.getItem(HostEvents.StorageKey) ?? "null");
     }
 
-    function activation(number: number, serverName?: string, errors: string[] = []): HostEvent {
-        return { number: number, kind: "Activation", activation: { serverName: serverName, errors: errors } };
+    function activation(number: number, serverName?: string, errors: string[] = [], databaseName?: string): HostEvent {
+        return { number: number, kind: "Activation", activation: { serverName: serverName, databaseName: databaseName, errors: errors } };
     }
 
     describe("the number to ask next", () => {
@@ -251,6 +258,63 @@ describe("HostEvents", () => {
 
             expect(logger.log).toHaveBeenCalledTimes(1);
             expect(vi.mocked(logger.log).mock.calls[0].slice(0, 2)).toEqual(["Activation", { content: event.activation }]);
+        });
+
+        it("with the server of a report opens the report of the list that has it, with the database of the command line", async () => {
+            const listed: LocalReportDetails[] = [
+                { id: 100, reportName: "Budget", serverName: "localhost:50000", connectionMode: "Supported" },
+                { id: 9188, reportName: "Sales", serverName: "localhost:12345", connectionMode: "Supported" }
+            ];
+            vi.mocked(host.listReports).mockResolvedValue(listed);
+            start();
+            requests[0].answer({ events: [activation(1, "LOCALHOST:12345", [], "0a1b2c")], next: 1 });
+            await elapse();
+
+            expect(app.openReport).toHaveBeenCalledTimes(1);
+            expect(app.openReport).toHaveBeenCalledWith({ ...listed[1], databaseName: "0a1b2c" });
+        });
+
+        it("with a server that no report of the list has opens a report under the name of the server", async () => {
+            start();
+            requests[0].answer({ events: [activation(1, "localhost:12345", [], "0a1b2c")], next: 1 });
+            await elapse();
+
+            expect(app.openReport).toHaveBeenCalledWith({
+                reportName: "localhost:12345",
+                serverName: "localhost:12345",
+                databaseName: "0a1b2c",
+                connectionMode: "Supported"
+            });
+        });
+
+        it("opens its report also when the list cannot be read, and logs the failure", async () => {
+            const failure = new Error("The host does not answer.");
+            vi.mocked(host.listReports).mockRejectedValue(failure);
+            start();
+            requests[0].answer({ events: [activation(1, "localhost:12345", [], "0a1b2c")], next: 1 });
+            await elapse();
+
+            expect(logger.logError).toHaveBeenCalledWith(failure);
+            expect(vi.mocked(app.openReport).mock.calls[0][0].serverName).toBe("localhost:12345");
+        });
+
+        it.each(["powerbi://api.powerbi.com/v1.0/myorg/Sales", "pbiazure://api.powerbi.com", "asazure://westeurope.asazure.windows.net/sales"])(
+            "with the server of a service is logged and opens no report: %s", async server => {
+                start();
+                requests[0].answer({ events: [activation(1, server, [], "Sales")], next: 1 });
+                await elapse();
+
+                expect(logger.log).toHaveBeenCalledTimes(1);
+                expect(host.listReports).not.toHaveBeenCalled();
+                expect(app.openReport).not.toHaveBeenCalled();
+            });
+
+        it("with errors of the command line opens no report", async () => {
+            start();
+            requests[0].answer({ events: [activation(1, "localhost:12345", ["Unrecognized argument '--port'."])], next: 1 });
+            await elapse();
+
+            expect(app.openReport).not.toHaveBeenCalled();
         });
 
         it("with errors of the command line is logged as an error, whatever the diagnostic level", async () => {

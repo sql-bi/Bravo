@@ -4,9 +4,9 @@ Instructions for agents working on the user interface, in `web/`. They add to
 [the ones of the repository](../AGENTS.md).
 
 `web/` holds the user interface of the previous implementation: TypeScript and LESS, bundled by webpack. It
-reads what the application is, the options, the events, the latest release, the settings of its telemetry and
-the log of the host, opens links in the browser and asks for the credentials of the proxy server, through the
-client generated from the OpenAPI document. Its other calls belong to features that have not moved: they go
+reads what the application is, the options, the events, the latest release, the settings of its telemetry,
+the log of the host and the reports of Power BI Desktop, opens links in the browser and asks for the
+credentials of the proxy server, through the client generated from the OpenAPI document. Its other calls belong to features that have not moved: they go
 through `Host.apiCall`, which sends nothing and fails at once with an error that says that the feature is not
 available yet. Its commands run in `web/` and need Node.js 26 with npm:
 `package.json` pins that line in `devEngines`, and npm stops with an error on another one.
@@ -146,7 +146,8 @@ The tests of the window are in `web/window-tests`, one file `*.spec.ts` for each
 - A test reads the requests of the page without their headers, and never the token of the host.
 - The tests: the start of the page (`start.spec.ts`), the theme and the diagnostic level in the options
   (`options.spec.ts`, through the dialog of `options.ts`), a feature that has no route yet
-  (`features.spec.ts`), a second start with the arguments of Power BI Desktop (`activation.spec.ts`), a newer
+  (`features.spec.ts`), a second start with the arguments of Power BI Desktop and the report that it opens
+  (`activation.spec.ts`), the reports of Power BI Desktop in the Connect dialog (`reports.spec.ts`), a newer
   release in the update feed and its download, and a check that fails with the record of the host in the
   diagnostics pane (`updates.spec.ts`), the file of the settings of 1.0.14 and one that cannot be read
   (`settings.spec.ts`), the policies that lock the options and turn the update check off and on
@@ -157,11 +158,13 @@ The tests of the window are in `web/window-tests`, one file `*.spec.ts` for each
   in `bravo.openedInBrowser`. A test never shows the dialog of Windows for the credentials of the proxy server,
   nor deletes from the Credential Manager of the machine: one that asks for the credentials or forgets them
   first calls `bravo.answerProxyCredentialRequests(entered)`, which answers both requests, the first as a user
-  who entered credentials or who did not. No other test sets a route: while the page has one, Playwright
-  answers every CORS preflight in place of the host and turns off the cache.
+  who entered credentials or who did not. A test that needs a known list of reports first calls
+  `bravo.answerReportRequests(reports)`: the host lists what Power BI Desktop has open on its computer. No
+  other test sets a route: while the page has one, Playwright answers every CORS preflight in place of the
+  host and turns off the cache.
 - A test waits for an event or a state of the page, never for a time. Two tests wait, to say that nothing
-  else happens: the test of the start, 12 seconds, longer than the 10 seconds after which the page asks for
-  the list of the local reports, and the test of the policy that turns telemetry off, 20 seconds, longer than
+  else happens: the test of the start, 12 seconds, longer than the 10 seconds of the timer of `GET /reports`,
+  which asks only while the Connect dialog or the sheet of a report is open, and the test of the policy that turns telemetry off, 20 seconds, longer than
   the 15 seconds after which the page sends what it tracked. The first start of the page is over before the
   test of the start can attach, so that test loads the page again and watches that start.
 - A test that reads a text of the page reads the English one, which the page shows on an English Windows.

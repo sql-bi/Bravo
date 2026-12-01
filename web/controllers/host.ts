@@ -16,7 +16,7 @@ import * as hostApi from '../generated/bravo';
 import { connectHost } from './host-fetch';
 import { FormatDaxOptions, Options } from './options';
 import { Notify } from './notifications';
-import { PBIDesktopReport, PBIDesktopReportConnectionMode } from '../model/pbi-report';
+import { PBIDesktopReport } from '../model/pbi-report';
 import { i18n } from '../model/i18n';
 import { strings } from '../model/strings';
 import { LogMessageObj } from './logger';
@@ -303,15 +303,16 @@ export class Host extends Dispatchable {
     validateReportConnection(report: PBIDesktopReport): Promise<PBIDesktopReport> {
         const logSettings: ApiLogSettings = {};
 
-        const connectionError = (connectionMode: PBIDesktopReportConnectionMode) => {
-            let errorKey = `errorReportConnection${PBIDesktopReportConnectionMode[connectionMode]}`;
+        // The texts of the connection modes have the names that the host gives them
+        const connectionError = (connectionMode: hostApi.LocalReportConnectionMode) => {
+            let errorKey = `errorReportConnection${connectionMode}`;
             let message = i18n(errorKey in strings ? (<any>strings)[errorKey] : strings.errorConnectionUnsupported);
 
             return AppError.InitFromProblemCode(AppProblem.ConnectionUnsupported, message);
         };
 
         return new Promise((resolve, reject) => {
-            if (report.connectionMode == PBIDesktopReportConnectionMode.Supported) {
+            if (report.connectionMode == hostApi.LocalReportConnectionMode.Supported) {
                 resolve(report);
             } else {
                 this.apiLog("api/GetModelFromReport", report, logSettings);
@@ -365,8 +366,7 @@ export class Host extends Dispatchable {
     }
 
     listReports() {
-        return (<Promise<PBIDesktopReport[]>>this.apiCall("api/ListReports"))
-            .then(response => response ?? []);
+        return this.apiClientCall("ListReports", init => hostApi.listReports(init));
     }
 
     listDatasets() {

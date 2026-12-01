@@ -8,8 +8,8 @@ namespace Bravo.Platform.Windows.PowerBIDesktop.Interop;
 internal static class WindowTitleInterop
 {
     // The titles are read with GetWindowText, which for a window of another process returns the title that
-    // Windows keeps and sends no message: the call returns at once also when the UI thread of that process does
-    // not answer. Sending WM_GETTEXT would wait for that thread.
+    // Windows keeps and sends no message: the call returns at once even when the UI thread of that process does
+    // not respond. Sending WM_GETTEXT would wait for that thread.
     // https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getwindowtextw#remarks
     /// <summary>
     /// Returns the title of the main window of a process: its first top-level window, from the top of the

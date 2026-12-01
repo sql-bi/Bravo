@@ -4,25 +4,16 @@
  * https://www.sqlbi.com
 */
 
+import { LocalReportDetails } from '../generated/bravo';
 import { ASCompatibilityMode } from './tabular'
 
-export enum PBIDesktopReportConnectionMode {
-    Unknown = 0, 
-    Supported = 1, 
-    UnsupportedProcessNotReady = 2, 
-    UnsupportedAnalysisServicesProcessNotFound = 3, 
-    UnsupportedAnalysisServicesConnectionNotFound = 4, 
-    UnsupportedAnalysisServicesCompatibilityMode = 5, 
-    UnsupportedDatabaseCollectionEmpty = 6, 
-    UnsupportedDatabaseCollectionUnexpectedCount = 7, 
-    UnsupportedConnectionException = 8
-}
-
-export interface PBIDesktopReport {
-    id: number
-    reportName?: string
-    serverName?: string
+/**
+ * A report of Power BI Desktop as the web UI keeps it for a document. It is a report of the list of the host,
+ * GET /reports, or the report that an activation asks for. The list has no database yet, and an activation knows
+ * no process: `databaseName` comes from the command line of an activation, and `id` from the list.
+ */
+export interface PBIDesktopReport extends Omit<LocalReportDetails, "id"> {
+    id?: number
     databaseName?: string
     compatibilityMode?: ASCompatibilityMode
-    connectionMode: PBIDesktopReportConnectionMode
 }

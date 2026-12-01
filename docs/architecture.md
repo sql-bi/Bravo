@@ -3,9 +3,10 @@
 Facts that hold across several files of the system and that no single file shows. This file covers the network
 (the connections of the host and of WebView2, their proxy and its credentials), the user settings, the
 administrator policies, the diagnostics (the log, the crash reports and the crash reporter), telemetry, the
-update check, the startup sequence, the single instance, the main window with WebView2, the HTTP API between
-the web UI and the host, the tests and the build of the web UI, the installer (the MSI packages and their
-custom action library), the projects and the repository layout, the build rules, CI and the release workflow.
+update check, the startup sequence, the single instance, the reports of Power BI Desktop, the main window with
+WebView2, the HTTP API between the web UI and the host, the tests and the build of the web UI, the installer
+(the MSI packages and their custom action library), the projects and the repository layout, the build rules,
+CI and the release workflow.
 
 ## Components
 
@@ -292,6 +293,19 @@ Dependency rules:
   `src/Bravo.Api/openapi.json`. Set aside: requests intercepted in WebView2 with `WebResourceRequested` and
   forwarded to Kestrel over a named pipe, which opens no TCP port but serves neither a browser nor the
   extension.
+- The host finds the reports of Power BI Desktop when a request asks for them, and keeps nothing between two
+  requests: `GET /reports` reads the processes and the TCP listeners of the computer each time
+  (`PowerBIDesktopReportSource`). The web UI decides when to ask: every 10 seconds while the Connect dialog or
+  the sheet of a report is open (`web/controllers/pbi-desktop.ts`). The web UI also resolves an activation:
+  it finds the report of the `--server` argument in the same list (`HostEvents.openReport`), so the
+  `Activation` event and the hand-over payload carry no report, and `--ppid` is parsed and not used. Set
+  aside: a background service that watches the processes and publishes a host event, which nothing needs
+  while the web UI polls; the report resolved by the host from the parent process of the started process, as
+  in 1.0.x, which the single-instance owner cannot read for a start that was handed over to it.
+- `src/Bravo.Platform.Windows/PowerBIDesktop/` is an independent component, as
+  [AGENTS.md](../AGENTS.md#code) defines one: it references no type of the application outside its folder.
+  `PowerBIDesktopReportSource` is the only code that uses it, and maps its result to the types of
+  `Bravo.Core`. No tool enforces it.
 - The web UI has two kinds of tests. The Vitest unit tests (`web/tests/`) run one module in jsdom, with mocks
   in place of `main.ts` and of the host (`fetch` or the generated API client): they prove the logic of the
   module, and nothing about rendering, CSS or a real request. The window tests
@@ -308,7 +322,8 @@ handling or of the crash reporter on the next three, a change of telemetry on th
 update check on the eighth, a change of the single instance on the ninth, a change of the theme of the main
 window on the tenth, a change of the CORS policy, of the API token or of `hostFetch` on the eleventh, a change
 of the build tools of the web UI on the next two, a change of the MSI packages or of their custom actions on
-the fourteenth, a change of the release workflow or of the signing scripts on the last one:
+the fourteenth, a change of the code that finds Power BI Desktop on the fifteenth, a change of the release
+workflow or of the signing scripts on the last one:
 
 - A real proxy server of an enterprise, an auto-configuration script of an organization, and a network that
   inspects the connections with a certificate of its own.
@@ -344,6 +359,12 @@ the fourteenth, a change of the release workflow or of the signing scripts on th
   the package tests, which install silently, as an administrator, on a current Windows Server: an
   installation on a Remote Desktop Session Host, one in the system context of a deployment tool, and the
   custom actions on .NET Framework 4.6.2.
+- The reports of a real Power BI Desktop, in the Connect dialog and when Power BI Desktop starts the
+  application from its External Tools ribbon: the build of the installer and the build of the Microsoft Store,
+  several instances at once, an instance that runs elevated, a report with a live connection, a report that
+  was never saved, and Power BI Desktop in a language other than English. The tests give
+  `PowerBIDesktopInstanceDiscovery.Match` processes and TCP listeners as data, and read the real ones only as
+  the computer of the test has them: no test starts Power BI Desktop.
 - A real release. A dry run of `.github/workflows/release.yml` skips the Azure sign-in with the federated
   credential, signing with the publisher's certificate in Azure Key Vault, and the creation of the draft
   release. After a release, check by hand that the draft has the six files, that the

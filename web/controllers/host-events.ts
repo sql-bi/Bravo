@@ -4,8 +4,8 @@
  * https://www.sqlbi.com
 */
 
-import { ActivationEvent, DiagnosticLevel, getEvents, HostEvent } from '../generated/bravo';
-import { logger, notificationCenter } from '../main';
+import { ActivationEvent, DiagnosticLevel, getEvents, HostEvent, LocalReportConnectionMode, LocalReportDetails } from '../generated/bravo';
+import { app, host, logger, notificationCenter } from '../main';
 import { i18n } from '../model/i18n';
 import { strings } from '../model/strings';
 import { Notify } from './notifications';
@@ -26,6 +26,10 @@ export class HostEvents {
     static StorageKey = "bravo-host-events";
     static FirstRetrySeconds = 1;
     static MaxRetrySeconds = 30;
+
+    // The schemes of a server of the Power BI service or of Azure Analysis Services, as Power BI Desktop passes
+    // it for a report with a live connection
+    static ServiceSchemes = ["powerbi://", "pbiazure://", "asazure://"];
 
     address: string;
     next: number;
@@ -100,8 +104,9 @@ export class HostEvents {
 
     /**
      * Handles an Activation event: one start of the application, the first one included. A start without a
-     * server name needs no action. A start with a server name asks to open a report of Power BI Desktop. It is
-     * only logged for now: the host API has no route yet to find the report.
+     * server name needs no action. A start with a server name is the one of Power BI Desktop, which starts the
+     * application as an external tool: it is logged, and its report is opened. A server of the Power BI service
+     * is only logged for now: the host API has no route yet for a dataset.
      */
     activated(activation: ActivationEvent) {
 
@@ -109,7 +114,32 @@ export class HostEvents {
             logger.log("Activation: the command line has errors", { content: activation }, DiagnosticLevel.Basic, 0, "errorMessage", true);
         } else if (activation.serverName) {
             logger.log("Activation", { content: activation });
+
+            const server = activation.serverName.toLowerCase();
+            if (!HostEvents.ServiceSchemes.some(scheme => server.startsWith(scheme)))
+                this.openReport(activation.serverName, activation.databaseName);
         }
+    }
+
+    /**
+     * Opens the report of Power BI Desktop whose Analysis Services engine is `serverName`, such as
+     * localhost:51000. The list of the host gives its name and its process. A report that the list does not
+     * have, or a list that cannot be read, opens all the same, under the name of the server: Power BI Desktop
+     * passed the server and the database, which is all that a connection needs.
+     */
+    async openReport(serverName: string, databaseName?: string) {
+
+        let reports: LocalReportDetails[] = [];
+        try {
+            reports = await host.listReports();
+        } catch (error) {
+            logger.logError(error);
+        }
+
+        const listed = reports.find(report => report.serverName?.toLowerCase() == serverName.toLowerCase());
+        const report = listed ?? { reportName: serverName, serverName: serverName, connectionMode: LocalReportConnectionMode.Supported };
+
+        app.openReport({ ...report, databaseName: databaseName });
     }
 
     /**

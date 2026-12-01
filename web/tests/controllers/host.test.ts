@@ -10,6 +10,7 @@ vi.mock("../../main", async () => (await import("../main-mock")).createMainMock(
 
 import { Host } from '../../controllers/host';
 import { Options } from '../../controllers/options';
+import { LocalReportDetails } from '../../generated/bravo';
 import { logger, notificationCenter } from '../../main';
 import { AppError, AppErrorType } from '../../model/exceptions';
 import en from '../../model/i18n/en';
@@ -200,6 +201,39 @@ describe("Host", () => {
         });
     });
 
+    describe("the reports of Power BI Desktop", () => {
+
+        // The list as GET /reports returns it: the connection mode is its name, and a report that is not ready
+        // has neither a name nor a server
+        const reports: LocalReportDetails[] = [
+            { id: 9188, reportName: "Sales", serverName: "localhost:51000", connectionMode: "Supported" },
+            { id: 4242, connectionMode: "UnsupportedProcessNotReady" }
+        ];
+
+        it("are read as the host wrote them, with the names of the host", async () => {
+            fetchMock.mockResolvedValue(answer(200, reports));
+
+            const listed = await host.listReports();
+
+            const [url, init] = fetchMock.mock.calls[0];
+            expect([url, init?.method]).toEqual([`${address}/reports`, "GET"]);
+            expect(listed).toEqual(reports);
+        });
+
+        it("that the host says it can connect to pass the check of the connection", async () => {
+            const report = await host.validateReportConnection(reports[0]);
+
+            expect(report).toBe(reports[0]);
+        });
+
+        it("that the host says it cannot connect to fail with the text of the reason", async () => {
+            const error = await failureOf(host.validateReportConnection(reports[1]));
+
+            expect(error.type).toBe(AppErrorType.Managed);
+            expect(error.message).toBe(en.strings[strings.errorReportConnectionUnsupportedProcessNotReady]);
+        });
+    });
+
     describe("a page opened in the browser", () => {
 
         const page = "https://docs.sqlbi.com/bravo/";
@@ -248,7 +282,7 @@ describe("Host", () => {
             vi.useFakeTimers();
             try {
                 let failed = false;
-                host.listReports().catch(() => { failed = true; });
+                host.listDatasets().catch(() => { failed = true; });
 
                 await Promise.resolve();
                 await Promise.resolve();

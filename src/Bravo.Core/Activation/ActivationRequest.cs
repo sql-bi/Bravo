@@ -21,6 +21,10 @@ public sealed class ActivationRequest
 
     public string? DatabaseName { get; init; }
 
+    // The value of --ppid. Nothing reads it: the web UI finds the report of an activation by ServerName
+    // (HostEvents.openReport in web/controllers/host-events.ts), where 1.0.x took it from this process. It stays
+    // because --ppid is an option that a caller may still pass, and because a member of the hand-over payload
+    // is never removed.
     public int? ParentProcessId { get; init; }
 
     /// <summary>

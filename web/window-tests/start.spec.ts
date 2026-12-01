@@ -10,9 +10,9 @@ test('the page starts with a clean console, reads the host and the latest releas
     await expect(page.locator('#ctrl-theme')).toBeVisible();
 
     // A fixed wait is the only way to assert that nothing else happens. 12 seconds is longer than
-    // PBIDesktop.CheckSeconds, the 10 seconds after which the web UI first asks for the reports open in Power
-    // BI Desktop: that call has no route yet and must send no request. The telemetry policy test has the only
-    // other fixed wait.
+    // PBIDesktop.CheckSeconds, the 10 seconds of the timer that asks for the reports open in Power BI Desktop:
+    // it asks only while the Connect dialog or the sheet of a report listens, so the welcome page must send no
+    // GET /reports. The telemetry policy test has the only other fixed wait.
     await page.waitForTimeout(12_000);
 
     expect(bravo.pageErrors).toEqual([]);

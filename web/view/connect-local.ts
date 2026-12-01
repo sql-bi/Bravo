@@ -8,7 +8,7 @@ import { host, pbiDesktop } from '../main';
 import { Utils, _, __ } from '../helpers/utils';
 import { Doc, DocType } from '../model/doc';
 import { strings } from '../model/strings';
-import { PBIDesktopReport, PBIDesktopReportConnectionMode } from '../model/pbi-report';
+import { PBIDesktopReport } from '../model/pbi-report';
 import { Tabulator } from 'tabulator-tables';
 import { ConnectMenuItem } from './connect-item';
 import { i18n } from '../model/i18n';
@@ -16,7 +16,9 @@ import { i18n } from '../model/i18n';
 export class ConnectLocal extends ConnectMenuItem {
 
     table: Tabulator;
+    tableBuilt = false;
     tableId: string;
+    refreshScheduled = false;
     waitForReportOpenTimeout: number;
 
     render(element: HTMLElement) {
@@ -64,7 +66,6 @@ export class ConnectLocal extends ConnectMenuItem {
                 }
             }
         }, this.dialog.id);
-        pbiDesktop.poll();
     }
 
     updateTable() {
@@ -72,6 +73,10 @@ export class ConnectLocal extends ConnectMenuItem {
         let unopenedReports = pbiDesktop.reports.filter(report => (this.dialog.openDocIds.indexOf(Doc.getId(DocType.pbix, report)) == -1));
 
         if (this.table) {
+
+            // Tabulator builds a table in a task after its constructor, and until then it accepts no data: the
+            // handler of tableBuilt calls this method again, with the list of that moment
+            if (!this.tableBuilt) return;
 
             if (!unopenedReports.length) {
                 this.table.clearData();
@@ -95,14 +100,22 @@ export class ConnectLocal extends ConnectMenuItem {
                     { 
                         field: "reportName", 
                         formatter: (cell) => {
+                            // The name is the one of a file: it is text, never markup
                             let report = <PBIDesktopReport>cell.getData();
-                            return `<span class="icon-pbix">${report.reportName}</span>`;
+                            let name = document.createElement("span");
+                            name.classList.add("icon-pbix");
+                            name.textContent = report.reportName;
+                            return name;
                         }
                     }
                 ],
                 data: unopenedReports,
             });
 
+            this.table.on("tableBuilt", () => {
+                this.tableBuilt = true;
+                this.updateTable();
+            });
             this.table.on("rowClick", (e, row) => {
                 this.deselectRows();
 
@@ -127,14 +140,25 @@ export class ConnectLocal extends ConnectMenuItem {
         this.dialog.okButton.toggleAttr("disabled", true);
     }
 
+    /**
+     * Asks for the list of the reports once for each time the tab appears. The dialog selects this tab when it
+     * is built, and selects a tab again when it is shown: the two selections of one opening make one request,
+     * and none when the dialog opens on another tab.
+     */
     appear() {
         this.dialog.okButton.toggle(true);
 
+        if (this.refreshScheduled) return;
+        this.refreshScheduled = true;
+
         // Use timeout to avoid animation interfering with selection
         window.setTimeout(()=>{ 
+            this.refreshScheduled = false;
+            if (!this.element || this.element.hidden) return;
+
             this.deselectRows(); 
             pbiDesktop.poll().then(()=> {
-                if (this.table)
+                if (this.table && this.tableBuilt)
                     this.table.redraw(true)
             });
         }, 0);
@@ -176,6 +200,7 @@ export class ConnectLocal extends ConnectMenuItem {
         if (this.table) {
             this.table.destroy();
             this.table = null;
+            this.tableBuilt = false;
         }
     }
 
