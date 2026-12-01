@@ -39,7 +39,7 @@ public sealed class ProxyCredentialsTests
         Assert.Null(credential);
     }
 
-    // No test of a developer machine reaches the store of Windows while the settings are the default ones.
+    // With the default settings, no test reads the Windows Credential Manager of the machine it runs on.
     [Fact]
     public void GetCredential_WindowsUser_DoesNotReadTheStore()
     {
@@ -79,7 +79,8 @@ public sealed class ProxyCredentialsTests
         Assert.Null(credentials.GetCredential(s_proxy, "Basic"));
     }
 
-    // The choice and the entry of the user hold from the next challenge, with no restart.
+    // A change of the setting or of the stored credentials takes effect on the next authentication challenge,
+    // without a restart.
     [Fact]
     public void GetCredential_CredentialsKeptAfterAFirstChallenge_AreGivenAtTheNextOne()
     {

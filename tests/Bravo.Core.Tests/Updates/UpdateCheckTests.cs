@@ -68,7 +68,7 @@ public sealed class UpdateCheckTests
         _beep.DidNotReceive().Play();
     }
 
-    // The beep tells a newer release only to a check that answers.
+    // The system sound announces a newer release only when the check succeeds.
     [Fact]
     public async Task CheckAsync_NewerReleaseWhoseFileCannotBeNamed_FailsAndDoesNotBeep()
     {
@@ -110,7 +110,8 @@ public sealed class UpdateCheckTests
         _ = _feed.DidNotReceiveWithAnyArgs().ReadAsync(default!, TestContext.Current.CancellationToken);
     }
 
-    // A policy that turns the check on stops nothing: the page checks at its start whatever the setting.
+    // An UpdateCheckEnabled policy that is on blocks no check: it makes the web UI check at startup whatever the
+    // user setting.
     [Fact]
     public async Task CheckAsync_CheckTurnedOnByAPolicy_ReadsTheFeed()
     {
@@ -135,7 +136,7 @@ public sealed class UpdateCheckTests
         return new UpdateCheck(_feed, _installationReader, _beep, options, policies ?? ApplicationPolicies.None);
     }
 
-    // Only the feed of the options names a release.
+    // The feed returns a release only for the feed address of the options.
     private void GivenTheFeedNames(string version)
     {
         var release = new PublishedRelease(new Version(version), s_download, s_releaseNotes);

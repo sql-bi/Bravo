@@ -58,7 +58,7 @@ public sealed class NetworkFailureTests
         Assert.Null(failure);
     }
 
-    // The answer of the server to a request that was not a success: the caller decides what it means.
+    // A response with a non-success status code is not a network failure: the caller decides what it means.
     [Fact]
     public void TryCreate_AnswerOfTheServerThatIsNotASuccess_IsNoError()
     {
@@ -69,7 +69,7 @@ public sealed class NetworkFailureTests
         Assert.Null(failure);
     }
 
-    // The message travels to the user interface: the host says where, and nothing more of the address does.
+    // The error message is sent to the web UI: it names the host of the destination and no other part of its URI.
     [Fact]
     public void TryCreate_AnyCause_NamesTheHostAndNothingElseOfTheAddress()
     {

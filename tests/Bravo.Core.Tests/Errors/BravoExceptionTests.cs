@@ -9,7 +9,7 @@ public sealed class BravoExceptionTests
     private const string Message = "The model was changed by another program.";
 
     /// <summary>
-    /// Every code that a use case can report.
+    /// Every <see cref="ErrorCode"/> value: the error codes that a use case can report.
     /// </summary>
     public static TheoryData<ErrorCode> ErrorCodes => [.. Enum.GetValues<ErrorCode>()];
 

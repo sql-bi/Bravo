@@ -10,7 +10,7 @@ public sealed class UpdateFileTests
 
     private static readonly Uri s_download = new($"{Folder}Bravo.1.1.0.x64.msi");
 
-    // The six files of a release, by the names that every installed version asks for.
+    // The six files of a release, with the file names that every installed version requests.
     [Theory]
     [InlineData(Installation.PerMachine, true, "Bravo.1.1.0.x64.msi")]
     [InlineData(Installation.PerUser, true, "Bravo.1.1.0.x64-userinstaller.msi")]
