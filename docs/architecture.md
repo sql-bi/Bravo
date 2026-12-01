@@ -360,8 +360,8 @@ workflow or of the signing scripts on the last one:
   installation on a Remote Desktop Session Host, one in the system context of a deployment tool, and the
   custom actions on .NET Framework 4.6.2.
 - The reports of a real Power BI Desktop, in the Connect dialog and when Power BI Desktop starts the
-  application from its External Tools ribbon: the build of the installer and the build of the Microsoft Store,
-  several instances at once, an instance that runs elevated, a report with a live connection, a report that
+  application from its External Tools ribbon: the build of the installer, the build of the Microsoft Store and
+  the edition for Power BI Report Server, several instances at once, an instance that runs elevated, a report with a live connection, a report that
   was never saved, and Power BI Desktop in a language other than English. The tests give
   `PowerBIDesktopInstanceDiscovery.Match` processes and TCP listeners as data, and read the real ones only as
   the computer of the test has them: no test starts Power BI Desktop.
