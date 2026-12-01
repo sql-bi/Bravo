@@ -25,8 +25,8 @@ generated_code = true
 
 # C# files
 [*.cs]
-# (*) Encoding, line ending and the line length that editors draw. .gitattributes checks .cs files out with
-# CRLF on every system, so the line ending is the same in every working tree.
+# (*) Encoding, line endings and line length of C# files. .gitattributes checks .cs files out with CRLF on
+# every operating system, so end_of_line matches every working tree.
 charset = utf-8-bom
 end_of_line = crlf
 max_line_length = 120
@@ -91,9 +91,9 @@ dotnet_naming_symbols.private_internal_fields.applicable_accessibilities = priva
 dotnet_naming_style.camel_case_underscore_style.required_prefix = _
 dotnet_naming_style.camel_case_underscore_style.capitalization = camel_case
 
-# (*) added: the names that the field rules above leave free, as the .NET design guidelines write them.
-# Each symbol group below has kinds of its own, so no rule here hides another one or a field rule: the order
-# of naming rules follows how specific they are, not their position in this file. There is no rule for locals.
+# (*) Added: naming rules for the symbols that the field rules above do not cover, as the .NET design
+# guidelines name them. Each symbol group below has symbol kinds of its own, so no rule here overrides another
+# one or a field rule. Local variables have no rule.
 
 # namespaces and types are PascalCase
 dotnet_naming_rule.types_should_be_pascal_case.severity = warning
@@ -216,29 +216,32 @@ csharp_space_between_method_declaration_parameter_list_parentheses = false
 csharp_space_between_parentheses = false
 csharp_space_between_square_brackets = false
 
-# Default analyzed API surface = 'all' (public APIs + non-public APIs). Nearly every type of this application
-# is internal: on the public surface alone the design rules would look at almost nothing.
+# The code quality rules analyze public and non-public APIs; the default is the public API only. Nearly every
+# type of this application is internal, so on the public API alone the design rules would analyze almost
+# nothing.
 dotnet_code_quality.api_surface = all # (*) added
-# (*) CA1707 (no underscore in a name) is the exception and looks at public names only. On the other surfaces
-# it rejects the s_ prefix that the naming rules require on static fields, and it has no option that exempts a
-# prefix. Given up: an underscore inside the name of a non-public type, method or parameter is not reported by
-# the build and stays with review.
+# (*) CA1707 (identifiers should not contain underscores) is the exception and analyzes the public API only.
+# On non-public symbols it would report the s_ prefix that the naming rules above require on static fields:
+# it checks static readonly fields, and api_surface is its only option. As a result the build does not report
+# an underscore in the name of a non-public type, method or parameter, which is left to code review.
 dotnet_code_quality.CA1707.api_surface = public
 
 # License header
 #file_header_template = (*) removed
 
-# (*) Rules that are silent or off by default, raised so that the build fails on them
-# IDE0005: unused using directives. The build reports it only with GenerateDocumentationFile (Directory.Build.props).
+# (*) Rules that fail the build. A warning is a build error (Directory.Build.props), and all of these but
+# CA1416 are below warning or disabled by default.
+# IDE0005: unnecessary using directives. The build reports it only with GenerateDocumentationFile (Directory.Build.props).
 dotnet_diagnostic.IDE0005.severity = warning
 # IDE0055: formatting
 dotnet_diagnostic.IDE0055.severity = warning
-# IDE1006: naming. The severity of the naming rules above is honored by editors only.
+# IDE1006: naming. The build ignores the severity of the naming rules above, which only editors honor.
 dotnet_diagnostic.IDE1006.severity = warning
-# CA1852: seal internal types. By default the rule is off in an assembly that has InternalsVisibleTo.
+# CA1852: seal internal types. By default the rule skips an assembly that has InternalsVisibleTo.
 dotnet_diagnostic.CA1852.severity = warning
 dotnet_code_quality.CA1852.ignore_internalsvisibleto = true
-# CA1416: a Windows-only API called from code that also runs on other systems
+# CA1416: a call to a Windows-only API from code that also runs on other platforms. It is a warning by default
+# in a .NET 10 project, and is stated here because it keeps Windows APIs out of Bravo.Core and Bravo.Api.
 dotnet_diagnostic.CA1416.severity = warning
 # CA1848, CA2254, CA1727: logging through [LoggerMessage], constant templates, PascalCase placeholders
 dotnet_diagnostic.CA1848.severity = warning

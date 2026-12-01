@@ -1,7 +1,12 @@
 name: CI
 
-# A push runs the workflow file of the pushed commit, so this works on a branch that is not the default one.
-# A manual run needs the file on the default branch.
+# The CI workflow. It signs nothing and publishes nothing: release.yml makes a release.
+#
+# A push event runs the workflow file of the pushed commit, so the workflow runs on a branch other than the
+# default branch. A manual run (workflow_dispatch) requires this file on the default branch.
+#
+# Every action is pinned to the full commit SHA of a release, with the release tag in a comment on the same
+# line: a tag can be moved to another commit, a SHA cannot.
 on:
   push:
     branches:
@@ -14,28 +19,32 @@ on:
   workflow_dispatch:
 
 # One run at a time for each work branch or pull request: a new push cancels the run in progress. On main and
-# on develop-vnext each run is a group of its own, so every pushed commit is built and none is cancelled.
+# on develop-vnext the concurrency group contains the run ID, so each run is a group of its own: every pushed
+# commit is built and no run is cancelled.
 concurrency:
   group: ${{ github.workflow }}-${{ (github.ref_name == 'main' || github.ref_name == 'develop-vnext') && github.run_id || github.ref }}
   cancel-in-progress: true
 
+# The GITHUB_TOKEN of every job can only read the repository contents.
 permissions:
   contents: read
 
-# No usage data is sent by the .NET CLI or by Microsoft.Testing.Platform.
+# The .NET CLI and Microsoft.Testing.Platform send no telemetry.
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
   TESTINGPLATFORM_TELEMETRY_OPTOUT: 1
 
 jobs:
 
-  # The required status check of main carries this name: the job keeps its id, gets no name and no matrix.
+  # The branch protection of main requires the status check "build-and-test", the ID of this job. Do not rename
+  # the job, and give it neither a name nor a matrix, so that the name of the check stays the same.
   build-and-test:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      # The whole history, here and in every job that builds: the version of a build counts the commits, and
-      # the build fails on a shallow clone.
+      # persist-credentials: false, in every job: the checkout does not keep the GITHUB_TOKEN for later steps.
+      # fetch-depth: 0 fetches the full history, here and in every job that builds a .NET project:
+      # Nerdbank.GitVersioning computes the version from the number of commits and fails in a shallow clone.
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,13 +58,15 @@ jobs:
           cache-dependency-path: '**/packages.lock.json'
       - name: Restore
         run: dotnet restore Bravo.slnx --locked-mode
-      # A warning in a project is an error already: -warnaserror adds the ones raised outside the projects.
+      # Directory.Build.props already turns the warnings of a project into errors. -warnaserror does the same
+      # for the warnings that MSBuild logs outside a project, for the solution.
       - name: Build
         run: dotnet build Bravo.slnx -c Release --no-restore -warnaserror
       - name: Test
         run: dotnet test --solution Bravo.slnx -c Release --no-build
 
-  # The same steps on Linux, on the projects of the solution filter: the ones that do not target Windows.
+  # The same steps on Linux, for the projects of the solution filter Bravo.Portable.slnf: the ones that do not
+  # target Windows. Bravo.Core and Bravo.Api must build and pass their tests without Windows.
   build-and-test-linux:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -89,8 +100,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The Node.js line is the one of devEngines in package.json. The cache names the lockfile because the
-      # action looks for it at the root of the repository.
+      # The Node.js version is the devEngines range of web/package.json. cache-dependency-path names the lock
+      # file because the action looks for it at the root of the repository.
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -99,15 +110,18 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - name: Install the dependencies
         run: npm ci
-      # The unit tests of the user interface. The script generates the client of the host API first.
+      # The Vitest unit tests of the web UI. The script first generates the API client from
+      # src/Bravo.Api/openapi.json.
       - name: Test
         run: npm test
-      # The release build first checks the types of the sources and of the unit tests, then bundles.
+      # The release build type-checks the sources and the tests with tsc before webpack bundles: a call that
+      # no longer matches the OpenAPI document fails here.
       - name: Build the release bundle
         run: npm run build:Release
 
-  # The tests of the user interface in the window of the application: they start the Bravo.exe that the build
-  # wrote, with the development bundle beside it, and drive its webview through the DevTools protocol.
+  # The window tests: Playwright starts the Bravo.exe that this job builds, with the development bundle of the
+  # web UI, and drives the page in its WebView2 control through the Chrome DevTools Protocol. They are a job of
+  # their own so that build-and-test, the required status check, needs no Node.js and no bundle.
   test-window:
     runs-on: windows-latest
     timeout-minutes: 15
@@ -132,7 +146,7 @@ jobs:
       - name: Install the dependencies of the user interface
         working-directory: web
         run: npm ci
-      # The bundle first: the build of the application copies web/wwwroot beside the executable.
+      # The bundle is built first: the build of Bravo.Desktop copies web/wwwroot next to the executable.
       - name: Build the development bundle
         working-directory: web
         run: npm run build:UI
@@ -143,8 +157,9 @@ jobs:
       - name: Test the user interface in the window
         working-directory: web
         run: npm run test:window
-      # The report of a failed run, with the traces of the failed tests. A trace holds the headers of the
-      # requests of its test, and so the token of a host whose process has ended.
+      # The Playwright report of a failed run, with the trace of each failed test. A trace contains the request
+      # headers of its test, and so the API token of a host process that has exited: the artifact is kept for
+      # 3 days only.
       - name: Keep the report of the failed tests
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -153,8 +168,9 @@ jobs:
           path: artifacts/window-tests/
           retention-days: 3
           if-no-files-found: ignore
-      # The tests run elevated on the runner, where the webview takes its browser argument from a policy of the
-      # machine for Bravo.exe, which the tests write and take back: none is left, whatever the tests did.
+      # Every process on the runner is elevated, so the window tests pass the WebView2 browser arguments in a
+      # machine policy for Bravo.exe (web/window-tests/webview-settings.ts), which they delete when they end.
+      # This step runs whatever the tests did, and fails if the policy value is still there.
       - name: Show that no policy of the webview is left
         if: ${{ always() }}
         shell: pwsh
@@ -167,7 +183,8 @@ jobs:
           }
           "$key has no value Bravo.exe"
 
-  # The four installer packages, and the custom action library that they run.
+  # The four MSI packages, and Bravo.Setup.CA.dll, the custom action library that they embed. The packages are
+  # not signed: only release.yml signs.
   build-installer:
     runs-on: windows-latest
     timeout-minutes: 15
@@ -195,14 +212,15 @@ jobs:
       - name: Install the dependencies of the user interface
         working-directory: web
         run: npm ci
-      # The packages carry the release bundle, which the build of the installer does not make.
+      # The packages contain the release bundle of the web UI, which the installer build does not produce.
       - name: Build the release bundle
         working-directory: web
         run: npm run build:Release
       - name: Restore the installer
         run: dotnet restore installer/Bravo.Installer.wixproj --locked-mode
-      # The version of the build names the packages and is the version of their product: the next job is
-      # told both.
+      # The semantic version of the build is in the package file names, and its file version is the
+      # ProductVersion of the packages: test-installer takes both from the outputs of this job. No workflow
+      # contains a version number.
       - name: Read the version of the build
         id: version
         shell: pwsh
@@ -210,7 +228,7 @@ jobs:
           $build = installer/Get-BuildVersion.ps1
           "version=$($build.Version)" >> $env:GITHUB_OUTPUT
           "file-version=$($build.FileVersion)" >> $env:GITHUB_OUTPUT
-      # The build validates each package against the rules of Windows Installer, and a warning fails it.
+      # The build runs the ICE validation of Windows Installer on each package, and a warning fails it.
       - name: Build the four packages
         run: dotnet build installer/Bravo.Installer.wixproj -c Release --no-restore -t:BuildPackages -warnaserror
       - name: Show the size of the packages and of the library that they run
@@ -218,7 +236,8 @@ jobs:
         run: |
           Get-ChildItem artifacts/installer/en-US/*.msi, artifacts/installer-stage/setup/Bravo.Setup.CA.dll |
             ForEach-Object { '{0,12:N0} bytes  {1}' -f $_.Length, $_.Name }
-      # Kept for the next job, and for a look at the dialogs on a machine that can be thrown away.
+      # The artifact is the input of test-installer. It is also the way to check the installer dialogs by hand,
+      # on a disposable machine.
       - name: Keep the packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -226,11 +245,12 @@ jobs:
           path: artifacts/installer/en-US/*.msi
           retention-days: 3
           if-no-files-found: error
-          # The packages are compressed already.
+          # An MSI package is already compressed.
           compression-level: 0
 
-  # Real installations on the runner, each one silent: a first installation, the upgrade from 1.0.14 and
-  # from another build of this version, the public properties, the removal, per machine and per user.
+  # The package tests, installer/tests/Test-Packages.ps1: silent installations on the runner, per machine and
+  # per user. They cover a first installation, an upgrade from 1.0.14 and from another build of this version,
+  # the public properties, and an uninstall. They change the machine, so they run on a runner only.
   test-installer:
     needs: build-installer
     runs-on: windows-latest
@@ -245,7 +265,7 @@ jobs:
         with:
           name: installer-packages
           path: artifacts/installer-packages
-      # The packages of the released version, from its public release: the ones that use the installed runtime.
+      # The framework-dependent packages of 1.0.14, downloaded from its public GitHub release.
       - name: Get the packages of 1.0.14
         env:
           GH_TOKEN: ${{ github.token }}
@@ -262,7 +282,7 @@ jobs:
           -Version $env:VERSION
           -FileVersion $env:FILE_VERSION
           -LogFolder artifacts/installer-logs
-      # The log of every run of Windows Installer, when a step failed.
+      # The Windows Installer log of every installation, uploaded when a step failed.
       - name: Keep the logs of Windows Installer
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -272,7 +292,9 @@ jobs:
           retention-days: 3
           if-no-files-found: ignore
 
-  # Packages with a known vulnerability. On Windows, where a restore reaches every project of the solution.
+  # NuGet and npm packages with a known vulnerability. An advisory published after a commit fails this job at
+  # the next push, and never the build of that commit. The job runs on Windows, where a restore covers every
+  # project of the solution.
   audit:
     runs-on: windows-latest
     timeout-minutes: 15
@@ -285,22 +307,26 @@ jobs:
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
-      # AuditPipeline turns the audit warnings of NuGet into errors: see Directory.Build.props.
+      # AuditPipeline=true turns the NuGet audit warnings into errors (Directory.Build.props): a direct or
+      # transitive package with a known vulnerability of any severity, and vulnerability data that NuGet could
+      # not read.
       - name: Audit the NuGet packages
         run: dotnet restore Bravo.slnx --locked-mode -p:AuditPipeline=true
-      # The installer is not a project of the solution: its packages are the WiX SDK and the dialogs of WiX.
+      # Bravo.Installer.wixproj is not in Bravo.slnx. Its packages are the WiX SDK and WixToolset.UI.wixext.
       - name: Audit the NuGet packages of the installer
         run: dotnet restore installer/Bravo.Installer.wixproj --locked-mode -p:AuditPipeline=true
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: web/package.json
-      # An advisory of any severity in a package that ships with the user interface fails the job.
+      # Without the devDependencies, npm audit covers the packages that ship in the web UI bundle: an advisory
+      # of any severity fails the job.
       - name: Audit the npm packages that ship with the user interface
         working-directory: web
         run: npm audit --omit=dev
-      # The packages of the build never leave the machine that builds: their advisories are reported, also
-      # when the step above failed, and do not fail the job.
+      # The second npm audit covers every package, the build tools included, which run only on the machine that
+      # builds. It reports their advisories and does not fail the job (continue-on-error), and it runs even
+      # when the step above failed.
       - name: Report the advisories of every npm package
         if: ${{ !cancelled() }}
         working-directory: web

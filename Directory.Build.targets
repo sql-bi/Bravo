@@ -1,11 +1,13 @@
 <Project>
 
   <!--
-    The WebView2 package adds a reference to its WPF control in every .NET project, also where the package
-    arrives through a project reference. The application hosts the Windows Forms control only, and the WPF
-    assembly asks for a WindowsBase that is not the one of the framework (MSB3277, an error here). The reference
-    is removed, so the assembly is neither referenced nor copied to the output.
-    See https://github.com/MicrosoftEdge/WebView2Feedback/issues/4959
+    The Microsoft.Web.WebView2 package adds a reference to Microsoft.Web.WebView2.Wpf.dll to every project that
+    receives the package, directly or through a project reference. The application uses only the Windows Forms
+    control, and the WPF assembly references a version of WindowsBase that conflicts with the one of the target
+    framework. The ResolveAssemblyReference task reports the conflict as the warning MSB3277, which
+    MSBuildTreatWarningsAsErrors turns into an error. This target removes the reference before that task runs,
+    so the WPF assembly is neither referenced nor copied to the output folder.
+    https://github.com/MicrosoftEdge/WebView2Feedback/issues/4959
   -->
   <Target Name="RemoveWebView2WpfReference" BeforeTargets="ResolveAssemblyReferences">
     <ItemGroup>

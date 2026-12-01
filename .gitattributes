@@ -1,11 +1,10 @@
-# Text files are stored with LF line endings, whatever the settings of the machine that commits them. Git decides
-# what is text from the content; every file tracked when this rule was added was already stored that way.
+# Git detects text files by content and normalizes their line endings to LF when they are committed.
 * text=auto
 
-# C# sources are checked out with CRLF on every system, as .editorconfig declares: a build on Linux reads the
-# same bytes as a build on Windows.
+# C# files are checked out with CRLF line endings on every operating system, as .editorconfig requires: a build
+# on Linux reads the same bytes as a build on Windows.
 *.cs text eol=crlf
 
-# The OpenAPI document is written by a test, with LF on every system: it is checked out the same way, so that
-# writing it again when the API has not changed leaves the working tree clean.
+# A test writes the OpenAPI document with LF line endings on every operating system. The file is checked out
+# with LF too, so that writing it again when the API has not changed leaves the working tree clean.
 src/Bravo.Api/openapi.json text eol=lf

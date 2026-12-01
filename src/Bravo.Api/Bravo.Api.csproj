@@ -4,7 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
 
-  <!-- ASP.NET Core is a shared framework of the runtime, not a set of packages. -->
+  <!-- ASP.NET Core is a shared framework: the project has no PackageReference for anything that it contains. -->
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>

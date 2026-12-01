@@ -1,16 +1,5 @@
 # Design
 
-How the redesigned system works, one document for each part. Each component adds its part here when its ADR is
-accepted. A document says first what was decided and how the part behaves, then, under "In the code", where
-the part lives and the rules for changing it.
-
-| Document | Content |
-| --- | --- |
-| [`architecture.md`](architecture.md) | The layout of the repository and the projects of the host |
-| [`build.md`](build.md) | The rules that the build and the tests enforce, and where each one lives |
-| [`continuous-integration.md`](continuous-integration.md) | The workflow of GitHub Actions: its jobs and what fails each one |
-| [`release.md`](release.md) | The version of a build, the workflow that makes a release, its six files, their signature, the update feed |
-
 ## The previous implementation
 
 [`previous/`](previous/) holds three documents on the previous implementation, the one on `main`: the paths

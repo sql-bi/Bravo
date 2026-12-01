@@ -2,26 +2,56 @@
 
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
-    <!-- A version set here also applies where the package arrives as a dependency of another one. -->
+    <!-- Transitive pinning: a PackageVersion of this file also applies to a transitive dependency. -->
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
 
-  <!-- Analyzers of every project. The banned symbols are in BannedSymbols.txt. -->
+  <!-- The analyzer package of every project. It reports a use of an API that BannedSymbols.txt lists (RS0030). -->
   <ItemGroup>
     <GlobalPackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" />
   </ItemGroup>
 
   <!--
-    The version of every build, computed from version.json and from the history of git: a build needs the whole
-    history, and fails on a shallow clone.
+    Nerdbank.GitVersioning computes the version of every build from version.json and from the git history.
+    version.json holds the only value that is edited by hand: "1.1.0-beta.1" for a preview of 1.1.0, "1.1.0"
+    for the stable release. From it the package computes, among others:
+
+    - the file version, such as 1.1.0.185: the ProductVersion of the MSI packages and the version in the update
+      feed. The fourth number is the version height: the number of commits from the commit that last changed
+      the major, minor or patch number in version.json to the commit that is built, both included. A change of
+      the prerelease tag alone does not reset it, so a stable release has a higher file version than its
+      previews.
+    - the semantic version (the NuGetPackageVersion property), such as 1.1.0-beta.1: the version that the
+      application shows and that is in the release file names. In a build that is not a public release it ends
+      with the commit ID, as in 1.1.0-beta.1.g4497d5d308.
+
+    A build needs the git history back to the commit that last reset the height, and fails in a shallow clone
+    without it: a CI job that builds a .NET project checks out with fetch-depth: 0.
+
+    No project sets Version, FileVersion or AssemblyVersion: the package overwrites them in its GetBuildVersion
+    target.
+
+    version.json cannot contain comments. Its settings:
+
+    - publicReleaseRefSpec: a build of the main branch is a public release. The release workflow does not rely
+      on it and passes the PublicRelease property.
+    - pathFilters ":/", the root of the repository: a commit to any path increases the height. With a narrower
+      filter, a commit that changes only files outside the filter would have the file version of the commit
+      before it, and the update check cannot order two builds with the same file version.
+    - cloudBuild.setVersionVariables false: on GitHub Actions the package would otherwise write the version to
+      environment variables of the job at every project build, and nothing reads them.
+
+    Set aside: a version taken from the release tag, which gives a preview and its stable release the same file
+    version.
   -->
   <ItemGroup>
     <GlobalPackageReference Include="Nerdbank.GitVersioning" Version="3.10.94" />
   </ItemGroup>
 
   <!--
-    Tests: xUnit v3 on Microsoft.Testing.Platform, the mode of dotnet test that global.json selects. In that
-    mode no project needs the Visual Studio runner or Microsoft.NET.Test.Sdk.
+    Test packages. The test projects run xUnit v3 on Microsoft.Testing.Platform, the test runner that
+    global.json selects for dotnet test. They therefore need neither xunit.runner.visualstudio nor
+    Microsoft.NET.Test.Sdk, which xUnit requires only to run tests through VSTest.
   -->
   <ItemGroup>
     <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.0" />
@@ -31,10 +61,11 @@
   </ItemGroup>
 
   <!--
-    Packages of the .NET release train, in the version of the .NET 10 runtime: the OpenAPI document of the API,
-    the server that its tests run on, logging, the command line, and the reader of assemblies as metadata of the
-    architecture tests. ASP.NET Core and the host are not here: they are a shared framework, which a project
-    references.
+    Packages that are released with each .NET 10 patch release: update them together. ASP.NET Core
+    and the .NET Generic Host have no PackageVersion: they are in the Microsoft.AspNetCore.App shared framework,
+    which a project references with a FrameworkReference. NuGet reports a PackageReference to a package that
+    such a framework already contains as NU1510, a build error here
+    (https://learn.microsoft.com/nuget/reference/errors-and-warnings/nu1510).
   -->
   <ItemGroup>
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
@@ -44,7 +75,7 @@
     <PackageVersion Include="System.Reflection.MetadataLoadContext" Version="10.0.15" />
   </ItemGroup>
 
-  <!-- The webview of the main window: the control for Windows Forms and the loader of the WebView2 runtime. -->
+  <!-- The WebView2 SDK: the Windows Forms control of the main window and the loader of the WebView2 Runtime. -->
   <ItemGroup>
     <PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
   </ItemGroup>
@@ -61,7 +92,7 @@
     <PackageVersion Include="Microsoft.ApplicationInsights.WindowsServer.TelemetryChannel" Version="2.23.0" />
   </ItemGroup>
 
-  <!-- Generates the declarations of the Windows functions that the NativeMethods.txt of a project lists. -->
+  <!-- CsWin32 generates the P/Invoke declarations of the Windows functions listed in the NativeMethods.txt of a project. -->
   <ItemGroup>
     <PackageVersion Include="Microsoft.Windows.CsWin32" Version="0.3.371" />
   </ItemGroup>

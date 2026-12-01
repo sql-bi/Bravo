@@ -1,7 +1,7 @@
 # How to make a release
 
 For the maintainer, when a commit is to become a preview or a stable release. What a release is made of,
-and why: [the design](../design/release.md).
+and why: the comments of [`release.yml`](../../.github/workflows/release.yml).
 
 ## Before the first release
 

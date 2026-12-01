@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The executable is Bravo.exe, the name that users and the external tool registration of 1.0.x know. -->
+  <!-- AssemblyName makes the executable Bravo.exe, the file name that it has in 1.0.x. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
@@ -9,15 +9,16 @@
   </PropertyGroup>
 
   <!--
-    The runtime that the installer packages are published for. Declared, it is in the lock file: the build of
-    the packages restores the application in locked mode, and publishes it without another restore.
+    The installer build publishes the application for the win-x64 runtime identifier (installer/Stage.targets).
+    Declaring the runtime identifier here adds its runtime-specific packages to packages.lock.json, so a restore
+    of this project is enough for that publish, in locked mode too.
   -->
   <PropertyGroup>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
   </PropertyGroup>
 
-  <!-- The icon of the executable is also that of the main window and of the dialog of a crash, which read it from
-       the assembly. -->
+  <!-- The application icon is also an embedded resource: the main window and the crash reporter dialog load it
+       from the assembly. -->
   <ItemGroup>
     <EmbeddedResource Include="Assets\bravo.ico" LogicalName="Bravo.ico" />
   </ItemGroup>
@@ -41,9 +42,11 @@
   </ItemGroup>
 
   <!--
-    The version that a user reads is the semantic version of the build. Nerdbank.GitVersioning computes it in
-    a target, so it is added here, before the attributes of the assembly are written: the informational
-    version that the package writes has the height of the commit in it.
+    The version shown to the user is the semantic version of the build, such as 1.1.0-beta.1, which BuildIdentity
+    reads from the BravoVersion assembly metadata. Nerdbank.GitVersioning computes the version in its
+    GetBuildVersion target, after MSBuild has evaluated the properties of this file, so this target adds the
+    metadata before the assembly attributes are generated. The informational version of the assembly is not
+    used: the value that Nerdbank.GitVersioning gives it contains the version height.
   -->
   <Target Name="AddVersionToAssemblyMetadata" DependsOnTargets="GetBuildVersion" BeforeTargets="GetAssemblyAttributes">
     <ItemGroup>
@@ -66,13 +69,13 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
-  <!-- The second name is the assembly where NSubstitute generates the substitutes of internal interfaces. -->
+  <!-- NSubstitute generates the substitutes of internal interfaces in the assembly DynamicProxyGenAssembly2. -->
   <ItemGroup>
     <InternalsVisibleTo Include="Bravo.Desktop.Tests" />
     <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
   </ItemGroup>
 
-  <!-- ASP.NET Core, which brings the host and the server of the API, is a shared framework of the runtime. -->
+  <!-- The ASP.NET Core shared framework, which contains the .NET Generic Host and Kestrel, the server of the API. -->
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>

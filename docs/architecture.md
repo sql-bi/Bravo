@@ -4,8 +4,34 @@ Facts that hold across several files of the system and that no single file shows
 (the connections of the host and of WebView2, their proxy and its credentials), the user settings, the
 administrator policies, the diagnostics (the log, the crash reports and the crash reporter), telemetry, the
 update check, the startup sequence, the single instance, the main window with WebView2, the HTTP API between
-the web UI and the host, the tests and the build of the web UI, and the installer (the MSI packages and their
-custom action library). The other parts of the system are in [`design/`](design/README.md).
+the web UI and the host, the tests and the build of the web UI, the installer (the MSI packages and their
+custom action library), the projects and the repository layout, the build rules, CI and the release workflow.
+
+## Components
+
+Five projects under `src/`, each with its tests in `tests/<project>.Tests`:
+
+- `Bravo.Core` (`net10.0`): the use cases, the model, and an interface for everything that a use case needs
+  from outside the process. It references no project.
+- `Bravo.Api` (`net10.0`): the HTTP API that the web UI calls. It references `Bravo.Core`.
+- `Bravo.Platform.Windows` (`net10.0-windows`): the implementations that call Windows and need no window, such
+  as `RegistryPolicyReader`. It references `Bravo.Core`.
+- `Bravo.Desktop` (`net10.0-windows`): `Bravo.exe`, with the main window, WebView2, the dialogs and the only
+  composition root. It references the other three.
+- `Bravo.Setup` (`net462`): the custom action library of the MSI packages. It references no project, and none
+  references it.
+
+Dependency rules:
+
+- A project references only the projects named above: `ProjectReferenceRule` (`tests/Bravo.Architecture.Tests`)
+  fails on any reference that `ProductionProjects.AllowedReferences` does not list.
+- `Bravo.Core` and `Bravo.Api` call no Windows-only API. The build reports such a call as CA1416, and the
+  `build-and-test-linux` job builds and tests both projects on Linux. Code that needs Windows gets an interface
+  in `Bravo.Core` and its implementation in `Bravo.Platform.Windows`, or in `Bravo.Desktop` when it needs the
+  main window or the UI thread. Set aside: one Windows-specific target framework for every project, with
+  platform checks at run time, because the compiler would no longer keep Windows APIs out of `Bravo.Core`.
+- No static mutable state: state belongs to a service that the dependency injection container creates.
+  `StaticMutableStateRule` fails on a static field whose value can change.
 
 ## Invariants
 
@@ -154,12 +180,18 @@ custom action library). The other parts of the system are in [`design/`](design/
   user profile path, or the text inside a sensitive tag such as `<pii>`. Pinned for the host by
   `HostExceptionTelemetryTests`: `Track_PersonalAndSensitiveTexts_NeverLeaveTheComputer` and
   `Track_AnyException_NamesTheComputerByItsHashOnly`.
-- An installed 1.1.0 finds its update as an installed 1.0.x does ([release](design/release.md)): at the same
-  feed URL, in the feed members `version`, `download` and `changelog`, and under the file name that it derives
-  from `download` for its own kind of copy. A release must therefore keep the URL, the three members and its
-  six file names while installed copies of either version exist. Pinned by
+- An installed 1.1.0 finds its update as an installed 1.0.x does: at the same feed URL, in the feed members
+  `version`, `download` and `changelog`, and under the file name that it derives from `download` for its own
+  kind of copy. A release must therefore keep the URL, the three members and its
+  six file names while installed copies of either version exist. `version` is the four-part file version,
+  which an installed copy compares with its own: each release needs a higher file version than every earlier
+  release, its own previews included. Pinned by
   `UpdatesServiceCollectionExtensionsTests` (the URL), `ReleaseFeedDocumentTests` (the members),
-  `UpdateFileTests` (the names) and, for what a release writes, `release/tests/Test-Release.ps1`.
+  `UpdateFileTests` (the names) and, for what a release writes, `release/tests/Test-Release.ps1`. No test
+  compares the file versions of two releases.
+- The branch protection of `main` requires the status check `build-and-test`, which is the ID of a job in
+  `.github/workflows/ci.yml`. The job keeps its ID and gets neither a `name` nor a matrix, so that the name of
+  the check stays the same. No test pins it.
 - All releases from 1.1.0 on form one single instance for each user and Windows session: a process of one
   release hands its activation request over to a running instance of another release. A release must therefore
   keep `BuildIdentity.ReleaseApplicationId`, the mutex and pipe names of `InstanceNames`, the header of
@@ -191,6 +223,16 @@ custom action library). The other parts of the system are in [`design/`](design/
 
 ## Choices
 
+- The repository is laid out by toolchain. A component with its own toolchain has its own top-level folder, as
+  `web/` and `installer/` do; a .NET project goes under `src/`, and its tests under `tests/`. Set aside: one
+  folder for each component with its sources and tests inside, which leaves shared .NET code without a place;
+  tests next to the code under `src/`, where the build rules of the test projects
+  (`tests/Directory.Build.props`) would need conditions on project names.
+- A code rule that a tool can check is enforced by the build or by a test, with no baseline and no exception
+  list: coding agents write the code, and a rule that only a document states gets broken. A rule that no
+  analyzer covers is an architecture test (`tests/Bravo.Architecture.Tests`). Set aside: third-party analyzer
+  packages, whose rules overlap those of the .NET SDK analyzers; an architecture test library, in place of
+  tests that read the assemblies with reflection.
 - One `ProxySelection` is made from the proxy settings when the host starts, and it is the only code that
   turns those settings into a proxy. It reaches the connections in three ways: the handler of every client of
   `IHttpClientFactory`; the default proxy of the process, `HttpClient.DefaultProxy`, for a client that the host
@@ -266,7 +308,7 @@ handling or of the crash reporter on the next three, a change of telemetry on th
 update check on the eighth, a change of the single instance on the ninth, a change of the theme of the main
 window on the tenth, a change of the CORS policy, of the API token or of `hostFetch` on the eleventh, a change
 of the build tools of the web UI on the next two, a change of the MSI packages or of their custom actions on
-the last one:
+the fourteenth, a change of the release workflow or of the signing scripts on the last one:
 
 - A real proxy server of an enterprise, an auto-configuration script of an organization, and a network that
   inspects the connections with a certificate of its own.
@@ -304,3 +346,6 @@ the last one:
   the package tests, which install silently, as an administrator, on a current Windows Server: an
   installation on a Remote Desktop Session Host, one in the system context of a deployment tool, and the
   custom actions on .NET Framework 4.6.2.
+- A real release. A dry run of `.github/workflows/release.yml` skips the Azure sign-in with the federated
+  credential, signing with the publisher's certificate in Azure Key Vault, and the creation of the draft
+  release. What to check after a release is in the [guide](guides/make-a-release.md#check).

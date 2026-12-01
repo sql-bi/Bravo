@@ -99,8 +99,8 @@ the four guarantees of [the specification](spec.md#guarantees-for-users-of-10x).
   past its time-out. The library stays in the `Binary` table, not installed, and `Return="ignore"` stays. The
   costs: about 930 lines ported, with `System.Text.Json` and `Microsoft.Bcl.TimeProvider` as packages and
   `HttpClientHandler` for the send; the tests on .NET Framework 4.7.2, the oldest that xUnit v3 runs on. To decide
-  with the design: the C# version, 7.3 on .NET Framework unless a project sets it, which no project does today
-  ([build](design/build.md)). Rejected: a native DLL compiled with Native AOT, which Windows Installer may
+  with the design: the C# version, 7.3 on .NET Framework unless a project sets it, which no project does
+  today. Rejected: a native DLL compiled with Native AOT, which Windows Installer may
   unload while .NET does not support that
   ([native libraries](https://learn.microsoft.com/dotnet/core/deploying/native-aot/libraries)); WixQuietExec (an
   extension, and the program on disk at the removal too). The maintainer asks for the amendment of the decision
@@ -111,11 +111,6 @@ the four guarantees of [the specification](spec.md#guarantees-for-users-of-10x).
 Exit: in the installed preview the settings are migrated, the policies are honored, the logs are visible, a
 crash produces a report, telemetry runs on a supported SDK.
 
-- [ ] B-63 Reduce the last four design documents to what the code cannot hold, as B-48 to B-62 did for the
-  components: the release, the build rules, continuous integration, and the repository and project layout.
-  The reasons in `docs/design/release.md`, `build.md`, `continuous-integration.md` and `architecture.md`, and
-  in ADR 0008, 0009, 0010, 0011 and 0021, move to comments next to the code they explain. Facts that span
-  several files go to `docs/architecture.md`. The nine documents are removed. No behavior changes.
 - [ ] B-46 The telemetry of the host and of the reporter on a supported SDK, before 2027-03-31 whatever the date of
   1.1.0: Microsoft then ends the support of the classic SDK of Application Insights ([classic
   API](https://learn.microsoft.com/previous-versions/azure/azure-monitor/app/classic-api)). Hypothesis:

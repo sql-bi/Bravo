@@ -1,14 +1,31 @@
 name: Release
 
-# A release is started by hand, on the commit to release: the version is the one of version.json. The run
-# builds and signs the six files, installs the packages on a runner, and creates a draft release, which the
-# maintainer publishes. It does not look at continuous integration.
+# The release workflow. The maintainer starts it (workflow_dispatch) on the commit to release, and the version
+# is the one that version.json has at that commit. The run builds and signs the six release files, installs the
+# signed packages on a runner, and creates a draft GitHub release: nothing is public until the maintainer
+# publishes the draft. The steps of a release are in docs/guides/make-a-release.md.
 #
-# A push to a work branch that changes what a release is made of starts the same jobs as a run that publishes
-# nothing: the files are signed with a certificate made on the runner, and no release is created.
+# The workflow does not wait for CI and does not read its result: the maintainer checks that CI passed on the
+# commit before starting a release.
 #
-# The button of GitHub that starts a workflow needs this file on the default branch. Where it is not there,
-# the workflow is started with "gh workflow run release.yml --ref <branch>", after it has run once.
+# Dry run: a push to a work branch that changes one of the paths below, or a manual run with the dry-run input,
+# runs the same jobs without publishing. The files are signed with a self-signed certificate created on the
+# runner, and the publish job is skipped. A dry run proves the build of the six files, the signing order, the
+# package tests on signed packages, the download list and the update feed. It does not prove the Azure sign-in,
+# Azure Key Vault, AzureSignTool, that Windows trusts the signature, or the creation of the draft release.
+#
+# The "Run workflow" button of GitHub requires this file on the default branch. On another branch, start the
+# workflow with "gh workflow run release.yml --ref <branch>", which works after the workflow has run once on
+# a push.
+#
+# No job names an environment. The maintainer starts every release himself, so no required reviewer is
+# needed. In a job that names an environment, the subject of the OpenID Connect token is the environment and
+# not the branch, and the federated credential of the signing identity would not match it. GitHub also creates
+# an environment that a job names if it does not exist.
+#
+# No job restores a cache: a release is built from the sources and from the packages that the lock files
+# record. Every action is pinned to the full commit SHA of a release, with the release tag in a comment on the
+# same line.
 on:
   workflow_dispatch:
     inputs:
@@ -26,23 +43,28 @@ on:
       - release/**
       - version.json
 
-# One run at a time for each branch and each way to start it. A run started by hand is never cancelled; a
-# newer push replaces the run of an older one, and never one started by hand.
+# One run at a time for each branch and each event. A manual run that has started is never cancelled. A new
+# push cancels the run in progress of an earlier push to the same branch, and never a manual run.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'push' }}
 
+# The default of every job: the GITHUB_TOKEN can only read the repository contents. Only the build job adds
+# id-token: write, to request the signing identity, and only the publish job adds contents: write, to create
+# the release.
 permissions:
   contents: read
 
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
-  # A run that a push started publishes nothing.
+  # true for every run that a push started, and for a manual run with the dry-run input. Each step that signs
+  # with the publisher's certificate, and the publish job, runs only when DRY_RUN is false.
   DRY_RUN: ${{ github.event_name != 'workflow_dispatch' || inputs.dry-run }}
 
 jobs:
 
-  # The release bundle of the user interface, built apart: the job that signs runs no package of npm.
+  # The release bundle of the web UI. It is built in a job of its own so that the build job, which can request
+  # the signing identity, runs no npm package.
   build-web:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -54,7 +76,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # No cache here or in the job that builds: what a release is made of comes from its sources alone.
+      # No cache input, here and in the build job: see the top of this file.
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -71,14 +93,16 @@ jobs:
           retention-days: 3
           if-no-files-found: error
 
-  # The six files of a release, signed: the four packages and the two archives of the application.
+  # Builds and signs the six release files: the four MSI packages and the two portable archives.
   build:
     needs: build-web
     runs-on: windows-latest
     timeout-minutes: 30
     permissions:
       contents: read
-      # The identity that signs is asked of GitHub for this run: the repository holds no secret.
+      # Lets the job request an OpenID Connect token from GitHub, which azure/login exchanges for the signing
+      # identity (workload identity federation). The repository therefore stores no client secret, which would
+      # expire.
       id-token: write
     outputs:
       dry-run: ${{ env.DRY_RUN }}
@@ -86,7 +110,8 @@ jobs:
       file-version: ${{ steps.version.outputs.file-version }}
       thumbprint: ${{ steps.signatures.outputs.thumbprint }}
     steps:
-      # The whole history, and the tags: the version of a build counts the commits.
+      # fetch-depth: 0 fetches the full history and the tags: Nerdbank.GitVersioning computes the version from
+      # the number of commits and fails in a shallow clone, and the version step below looks for the release tag.
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -104,14 +129,15 @@ jobs:
         with:
           name: web-bundle
           path: artifacts/web
-      # AzureSignTool, in the version of the manifest of the repository.
+      # Installs AzureSignTool at the version of the tool manifest, .config/dotnet-tools.json.
       - name: Restore the tools
         run: dotnet tool restore
       - name: Restore the installer
         run: dotnet restore installer/Bravo.Installer.wixproj --locked-mode
-      # A release is a public release, whatever its branch: its version has no commit after it. A run that
-      # publishes nothing is never one: the names of its files have the commit. A version that has its tag
-      # already is released, and is not built again.
+      # A release is built as a public release on any branch (PublicRelease=true), so its semantic version has
+      # no commit suffix. A dry run never is: its file names contain the commit ID and cannot be mistaken for
+      # those of a release. A version whose tag v<version> exists is already released: the run stops before it
+      # builds.
       - name: Read the version of the build
         id: version
         shell: pwsh
@@ -125,13 +151,16 @@ jobs:
           "version=$($build.Version)" >> $env:GITHUB_OUTPUT
           "file-version=$($build.FileVersion)" >> $env:GITHUB_OUTPUT
           exit 0
-      # A run that publishes nothing signs with a certificate that lives one day, on this runner alone.
+      # A dry run signs with a self-signed code signing certificate that expires after one day and exists only
+      # in the certificate store of this runner.
       - name: Make a certificate for a run that publishes nothing
         if: ${{ env.DRY_RUN == 'true' }}
         shell: pwsh
         run: |
           $certificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Bravo, a run that publishes nothing' -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddDays(1)
           "BRAVO_SIGNING_THUMBPRINT=$($certificate.Thumbprint)" >> $env:GITHUB_ENV
+      # Four repository variables name the signing identity, its tenant, the vault and the certificate. None of
+      # them is a secret.
       - name: Check the variables of the signature
         if: ${{ env.DRY_RUN == 'false' }}
         shell: pwsh
@@ -144,7 +173,8 @@ jobs:
           $missing = 'SIGNING_CLIENT_ID', 'SIGNING_TENANT_ID', 'SIGNING_VAULT_URL', 'SIGNING_CERTIFICATE_NAME' |
             Where-Object { [string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($_)) }
           if ($missing) { throw "The repository has no value for the variables: $($missing -join ', ')." }
-      # The federated credential of the identity names this repository and the branch of the run.
+      # A federated credential of the signing identity names this repository and one branch: the sign-in
+      # fails on a branch that no federated credential names.
       - name: Sign in to Azure
         if: ${{ env.DRY_RUN == 'false' }}
         uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
@@ -152,8 +182,10 @@ jobs:
           client-id: ${{ vars.SIGNING_CLIENT_ID }}
           tenant-id: ${{ vars.SIGNING_TENANT_ID }}
           allow-no-subscriptions: true
-      # The build signs the files of the host before a package holds them, and each package after it is
-      # built. The token of the vault is asked just before, lives in this step alone, and is masked in the log.
+      # The build signs the host files before a package or an archive contains them, and each package after
+      # its ICE validation (installer/Sign-Files.ps1). An archive is not signed: its files are. The access
+      # token for the vault is requested just before the build, exists only in this step, and is masked in
+      # the log.
       - name: Build and sign the six files
         shell: pwsh
         env:
@@ -174,8 +206,9 @@ jobs:
 
           dotnet build installer/Bravo.Installer.wixproj -c Release -warnaserror -t:BuildRelease @arguments
           exit $LASTEXITCODE
-      # The build checked each file as it signed it. Here the four packages are shown to carry one
-      # certificate, which the job that installs them is told: it looks for it on the installed files.
+      # The build verified each signature right after it signed the file. This step verifies that one
+      # certificate signed the four packages, and passes its thumbprint to the test job, which requires the same
+      # certificate on the installed host files.
       - name: Read the certificate of the signatures
         id: signatures
         shell: pwsh
@@ -183,9 +216,14 @@ jobs:
           $packages = (Get-ChildItem artifacts/installer/en-US/*.msi).FullName
           $thumbprint = installer/Confirm-Signature.ps1 -Path $packages -Trusted:($env:DRY_RUN -eq 'false')
           "thumbprint=$thumbprint" >> $env:GITHUB_OUTPUT
-      # The list of downloads goes above the notes that GitHub generates. The update feed is the file that an
-      # installed 1.0.x reads: it is checked against the files of the release, as 1.0.x asks for them. A
-      # preview has no feed, so its release writes none; a run that publishes nothing always writes one.
+      # The step first checks that the build output is exactly the six files that Get-ReleaseFileName returns:
+      # the file names are defined twice, in installer/Bravo.Installer.wixproj and in release/Release.psm1.
+      #
+      # New-ReleaseNotes writes the download list, which the publish job places above the release notes that
+      # GitHub generates. New-UpdateFeed writes currentversion.json, the update feed that installed copies
+      # read, and Confirm-UpdateFeed checks it against the six files as an installed 1.0.x reads it. A preview
+      # (a version with a prerelease tag) gets no update feed: installed copies are offered stable releases
+      # only. A dry run always writes the feed, so that the step is exercised.
       - name: Write the list of downloads and the update feed
         shell: pwsh
         env:
@@ -214,7 +252,7 @@ jobs:
             $summary += '', 'The update feed:', '', '```json', (Get-Content $feed -Raw), '```'
           }
           $summary >> $env:GITHUB_STEP_SUMMARY
-      # The files of the release, the list of downloads and the feed.
+      # The six release files, the download list and the update feed.
       - name: Keep the files
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -224,10 +262,11 @@ jobs:
             artifacts/release/
           retention-days: 7
           if-no-files-found: error
-          # The files are compressed already.
+          # MSI packages and ZIP archives are already compressed.
           compression-level: 0
 
-  # The signed packages are installed for real, as continuous integration installs the ones it builds.
+  # The package tests on the signed packages: the same installer/tests/Test-Packages.ps1 that the
+  # test-installer job of ci.yml runs on unsigned packages, here with the thumbprint of the signing certificate.
   test:
     needs: build
     runs-on: windows-latest
@@ -242,7 +281,7 @@ jobs:
         with:
           name: release-files
           path: artifacts/release-files
-      # The packages of the released version, from its public release: the ones that use the installed runtime.
+      # The framework-dependent packages of 1.0.14, downloaded from its public GitHub release.
       - name: Get the packages of 1.0.14
         env:
           GH_TOKEN: ${{ github.token }}
@@ -270,8 +309,8 @@ jobs:
           retention-days: 3
           if-no-files-found: ignore
 
-  # The draft release, with the six files. Nothing is public until the maintainer publishes the draft, and
-  # the tag is created then.
+  # Creates the draft release with the six files, for the tag v<version> on the commit of this run. Nothing is
+  # public until the maintainer publishes the draft.
   publish:
     if: ${{ needs.build.outputs.dry-run == 'false' }}
     needs: [build, test]
@@ -285,8 +324,8 @@ jobs:
         with:
           name: release-files
           path: artifacts/release-files
-      # A release of this version, published or not, is never replaced: the maintainer deletes a draft that
-      # an earlier run left.
+      # An existing release of this version, draft or published, is never replaced: the step fails, and the
+      # maintainer deletes a draft that an earlier run left.
       - name: Create the draft release
         shell: pwsh
         env:
@@ -302,13 +341,14 @@ jobs:
           if ($existing.Count -gt 0) { throw "A release $tag exists already: $existing. Delete it if it is a draft of an earlier run, then start the release again." }
 
           $arguments = @($tag, '--draft', '--target', $env:TARGET, '--title', "Bravo $tag", '--notes-file', 'artifacts/release-files/release/notes.md', '--generate-notes')
-          # A version with a label is a preview.
+          # A version with a prerelease tag, such as 1.1.0-beta.1, is a preview: a GitHub prerelease.
           if ($env:VERSION.Contains('-')) { $arguments += '--prerelease' }
           $files = (Get-ChildItem artifacts/release-files/installer/en-US).FullName
           gh release create @arguments @files
           exit $LASTEXITCODE
-      # The file that tells an installed 1.0.x about a stable release: the maintainer uploads it by hand,
-      # after the draft is published and its files can be downloaded.
+      # The update feed of a stable release. The maintainer uploads it by hand after publishing the draft, when
+      # the release files can be downloaded. The workflow does not upload it: that would need an identity with
+      # write access to the storage account of the feed.
       - name: Keep the update feed
         if: ${{ !contains(needs.build.outputs.version, '-') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

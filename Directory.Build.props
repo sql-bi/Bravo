@@ -1,8 +1,17 @@
 <Project>
 
   <!--
-    The language and the analyzers: every warning fails the build. TreatWarningsAsErrors covers the compiler, the
-    analyzers and NuGet; MSBuildTreatWarningsAsErrors adds the warnings that the tasks of a build raise.
+    Warnings are errors, on a developer's machine as in CI. The C# compiler, with the analyzers that it runs, and
+    NuGet treat their warnings as errors when TreatWarningsAsErrors is true; the warnings of the other MSBuild
+    tasks need MSBuildTreatWarningsAsErrors. EnforceCodeStyleInBuild runs the code style rules (IDExxxx) in the
+    build, with the severities of .editorconfig.
+
+    AnalysisLevel latest-recommended enables the recommended rules of the analyzers in the installed .NET SDK.
+    global.json pins the SDK feature band, so a new feature band, with its new rules, arrives only with a commit
+    that changes global.json.
+
+    No project sets LangVersion: the C# version is the default of the target framework, and a newer one is not
+    supported (https://learn.microsoft.com/dotnet/csharp/language-reference/configure-language-version).
   -->
   <PropertyGroup>
     <Nullable>enable</Nullable>
@@ -14,32 +23,45 @@
   </PropertyGroup>
 
   <!--
-    The build reports an unused using (IDE0005) only when the compiler writes the documentation file. That file
-    brings CS1591, a warning for every public member without a comment, which is not a rule here.
+    The build reports an unnecessary using directive (IDE0005) only when GenerateDocumentationFile is true
+    (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0005). With the documentation
+    file the compiler also reports CS1591 for every public type or member without an XML documentation comment.
+    CS1591 is suppressed: the repository does not require a documentation comment on every public member.
   -->
   <PropertyGroup>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
 
-  <!-- A project sees only the projects it references itself, so the references in the project files are the graph. -->
+  <!--
+    A project can use only the projects that it references itself, not the ones that those projects reference.
+    The ProjectReference items of the project files are therefore the whole dependency graph, which
+    ProjectReferenceRule (tests/Bravo.Architecture.Tests) compares with the allowed references.
+  -->
   <PropertyGroup>
     <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
   </PropertyGroup>
 
   <!--
-    Build and publish output of every project goes to artifacts/, beside this file. The path is set here because
-    UseArtifactsOutput alone follows the nearest Directory.Build.props: tests would write to tests/artifacts.
+    The artifacts output layout (https://learn.microsoft.com/dotnet/core/sdk/artifacts-output): the build and
+    publish output of every project goes to the artifacts folder at the root of the repository. Setting
+    ArtifactsPath turns the layout on. UseArtifactsOutput alone would put the folder next to the nearest
+    Directory.Build.props, which for the test projects is tests/Directory.Build.props.
   -->
   <PropertyGroup>
     <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
   </PropertyGroup>
 
   <!--
-    Packages: each project commits a lock file. A package with a known vulnerability stays a warning, so that an
-    advisory published later does not break the build of an unchanged commit. Only a restore that sets
-    AuditPipeline, as the audit job of continuous integration does, turns the audit warnings into errors. The
-    audit covers the packages that arrive as dependencies too, whatever the target framework of the project.
+    Every project has a NuGet lock file, packages.lock.json, which is committed.
+
+    NuGet audit. NuGetAuditMode "all" audits the transitive packages of every project; it is the default only
+    for a project that targets .NET 10 or later. NuGetAuditCodes, a property of this file, lists the audit
+    warnings: a package with a known vulnerability (NU1901 to NU1904, by severity) and vulnerability data that
+    NuGet could not get (NU1900, NU1905). They stay warnings although warnings are errors: an advisory published
+    after a commit must not break the build of that commit. A restore with AuditPipeline=true turns them into
+    errors, and only the audit job of .github/workflows/ci.yml passes it. Microsoft documents this setup:
+    https://learn.microsoft.com/nuget/concepts/auditing-packages#running-nuget-audit-in-ci
   -->
   <PropertyGroup>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
@@ -49,21 +71,29 @@
     <WarningsNotAsErrors Condition="'$(AuditPipeline)' != 'true'">$(WarningsNotAsErrors);$(NuGetAuditCodes)</WarningsNotAsErrors>
   </PropertyGroup>
 
-  <!-- On GitHub Actions the restore fails when a lock file is out of date, and the build is deterministic. -->
+  <!--
+    On a GitHub Actions runner, where GITHUB_ACTIONS is "true": a restore fails when a lock file does not match
+    its project (locked mode), and ContinuousIntegrationBuild normalizes the source file paths stored in the
+    assemblies and PDB files, so the output does not depend on the checkout folder.
+  -->
   <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true'">
     <RestoreLockedMode>true</RestoreLockedMode>
     <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
   </PropertyGroup>
 
   <!--
-    The analyzer options of every project. The file is passed by name: one called .globalconfig is also read from
-    every folder above a project, so a worktree inside another checkout would get two of them.
+    The global AnalyzerConfig file of every project. It is not named .globalconfig, and is passed explicitly: the
+    build applies a file with that name from every folder above a project, so a git worktree inside another
+    checkout of this repository would get two of them.
   -->
   <ItemGroup>
     <GlobalAnalyzerConfigFiles Include="$(MSBuildThisFileDirectory)CodeAnalysis.globalconfig" />
   </ItemGroup>
 
-  <!-- The symbols that no project may use, read by the analyzer that Directory.Packages.props adds everywhere. -->
+  <!--
+    BannedSymbols.txt lists the APIs that no project may use. Microsoft.CodeAnalysis.BannedApiAnalyzers, which
+    Directory.Packages.props adds to every project, reads it as an additional file.
+  -->
   <ItemGroup>
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" Link="BannedSymbols.txt" />
   </ItemGroup>
