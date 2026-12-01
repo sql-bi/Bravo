@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -13,6 +14,7 @@ namespace Bravo.Platform.Windows.Tests.PowerBIDesktop;
 
 public sealed class PowerBIDesktopWindowTitleTests
 {
+    private const string PackageName = "Microsoft.MicrosoftPowerBIDesktop";
     private const string ResourceFileName = "Microsoft.PowerBI.Client.Windows.Resources.dll";
     private const string StringResourcesPrefix = "Microsoft.PowerBI.Client.Windows.PowerBIStringResources.";
 
@@ -82,14 +84,14 @@ public sealed class PowerBIDesktopWindowTitleTests
         Assert.Null(name);
     }
 
-    // Formats the PowerBIWindowTitle resource of every language of the installed Power BI Desktop as Power BI
-    // Desktop does: {0} the report name, {1} the product name, with the release in the edition for Power BI Report
-    // Server. The files of the Microsoft Store build, under WindowsApps, deny read access.
+    // Formats the PowerBIWindowTitle resource of every language of the Power BI Desktop installed from the Microsoft
+    // Store as Power BI Desktop does: {0} the report name, {1} the product name, with the release in the edition for
+    // Power BI Report Server.
     [Fact]
     public void GetReportName_TitleInEveryInstalledLanguage_ReturnsTheName()
     {
         var files = FindResourceFiles();
-        Assert.SkipWhen(files.Count == 0, "Power BI Desktop is not installed in Program Files.");
+        Assert.SkipWhen(files.Count == 0, "Power BI Desktop from the Microsoft Store is not installed.");
 
         foreach (var file in files)
         {
@@ -103,30 +105,44 @@ public sealed class PowerBIDesktopWindowTitleTests
         }
     }
 
+    // The package is installed in %ProgramFiles%\WindowsApps\<package full name>, one folder for each installed
+    // version, as in Microsoft.MicrosoftPowerBIDesktop_2.160.1151.0_x64__8wekyb3d8bbwe, with the resources of each
+    // language in bin\<culture>. Listing WindowsApps from a process that is not part of a package returns no package
+    // folders, while the folder of a package can be read by its path: Get-AppxPackage gives that path,
+    // InstallLocation.
     private static List<string> FindResourceFiles()
     {
-        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-        string[] folders =
-        [
-            Path.Combine(programFiles, "Microsoft Power BI Desktop", "bin"),
-            Path.Combine(programFiles, "Microsoft Power BI Desktop RS"),
-        ];
+        var start = new ProcessStartInfo(Environment.ExpandEnvironmentVariables(@"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"))
+        {
+            ArgumentList = { "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", $"(Get-AppxPackage -Name {PackageName}).InstallLocation" },
+            CreateNoWindow = true,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+        };
+        using var process = Process.Start(start);
+        Assert.NotNull(process);
+        var output = process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+        Assert.True(process.ExitCode == 0, $"Get-AppxPackage ended with {process.ExitCode}: {output}");
 
         return
         [
-            .. folders
-                .Where(Directory.Exists)
-                .SelectMany(folder => Directory.EnumerateFiles(folder, ResourceFileName, SearchOption.AllDirectories)),
+            .. output
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .SelectMany(folder => Directory.EnumerateFiles(Path.Combine(folder, "bin"), ResourceFileName, SearchOption.AllDirectories)),
         ];
     }
 
     // A satellite assembly of resources, with no code. The collectible AssemblyLoadContext unloads it.
+    // LoadFromAssemblyPath fails with "Access is denied" on the files of a Microsoft Store package, which can be read
+    // as a stream.
     private static string ReadWindowTitleFormat(string file)
     {
         var context = new AssemblyLoadContext(name: null, isCollectible: true);
         try
         {
-            var assembly = context.LoadFromAssemblyPath(file);
+            using var image = File.OpenRead(file);
+            var assembly = context.LoadFromStream(image);
             var resourceName = assembly.GetManifestResourceNames()
                 .Single(name => name.StartsWith(StringResourcesPrefix, StringComparison.Ordinal));
             using var stream = assembly.GetManifestResourceStream(resourceName)!;
