@@ -74,10 +74,6 @@ the four guarantees of [the specification](spec.md#guarantees-for-users-of-10x).
 Exit: in the installed preview the settings are migrated, the policies are honored, the logs are visible, a
 crash produces a report, telemetry runs on a supported SDK.
 
-- [ ] B-56 Reduce the documentation of the web UI tests and of the web UI build to what the code cannot hold,
-  as B-48 to B-55 did for other components. The reasons in `docs/design/user-interface-tests.md` and in ADR
-  0016, 0017, 0018 and 0019 move to comments next to the code they explain. Facts that span several files go
-  to `docs/architecture.md`. The five documents are removed. No behavior changes.
 - [ ] B-46 The telemetry of the host and of the reporter on a supported SDK, before 2027-03-31 whatever the date of
   1.1.0: Microsoft then ends the support of the classic SDK of Application Insights ([classic
   API](https://learn.microsoft.com/previous-versions/azure/azure-monitor/app/classic-api)). Hypothesis:

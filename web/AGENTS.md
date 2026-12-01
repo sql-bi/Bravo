@@ -32,11 +32,9 @@ available yet. Its commands run in `web/` and need Node.js 26 with npm:
 A bundle is `js/main.js` and `css/main.css`; the release build adds `js/main.js.LICENSE.txt`, the development
 build `css/main.css.map`. Every build script first runs `npm run check`, which generates the client of the host
 API and checks the types with `tsc`, on the sources and the unit tests, then on the tests of the window; webpack
-only translates, with ts-loader in `transpileOnly`
-([ADR 0017](../docs/decisions/0017-typescript-6-with-the-types-checked-apart-from-the-bundle.md)). The stylesheet goes
+only translates, with ts-loader in `transpileOnly`. The stylesheet goes
 through less-loader alone and the CSS support of webpack, with `url()` left as written; the JavaScript is
-minified, the stylesheet is not
-([ADR 0019](../docs/decisions/0019-the-stylesheet-through-the-css-support-of-webpack-not-minified.md)).
+minified, the stylesheet is not.
 `watch:UI` and `serve:UI` check once, when they start, and not at each change. `web/wwwroot` holds the static
 files that go with the bundle (`index.html`, icons, fonts, images); git ignores the `js` and `css` folders that
 the development build adds there. Without `--output-path` webpack writes to `artifacts/web` at the root of the
@@ -82,8 +80,7 @@ that asks before it changes, with `onBeforeChange`, goes back to the value that 
 and when the question fails: whoever asks tells the user why.
 
 The unit tests of the user interface are in `web/tests`, each at the path of the module that it tests, and
-run on [Vitest](https://vitest.dev) in a simulated browser, jsdom
-([ADR 0016](../docs/decisions/0016-closed-error-codes-generated-types-and-tests-in-the-user-interface.md)):
+run on [Vitest](https://vitest.dev) in a simulated browser, jsdom:
 
 - They test the modules that read the contract, which are `host-fetch`, `host-events`, `host`, the records of
   the host in `logger` and the errors with the table of their texts, and what the page does at its start: the
@@ -104,8 +101,7 @@ run on [Vitest](https://vitest.dev) in a simulated browser, jsdom
   checks their types.
 
 The tests of the window are in `web/window-tests`, one file `*.spec.ts` for each part of the page, and run on
-[Playwright Test](https://playwright.dev) against the window of the application
-([ADR 0018](../docs/decisions/0018-tests-of-the-user-interface-in-the-window-with-playwright.md)):
+[Playwright Test](https://playwright.dev) against the window of the application:
 
 - They start the `Bravo.exe` that the build wrote, `artifacts/bin/Bravo.Desktop/release/Bravo.exe`, which
   shows the development bundle that its build copied beside it. Before them: in `web/`, `npm run build:UI`;
@@ -177,8 +173,7 @@ The tests of the window are in `web/window-tests`, one file `*.spec.ts` for each
   of `tests` only. The tests of the window run in Node.js: they and the configuration are a program of their
   own, `window-tests/tsconfig.json`, with the types of Node.js, which the sources do not get.
 
-The screens of the window compare two builds of the bundle, byte for byte
-([ADR 0019](../docs/decisions/0019-the-stylesheet-through-the-css-support-of-webpack-not-minified.md)). The command that
+The screens of the window compare two builds of the bundle, byte for byte. The command that
 takes and compares them is not a test of the window: neither `npm run test:window` nor continuous integration
 runs it.
 

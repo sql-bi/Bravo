@@ -34,8 +34,7 @@ holds, and a restore in locked mode fails.
 
 webpack bundles the user interface. The stylesheet is what Less writes, read by the CSS support of webpack
 and not minified: the minimizer of webpack drops the space between a color and an image, and the engine then
-drops the declaration ([ADR 0019](../decisions/0019-the-stylesheet-through-the-css-support-of-webpack-not-minified.md)).
-The JavaScript is minified.
+drops the declaration. The JavaScript is minified.
 
 The architecture tests use reflection and read the project and solution files. Each rule is a function from its input to
 the violations, tested twice: on a fixture that breaks it, which proves that the rule can fail, and on the
