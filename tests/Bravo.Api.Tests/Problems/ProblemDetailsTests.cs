@@ -19,7 +19,8 @@ using Xunit;
 namespace Bravo.Api.Tests.Problems;
 
 /// <summary>
-/// Every error answer is a problem details body with a code of the list, whatever produced it.
+/// Every error response has a problem details body with a code from the list of problem codes, whatever produced
+/// the error.
 /// </summary>
 public sealed class ProblemDetailsTests
 {
@@ -28,7 +29,7 @@ public sealed class ProblemDetailsTests
     private const string CauseMessage = "The cause that the answer does not tell.";
 
     /// <summary>
-    /// Every code that a use case can report.
+    /// Every <see cref="ErrorCode"/> value: the error codes that a use case can report.
     /// </summary>
     public static TheoryData<ErrorCode> ErrorCodes => [.. Enum.GetValues<ErrorCode>()];
 
@@ -46,7 +47,8 @@ public sealed class ProblemDetailsTests
         Assert.Equal(KnownErrorMessage, problem.GetProperty("detail").GetString());
     }
 
-    // The answer tells the code alone: support finds the cause in the record of the same trace.
+    // The response carries only the error code and the message: support finds the cause in the log record that has
+    // the trace ID of the response.
     [Fact]
     public async Task ErrorThatAUseCaseForesaw_IsRecordedAsAWarningWithItsCause()
     {
@@ -59,7 +61,8 @@ public sealed class ProblemDetailsTests
         Assert.Equal(CauseMessage, record.Exception?.InnerException?.Message);
     }
 
-    // The handler answered it: the middleware of ASP.NET Core does not record it again, as an error.
+    // BravoExceptionHandler handled the exception, so the exception handler middleware of ASP.NET Core does not log
+    // it again as an error.
     [Fact]
     public async Task ErrorThatAUseCaseForesaw_IsRecordedAsNoError()
     {
@@ -92,8 +95,9 @@ public sealed class ProblemDetailsTests
         api.ExceptionTelemetry.Received(1).Track(Arg.Is<Exception>(exception => exception.Message == UnexpectedMessage));
     }
 
-    // The handler of the exceptions cannot answer once the answer has begun: the server ends the connection. No
-    // route of the API begins its answer before it ends, so the log alone keeps such an exception.
+    // The exception handler cannot write a response once the response has started: the server closes the
+    // connection. No route of the API starts its response before its handler returns, so such an exception is only
+    // logged.
     [Fact]
     public async Task UnexpectedExceptionAfterTheAnswerBegan_IsRecordedAsAnErrorAndNotSent()
     {
@@ -105,7 +109,7 @@ public sealed class ProblemDetailsTests
         api.ExceptionTelemetry.DidNotReceiveWithAnyArgs().Track(default!);
     }
 
-    // The application foresaw it, and the answer says why: no defect to report.
+    // The use case expected the error, and the response states its reason: it is not a defect to report.
     [Fact]
     public async Task ErrorThatAUseCaseForesaw_IsNotSentToTheTelemetry()
     {
@@ -236,7 +240,7 @@ public sealed class ProblemDetailsTests
         Assert.Equal(nameof(ApiProblemCode.NotFound), await response.ReadProblemCodeAsync());
     }
 
-    // The list is closed: the user interface has a text for each of its codes, and for no other.
+    // The list of problem codes is closed: the web UI has a text for each code in the list, and for no other code.
     [Fact]
     public async Task ProblemOfARouteWithACodeThatTheListDoesNotHave_GetsTheCodeOfItsStatus()
     {

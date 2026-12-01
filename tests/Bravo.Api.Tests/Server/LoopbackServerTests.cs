@@ -12,7 +12,7 @@ using Xunit;
 namespace Bravo.Api.Tests.Server;
 
 /// <summary>
-/// The API on a real socket: Kestrel, the loopback address, a port that the system chooses.
+/// The API on a real socket: Kestrel listens on the loopback address, on a port that the operating system assigns.
 /// </summary>
 public sealed class LoopbackServerTests
 {
@@ -77,7 +77,7 @@ public sealed class LoopbackServerTests
         return app;
     }
 
-    // No proxy: the request goes to the socket of the test, whatever the settings of the machine.
+    // No proxy: the request goes directly to the socket of the test, whatever the proxy settings of the machine.
     private static HttpClient CreateClient(WebApplication app)
     {
         var handler = new SocketsHttpHandler { UseProxy = false };

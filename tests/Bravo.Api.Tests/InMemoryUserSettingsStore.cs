@@ -7,8 +7,8 @@ using Bravo.Core.Settings;
 namespace Bravo.Api.Tests;
 
 /// <summary>
-/// The settings of a test: they start from the defaults and last as long as the test. A test can make a save
-/// fail as a file that cannot be written does.
+/// An in-memory user settings store for one test. The settings start from the defaults and are discarded when the
+/// test ends. A test can make a save fail, as a settings file that cannot be written does.
 /// </summary>
 internal sealed class InMemoryUserSettingsStore : IUserSettingsStore
 {

@@ -41,7 +41,8 @@ public sealed class TelemetryEndpointsTests
         Assert.True(JsonElement.DeepEquals(expectedDocument.RootElement, actual), actual.GetRawText());
     }
 
-    // The page creates no sender without a connection string: it travels as an absent member, never as null.
+    // Without a connection string the web UI creates no telemetry sender. The connection string is then omitted
+    // from the JSON, never written as null.
     [Fact]
     public async Task GetTelemetry_BuildThatSendsNothing_ReturnsNoConnectionString()
     {

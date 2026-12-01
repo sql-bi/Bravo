@@ -10,7 +10,7 @@ using Xunit;
 
 namespace Bravo.Api.Tests.Events;
 
-// The clock never moves unless a test moves it: a wait that ends was ended by what the test did.
+// The FakeTimeProvider advances only when a test advances it, so a wait that ends was ended by an action of the test.
 public sealed class EventLogTests : IDisposable
 {
     private static readonly TimeSpan s_waitLimit = TimeSpan.FromSeconds(30);

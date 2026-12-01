@@ -23,15 +23,16 @@ using Microsoft.Extensions.Time.Testing;
 namespace Bravo.Api.Tests;
 
 /// <summary>
-/// The API as the application composes it, on a server in memory: the same services and the same pipeline,
-/// with a clock that the test moves and one origin that a browser may call from.
+/// The API composed as the application composes it, on an in-memory test server: the same services and the same
+/// middleware pipeline, with a <see cref="FakeTimeProvider"/> that the test advances and one allowed CORS origin,
+/// <see cref="AllowedOrigin"/>.
 /// </summary>
 internal sealed class TestApi : IAsyncDisposable
 {
     public const string AllowedOrigin = "https://ui.bravo.test";
 
     /// <summary>
-    /// What the application of the tests says it is.
+    /// The application information that the test host reports about itself.
     /// </summary>
     public static ApplicationInfo Application { get; } = new()
     {
@@ -41,7 +42,8 @@ internal sealed class TestApi : IAsyncDisposable
     };
 
     /// <summary>
-    /// What the page of the tests is given for its telemetry: a build that sends it nowhere.
+    /// The telemetry settings that the web UI receives in the tests. They have no connection string, as in a build
+    /// that sends no telemetry.
     /// </summary>
     public static PageTelemetry PageTelemetry { get; } = new()
     {
@@ -59,7 +61,7 @@ internal sealed class TestApi : IAsyncDisposable
         Time = time;
         Logs = logs;
 
-        // The name that the host filtering expects, and not the localhost of the test server.
+        // The host name that host filtering allows, instead of the default "localhost" of the test server.
         var server = app.GetTestServer();
         server.BaseAddress = new Uri($"http://{SecurityServiceCollectionExtensions.AllowedHost}/");
 
@@ -70,7 +72,7 @@ internal sealed class TestApi : IAsyncDisposable
     public FakeTimeProvider Time { get; }
 
     /// <summary>
-    /// What the API wrote to its log.
+    /// The log entries that the API wrote.
     /// </summary>
     public RecordingLoggerProvider Logs { get; }
 
@@ -100,8 +102,10 @@ internal sealed class TestApi : IAsyncDisposable
     public InMemoryUserSettingsStore Settings => _app.Services.GetRequiredService<InMemoryUserSettingsStore>();
 
     /// <param name="mapRoutes">Adds routes that exist only for a test, after the ones of the API.</param>
-    /// <param name="policies">What an administrator set; none by default.</param>
-    /// <param name="telemetry">What the page is given for its telemetry; by default, a build that sends nothing.</param>
+    /// <param name="policies">The policies that an administrator configured; none by default.</param>
+    /// <param name="telemetry">
+    /// The telemetry settings that the web UI receives; by default, those of a build that sends no telemetry.
+    /// </param>
     public static async Task<TestApi> StartAsync(
         Action<IEndpointRouteBuilder>? mapRoutes = null,
         ApplicationPolicies? policies = null,

@@ -7,7 +7,7 @@ namespace Bravo.Api.Tests.Problems;
 
 public sealed class ProblemCodesTests
 {
-    // A name that the API and a use case both had would mean two things to the user interface.
+    // A code name used by both the API and a use case would have two meanings for the web UI.
     [Fact]
     public void All_TheCodesOfTheApiAndOfTheUseCases_ShareNoName()
     {

@@ -40,7 +40,8 @@ public sealed class LogBufferTests
         Assert.Equal(0, batch.Next);
     }
 
-    // A page that was open before the host started again asks after a number that the new host has not reached.
+    // A web UI page that was open before the host restarted requests the records after a number that the new host
+    // has not reached yet.
     [Fact]
     public void Read_NumberBeyondTheLastRecord_ReturnsNoneAndTheNumberToGoBackTo()
     {

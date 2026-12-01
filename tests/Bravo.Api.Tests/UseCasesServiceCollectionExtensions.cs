@@ -14,13 +14,17 @@ namespace Bravo.Api.Tests;
 internal static class UseCasesServiceCollectionExtensions
 {
     /// <summary>
-    /// Adds the use cases that the routes call, as the application adds them, with substitutes for what is
-    /// outside the process: no request leaves it, no sound plays, no browser and no dialog opens, no
-    /// credentials are kept, and no telemetry is sent.
+    /// Registers the use cases that the routes call, as the application registers them, with substitutes for
+    /// everything outside the process: no HTTP request is sent, no sound is played, no browser or dialog is
+    /// opened, no credentials are stored, and no telemetry is sent.
     /// </summary>
     /// <param name="services">The services of the API.</param>
-    /// <param name="policies">What an administrator set, as the application reads it at its start; none by default.</param>
-    /// <param name="telemetry">What the page is given for its telemetry; by default, a build that sends nothing.</param>
+    /// <param name="policies">
+    /// The policies that an administrator configured, as the application reads them at startup; none by default.
+    /// </param>
+    /// <param name="telemetry">
+    /// The telemetry settings that the web UI receives; by default, those of a build that sends no telemetry.
+    /// </param>
     public static IServiceCollection AddUseCasesOfTheTests(
         this IServiceCollection services,
         ApplicationPolicies? policies = null,
@@ -51,7 +55,7 @@ internal static class UseCasesServiceCollectionExtensions
         services.AddSingleton(Substitute.For<IProxyCredentialStore>());
         services.AddTransient<ProxyCredentialsPrompt>();
 
-        // The records of the log, which no logger of the tests writes: a test adds the ones that it reads.
+        // The log buffer. No logger writes to it in the tests: a test adds the log records that it reads.
         services.AddSingleton(new LogBuffer());
 
         return services;

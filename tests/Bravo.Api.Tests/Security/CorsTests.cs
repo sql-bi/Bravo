@@ -8,8 +8,8 @@ using Xunit;
 namespace Bravo.Api.Tests.Security;
 
 /// <summary>
-/// A browser lets a page read an answer only when the answer names the origin of the page: the API names the
-/// origins it was given, and no other.
+/// A browser lets a page read a response only if the <c>Access-Control-Allow-Origin</c> header of the response
+/// has the origin of the page. The API sends that header for its allowed origins and for no other origin.
 /// </summary>
 public sealed class CorsTests
 {
@@ -29,7 +29,8 @@ public sealed class CorsTests
         Assert.Equal("Authorization,Content-Type", response.Headers.GetValues("Access-Control-Allow-Headers").Single());
     }
 
-    // Two hours, the longest that a Chromium browser keeps the answer: without a value, 5 seconds.
+    // Two hours is the longest time that a Chromium browser caches a preflight response. Without
+    // Access-Control-Max-Age it caches the response for 5 seconds.
     [Fact]
     public async Task Preflight_FromAnAllowedOrigin_MayBeKeptForTwoHours()
     {

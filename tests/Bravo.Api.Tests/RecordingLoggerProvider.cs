@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 namespace Bravo.Api.Tests;
 
 /// <summary>
-/// What the API wrote to its log, every level and every category.
+/// Records every log entry that the API writes, at every log level and in every category.
 /// </summary>
 internal sealed class RecordingLoggerProvider : ILoggerProvider
 {

@@ -42,7 +42,7 @@ public sealed class PoliciesEndpointsTests
         Assert.True(JsonElement.DeepEquals(expectedDocument.RootElement, actual), actual.GetRawText());
     }
 
-    // A policy that is not configured travels as an absent member, never as null.
+    // A policy that is not configured is omitted from the JSON, never written as null.
     [Fact]
     public async Task GetPolicies_OnePolicyConfigured_ReturnsItAlone()
     {

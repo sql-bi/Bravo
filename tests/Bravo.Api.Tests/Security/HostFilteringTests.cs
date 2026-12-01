@@ -7,8 +7,8 @@ using Xunit;
 namespace Bravo.Api.Tests.Security;
 
 /// <summary>
-/// A request names the loopback address as its host, or it is refused: a page that reaches the port through
-/// a name of its own never gets an answer of the API.
+/// A request must have the loopback address in its <c>Host</c> header, or it is rejected: a web page that reaches
+/// the port through a host name of its own (DNS rebinding) never gets a response from the API.
 /// </summary>
 public sealed class HostFilteringTests
 {

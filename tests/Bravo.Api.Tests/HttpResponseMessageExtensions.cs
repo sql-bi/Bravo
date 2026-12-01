@@ -9,7 +9,8 @@ namespace Bravo.Api.Tests;
 internal static class HttpResponseMessageExtensions
 {
     /// <summary>
-    /// The body as the JSON that travelled, not as the types of the API: a test reads what a client reads.
+    /// Reads the body as raw JSON, without deserializing it to the types of the API: a test reads what a client
+    /// reads.
     /// </summary>
     public static async Task<JsonElement> ReadJsonAsync(this HttpResponseMessage response)
     {
@@ -17,7 +18,8 @@ internal static class HttpResponseMessageExtensions
     }
 
     /// <summary>
-    /// The member <c>code</c> of a problem details body, or null when the answer is not one.
+    /// Returns the <c>code</c> member of a problem details body, or <see langword="null"/> if the response is not a
+    /// problem details response.
     /// </summary>
     public static async Task<string?> ReadProblemCodeAsync(this HttpResponseMessage response)
     {
