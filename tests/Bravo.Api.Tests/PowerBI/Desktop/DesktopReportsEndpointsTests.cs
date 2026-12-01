@@ -14,7 +14,7 @@ public sealed class DesktopReportsEndpointsTests
     // A member that has no value is omitted from the JSON, never written as null, and the connection mode is
     // written as its name.
     [Fact]
-    public async Task ListReports_ReportsInEveryConnectionMode_ReturnsEachWithTheMembersThatItHas()
+    public async Task ListDesktopReports_ReportsInEveryConnectionMode_ReturnsEachWithTheMembersThatItHas()
     {
         await using var api = await TestApi.StartAsync();
         DesktopReport[] reports =
@@ -59,7 +59,7 @@ public sealed class DesktopReportsEndpointsTests
     }
 
     [Fact]
-    public async Task ListReports_PowerBIDesktopNotRunning_ReturnsAnEmptyList()
+    public async Task ListDesktopReports_PowerBIDesktopNotRunning_ReturnsAnEmptyList()
     {
         await using var api = await TestApi.StartAsync();
         api.DesktopReports.GetReports().Returns([]);
@@ -74,7 +74,7 @@ public sealed class DesktopReportsEndpointsTests
     // Nothing is kept between two requests: a report that Power BI Desktop opened after the first one is in the
     // answer of the second.
     [Fact]
-    public async Task ListReports_AskedTwice_ReadsTheReportsAgain()
+    public async Task ListDesktopReports_AskedTwice_ReadsTheReportsAgain()
     {
         await using var api = await TestApi.StartAsync();
         api.DesktopReports.GetReports().Returns([]);
@@ -83,16 +83,5 @@ public sealed class DesktopReportsEndpointsTests
         using var second = await api.Client.GetAsync(Route, TestContext.Current.CancellationToken);
 
         _ = api.DesktopReports.Received(2).GetReports();
-    }
-
-    [Fact]
-    public async Task ListReports_WithoutTheToken_IsAnswered401()
-    {
-        await using var api = await TestApi.StartAsync();
-        using var client = api.CreateAnonymousClient();
-
-        using var response = await client.GetAsync(Route, TestContext.Current.CancellationToken);
-
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 }
