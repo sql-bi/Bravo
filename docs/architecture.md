@@ -3,8 +3,8 @@
 Facts that hold across several files of the system and that no single file shows. This file covers the network
 (the connections of the host and of WebView2, their proxy and its credentials), the user settings, the
 administrator policies, the diagnostics (the log, the crash reports and the crash reporter), telemetry, the
-update check, the startup sequence, the single instance, and the main window with WebView2. The other parts of
-the system are in [`design/`](design/README.md).
+update check, the startup sequence, the single instance, the main window with WebView2, and the HTTP API
+between the web UI and the host. The other parts of the system are in [`design/`](design/README.md).
 
 ## Invariants
 
@@ -221,13 +221,22 @@ the system are in [`design/`](design/README.md).
   `WebViewHostTests` pins the object in WebView2; no test pins the one of the development server. Set aside:
   the page served by the API at `http://127.0.0.1:<port>`, an origin that changes with the port, which Windows
   assigns at every start; WebView2 web messages and host objects, which a browser does not have.
+- The web UI reaches the host only through an HTTP API (`src/Bravo.Api`), which Kestrel serves on `127.0.0.1`
+  in the installed application as in development. Two [rules of the specification](spec.md#rules-for-every-component)
+  need a transport that works outside WebView2: the web UI runs in an ordinary browser against a real host, and
+  the published Visual Studio Code extension calls the host over HTTP. The routes of the extension do not exist
+  yet (backlog B-17), and no test pins them. No other program depends on the API: the host and the web UI ship
+  together, so a route or a type changes without a version, in the commit that changes
+  `src/Bravo.Api/openapi.json`. Set aside: requests intercepted in WebView2 with `WebResourceRequested` and
+  forwarded to Kestrel over a named pipe, which opens no TCP port but serves neither a browser nor the
+  extension.
 
 ## Checked by hand
 
 No test covers these. A change of the network is checked by hand on the first three, a change of the crash
 handling or of the crash reporter on the next three, a change of telemetry on the seventh, a change of the
 update check on the eighth, a change of the single instance on the ninth, a change of the theme of the main
-window on the last one:
+window on the tenth, a change of the CORS policy, of the API token or of `hostFetch` on the last one:
 
 - A real proxy server of an enterprise, an auto-configuration script of an organization, and a network that
   inspects the connections with a certificate of its own.
@@ -251,3 +260,6 @@ window on the last one:
   Windows accepts the attribute and which messages `RedrawFrame` sends, not what Windows draws. Windows 10 is
   checked separately: only there `MainWindow.ApplyFrame` calls `ColorModeInterop.RedrawFrame`, and
   `TryUseDarkFrame` can fall back to the attribute of the earlier Windows 10 versions.
+- The web UI in Chrome or Edge against a development build
+  ([guide](guides/see-the-user-interface-in-a-browser.md)). The window tests load the web UI in WebView2 only,
+  and no test loads it from the development server.
