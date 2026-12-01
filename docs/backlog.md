@@ -1,6 +1,6 @@
 # Bravo: backlog
 
-Next ID: B-64
+Next ID: B-66
 
 The open work toward 1.1.0, in the order to take it.
 Status: `[ ]` to do, `[~]` in progress, `[-]` dropped (say why); a done item leaves the backlog.
@@ -111,6 +111,15 @@ the four guarantees for users of 1.0.x ([AGENTS.md](../AGENTS.md#code)).
 Exit: in the installed preview the settings are migrated, the policies are honored, the logs are visible, a
 crash produces a report, telemetry runs on a supported SDK.
 
+- [ ] B-64 Rewrite the comments of the C# tests in plain technical English, as the style rule in `AGENTS.md`
+  asks. B-48 to B-63 rewrote the comments of the code they documented and left the tests: about 835 comment
+  lines in 127 files under `tests/`. Only comments change. A comment that states a reason is reworded, never
+  removed. No code, test name or string changes.
+- [ ] B-65 Rewrite in the same way the comments that B-48 to B-63 left unchanged outside the C# tests: about
+  1,080 comment lines in 203 files under `src/`, about 130 in the web UI and its tests, and about 190 in the
+  installer scripts, the project files and `.editorconfig`. Each file is read in full, so that it ends in one
+  style. The vendored type definitions in `web/@types` and the license headers stay as they are. Only
+  comments change.
 - [ ] B-46 The telemetry of the host and of the reporter on a supported SDK, before 2027-03-31 whatever the date of
   1.1.0: Microsoft then ends the support of the classic SDK of Application Insights ([classic
   API](https://learn.microsoft.com/previous-versions/azure/azure-monitor/app/classic-api)). Hypothesis:
