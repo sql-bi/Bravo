@@ -63,7 +63,7 @@ The client of the host API is generated, not written:
   operation id, and the types that travel. Git ignores the folder, and a build on a clean clone needs no other
   step. `watch:UI` generates once, when it starts.
 - A change of the API reaches the user interface through the document: write the document again
-  ([API](../docs/design/api.md)), build, and the type check shows every call that no longer fits.
+  ([API](../AGENTS.md#api)), build, and the type check shows every call that no longer fits.
 - Every generated function calls the host through `hostFetch` (`web/controllers/host-fetch.ts`), which adds
   the address and the token, passes on the `AbortSignal` of the caller, and throws a `HostProblem` for an
   error answer.

@@ -5,7 +5,7 @@
 
 ## Context
 
-[ADR 0014](0014-api-conventions-and-a-contract-kept-as-a-file.md) gave every error a code and generated the
+An earlier decision gave every error a code and generated the
 client. Open: which codes exist, how the user interface uses the generated types and is tested, when a known
 vulnerability fails a build.
 

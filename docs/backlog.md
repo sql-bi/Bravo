@@ -74,10 +74,6 @@ the four guarantees of [the specification](spec.md#guarantees-for-users-of-10x).
 Exit: in the installed preview the settings are migrated, the policies are honored, the logs are visible, a
 crash produces a report, telemetry runs on a supported SDK.
 
-- [ ] B-55 Reduce the documentation of the HTTP API to what the code cannot hold, as B-48 to B-54 did for other
-  components. The reasons in `docs/design/api.md`, ADR 0012 and ADR 0014 move to comments next to the code they
-  explain. Facts that span several files go to `docs/architecture.md`. The three documents are removed. No
-  behavior changes.
 - [ ] B-46 The telemetry of the host and of the reporter on a supported SDK, before 2027-03-31 whatever the date of
   1.1.0: Microsoft then ends the support of the classic SDK of Application Insights ([classic
   API](https://learn.microsoft.com/previous-versions/azure/azure-monitor/app/classic-api)). Hypothesis:
@@ -130,8 +126,7 @@ Exit, for each feature: the same results as `main` on the sample models; its row
 - [ ] B-14 (was F-02) Format DAX. From B-6: its requests go through a client of `IHttpClientFactory`, which has
   the proxy and the codes of a failure.
 - [ ] B-15 (was F-03) Export Data. The export is the first operation that reports progress: a resource of its
-  own, created, read and cancelled through its routes
-  ([ADR 0014](decisions/0014-api-conventions-and-a-contract-kept-as-a-file.md)).
+  own, created, read and cancelled through its routes.
 - [ ] B-16 (was F-04) Manage Dates. To settle: where the date templates live; `README.md` links them at their
   path on `main`. Also, from B-5: the policy `BuiltInTemplatesEnabled` is read and returned by
   `GET /policies`, and has no template, as in 1.0.x: it enters `bravo.admx` with the feature, in a new
@@ -142,7 +137,7 @@ Exit, for each feature: the same results as `main` on the sample models; its row
   enters `bravo.admx` with the feature, in a new revision of the templates.
   The Visual Studio Code extension as published
   (`sql-bi/BravoTemplateEditor` 1.0.1, commit `31e4793`) must keep working unchanged
-  ([ADR 0012](decisions/0012-http-on-loopback-between-user-interface-and-host.md)). What it expects from the host:
+  ([specification](spec.md#rules-for-every-component)). What it expects from the host:
   - It finds the host only through `bravo-config.json` at the root of the workspace folder: a JSON object with
     `address`, an absolute `http://` URL with no trailing slash, and `token`, both names in lower case. Bravo
     writes the two values when the user presses "Edit" on a template workspace.
@@ -154,8 +149,7 @@ Exit, for each feature: the same results as `main` on the sample models; its row
     the group are called only by the user interface of Bravo.
   - It waits 60 seconds for an answer, which is JSON. An error is a ProblemDetails body; the statuses 401, 403,
     404 and 408 tell the extension that it is not connected.
-  - In the API its routes are a group that does not change
-    ([ADR 0014](decisions/0014-api-conventions-and-a-contract-kept-as-a-file.md)). Its token is a second
+  - In the API its routes are a group that does not change. Its token is a second
     authentication scheme, read from a header without a scheme name and accepted by that group alone: the
     fallback policy of the API names only the scheme of the user interface. To decide, which token the routes
     that the user interface also calls accept, and the status of an error that a use case foresaw, 409

@@ -90,8 +90,7 @@ The host is five projects, with Windows at the edge
 - No state is static or ambient: a service is injected, and `Bravo.Desktop` is the only place where services are
   registered.
 - The user interface reaches the host through an HTTP API served on loopback
-  ([ADR 0012](../decisions/0012-http-on-loopback-between-user-interface-and-host.md)), which `Bravo.Api` holds
-  ([API](api.md)).
+  ([architecture](../architecture.md#choices)), which `Bravo.Api` holds.
 - `Bravo.Desktop` starts, keeps one instance, serves the API and shows the user interface in the webview of
   its main window (`src/Bravo.Desktop/WebView/`).
 
