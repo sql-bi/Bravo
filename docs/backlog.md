@@ -145,7 +145,8 @@ Exit: sign-in, the lists of reports and datasets, a model opened from Power BI D
   document of a report by its server name and its database name (`Doc.getId`): until the list has the
   database name, a report that an activation opened, which has the one of the command line, and the same
   report of the list are two documents. The page sends a report back to the host with every operation on it:
-  to decide, what the host trusts of it.
+  to decide, what the host trusts of it. The names of its types, namespaces and routes follow the scheme of
+  `Bravo.Core.PowerBI.Desktop`, and are decided with the design.
 - [ ] B-66 The link "Browse..." of the Connect dialog: the user chooses a `.pbix` file, Power BI Desktop opens
   it, and the web UI opens its report. The page calls `api/PBIDesktopOpenPBIX`, which has no route. In 1.0.x
   one request showed the file dialog, started Power BI Desktop and waited up to five minutes for the title of
@@ -166,7 +167,14 @@ Exit: sign-in, the lists of reports and datasets, a model opened from Power BI D
   the library or of the system, is a browser, which follows the proxy of Windows.
   To decide with the design: a client reports its own time-out as
   `ServerUnreachable`, which a library that is given a client cannot do; the handler of every client could
-  keep the time instead.
+  keep the time instead. Also, from B-10: the content type of the Power BI service and of Fabric is a
+  semantic model, which Microsoft called a dataset
+  ([rename](https://learn.microsoft.com/power-bi/connect-data/service-datasets-rename)). The code names it
+  `SemanticModel`, in the namespace `Bravo.Core.PowerBI.Service`, with no namespace for Fabric. "Dataset"
+  stays only where a contract of another party has it: the URLs of the Power BI REST API, and the JSON that
+  the published Visual Studio Code extension expects. The names of the web UI, such as `PBICloudDataset` and
+  `listDatasets`, change when the feature moves to the generated client. The text "Datasets on powerbi.com"
+  of the Connect dialog is a change that the user sees: the maintainer decides it with the design.
 
 ### T6 Features
 
