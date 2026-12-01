@@ -56,9 +56,10 @@ opens the options through the new API and the generated client.
   as "The page did not start", leaves only `error-context.md`, and the report of a failed CI run has no trace
   of it. Done when a start failure attaches the trace and a screenshot to the test, as a failure in the test
   body does.
-- [ ] B-59 The intermittent start failure of the web UI in the window tests. Two tests have failed with "The
-  page did not start" and passed in the next run: one test of `telemetry.spec.ts`, more than once, and the
-  test of `proxy.spec.ts` with a proxy server that asks for credentials, once. In the second case the page
+- [ ] B-59 The intermittent start failure of the web UI in the window tests. Three tests have failed with "The
+  page did not start" and passed in the next run: one test of `telemetry.spec.ts`, more than once, the test
+  of `proxy.spec.ts` with a proxy server that asks for credentials, once, and the first test of
+  `updates.spec.ts` without an update feed, once. In the second case the page
   showed the start failure page with "Failed to fetch": a request of the web UI to the host API failed during
   startup. The application kept running, and closed with exit code 0 when the fixture closed its window. Not
   known: which request failed, and whether the cause is in the fixture or in the application, where a user
