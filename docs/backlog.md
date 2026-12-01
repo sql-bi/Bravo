@@ -1,6 +1,6 @@
 # Bravo: backlog
 
-Next ID: B-62
+Next ID: B-63
 
 The open work toward 1.1.0, in the order to take it ([ADR 0007](decisions/0007-redesign-on-a-development-branch.md)).
 Status: `[ ]` to do, `[~]` in progress, `[-]` dropped (say why); a done item leaves the backlog.
@@ -112,6 +112,10 @@ the four guarantees of [the specification](spec.md#guarantees-for-users-of-10x).
 Exit: in the installed preview the settings are migrated, the policies are honored, the logs are visible, a
 crash produces a report, telemetry runs on a supported SDK.
 
+- [ ] B-62 Reduce the documentation of the installer to what the code cannot hold, as B-48 to B-56 did for
+  other components. The reasons in `docs/design/installer.md`, ADR 0020 and ADR 0029 move to comments next to
+  the code they explain. Facts that span several files, and the guarantees for 1.0.x users, go to
+  `docs/architecture.md`. The three documents are removed. No behavior changes.
 - [ ] B-46 The telemetry of the host and of the reporter on a supported SDK, before 2027-03-31 whatever the date of
   1.1.0: Microsoft then ends the support of the classic SDK of Application Insights ([classic
   API](https://learn.microsoft.com/previous-versions/azure/azure-monitor/app/classic-api)). Hypothesis:
