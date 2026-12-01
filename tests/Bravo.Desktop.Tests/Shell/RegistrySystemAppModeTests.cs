@@ -22,7 +22,7 @@ public sealed class RegistrySystemAppModeTests
         Assert.False(RegistrySystemAppMode.IsDarkValue(value));
     }
 
-    // A version of Windows without the app mode has no value, and a value can be of another kind.
+    // A Windows version without the app mode has no registry value, and the value can have another registry type.
     [Fact]
     public void IsDarkValue_NoValueOrNoNumber_IsLight()
     {
@@ -31,8 +31,8 @@ public sealed class RegistrySystemAppModeTests
         Assert.False(RegistrySystemAppMode.IsDarkValue(0L));
     }
 
-    // Windows Forms answers the same question from the same value, on Windows 11 only: where it answers,
-    // the two agree.
+    // Windows Forms determines the app mode from the same registry value, on Windows 11 only: where it does, the
+    // two results agree.
     [Fact]
     public void IsDark_OnWindows11_IsWhatWindowsFormsSays()
     {

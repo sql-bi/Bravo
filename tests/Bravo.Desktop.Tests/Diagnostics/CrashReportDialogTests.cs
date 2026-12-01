@@ -30,7 +30,7 @@ public sealed class CrashReportDialogTests
         Assert.Equal(expected, lines);
     }
 
-    // A message can hold a whole query: the dialog would be taller than the screen.
+    // An exception message can contain a whole query, which would make the dialog taller than the screen.
     [Fact]
     public void CreateText_LongMessage_ShowsItsFirstLinesWithAnEllipsis()
     {
@@ -54,7 +54,7 @@ public sealed class CrashReportDialogTests
         Assert.Equal($"{message[..CrashReportDialog.MaxLineLength]}… (InvalidOperationException)", lines[0]);
     }
 
-    // Its arguments, with their assemblies and versions, follow the name of a generic type.
+    // The full name of a generic type ends with its type arguments, each with its assembly name and version.
     [Fact]
     public void CreateText_GenericExceptionType_ShowsTheNameOfTheType()
     {
@@ -93,7 +93,7 @@ public sealed class CrashReportDialogTests
         Assert.Equal(expected, lines);
     }
 
-    // A dialog does not scroll: a long stack would make it taller than the screen.
+    // A task dialog does not scroll: a long stack trace would make it taller than the screen.
     [Fact]
     public void CreateDetails_LongText_ShowsTheFirstLinesAndHowManyAreLeftOut()
     {
@@ -120,7 +120,8 @@ public sealed class CrashReportDialogTests
         Assert.Equal(["Log file: Bravo-20261122-093015-42.log", $"Report: {ReportName}"], lines);
     }
 
-    // What the user pastes names the facts as the dialog does, then has the whole text of the exception.
+    // The copied text starts with the same facts as the dialog, under the same labels, followed by the full text of
+    // the exception.
     [Fact]
     public void CreateCopiedText_Report_StartsWithTheBuildTheTimeTheTraceAndTheFiles()
     {
@@ -141,7 +142,8 @@ public sealed class CrashReportDialogTests
         Assert.Equal(expected, lines);
     }
 
-    // The form and the labels of the page; the field ids are the ones of .github/ISSUE_TEMPLATE/bug_report.yml.
+    // The URL selects the issue form and the labels; the field IDs are those of
+    // .github/ISSUE_TEMPLATE/bug_report.yml.
     [Fact]
     public void CreateIssueAddress_Report_OpensTheBugReportFormWithTheVersionAndTheTrace()
     {
@@ -163,7 +165,7 @@ public sealed class CrashReportDialogTests
         Assert.EndsWith(expected, address.AbsoluteUri, StringComparison.Ordinal);
     }
 
-    // The address is public once the issue is opened: nothing of the exception goes into it.
+    // The URL becomes public when the issue is created, so it contains nothing from the exception.
     [Fact]
     public void CreateIssueAddress_Report_LeavesOutTheMessageAndTheText()
     {
@@ -191,7 +193,7 @@ public sealed class CrashReportDialogTests
         Assert.Equal(["Sending failed.", "The details are in the clipboard."], Lines(footnote));
     }
 
-    // The user reads in the dialog whether the crash left the computer.
+    // The dialog tells the user whether the crash was sent from the computer.
     [Theory]
     [InlineData(CrashReportSubmissionMode.NoTelemetry, "Not sent: this build has no telemetry.")]
     [InlineData(CrashReportSubmissionMode.EarlierFormat, "Not sent: an earlier version of Bravo wrote this report.")]
@@ -213,8 +215,8 @@ public sealed class CrashReportDialogTests
         Assert.Equal(expected, CrashReportDialog.DescribeDelivery((TelemetryDelivery)delivery));
     }
 
-    // A second try would send the crash of the first too, which waits in the store: the user can still copy the
-    // details or report it.
+    // A second send would also send the item that the first send left in the telemetry store, so Send stays
+    // disabled. The user can still copy the details or report the crash.
     [Fact]
     public async Task SendAsync_SendThatFailed_LeavesSendOffAndSaysSo()
     {
@@ -227,7 +229,7 @@ public sealed class CrashReportDialogTests
         Assert.Equal(["Sending with the telemetry…", "Sending failed."], statuses);
     }
 
-    // Bravo writes the time in UTC; a report edited by hand can have an offset, which the dialog takes away.
+    // Bravo writes the time in UTC. A report edited by hand can have a UTC offset, which the dialog converts to UTC.
     private static CrashReport CreateReport()
     {
         return new CrashReport

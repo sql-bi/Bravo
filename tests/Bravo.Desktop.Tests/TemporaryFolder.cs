@@ -5,8 +5,8 @@ using Bravo.Desktop.Diagnostics;
 namespace Bravo.Desktop.Tests;
 
 /// <summary>
-/// A folder of one test, under the temporary folder of the user, removed with everything in it when the test
-/// ends: the data folder of a host that a test builds, so that no test reads or writes the one of the user.
+/// A folder for one test, in the temporary folder of the user, deleted with its content when the test ends. It is
+/// the data folder of a host that a test builds, so that no test reads or writes the data folder of the user.
 /// </summary>
 internal sealed class TemporaryFolder : IDisposable
 {
@@ -21,9 +21,9 @@ internal sealed class TemporaryFolder : IDisposable
     public string Path { get; }
 
     /// <summary>
-    /// The log of a host that a test builds, with its file in this folder, opened at the first use and closed
-    /// with the folder, after the host. It writes nothing to the Event Log, which belongs to the computer that
-    /// runs the test.
+    /// The log of a host that a test builds, with its log file in this folder. It is opened on first use and
+    /// closed when the folder is disposed, after the host. It writes nothing to the Windows Event Log, which
+    /// belongs to the computer that runs the test.
     /// </summary>
     public HostLog Log => _log ??= HostLog.Open(AsDataFolder(), writeToEventLog: false, TimeProvider.System);
 
@@ -47,7 +47,8 @@ internal sealed class TemporaryFolder : IDisposable
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // The engine of a webview may still hold files of its data folder for a moment after it ended.
+            // The WebView2 browser processes may still hold files of the user data folder open for a moment after
+            // WebView2 has shut down.
         }
     }
 }

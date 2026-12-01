@@ -7,8 +7,8 @@ using Microsoft.AspNetCore.Http;
 namespace Bravo.Desktop.Tests.Hosting;
 
 /// <summary>
-/// Tells a test that the server has begun a request to a path. From then on the request is the server's to
-/// answer, whatever the test does next: the test needs no pause to be sure of it.
+/// Signals a test that the server has started to process a request to a path. From then on the server must
+/// respond to the request, whatever the test does next, so the test needs no delay to be sure of it.
 /// </summary>
 internal sealed class RequestStartedSignal : IObserver<KeyValuePair<string, object?>>, IDisposable
 {

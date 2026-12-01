@@ -14,8 +14,9 @@ using Xunit;
 namespace Bravo.Desktop.Tests.Diagnostics;
 
 /// <summary>
-/// The telemetry of the reporter, with the policies, the settings and the store of a development build in a
-/// folder and a key of the test, and an endpoint of the test on the loopback address.
+/// Tests the telemetry of the crash reporter. The policies, the user settings and the telemetry store of a
+/// development build are in a temporary registry key and a temporary folder of the test, and the ingestion endpoint
+/// is a test endpoint on the loopback address.
 /// </summary>
 public sealed class CrashReportSubmissionTests : IAsyncDisposable
 {
@@ -96,14 +97,15 @@ public sealed class CrashReportSubmissionTests : IAsyncDisposable
         Assert.Equal((CrashReportSubmissionMode)expected, For(Options()).Mode);
     }
 
-    // As the host: a user without settings has the choice of the installation, and without one telemetry is on.
+    // As in the host: a user without a settings file gets the telemetry choice made during the installation, and
+    // without that choice telemetry is enabled.
     [Fact]
     public void For_NoSettings_SendsByItself()
     {
         Assert.Equal(CrashReportSubmissionMode.Automatic, For(Options()).Mode);
     }
 
-    // A file that cannot be read gives no consent, and the reporter neither replaces nor moves it.
+    // A settings file that cannot be read gives no consent, and the crash reporter neither replaces nor moves it.
     [Fact]
     public void For_SettingsThatCannotBeRead_SendsOnRequestAndLeavesTheFile()
     {
@@ -114,7 +116,8 @@ public sealed class CrashReportSubmissionTests : IAsyncDisposable
         Assert.Equal("not settings", File.ReadAllText(_dataFolder.Combine("usersettings.json")));
     }
 
-    // The crash joins the telemetry of the run that crashed: its session, its trace, its time.
+    // The crash is sent as telemetry of the run that crashed: with the session ID and the trace ID of that run,
+    // and the time of the crash.
     [Fact]
     public async Task SendAsync_Automatic_SendsTheCrashAsAnItemOfTheRunThatCrashed()
     {
@@ -131,7 +134,7 @@ public sealed class CrashReportSubmissionTests : IAsyncDisposable
         Assert.Equal(("System.InvalidOperationException", "It failed."), (exception.GetProperty("typeName").GetString(), exception.GetProperty("message").GetString()));
     }
 
-    // The store keeps it, and the next start of Bravo that has the consent sends it.
+    // The telemetry store keeps the item, and the next start of Bravo that has the consent of the user sends it.
     [Fact]
     public async Task SendAsync_AutomaticToAnEndpointThatCannotBeReached_KeepsTheCrashInTheStore()
     {
@@ -153,8 +156,8 @@ public sealed class CrashReportSubmissionTests : IAsyncDisposable
         Assert.Empty(Directory.GetFiles(StorageFolder));
     }
 
-    // It waits in the store of the host, as an automatic send would, and the next start with telemetry off deletes
-    // it: for the user it is not sent.
+    // The item stays in the telemetry store of the host, as after an automatic send. The next start with telemetry
+    // disabled deletes it, so the user is told that it was not sent.
     [Fact]
     public async Task SendAsync_OnRequestToAnEndpointThatCannotBeReached_KeepsTheCrashInTheStoreAndSaysNotSent()
     {
@@ -166,7 +169,7 @@ public sealed class CrashReportSubmissionTests : IAsyncDisposable
         Assert.NotEmpty(Directory.GetFiles(StorageFolder, "*.trn"));
     }
 
-    // A second send would find the crash of the first in the store as well, and send both.
+    // A second send would also find the item that the first send left in the telemetry store, and would send both.
     [Fact]
     public async Task SendAsync_Again_ReturnsTheFirstSend()
     {
@@ -182,7 +185,7 @@ public sealed class CrashReportSubmissionTests : IAsyncDisposable
         Assert.Equal(TelemetryDelivery.Sent, await afterIt);
     }
 
-    // The proxy is given to the process once its settings are read, before the send.
+    // The proxy of the user settings is applied to the process after the settings are read and before the send.
     [Fact]
     public async Task SendAsync_ProxyOfTheSettings_IsGivenBeforeTheSend()
     {
@@ -210,7 +213,7 @@ public sealed class CrashReportSubmissionTests : IAsyncDisposable
         return new CrashReporterStart(_dataFolder.Combine("Logs", "Bravo-20261122-093015-42.crash.json"), options);
     }
 
-    // The test process keeps its own proxy.
+    // The proxy of the user settings is not applied: the test process keeps its own proxy.
     private CrashReportSubmission For(DevelopmentOptions options, CrashReport? report = null)
     {
         return CrashReportSubmission.For(report ?? _report, Start(options), s_identity, static (_, _) => { });

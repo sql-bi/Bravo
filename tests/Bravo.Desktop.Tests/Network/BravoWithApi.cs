@@ -10,8 +10,8 @@ using Xunit;
 namespace Bravo.Desktop.Tests.Network;
 
 /// <summary>
-/// The executable, started with the update feed of the tests, and a client of its API: the application writes
-/// the address and the token of the API in a file of the data folder of the test.
+/// The executable, started with the test update feed, and an <see cref="HttpClient"/> for its API. The application
+/// writes the address and the token of the API to a connection file in the data folder of the test.
 /// </summary>
 internal sealed class BravoWithApi : IDisposable
 {
@@ -29,8 +29,8 @@ internal sealed class BravoWithApi : IDisposable
 
     /// <param name="dataFolder">The data folder of the test.</param>
     /// <param name="systemProxy">
-    /// The proxy of the system for the application, which .NET takes from the variable <c>HTTP_PROXY</c> of
-    /// the process before it looks at Windows. With none, the application has the one of the machine.
+    /// The system proxy of the application, set in the <c>HTTP_PROXY</c> environment variable of its process, which
+    /// .NET reads before the Windows proxy settings. With none, the application uses the system proxy of the machine.
     /// </param>
     public static async Task<BravoWithApi> StartAsync(TemporaryFolder dataFolder, Uri? systemProxy = null)
     {
@@ -61,8 +61,8 @@ internal sealed class BravoWithApi : IDisposable
         }
     }
 
-    // The tests of the network do not wait for the window nor for the end of the application, which other
-    // tests prove: the process is ended with the test.
+    // The network tests wait neither for the window nor for the exit of the application, which other tests
+    // cover: the process is killed when the test ends.
     public void Dispose()
     {
         Client.Dispose();
@@ -78,7 +78,8 @@ internal sealed class BravoWithApi : IDisposable
         var token = connection.RootElement.GetProperty("token").GetString();
         Assert.NotNull(address);
 
-        // No proxy: the request goes to the socket of the application, whatever the settings of the machine.
+        // No proxy: the request goes directly to the socket of the application, whatever the proxy settings of the
+        // machine.
         var client = new HttpClient(new SocketsHttpHandler { UseProxy = false }, disposeHandler: true)
         {
             BaseAddress = new Uri(address),

@@ -7,8 +7,8 @@ using Xunit;
 namespace Bravo.Desktop.Tests.Interop;
 
 /// <summary>
-/// The requests to Windows for the frame of a window, on a real window of the test that is never shown.
-/// What Windows draws is not seen here: the title bar is checked by hand.
+/// Tests the calls that ask Windows to change the frame of a window, on a real test window that is never shown.
+/// The tests do not see what Windows draws: the title bar is checked manually.
 /// </summary>
 public sealed class ColorModeInteropTests
 {
@@ -24,7 +24,8 @@ public sealed class ColorModeInteropTests
         Assert.True(accepted);
     }
 
-    // The frame is left drawn as the window is: the last thing that the window is told is its real state.
+    // The frame ends up drawn for the real state of the window: the last WM_NCACTIVATE message that the window
+    // receives has its real activation state.
     [Theory]
     [InlineData(true, new[] { false, true })]
     [InlineData(false, new[] { true, false })]
@@ -46,8 +47,8 @@ public sealed class ColorModeInteropTests
         Assert.False(ColorModeInterop.IsSettingChange((int)PInvoke.WM_NCACTIVATE));
     }
 
-    // Records what the window is told about its activation. A message sent to a window of the calling
-    // thread is delivered at once, so the test needs no message loop.
+    // Records the WM_NCACTIVATE messages that the window receives. A message sent to a window of the calling
+    // thread is delivered synchronously, so the test needs no message loop.
     private sealed class RecordingWindow : Form
     {
         public List<bool> Activations { get; } = [];

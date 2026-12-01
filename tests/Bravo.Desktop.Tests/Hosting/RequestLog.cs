@@ -7,8 +7,8 @@ using Microsoft.AspNetCore.Http;
 namespace Bravo.Desktop.Tests.Hosting;
 
 /// <summary>
-/// The requests that the server has begun, in their order, each as its method and its path, and the ones that it
-/// has answered, each also with the status of its response.
+/// Records the requests that the server has started, in order, each as its method and path, and the requests that
+/// it has completed, each also with the status code of its response.
 /// </summary>
 internal sealed class RequestLog : IObserver<KeyValuePair<string, object?>>, IDisposable
 {

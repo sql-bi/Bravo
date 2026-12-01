@@ -5,8 +5,8 @@ using Bravo.Platform.Windows.SingleInstance;
 namespace Bravo.Desktop.Tests.SingleInstance;
 
 /// <summary>
-/// Holds the ownership of an instance on a thread of its own, as the entry thread of the application does:
-/// a mutex is released by the thread that acquired it, and an asynchronous test does not stay on one thread.
+/// Holds the ownership of an instance on a dedicated thread, as the main thread of the application does. A mutex
+/// must be released by the thread that acquired it, and an asynchronous test does not stay on one thread.
 /// </summary>
 internal sealed class OwnedInstance : IDisposable
 {

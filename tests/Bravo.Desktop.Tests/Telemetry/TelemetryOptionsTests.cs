@@ -9,7 +9,8 @@ public sealed class TelemetryOptionsTests
 {
     private static readonly DataFolder s_dataFolder = new(@"C:\Tests\Bravo");
 
-    // The connection string is compared, never written in a message: a test that fails does not print it.
+    // The connection string is compared but never included in an assertion message, so a failing test does not
+    // print it.
     [Fact]
     public void For_ReleaseBuild_SendsToTheResourceOfTheReleases()
     {
@@ -19,8 +20,9 @@ public sealed class TelemetryOptionsTests
         Assert.DoesNotContain(TelemetryOptions.DevelopmentInstrumentationKey, ReleaseTelemetry.ConnectionString);
     }
 
-    // The SDK of the page adds the path of the endpoint to it as it is written: a slash at the end would make
-    // a path with two slashes. The connection strings that the Azure portal shows end their endpoints with one.
+    // The JavaScript SDK of the web UI appends its path to the ingestion endpoint as it is written, so a trailing
+    // slash would produce a path with two slashes. In the connection strings that the Azure portal shows, the
+    // endpoints end with a slash.
     [Fact]
     public void ReleaseConnectionString_EndpointsEndWithoutASlash()
     {
@@ -31,8 +33,9 @@ public sealed class TelemetryOptionsTests
             "An endpoint of the connection string of the releases ends with a slash: remove it.");
     }
 
-    // The webview takes the page to this server through the proxy: the regional one of the resource. The host is
-    // not printed: the connection string of the releases goes into no output of a test.
+    // WebView2 sends the telemetry of the web UI to this server through the proxy: the regional ingestion endpoint
+    // of the Application Insights resource. The assertion message does not contain the host name, so that the
+    // connection string of the release builds never appears in the output of a test.
     [Fact]
     public void For_ReleaseBuild_NamesTheRegionalServerOfTheIngestion()
     {

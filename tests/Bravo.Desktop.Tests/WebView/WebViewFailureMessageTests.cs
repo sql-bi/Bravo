@@ -7,7 +7,7 @@ namespace Bravo.Desktop.Tests.WebView;
 
 public sealed class WebViewFailureMessageTests
 {
-    // The installer of the Evergreen runtime, the address that 1.0.x offers in the same case.
+    // The download link of the Evergreen WebView2 Runtime installer, the same URL that 1.0.x offers in this case.
     [Fact]
     public void For_RuntimeMissing_OffersTheInstallerOfTheRuntime()
     {
@@ -16,7 +16,7 @@ public sealed class WebViewFailureMessageTests
         Assert.Equal("https://go.microsoft.com/fwlink/p/?LinkId=2124703", message.LinkAddress);
     }
 
-    // The dialog opens the address through the default browser, which opens only a site that it trusts.
+    // The dialog opens the URL with the browser launcher, which opens only URLs on trusted sites.
     [Fact]
     public void For_RuntimeMissing_OffersAnAddressOfATrustedSite()
     {
@@ -25,7 +25,8 @@ public sealed class WebViewFailureMessageTests
         Assert.True(TrustedSites.Contains(new Uri(message.LinkAddress!)));
     }
 
-    // The failure travels by name: its type is not public, and a test method is.
+    // The failure is passed by name: WebViewFailure is not public, and a public test method cannot have a parameter
+    // of a non-public type.
     [Theory]
     [InlineData(nameof(WebViewFailure.ContentMissing))]
     [InlineData(nameof(WebViewFailure.StartFailed))]

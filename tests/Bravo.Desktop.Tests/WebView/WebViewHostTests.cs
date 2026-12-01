@@ -34,15 +34,15 @@ using Xunit;
 namespace Bravo.Desktop.Tests.WebView;
 
 /// <summary>
-/// The webview with the real engine, in a window on a thread with a message loop, on a page of the test.
-/// The API is the one of the host as the application builds it, on a real socket.
+/// Tests <see cref="WebViewHost"/> with the real WebView2, in a window on a thread with a message loop, on a test
+/// page. The API is that of the host as the application builds it, on a real socket.
 /// </summary>
 public sealed class WebViewHostTests : IAsyncLifetime
 {
     private const string PrefersDarkScript = "matchMedia('(prefers-color-scheme: dark)').matches";
 
-    // The page posts to the endpoint of its telemetry, as the SDK does, and says in the title of its document
-    // how the request ended.
+    // The page sends a POST request to its telemetry ingestion endpoint, as the Application Insights SDK does, and
+    // reports the outcome of the request in the document title.
     private const string PostToIngestionScript = """
         fetch("https://ingestion.bravo.test/v2/track", { method: "POST", body: "[]" })
           .then(response => "status " + response.status, () => "failed")
@@ -51,7 +51,7 @@ public sealed class WebViewHostTests : IAsyncLifetime
 
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(60);
 
-    // A name that no server has: only the proxy of a test answers for it.
+    // A host name that no server has: only a test proxy responds for it.
     private static readonly Uri s_ingestion = new("https://ingestion.bravo.test/");
 
     private readonly OwnedInstance _instance = new();
@@ -200,9 +200,9 @@ public sealed class WebViewHostTests : IAsyncLifetime
         Assert.Equal("\"null\"", opened);
     }
 
-    // The page asks to show notifications, which it never does, and says in the title of its document what
-    // it was answered and what the permission reads afterwards. Without the answer of the application the
-    // engine would ask the user, and the page would wait.
+    // The page requests the notifications permission, which the web UI never uses, and reports in the document
+    // title the result of the request and the state of the permission afterwards. If the application did not
+    // answer the permission request, WebView2 would prompt the user and the page would wait.
     [Fact]
     public async Task Page_ThatAsksForAPermissionItDoesNotUse_IsDeniedAndTheAnswerIsNotKept()
     {
@@ -220,8 +220,8 @@ public sealed class WebViewHostTests : IAsyncLifetime
         Assert.Equal("prompt", permission.GetProperty("after").GetString());
     }
 
-    // The machine that runs the tests is in one of the two color modes: with both themes, one of the two
-    // runs asks the engine for the scheme that the system does not have.
+    // The machine that runs the tests uses one of the two color modes. The test runs with both themes, so one of
+    // the two runs sets WebView2 to the color scheme that the system does not use.
     [Theory]
     [InlineData(Theme.Dark, "true")]
     [InlineData(Theme.Light, "false")]
@@ -235,8 +235,8 @@ public sealed class WebViewHostTests : IAsyncLifetime
         Assert.Equal(prefersDark, answer);
     }
 
-    // The page listens to the change of the color scheme, as the user interface does, and says in the title
-    // of its document what it was told.
+    // The page listens for the change event of the color scheme media query, as the web UI does, and reports the
+    // new value in the document title.
     [Fact]
     public async Task ApplyTheme_AfterThePageHasLoaded_TellsThePageTheNewColorScheme()
     {
@@ -263,7 +263,8 @@ public sealed class WebViewHostTests : IAsyncLifetime
         var reloaded = WaitForReportAsync((_, report) => report.GetProperty("loads").GetInt32() == 2);
         await _window.InvokeAsync(form =>
         {
-            // The protocol of the developer tools ends the process as a crash does. Nothing answers the call.
+            // The DevTools Protocol method Page.crash terminates the render process as a crash does. The call gets
+            // no response.
             _ = _webView.Engine!.CallDevToolsProtocolMethodAsync("Page.crash", "{}");
         });
 
@@ -271,7 +272,7 @@ public sealed class WebViewHostTests : IAsyncLifetime
         await AssertTheApiAnsweredAsync(report);
         var records = WebViewHostRecords().Skip(1).Select(record => (record.Level, record.EventId)).ToList();
 
-        // The failure of the process, then the recovery.
+        // First the log record of the process failure, then the log record of the recovery.
         Assert.Equal([(LogRecordLevel.Warning, 2), (LogRecordLevel.Information, 3)], records);
     }
 
@@ -292,8 +293,8 @@ public sealed class WebViewHostTests : IAsyncLifetime
         await AssertTheApiAnsweredAsync(report);
     }
 
-    // The API on the loopback address does not go through the proxy: the page found it, and the proxy was not
-    // asked for it.
+    // Requests to the API on the loopback address do not go through the proxy: the page reached the API, and the
+    // proxy received no request for it.
     [Fact]
     public async Task Page_ProxyServerOfTheUser_TakesTheRequestsToTheEndpointOfTheTelemetry()
     {
@@ -322,7 +323,8 @@ public sealed class WebViewHostTests : IAsyncLifetime
         Assert.DoesNotContain(WebViewHostRecords(), record => record.EventId == 5);
     }
 
-    // The window of the engine would hold the request until the user answered it: the request ends at once.
+    // The authentication dialog of WebView2 would keep the request pending until the user answered it. Instead,
+    // the request fails at once.
     [Fact]
     public async Task Page_ProxyServerThatAsksForCredentialsThatTheUserDidNotEnter_IsRefusedWithoutAWindowAndSaysSo()
     {
@@ -339,8 +341,8 @@ public sealed class WebViewHostTests : IAsyncLifetime
         Assert.Contains("127.0.0.1", record.Message, StringComparison.Ordinal);
     }
 
-    // The browser process of an earlier run, started with another proxy, still holds the data folder: the
-    // webview is created again once it has ended.
+    // The browser process of an earlier run, started with another proxy, still holds the user data folder.
+    // WebViewHost creates the WebView2 again after that process has exited.
     [Fact]
     public async Task Start_DataFolderHeldByABrowserProcessWithOtherArguments_CreatesTheWebViewOnceItIsReleased()
     {
@@ -355,7 +357,8 @@ public sealed class WebViewHostTests : IAsyncLifetime
         await logger.WaitForEntryAsync(6).WaitAsync(s_timeout, TestContext.Current.CancellationToken);
         await ReleaseDataFolderAsync();
 
-        // The release went through the thread of the webview after the record: the wait had begun.
+        // The release ran on the UI thread of the WebView2 after the log record was written, so the wait had
+        // already started.
         time.Advance(TimeSpan.FromSeconds(1));
 
         await AssertTheApiAnsweredAsync(await report, logger.Entries.Select(entry => $"{entry.Level} {entry.Id.Id}"));
@@ -376,12 +379,12 @@ public sealed class WebViewHostTests : IAsyncLifetime
         Assert.Equal((LogRecordLevel.Error, 4), (record.Level, record.EventId));
     }
 
-    // The data folder is still held when the wait is over: the engine cannot be created. An exception of the
-    // engine that ends the application is one that nothing handled.
+    // The user data folder is still held when the wait is over, so the WebView2 cannot be created. A WebView2
+    // exception that ends the application counts as an unhandled exception.
     [Fact]
     public async Task Start_DataFolderHeldPastTheWait_EndsAndSendsTheExceptionToTheTelemetry()
     {
-        // Every reading moves the clock a minute: the wait is over at the first failure.
+        // Every reading of the clock advances it by a minute, so the wait is over at the first failure.
         var time = new FakeTimeProvider { AutoAdvanceAmount = TimeSpan.FromMinutes(1) };
         var telemetry = Substitute.For<IExceptionTelemetry>();
         using var webView = CreateWebView(_site.Options, timeProvider: time, telemetry: telemetry);
@@ -396,7 +399,8 @@ public sealed class WebViewHostTests : IAsyncLifetime
         telemetry.Received(1).Track(ended.Error);
     }
 
-    // The webview of the application, with the folders of the test in place of the ones of the installation.
+    // Creates the WebViewHost as the application does, with the folders of the test in place of those of the
+    // installation.
     private WebViewHost CreateWebView(
         WebViewOptions options,
         WebViewProxy? proxy = null,
@@ -417,8 +421,8 @@ public sealed class WebViewHostTests : IAsyncLifetime
             logger ?? services.GetRequiredService<ILogger<WebViewHost>>());
     }
 
-    // The proxy server that the user named, for the endpoint of the telemetry that the page calls, with the
-    // credentials that the user entered. It replaces the webview of the test, which has not started.
+    // Configures a custom proxy, used for the telemetry ingestion endpoint that the page calls, with the
+    // credentials that the user stored. It replaces the WebViewHost of the test, which has not started yet.
     private void UseProxy(TestProxy proxy, ICredentials credentials)
     {
         var settings = new ProxySettings { Type = ProxyType.Custom, Address = proxy.Address.Authority };
@@ -426,8 +430,8 @@ public sealed class WebViewHostTests : IAsyncLifetime
         _webView = CreateWebView(_site.Options, new WebViewProxy(ProxySelection.For(settings), credentials, s_ingestion));
     }
 
-    // What the proxy was asked on the way to the endpoint of the telemetry: the engine may also send requests of
-    // its own through it.
+    // The requests that the proxy received for the telemetry ingestion endpoint. WebView2 may also send requests
+    // of its own through the proxy.
     private static List<TestProxyRequest> IngestionRequests(TestProxy proxy)
     {
         return [.. proxy.Requests.Where(request => request.Target.StartsWith(s_ingestion.Host + ":", StringComparison.Ordinal))];
@@ -438,8 +442,8 @@ public sealed class WebViewHostTests : IAsyncLifetime
         return _dataFolder.Log.Buffer.Read(after: 0).Records.Where(record => record.Category == typeof(WebViewHost).FullName);
     }
 
-    // Disposes the webview and waits until its engine says that the browser process has ended and has
-    // released the data folder: the folder of the test can then be deleted.
+    // Disposes the WebViewHost and waits until WebView2 raises BrowserProcessExited: the browser process has then
+    // exited and released the user data folder, so the folder of the test can be deleted.
     private static async Task<bool> CloseAsync(WebViewHost webView)
     {
         var environment = webView.Engine?.Environment;
@@ -453,8 +457,8 @@ public sealed class WebViewHostTests : IAsyncLifetime
         return true;
     }
 
-    // A browser process started with other arguments, as the one of an earlier run with another proxy: it holds
-    // the data folder of the test until the test releases it, or until the end of the test.
+    // Starts a browser process with other browser arguments, like the process of an earlier run with another
+    // proxy. It holds the user data folder of the test until the test releases it, or until the test ends.
     private async Task HoldDataFolderAsync()
     {
         _holder = await _window.InvokeAsync(async form =>
@@ -480,7 +484,8 @@ public sealed class WebViewHostTests : IAsyncLifetime
         });
     }
 
-    // Closes what holds a browser process and waits until the process has ended and has released the data folder.
+    // Closes the object that keeps a browser process alive, and waits until the process has exited and released
+    // the user data folder.
     private static async Task CloseUntilExitedAsync(CoreWebView2Environment environment, Action close)
     {
         var exited = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -489,9 +494,9 @@ public sealed class WebViewHostTests : IAsyncLifetime
         await exited.Task.WaitAsync(s_timeout);
     }
 
-    // The page called the API and the API answered. When it did not, the message says what the host received of
-    // the call and how it answered, and what the webview recorded on which runtime: whether the engine or the host
-    // stopped the call.
+    // Asserts that the page called the API and got a response. If it did not, the failure message lists the
+    // requests that the host received and how it responded, the log records of WebViewHost and the version of the
+    // WebView2 Runtime: they show whether WebView2 or the host blocked the call.
     private async Task AssertTheApiAnsweredAsync(JsonElement report, IEnumerable<string>? webViewRecords = null)
     {
         var options = report.GetProperty("options").GetString();
@@ -509,7 +514,7 @@ public sealed class WebViewHostTests : IAsyncLifetime
             """);
     }
 
-    // Starts the webview and waits for the end that a failure decided, then disposes it.
+    // Starts the WebViewHost, waits for the Ended event that a failure raises, then disposes the WebViewHost.
     private Task<WebViewEndedEventArgs> StartUntilEndedAsync(WebViewHost webView)
     {
         return _window.InvokeAsync(async form =>
@@ -530,8 +535,9 @@ public sealed class WebViewHostTests : IAsyncLifetime
         return await report;
     }
 
-    // Runs a script in the page and waits for what the script writes, as JSON after a prefix, in the title
-    // of the document when it has finished. What the script waits for can be done once it has run.
+    // Runs a script in the page and waits for its result, which the script writes to the document title when it
+    // has finished, as JSON after a prefix. afterScript runs after the script has been executed: it can trigger
+    // what the script waits for.
     private Task<JsonElement> RunInPageAsync(string prefix, string script, Action? afterScript = null)
     {
         return _window.InvokeAsync(async form =>
@@ -563,8 +569,8 @@ public sealed class WebViewHostTests : IAsyncLifetime
         });
     }
 
-    // Waits for a report of the page that the test is looking for. The page writes its report in the title
-    // of the document, and the engine tells when the title changes: nothing is waited for on time.
+    // Waits for a page report that the test expects. The page writes its report to the document title, and
+    // WebView2 raises DocumentTitleChanged when the title changes, so the test never waits for a fixed time.
     private Task<JsonElement> WaitForReportAsync(Func<CoreWebView2, JsonElement, bool> isExpected)
     {
         return _window.InvokeAsync(async _ =>

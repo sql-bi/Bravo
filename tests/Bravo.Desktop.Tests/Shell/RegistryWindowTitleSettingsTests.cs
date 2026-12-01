@@ -20,7 +20,7 @@ public sealed class RegistryWindowTitleSettingsTests
         Assert.False(RegistryWindowTitleSettings.IsVersionHiddenValue(value));
     }
 
-    // 1.0.x reads a DWORD alone: the text "1" and a QWORD do not hide the version.
+    // 1.0.x reads only a DWORD value: the string "1" and a QWORD value do not hide the version.
     [Fact]
     public void IsVersionHiddenValue_NoValueOrAnotherKind_IsShown()
     {

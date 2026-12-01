@@ -7,8 +7,8 @@ using Xunit;
 namespace Bravo.Desktop.Tests.Network;
 
 /// <summary>
-/// The file of the settings with a proxy server of the user, as the application keeps it: the kind of the
-/// proxy is a number there.
+/// A user settings file with a custom proxy server, in the format that the application stores: the proxy type is
+/// a number in the file.
 /// </summary>
 internal static class ProxySettingsFile
 {
@@ -18,8 +18,10 @@ internal static class ProxySettingsFile
     /// Writes the file in a data folder, before the application that reads it starts.
     /// </summary>
     /// <param name="dataFolder">The data folder of the test.</param>
-    /// <param name="proxy">The address of the proxy server, which no address goes around.</param>
-    /// <param name="useDefaultCredentials">Whether the proxy server is answered as the Windows user.</param>
+    /// <param name="proxy">The address of the proxy server, which no destination bypasses.</param>
+    /// <param name="useDefaultCredentials">
+    /// Whether the application authenticates to the proxy server with the default Windows credentials.
+    /// </param>
     public static Task WriteAsync(TemporaryFolder dataFolder, Uri proxy, bool useDefaultCredentials)
     {
         var settings = new

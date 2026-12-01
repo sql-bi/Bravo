@@ -32,7 +32,7 @@ public sealed class ActivationCommandLineTests
         Assert.Empty(request.CommandLineErrors);
     }
 
-    // What the external tool registration passes, as Windows splits it:
+    // The arguments that the external tool registration passes, as Windows splits them:
     // --server="%server%" --database="%database%".
     [Fact]
     public void Parse_ValuesAfterAnEqualsSign_ReturnsThem()
@@ -284,7 +284,8 @@ public sealed class ActivationCommandLineTests
         Assert.NotEmpty(start.Request.CommandLineErrors);
     }
 
-    // The request of a release build: the command line that users and the external tool registration have.
+    // Returns the request that a release build parses: users and the external tool registration start a release
+    // build.
     private static ActivationRequest Parse(string[] args)
     {
         return ActivationCommandLine.Parse(args, s_release).Request;

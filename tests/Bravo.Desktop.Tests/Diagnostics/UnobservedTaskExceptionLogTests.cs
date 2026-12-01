@@ -19,7 +19,8 @@ public sealed class UnobservedTaskExceptionLogTests : IDisposable
     [Fact]
     public void OnUnobservedTaskException_Exception_RecordsItAsAnError()
     {
-        // Not attached: the event of the runtime is raised for the tasks of every test.
+        // The log is not attached to TaskScheduler.UnobservedTaskException: the runtime raises that event for the
+        // tasks of every test.
         var log = new UnobservedTaskExceptionLog(_dataFolder.Log.Factory.CreateLogger<UnobservedTaskExceptionLog>());
         var exception = new AggregateException(new InvalidOperationException("It failed."));
 

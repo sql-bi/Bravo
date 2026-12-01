@@ -1,14 +1,15 @@
 ﻿using Bravo.Desktop.Telemetry;
 using Xunit;
 
-// The tests of the library of the installer compile this file as well, in C# 7.3, which has no file-scoped
-// namespace: the application and the library each compile the type, and each has its own way to the SHA-256.
+// Bravo.Setup.Tests, the tests of the custom action library of the installer, also compiles this file, as C# 7.3,
+// which has no file-scoped namespaces. The application and the library each compile TelemetryIdentity, and each
+// computes the SHA-256 hash in its own way.
 #pragma warning disable IDE0161
 namespace Bravo.Desktop.Tests.Telemetry
 {
     /// <summary>
-    /// The vectors of 1.0.x: the first identifier of a user is the one that the tests of its installer expect for
-    /// the same account. The same user on the same computer has the same identifiers in every version.
+    /// The test vectors of 1.0.x: the first user ID is the one that the installer tests expect for the same
+    /// account. The same user on the same computer has the same IDs in every version.
     /// </summary>
     public sealed class TelemetryIdentityTests
     {

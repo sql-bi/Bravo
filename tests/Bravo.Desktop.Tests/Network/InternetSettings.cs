@@ -9,9 +9,9 @@ using Xunit;
 namespace Bravo.Desktop.Tests.Network;
 
 /// <summary>
-/// The Internet settings of the user for the local network: the proxy server and the auto-configuration script
-/// that Windows gives every application, .NET among them. A test changes them only on a runner of GitHub
-/// Actions, which is thrown away after the run, and puts back what it found when it is disposed.
+/// The Internet settings of the user for the LAN connection: the proxy server and the proxy auto-configuration
+/// (PAC) script that Windows provides to every application, including .NET. A test changes them only on a GitHub
+/// Actions runner, which is discarded after the run. Disposing the instance restores the values that it found.
 /// </summary>
 internal sealed class InternetSettings : IDisposable
 {
@@ -23,8 +23,8 @@ internal sealed class InternetSettings : IDisposable
     }
 
     /// <summary>
-    /// Makes Windows name a proxy server for plain HTTP addresses alone: a secure request of any other
-    /// program of the machine still goes to its server.
+    /// Configures a proxy server in Windows for <c>http</c> URLs only: an HTTPS request of any other program on the
+    /// machine still goes directly to its server.
     /// </summary>
     /// <param name="port">The port of a proxy on the loopback address.</param>
     public static InternetSettings UseProxy(int port)
@@ -35,7 +35,7 @@ internal sealed class InternetSettings : IDisposable
     }
 
     /// <summary>
-    /// Makes Windows name an auto-configuration script.
+    /// Configures a PAC script in Windows.
     /// </summary>
     public static InternetSettings UseScript(Uri script)
     {
@@ -98,7 +98,7 @@ internal sealed class InternetSettings : IDisposable
         }
     }
 
-    // The connection without a name is the local network.
+    // The list has no connection name: a null name selects the LAN connection.
     private static unsafe INTERNET_PER_CONN_OPTION_LISTW CreateList(INTERNET_PER_CONN_OPTIONW* options)
     {
         return new INTERNET_PER_CONN_OPTION_LISTW
@@ -109,7 +109,7 @@ internal sealed class InternetSettings : IDisposable
         };
     }
 
-    // Windows allocates the text of an option that it returns: the caller frees it.
+    // Windows allocates the string of an option that it returns, and the caller must free it.
     private static unsafe string? Take(INTERNET_PER_CONN_OPTIONW option)
     {
         var text = option.Value.pszValue;

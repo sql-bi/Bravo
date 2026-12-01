@@ -11,7 +11,7 @@ namespace Bravo.Desktop.Tests.Updates;
 
 public sealed class UpdatesServiceCollectionExtensionsTests
 {
-    // The address that every installed copy of 1.0.x reads: a release must read the same one.
+    // The feed address that every installed copy of 1.0.x reads: a release build must read the same address.
     private static readonly Uri s_releaseFeed = new("https://bravorelease.blob.core.windows.net/bravo-public/currentversion.json");
     private static readonly Uri s_developmentFeed = new("http://127.0.0.1:8099/currentversion.json");
 

@@ -6,12 +6,13 @@ using Bravo.Desktop.Shell;
 namespace Bravo.Desktop.Tests.Shell;
 
 /// <summary>
-/// A window without a window: its message loop is a wait that ends when the window is closed.
+/// An <see cref="IMainWindow"/> without a real window: its message loop is a wait that ends when the window is
+/// closed.
 /// </summary>
 internal sealed class FakeMainWindow : IMainWindow, IDisposable
 {
     /// <summary>
-    /// The handle that a function gets when it runs on the window.
+    /// The window handle that <c>RunOnWindowAsync</c> passes to the function that it runs.
     /// </summary>
     public const nint Handle = 0x1234;
 
@@ -23,7 +24,7 @@ internal sealed class FakeMainWindow : IMainWindow, IDisposable
     public event EventHandler? Shown;
 
     /// <summary>
-    /// What happens while the window is open, as when the user or the host acts on it.
+    /// The action that runs while the window is open. It simulates the user or the host acting on the window.
     /// </summary>
     public Action WhileOpen { get; set; } = () => { };
 
@@ -63,7 +64,7 @@ internal sealed class FakeMainWindow : IMainWindow, IDisposable
     }
 
     /// <summary>
-    /// What the user does to end the application.
+    /// Closes the window, as the user does to exit the application.
     /// </summary>
     public void Close()
     {

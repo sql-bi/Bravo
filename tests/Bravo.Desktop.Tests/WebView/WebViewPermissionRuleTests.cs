@@ -9,11 +9,12 @@ public sealed class WebViewPermissionRuleTests
 {
     private const string DocumentOfThePage = "https://bravo.invalid/";
 
-    // A value that the enum of the SDK does not define, as a later runtime may send.
+    // A value that the CoreWebView2PermissionKind enum of the SDK does not define, as a later WebView2 Runtime may
+    // send.
     private const CoreWebView2PermissionKind KindThatTheSdkDoesNotName = (CoreWebView2PermissionKind)999;
 
     /// <summary>
-    /// Every kind that the version of the SDK in use names.
+    /// Every permission kind that the referenced version of the WebView2 SDK defines.
     /// </summary>
     public static TheoryData<CoreWebView2PermissionKind> KindsThatTheSdkNames()
     {
@@ -42,7 +43,8 @@ public sealed class WebViewPermissionRuleTests
         Assert.Equal(CoreWebView2PermissionState.Allow, state);
     }
 
-    // The kinds are written out, here as in the rule: what is denied does not follow the enum of the SDK.
+    // The kinds are listed explicitly, here as in the rule: the denied kinds are not derived from the enum of the
+    // SDK.
     [Theory]
     [InlineData(CoreWebView2PermissionKind.UnknownPermission)]
     [InlineData(CoreWebView2PermissionKind.Microphone)]
@@ -64,7 +66,8 @@ public sealed class WebViewPermissionRuleTests
         Assert.Equal(CoreWebView2PermissionState.Deny, state);
     }
 
-    // The engine then asks the user: an answer of this version could stop the page after an update.
+    // WebView2 then prompts the user. A decision made by this version of the application could break the web UI
+    // after an update of the WebView2 Runtime.
     [Fact]
     public void Decide_KindThatTheApplicationDoesNotKnowOfTheOriginOfThePage_IsNotDecidedByTheApplication()
     {
@@ -73,8 +76,8 @@ public sealed class WebViewPermissionRuleTests
         Assert.Null(state);
     }
 
-    // Fails when an update of the WebView2 package names a kind that the rule does not: until someone
-    // decides, that kind is left to the engine, which may not be what the application wants.
+    // Fails when an update of the WebView2 package defines a kind that the rule does not list. Until someone
+    // decides, that kind is left to WebView2, which may not be what the application wants.
     [Theory]
     [MemberData(nameof(KindsThatTheSdkNames))]
     public void Decide_EveryKindThatTheSdkNames_HasAnAnswerOfTheRule(CoreWebView2PermissionKind kind)

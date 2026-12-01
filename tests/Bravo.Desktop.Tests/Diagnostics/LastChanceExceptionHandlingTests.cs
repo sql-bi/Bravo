@@ -47,7 +47,8 @@ public sealed class LastChanceExceptionHandlingTests
         Assert.Equal(0, _waits);
     }
 
-    // The runtime ends the process when the handler of a thread returns: the other thread must not return first.
+    // The runtime terminates the process as soon as the UnhandledException handler returns on a thread, so the
+    // handler on the second thread must not return before the first one has finished.
     [Fact]
     public void OnUnhandledException_ExceptionOfAnotherThreadWhileOneIsHandled_WaitsForTheEnd()
     {

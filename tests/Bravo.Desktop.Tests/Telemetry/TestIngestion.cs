@@ -14,8 +14,9 @@ using Xunit;
 namespace Bravo.Desktop.Tests.Telemetry;
 
 /// <summary>
-/// The ingestion endpoint of Application Insights, as a test stands for it on the loopback address: it accepts
-/// every item and keeps the bodies as they arrived, decompressed. No item of a test reaches a real resource.
+/// A test double of the Application Insights ingestion endpoint that listens on the loopback address. It accepts
+/// every telemetry item and stores the request bodies as received, decompressed. No telemetry item of a test
+/// reaches a real Application Insights resource.
 /// </summary>
 internal sealed class TestIngestion : IAsyncDisposable
 {
@@ -37,17 +38,18 @@ internal sealed class TestIngestion : IAsyncDisposable
     }
 
     /// <summary>
-    /// The origin of the endpoint, as a connection string and <c>--dev-telemetry-endpoint</c> name it.
+    /// The origin of the endpoint, in the form that a connection string and <c>--dev-telemetry-endpoint</c> take.
     /// </summary>
     public string Origin { get; }
 
     /// <summary>
-    /// The connection string of a resource whose ingestion is this endpoint.
+    /// A connection string whose ingestion endpoint is this test double.
     /// </summary>
     public string ConnectionString { get; }
 
     /// <summary>
-    /// The connection string of a resource of no one whose ingestion is the port of the loopback address.
+    /// A connection string with an instrumentation key that belongs to no Application Insights resource, whose
+    /// ingestion endpoint is <paramref name="port"/> on the loopback address.
     /// </summary>
     public static string ConnectionStringFor(int port)
     {
@@ -55,7 +57,7 @@ internal sealed class TestIngestion : IAsyncDisposable
     }
 
     /// <summary>
-    /// The bodies of the requests, decompressed, in the order they arrived.
+    /// The request bodies, decompressed, in the order of arrival.
     /// </summary>
     public IReadOnlyList<string> Bodies
     {
@@ -69,7 +71,7 @@ internal sealed class TestIngestion : IAsyncDisposable
     }
 
     /// <summary>
-    /// The items of every body: a body has one JSON object on each line.
+    /// The telemetry items of all the request bodies. A body has one JSON object per line.
     /// </summary>
     public IReadOnlyList<JsonElement> Items =>
     [
@@ -118,7 +120,7 @@ internal sealed class TestIngestion : IAsyncDisposable
         }
     }
 
-    // Each request of the connection, until the client closes it.
+    // Responds to each request on the connection, until the client closes it.
     private async Task AnswerAsync(TcpClient client)
     {
         try
@@ -143,11 +145,11 @@ internal sealed class TestIngestion : IAsyncDisposable
         }
         catch (Exception exception) when (exception is IOException or OperationCanceledException or SocketException or ObjectDisposedException)
         {
-            // The client went away, or the test has ended.
+            // The client closed the connection, or the test has ended.
         }
     }
 
-    // The body of the next request, or null when the client closed the connection.
+    // Returns the body of the next request, or null if the client closed the connection.
     private static async Task<string?> ReadRequestAsync(NetworkStream stream, CancellationToken cancellationToken)
     {
         var head = new List<byte>();

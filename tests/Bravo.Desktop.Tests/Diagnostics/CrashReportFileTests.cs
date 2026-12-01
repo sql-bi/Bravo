@@ -60,7 +60,7 @@ public sealed class CrashReportFileTests : IDisposable
         Assert.Equal(s_link.Frames, link.Frames);
     }
 
-    // What a later build, or a person, reads: the names of the members do not change within a format.
+    // A later build or a person reads the report: the member names do not change within a format version.
     [Fact]
     public void Write_Report_HasTheMembersOfItsFormat()
     {
@@ -77,7 +77,7 @@ public sealed class CrashReportFileTests : IDisposable
         Assert.Equal(2, root.GetProperty("format").GetInt32());
     }
 
-    // A report of an earlier build: it is shown as it was written.
+    // A report that an earlier build wrote is shown as it was written.
     [Fact]
     public void Read_ReportOfFormat1_HasNoRunAndNoChain()
     {
@@ -123,7 +123,7 @@ public sealed class CrashReportFileTests : IDisposable
         Assert.Throws<JsonException>(() => CrashReportFile.Read(path));
     }
 
-    // The reporter shows what it reads: a member that a report must have is not null.
+    // The crash reporter shows what it reads, so a required member of a report must not be null.
     [Theory]
     [InlineData(null, "version")]
     [InlineData(null, "exception")]

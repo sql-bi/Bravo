@@ -5,7 +5,7 @@ namespace Bravo.Desktop.Tests.Policies;
 
 public sealed class PolicyReadFailureDialogTests
 {
-    // The administrator, whom the user asks, learns where to look.
+    // The text names the registry key, so that the administrator whom the user asks for help knows where to look.
     [Fact]
     public void CreateText_Key_SaysThatTheApplicationDoesNotStartAndNamesTheKey()
     {

@@ -9,10 +9,10 @@ using Xunit;
 namespace Bravo.Desktop.Tests.Network;
 
 /// <summary>
-/// The executable with the proxy of the system, which no test can give the host in its own process: .NET takes
-/// it from the environment variable <c>HTTP_PROXY</c> of the process, before it looks at the settings of
-/// Windows. The proxy is the one of the test, on the loopback address, and the update feed has a name that
-/// only it answers.
+/// Tests the executable with a system proxy, which a test cannot set for a host in its own process: .NET reads
+/// it from the <c>HTTP_PROXY</c> environment variable of the process, before the Windows proxy settings. The
+/// system proxy is the test proxy on the loopback address, and the update feed has a host name that only the
+/// test proxy responds for.
 /// </summary>
 [Collection(BravoExecutable.Collection)]
 public sealed class BravoNetworkTests : IDisposable
@@ -36,7 +36,8 @@ public sealed class BravoNetworkTests : IDisposable
         Assert.Contains(proxy.Requests, request => request.Target.StartsWith(TestUpdateFeed.Address, StringComparison.Ordinal));
     }
 
-    // The Windows user never sends a password: the proxy gets no credentials, and the user is told to enter them.
+    // No password is ever sent with the default Windows credentials: the proxy gets no credentials, and the user is
+    // asked to enter them.
     [Fact]
     public async Task GetLatestRelease_ProxyOfTheSystemThatAsksWithBasic_IsAnswered409AndGetsNoCredentials()
     {
@@ -49,7 +50,7 @@ public sealed class BravoNetworkTests : IDisposable
         Assert.All(proxy.Requests, request => Assert.Null(request.AuthorizationScheme));
     }
 
-    // The first message of the exchange is all that the proxy of the test sees: it holds no secret.
+    // The test proxy sees only the first message of the Negotiate exchange, which contains no secret.
     [Fact]
     public async Task GetLatestRelease_ProxyOfTheSystemThatAsksWithNegotiate_IsAnsweredAsTheWindowsUser()
     {

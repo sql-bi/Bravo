@@ -8,8 +8,8 @@ using Xunit;
 namespace Bravo.Desktop.Tests;
 
 /// <summary>
-/// The executable as the build of the tests wrote it, a development build: real processes, the names of the
-/// instance of a development build, a real window.
+/// Tests the executable that the build of the test project produced, a development build, with real processes,
+/// the single-instance names of a development build and a real window.
 /// </summary>
 [Collection(BravoExecutable.Collection)]
 public sealed class BravoProcessTests : IDisposable
@@ -55,9 +55,9 @@ public sealed class BravoProcessTests : IDisposable
         }
     }
 
-    // What Restart Manager sends to the window of an application that holds the files that an installation
-    // replaces: the question, then the order. An application that answers yes and ends is replaced with no
-    // restart of Windows.
+    // Restart Manager sends these messages to the window of an application that holds files that an installation
+    // replaces: first WM_QUERYENDSESSION, then WM_ENDSESSION. If the application returns TRUE and exits, its files
+    // are replaced without a restart of Windows.
     [Fact]
     public async Task EndSession_AskedAsRestartManagerAsks_IsAllowedAndEndsTheProcessWithSuccess()
     {
@@ -80,7 +80,7 @@ public sealed class BravoProcessTests : IDisposable
         }
     }
 
-    // The message is the only window of the process: the host is never built.
+    // The message dialog is the only window of the process: the host is never built.
     [Fact]
     public async Task Start_WithPoliciesThatCannotBeRead_ShowsAMessageAndEndsWithItsCode()
     {
@@ -104,8 +104,8 @@ public sealed class BravoProcessTests : IDisposable
         }
     }
 
-    // The instance is released before the message: a second start reads the policies itself, and is not handed
-    // over to a process that has no host to take it.
+    // The single-instance ownership is released before the message dialog is shown. A second process therefore
+    // reads the policies itself, and its activation is not handed over to a process that has no host to receive it.
     [Fact]
     public async Task Start_WhileTheMessageOfPoliciesThatCannotBeReadIsShown_ShowsItsOwnMessage()
     {
@@ -135,8 +135,8 @@ public sealed class BravoProcessTests : IDisposable
         }
     }
 
-    // SendMessage returns when the window has answered, and a window that hangs never does. The wait has an
-    // end: the test then fails, and the end of the process, which the test asks for, ends the call as well.
+    // SendMessage returns when the window has processed the message, and a window that hangs never does. The wait
+    // therefore has a timeout: the test then fails and kills the process, which also ends the SendMessage call.
     private static async Task<nint> SendAsync(HWND window, uint message, WPARAM wParam)
     {
         var cancellationToken = TestContext.Current.CancellationToken;

@@ -6,8 +6,8 @@ using Bravo.Core.Settings;
 namespace Bravo.Desktop.Tests.Telemetry;
 
 /// <summary>
-/// Settings whose change still reaches a handler that was removed, as a change already running on another
-/// thread does.
+/// A settings store that still raises <see cref="Changed"/> for a handler that was removed, as a change
+/// notification that is already running on another thread does.
 /// </summary>
 internal sealed class LateSettingsStore(IUserSettingsStore inner) : IUserSettingsStore
 {

@@ -11,9 +11,9 @@ using Xunit;
 namespace Bravo.Desktop.Tests.Network;
 
 /// <summary>
-/// The executable with what only the machine can give it: a proxy and a script in the Internet settings of the
-/// user, and credentials in the Windows Credential Manager. The tests write them on a runner of GitHub
-/// Actions only, which is thrown away after the run, and elsewhere they are skipped: no test changes the
+/// Tests the executable with the configuration that only the machine can provide: a proxy and a PAC script in the
+/// Internet settings of the user, and credentials in the Windows Credential Manager. The tests write them only on
+/// a GitHub Actions runner, which is discarded after the run, and are skipped elsewhere: no test changes the
 /// settings or the credentials of a developer. The application starts after they are written.
 /// </summary>
 [Collection(BravoExecutable.Collection)]
@@ -24,7 +24,7 @@ public sealed class BravoSystemProxyTests : IDisposable
     private const string UserName = "test-user";
     private const string Password = "test-password";
 
-    // The name under which a development build keeps the credentials: the tests start one.
+    // The target name under which a development build stores the credentials: the tests start a development build.
     private const string CredentialName = NetworkServiceCollectionExtensions.DevelopmentCredentialTargetName;
 
     private readonly TemporaryFolder _dataFolder = new();
@@ -48,8 +48,8 @@ public sealed class BravoSystemProxyTests : IDisposable
         Assert.Contains(proxy.Requests, IsForTheFeed);
     }
 
-    // The first proxy that the script names does not listen. .NET goes on to the next one only for its own
-    // proxy of the system, which is why the application puts no proxy of its own in its place.
+    // The first proxy that the PAC script returns does not listen. .NET fails over to the next proxy only with its
+    // built-in system proxy, which is why the application does not replace it with an IWebProxy of its own.
     [Fact]
     public async Task GetLatestRelease_ScriptWhoseFirstProxyDoesNotListen_GoesOnToTheNextProxy()
     {
@@ -67,8 +67,9 @@ public sealed class BravoSystemProxyTests : IDisposable
         Assert.Contains(proxy.Requests, IsForTheFeed);
     }
 
-    // The credentials are written by a program of Windows, under the name that a development build reads. The
-    // application answers the proxy with them, and has none once it forgot them: with no start in between.
+    // The credentials are written by cmdkey, a Windows tool, under the target name that a development build reads.
+    // The application authenticates to the proxy with them, and has none after it deleted them, without a restart
+    // in between.
     [Fact]
     public async Task GetLatestRelease_ProxyThatAsksAndCredentialsOfTheUser_IsAnsweredWithThemUntilTheyAreForgotten()
     {

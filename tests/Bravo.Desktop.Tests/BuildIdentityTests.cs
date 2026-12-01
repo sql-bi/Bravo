@@ -7,7 +7,8 @@ namespace Bravo.Desktop.Tests;
 
 public sealed class BuildIdentityTests
 {
-    // The identifier that the instances of 1.1.0 already use: changing it makes two releases two instances.
+    // The application ID that 1.1.0 uses to identify its single instance. If it changes, the builds of two releases
+    // run as two separate instances.
     private const string ReleaseApplicationId = "Bravo.BEA7871EE59F4086A72C06950412689B";
 
     [Fact]
@@ -40,7 +41,7 @@ public sealed class BuildIdentityTests
         Assert.Equal("Bravo for Power BI - v1.1.0-beta.1", identity.GetWindowTitle(versionHidden: false));
     }
 
-    // The title of 1.0.x for a user who hid the version.
+    // The window title of 1.0.x for a user who hid the version.
     [Fact]
     public void Release_GetWindowTitleWithTheVersionHidden_IsTheNameOfTheProduct()
     {
@@ -141,7 +142,8 @@ public sealed class BuildIdentityTests
         Assert.Equal(new Version(0, 0, 0, 0), identity.FileVersion);
     }
 
-    // The update feed is compared on four numbers: the fourth orders a preview before its release.
+    // The version in the update feed is compared in all four parts: the fourth part orders a preview build before
+    // its release.
     [Fact]
     public void FromAssembly_AssemblyOfTheApplication_HasAFileVersionOfFourNumbers()
     {
@@ -171,8 +173,8 @@ public sealed class BuildIdentityTests
         Assert.Equal(includesRuntime, identity.IncludesRuntime);
     }
 
-    // An assembly in memory with the metadata that a build writes: the result does not depend on how the
-    // assembly of the application was built for this run.
+    // Defines a dynamic assembly with the metadata that a build writes, so that the result does not depend on how
+    // the application assembly was built for this test run.
     private static AssemblyBuilder DefineAssembly(string? version, string? releaseBuildMark)
     {
         var name = new AssemblyName("Bravo.Tests.BuildIdentity");

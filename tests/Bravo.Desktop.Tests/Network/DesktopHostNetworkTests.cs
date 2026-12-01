@@ -23,8 +23,8 @@ using Xunit;
 namespace Bravo.Desktop.Tests.Network;
 
 /// <summary>
-/// The host as the application builds it, with a proxy of the user in its settings: the update feed has a name
-/// that only the proxy of the test answers, on the loopback address.
+/// The host as the application builds it, with a custom proxy in the user settings. The update feed has a host
+/// name that only the test proxy, on the loopback address, responds for.
 /// </summary>
 public sealed class DesktopHostNetworkTests : IAsyncDisposable
 {
@@ -73,7 +73,8 @@ public sealed class DesktopHostNetworkTests : IAsyncDisposable
         Assert.Equal(nameof(ErrorCode.ProxyAuthenticationRequired), await response.ReadProblemCodeAsync());
     }
 
-    // The proxy of a run is the one of its start: the options keep the change for the next one.
+    // A run uses the proxy that was configured when it started: a change of the proxy options applies from the next
+    // start.
     [Fact]
     public async Task GetLatestRelease_ProxyChangedWhileTheHostRuns_StillGoesThroughTheProxyOfTheStart()
     {

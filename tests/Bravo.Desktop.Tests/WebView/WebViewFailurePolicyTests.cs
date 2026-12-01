@@ -16,7 +16,8 @@ public sealed class WebViewFailurePolicyTests
         _policy = new WebViewFailurePolicy(_options, _time);
     }
 
-    // The failure travels by name: its type is not public, and a test method is.
+    // The failure is passed by name: WebViewFailure is not public, and a public test method cannot have a parameter
+    // of a non-public type.
     [Theory]
     [InlineData(nameof(WebViewFailure.ContentMissing), ExitCode.UserInterfaceMissing)]
     [InlineData(nameof(WebViewFailure.RuntimeMissing), ExitCode.WebViewRuntimeMissing)]
@@ -28,7 +29,7 @@ public sealed class WebViewFailurePolicyTests
         Assert.Equal(WebViewDecision.End(exitCode), decision);
     }
 
-    // The code that 1.0.x ends with when the runtime is not installed.
+    // The exit code of 1.0.x when the WebView2 Runtime is not installed.
     [Fact]
     public void Decide_RuntimeMissing_EndsWithTheCodeOf10x()
     {

@@ -19,8 +19,8 @@ using Xunit;
 namespace Bravo.Desktop.Tests.Development;
 
 /// <summary>
-/// The host of a development build that was started for a browser: with one more origin, and with a file
-/// for the address and the token of its API.
+/// The host of a development build that was started for use from a browser: it allows one more CORS origin, and
+/// writes a connection file with the address and the token of its API.
 /// </summary>
 public sealed class DevelopmentHostTests : IAsyncLifetime
 {
@@ -41,7 +41,7 @@ public sealed class DevelopmentHostTests : IAsyncLifetime
         _host = DesktopHost.Build(identity, _folder.AsDataFolder(), development, ApplicationPolicies.None, _instance.Ownership, new SingleInstanceOptions(), _folder.Log, TelemetrySession.Start());
     }
 
-    // In a folder that does not exist yet: the host creates it.
+    // The connection file is in a folder that does not exist yet: the host creates the folder.
     private string ConnectionFilePath => _folder.Combine("dev", "host.json");
 
     public async ValueTask InitializeAsync()

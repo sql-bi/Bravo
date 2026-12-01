@@ -18,7 +18,8 @@ public sealed class GuardedLoggerProviderTests
         Assert.Null(exception);
     }
 
-    // The scopes carry the trace of the record, which the Event Log writes in the text of its entry.
+    // The logging scopes carry the trace ID of a log record, which the Event Log provider writes in the text of its
+    // entry.
     [Fact]
     public void SetScopeProvider_ProviderThatWritesScopes_GivesItTheScopesOfTheFactory()
     {

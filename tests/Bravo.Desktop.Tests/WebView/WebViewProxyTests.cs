@@ -24,7 +24,7 @@ public sealed class WebViewProxyTests
         Assert.Equal("--proxy-server=http://proxy.bravo.test:8080", proxy.BrowserArguments);
     }
 
-    // The bypass list of the engine does not read the regular expressions of the user.
+    // Chromium bypass rules are not regular expressions, and the bypass entries of the user settings are.
     [Fact]
     public void BrowserArguments_ServerOfTheUserThatLeavesOutTheServerOfThePage_IsNoProxy()
     {
@@ -43,8 +43,7 @@ public sealed class WebViewProxyTests
         Assert.Equal("--no-proxy-server", proxy.BrowserArguments);
     }
 
-    // The engine follows the settings of Windows by itself. A page that calls no server outside the machine
-    // needs no proxy.
+    // WebView2 follows the Windows proxy settings by itself. A web UI that calls no remote server needs no proxy.
     [Fact]
     public void BrowserArguments_SystemOrNoServerOfThePage_AreNone()
     {
@@ -54,8 +53,8 @@ public sealed class WebViewProxyTests
         Assert.Null(new WebViewProxy(Custom(), _credentials, remoteAddress: null).BrowserArguments);
     }
 
-    // Asked with the address of the proxy and the scheme of the challenge: the store of the user answers Basic
-    // with the credentials that the user entered, and nothing else.
+    // GetCredential asks for the credentials with the address of the proxy and the Basic scheme. For that scheme,
+    // ProxyCredentials returns the credentials that the user stored and nothing else.
     [Theory]
     [InlineData("http://proxy.bravo.test:8080/")]
     [InlineData("http://PROXY.bravo.test:8080")]

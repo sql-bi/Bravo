@@ -100,7 +100,7 @@ public sealed class ExceptionChainTests
         Assert.Equal(Enumerable.Range(0, link.Frames.Count), link.Frames.Select(frame => frame.Level));
     }
 
-    // The folder of the sources, which the symbols name, stands here for the profile of the user.
+    // The source folder recorded in the debug symbols stands in here for the user profile folder.
     [Fact]
     public void Create_SourceFileInAPersonalFolder_LosesTheFolder()
     {
@@ -114,7 +114,8 @@ public sealed class ExceptionChainTests
         Assert.Equal("%USERPROFILE%" + path[folder.Length..], link.Frames[0].FileName);
     }
 
-    // As the SDK does: the frames of both ends, where the exception was thrown and where the work began.
+    // As the Application Insights SDK does, the chain keeps the frames at both ends of the stack: where the exception
+    // was thrown and where the call chain began.
     [Fact]
     public void Create_StackLongerThanTheLimit_KeepsTheFramesOfBothEnds()
     {
@@ -149,7 +150,8 @@ public sealed class ExceptionChainTests
         throw new InvalidOperationException("thrown");
     }
 
-    // Not a tail call, which the compiler of the runtime could turn into a jump: every call is a frame.
+    // The recursive call is not a tail call, which the JIT compiler could turn into a jump: every call adds a stack
+    // frame.
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static int Recurse(int depth)
     {

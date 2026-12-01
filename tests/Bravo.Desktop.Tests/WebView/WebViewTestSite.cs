@@ -5,19 +5,20 @@ using Bravo.Desktop.WebView;
 namespace Bravo.Desktop.Tests.WebView;
 
 /// <summary>
-/// The folders of a webview under test, each test with its own: the content folder with a page of the test,
-/// and the data folder of the engine.
+/// The folders of a WebView2 under test, separate for each test: the content folder, with a test page, and the
+/// WebView2 user data folder.
 /// </summary>
 internal sealed class WebViewTestSite : IDisposable
 {
     /// <summary>
-    /// What the title of the page begins with once the page has written its report, as JSON, after it.
+    /// The prefix of the document title once the page has written its report. The report follows the prefix, as
+    /// JSON.
     /// </summary>
     public const string ReportPrefix = "report:";
 
-    // The page tells what it found when its first line ran, then what a document of another origin finds
-    // and what the API answers. The title of the document is how a page speaks to its host without the
-    // messages of the webview, which the application turns off.
+    // The page reports what it found when its first line ran, then what a document of another origin finds
+    // and how the API responds. The page reports to its host through the document title, because the
+    // application disables WebView2 web messages.
     private const string Page = """
         <!DOCTYPE html>
         <html>
@@ -85,7 +86,8 @@ internal sealed class WebViewTestSite : IDisposable
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // The engine may still hold files of its data folder for a moment after its control is closed.
+            // The WebView2 browser processes may still hold files of the user data folder open for a moment after
+            // the controller is closed.
         }
     }
 }

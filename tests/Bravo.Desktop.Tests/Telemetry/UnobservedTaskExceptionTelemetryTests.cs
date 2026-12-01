@@ -17,7 +17,8 @@ public sealed class UnobservedTaskExceptionTelemetryTests
     [Fact]
     public async Task OnUnobservedTaskException_Exception_SendsItToTheTelemetry()
     {
-        // Not started: the event of the runtime is raised for the tasks of every test.
+        // The sender is not started: the runtime raises TaskScheduler.UnobservedTaskException for the tasks of
+        // every test.
         var telemetry = Substitute.For<IExceptionTelemetry>();
         var sender = new UnobservedTaskExceptionTelemetry(telemetry);
         var exception = new AggregateException(new InvalidOperationException(Message));
@@ -28,7 +29,8 @@ public sealed class UnobservedTaskExceptionTelemetryTests
         Assert.Same(exception, await tracked);
     }
 
-    // The runtime raises the event when it collects a task that failed and that nothing awaited.
+    // The runtime raises TaskScheduler.UnobservedTaskException when the garbage collector collects a faulted task
+    // that nothing awaited.
     [Fact]
     public async Task StartAsync_TaskThatFailsUnawaited_SendsItsExceptionOnceCollected()
     {
@@ -46,7 +48,7 @@ public sealed class UnobservedTaskExceptionTelemetryTests
         telemetry.Received(1).Track(Arg.Is<Exception>(exception => IsOfTheTest(exception)));
     }
 
-    // The exception of the test, which the telemetry is given on a thread of the pool.
+    // Completes with the exception of the test, which the telemetry receives on a thread pool thread.
     private static Task<Exception> WhenTracked(IExceptionTelemetry telemetry)
     {
         var tracked = new TaskCompletionSource<Exception>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -60,7 +62,7 @@ public sealed class UnobservedTaskExceptionTelemetryTests
         return exception.InnerException?.Message == Message;
     }
 
-    // In a method of its own: no reference to the task is left once it returns.
+    // The task is created in a separate method, so that no reference to it remains after the method returns.
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void FailATaskThatNothingAwaits()
     {

@@ -11,8 +11,9 @@ using Xunit;
 namespace Bravo.Desktop.Tests;
 
 /// <summary>
-/// The executable as the build of the tests wrote it, a development build, for the tests that start it. The
-/// application has one instance: the classes of those tests are one collection, and run one after the other.
+/// The executable that the build of the test project produced, a development build, for the tests that start it.
+/// The application is single-instance, so the test classes that start it are in one xUnit collection and run one
+/// after the other.
 /// </summary>
 internal static class BravoExecutable
 {
@@ -23,13 +24,14 @@ internal static class BravoExecutable
 
     public static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(60);
 
-    // The time the host has to stop: a closed window is an ended process within it.
+    // The time that the host has to shut down: after its window is closed, the process must exit within this time.
     public static readonly TimeSpan ShutdownTimeout = TimeSpan.FromSeconds(5);
 
     private static readonly string[] s_proxyVariables = ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"];
 
-    // The build of the tests writes where the project of the executable built it: there it has beside it all
-    // that it loads, which the folder of the tests does not hold. Its data goes to the folder of the test.
+    // The build of the test project records the path where the project of the executable built it. The executable
+    // is started from there: that folder has all the files that it loads, and the output folder of the tests does
+    // not. The application writes its data to the data folder of the test.
     public static ProcessStartInfo CreateStartInfo(string dataFolderPath, params string[] arguments)
     {
         string[] allArguments = [$"--dev-data-folder={dataFolderPath}", .. arguments];
@@ -38,8 +40,9 @@ internal static class BravoExecutable
     }
 
     /// <summary>
-    /// The executable started as the reporter of a crash, as the process that crashed starts it: with the options
-    /// of a development build that it passes on, and without them with no data folder and no telemetry.
+    /// Creates the start information that runs the executable as the crash reporter, as the crashed process starts
+    /// it: with the development options that the crashed process passes on. Without development options the crash
+    /// reporter has no data folder and sends no telemetry.
     /// </summary>
     public static ProcessStartInfo CreateReporterStartInfo(string reportPath, DevelopmentOptions? development = null)
     {
@@ -52,11 +55,13 @@ internal static class BravoExecutable
     }
 
     /// <summary>
-    /// Waits for what tells that the application has started, such as its window or a file that it writes.
+    /// Waits for a sign that the application has started, such as its window or a file that it writes.
     /// </summary>
     /// <param name="process">The application.</param>
-    /// <param name="hasStarted">Whether it is there.</param>
-    /// <param name="whatItDoes">What the application does to start, as a failure says it: "show its window".</param>
+    /// <param name="hasStarted">Returns whether the sign is present.</param>
+    /// <param name="whatItDoes">
+    /// What the application does when it starts, as the failure message words it, such as "show its window".
+    /// </param>
     public static async Task WaitForStartAsync(Process process, Func<bool> hasStarted, string whatItDoes)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -65,8 +70,9 @@ internal static class BravoExecutable
         {
             if (process.HasExited)
             {
-                // A start that ends at once with success handed itself over: these are the names of every
-                // development build, and one of this user already runs on this machine.
+                // A process that exits immediately with exit code 0 handed its activation over to a running instance.
+                // Every development build uses the same instance names, so a development build of this user is
+                // already running on this machine.
                 Assert.SkipWhen(process.ExitCode == 0, "A development build of Bravo is running.");
                 Assert.Fail($"Bravo ended with exit code {process.ExitCode} before it could {whatItDoes}.");
             }
@@ -98,8 +104,8 @@ internal static class BravoExecutable
     {
         var start = new ProcessStartInfo(ReadPath(), arguments) { UseShellExecute = false };
 
-        // No test depends on the proxy of the machine: the proxy variables of the process that runs the tests do
-        // not reach the application, which reads them before the settings of Windows.
+        // No test depends on the proxy of the machine. The proxy environment variables of the test process are not
+        // passed to the application, which reads them before the Windows proxy settings.
         foreach (var name in s_proxyVariables)
         {
             start.Environment.Remove(name);
@@ -128,7 +134,8 @@ internal static class BravoExecutable
             {
                 process.Kill(entireProcessTree: true);
 
-                // The test deletes its data folder next: the application has let go of it by then.
+                // Wait for the exit: the test deletes its data folder next, and the application must have released
+                // it by then.
                 process.WaitForExit(ShutdownTimeout);
             }
         }

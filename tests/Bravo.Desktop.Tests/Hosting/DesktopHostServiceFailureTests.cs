@@ -13,7 +13,8 @@ namespace Bravo.Desktop.Tests.Hosting;
 
 public sealed class DesktopHostServiceFailureTests
 {
-    // The host stops when a service fails, with no error of its own: the process would end as if closed.
+    // When a hosted service fails, the host stops without an error of its own: the process would exit as if the user
+    // had closed it.
     [Fact]
     public async Task ThrowIfAServiceFailed_ServiceThatFailed_ThrowsItsException()
     {
@@ -50,7 +51,7 @@ public sealed class DesktopHostServiceFailureTests
         DesktopHost.ThrowIfAServiceFailed(services);
     }
 
-    // The failure stops the host, which cancels the start of the service after it.
+    // The failure stops the host, which cancels the start of the next hosted service.
     [Fact]
     public void Start_ServiceThatFailsWhileTheHostStarts_ThrowsItsException()
     {
@@ -68,7 +69,7 @@ public sealed class DesktopHostServiceFailureTests
 
     private static async Task FailAsync(Exception exception)
     {
-        // Off the thread that starts the host, as the work of a service runs.
+        // Leaves the thread that starts the host, as the work of a hosted service does.
         await Task.Yield();
         throw exception;
     }
@@ -86,7 +87,8 @@ public sealed class DesktopHostServiceFailureTests
         {
             await service.StartAsync(TestContext.Current.CancellationToken);
 
-            // The work of a service runs on the thread pool: as when the host has stopped, it has ended.
+            // The work of a hosted service runs on the thread pool. Wait until it has ended, as it has when the
+            // host has stopped.
             await Task.WhenAny(service.ExecuteTask!);
         }
 
@@ -103,7 +105,7 @@ public sealed class DesktopHostServiceFailureTests
         }
     }
 
-    // A start that only a stop of the host ends, as the start of the server of the API can be.
+    // A hosted service whose StartAsync completes only when the host stops, as the start of the API server can.
     private sealed class SlowStartingService : IHostedService
     {
         public Task StartAsync(CancellationToken cancellationToken)

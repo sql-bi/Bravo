@@ -9,8 +9,8 @@ using Xunit;
 namespace Bravo.Desktop.Tests.WebView;
 
 /// <summary>
-/// A window on a thread of its own with a message loop, as the main window of the application has: a webview
-/// is created and used on the thread of its window, and a test does not stay on one thread.
+/// A window on a dedicated thread with a message loop, like the main window of the application. A WebView2 must
+/// be created and used on the UI thread of its window, and a test does not stay on one thread.
 /// </summary>
 internal sealed class WebViewTestWindow : IAsyncDisposable
 {
@@ -27,8 +27,8 @@ internal sealed class WebViewTestWindow : IAsyncDisposable
     }
 
     /// <summary>
-    /// Runs an action on the thread of the window, with the window, and returns its result. What the action
-    /// awaits resumes on that thread.
+    /// Runs an action on the UI thread of the window, passes the window to it and returns its result. The
+    /// continuations of the awaits in the action run on that thread.
     /// </summary>
     public async Task<T> InvokeAsync<T>(Func<Form, Task<T>> action)
     {
@@ -36,7 +36,7 @@ internal sealed class WebViewTestWindow : IAsyncDisposable
         var completion = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         form.BeginInvoke(() => CompleteAsync(action, form, completion));
 
-        // A handler that fails ends the message loop, and the action with it.
+        // An event handler that throws ends the message loop, and the action with it.
         var first = await Task.WhenAny(completion.Task, _loopEnded.Task).WaitAsync(TestContext.Current.CancellationToken);
         if (first != completion.Task)
         {
@@ -91,10 +91,11 @@ internal sealed class WebViewTestWindow : IAsyncDisposable
     {
         try
         {
-            // As the application does: an exception of a handler leaves the message loop, here to fail the test.
+            // As in the application, an exception thrown by an event handler propagates out of the message loop.
+            // Here it fails the test.
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException, threadScope: true);
 
-            // Outside every screen: the window is real, and nobody sees it.
+            // The window is positioned outside every screen: it is a real window, and nobody sees it.
             using var form = new Form
             {
                 ShowInTaskbar = false,

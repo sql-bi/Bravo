@@ -5,7 +5,7 @@ using Xunit;
 namespace Bravo.Desktop.Tests.WebView;
 
 /// <summary>
-/// The text of the script. What the script does in a document is tested with the real engine.
+/// Tests the text of the script. The behavior of the script in a document is tested with the real WebView2.
 /// </summary>
 public sealed class PageConnectionScriptTests
 {
@@ -28,7 +28,8 @@ public sealed class PageConnectionScriptTests
         Assert.Contains("Object.defineProperty(window, \"bravoHost\"", script);
     }
 
-    // A token is letters, digits, hyphens and underscores. The script must stay one script whatever it is given.
+    // A token consists of letters, digits, hyphens and underscores. The script must remain a single script whatever
+    // value it is given.
     [Fact]
     public void Create_TextThatWouldEndTheLiteral_IsEscaped()
     {

@@ -38,7 +38,7 @@ public sealed class HostLogTests : IDisposable
         Assert.Equal((LogRecordLevel.Information, ApplicationCategory), (record.Level, record.Category));
     }
 
-    // The information of a library tells of every request, with its address.
+    // The Information records of a library include one for every request, with its URL.
     [Fact]
     public void Log_InformationOfALibrary_IsNotRecorded()
     {
@@ -96,7 +96,7 @@ public sealed class HostLogTests : IDisposable
         Assert.Contains("The cause.", record.Exception, StringComparison.Ordinal);
     }
 
-    // A file where the folder of the logs should be: the folder cannot be created.
+    // A file has the path of the log folder, so the folder cannot be created.
     [Fact]
     public void Open_FolderOfLogsThatCannotBeCreated_RecordsItAndGoesOnWithoutAFile()
     {
@@ -109,7 +109,8 @@ public sealed class HostLogTests : IDisposable
         Assert.Equal(LogRecordLevel.Warning, Assert.Single(log.Buffer.Read(after: 0).Records).Level);
     }
 
-    // Writes to the Event Log of the computer: only a runner of GitHub Actions is thrown away after the run.
+    // The test writes to the Windows Event Log of the computer, so it runs only on a GitHub Actions runner, which is
+    // discarded after the run.
     [Fact]
     public void Log_WarningWhenAskedToWriteToTheEventLog_ReachesTheApplicationLogOfWindowsWithItsTrace()
     {

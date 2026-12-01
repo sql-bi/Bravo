@@ -40,7 +40,7 @@ public sealed class CrashReportTests
         Assert.Equal(expected, Assert.Single(report.Exception.Chain!).Message);
     }
 
-    // The reporter sends the crash from the report alone, as the telemetry of the run it belongs to.
+    // The crash reporter sends the crash from the report alone, as telemetry of the run that the crash belongs to.
     [Fact]
     public void Create_ExceptionWithACause_KeepsTheChainAsTheTelemetrySendsItAndTheRun()
     {
@@ -56,7 +56,8 @@ public sealed class CrashReportTests
         Assert.All(chain, link => Assert.NotEmpty(link.Frames));
     }
 
-    // The reporter sends what the host would send; the text, for the user and for support, keeps the aggregate.
+    // The crash reporter sends the chain that the host would send. The text, which is for the user and for support,
+    // keeps the AggregateException.
     [Fact]
     public void Create_AggregateOfOneException_StartsTheChainWithThatException()
     {

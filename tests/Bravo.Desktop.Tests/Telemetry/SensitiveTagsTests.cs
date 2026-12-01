@@ -41,7 +41,8 @@ public sealed class SensitiveTagsTests
     [Fact]
     public void Redact_TextTooCostlyToScan_IsWithheldWhole()
     {
-        // Unclosed tags make every opening scan to the end: 20,000 already exceed the one-second limit.
+        // With unclosed tags, every opening tag makes the regular expression scan to the end of the text: 20,000
+        // of them already exceed its one-second timeout.
         var text = string.Concat(Enumerable.Repeat("<pii>secret ", 50_000));
 
         Assert.Equal("[REDACTED]", SensitiveTags.Redact(text));

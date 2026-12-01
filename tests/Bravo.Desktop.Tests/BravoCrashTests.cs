@@ -17,8 +17,9 @@ using Xunit;
 namespace Bravo.Desktop.Tests;
 
 /// <summary>
-/// The executable as the build of the tests wrote it, asked with <c>--dev-crash</c> to throw an exception that
-/// nothing catches: what the process leaves, and the reporter that it starts.
+/// Starts the executable that the build of the test project produced, with the <c>--dev-crash</c> option, which
+/// makes it throw an unhandled exception. The tests check what the process leaves behind and the crash reporter
+/// that it starts.
 /// </summary>
 [Collection(BravoExecutable.Collection)]
 public sealed class BravoCrashTests : IDisposable
@@ -41,7 +42,8 @@ public sealed class BravoCrashTests : IDisposable
     {
         HostedRunner.SkipElsewhere("a report of Windows Error Reporting for each crash");
 
-        // Inherited by the processes that the test starts: no dialog of Windows Error Reporting waits on the runner.
+        // The processes that the test starts inherit the error mode, so no Windows Error Reporting dialog blocks the
+        // runner.
         _ = TestPInvoke.SetErrorMode(THREAD_ERROR_MODE.SEM_NOGPFAULTERRORBOX);
         using var bravo = StartBravo($"--dev-crash={place}");
         var started = bravo.StartTime;
@@ -76,7 +78,7 @@ public sealed class BravoCrashTests : IDisposable
         }
     }
 
-    // Where telemetry is on, as for a new user.
+    // Telemetry is enabled in this run, as it is for a new user.
     [Fact]
     public async Task Crash_InATaskThatNothingAwaits_IsRecordedAndSentAndTheApplicationGoesOn()
     {
@@ -108,7 +110,7 @@ public sealed class BravoCrashTests : IDisposable
         }
     }
 
-    // The reporter alone, as the process that crashed starts it: nothing crashes.
+    // Starts only the crash reporter, as the crashed process starts it: nothing crashes in this test.
     [Fact]
     public async Task Reporter_Report_ShowsItUntilTheUserClosesIt()
     {
@@ -123,7 +125,8 @@ public sealed class BravoCrashTests : IDisposable
         await AssertReporterShowsAWindowUntilItIsClosedAsync(reportPath);
     }
 
-    // As the process that crashed starts it: with its data folder and its endpoint, where telemetry is on.
+    // Starts the crash reporter as the crashed process starts it: with the data folder and the telemetry endpoint of
+    // that process. Telemetry is enabled in that data folder.
     [Fact]
     public async Task Reporter_ReportOfARunWithTelemetry_SendsTheCrashWhileItShowsTheReport()
     {
@@ -188,7 +191,8 @@ public sealed class BravoCrashTests : IDisposable
         Assert.Equal((Product.Name, ExitCode.Success), (title, exitCode));
     }
 
-    // The process that the one that crashed started: the only other Bravo started since.
+    // The crash reporter is the process that the crashed process started: the only other Bravo process started
+    // since then.
     private static Process FindReporter(int crashedId, DateTime crashedStart)
     {
         var processes = Process.GetProcessesByName("Bravo");

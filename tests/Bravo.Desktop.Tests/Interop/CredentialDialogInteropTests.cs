@@ -4,7 +4,8 @@ using Xunit;
 namespace Bravo.Desktop.Tests.Interop;
 
 /// <summary>
-/// The blocks of the dialog box are packed and read in memory: nothing is shown, and nothing is kept.
+/// The authentication buffers of the credential dialog are packed and unpacked in memory: no dialog is shown, and
+/// no credentials are stored.
 /// </summary>
 public sealed class CredentialDialogInteropTests
 {

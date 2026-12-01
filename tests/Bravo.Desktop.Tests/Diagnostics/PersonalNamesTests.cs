@@ -30,7 +30,7 @@ public sealed class PersonalNamesTests
         Assert.Equal("The jdoe2 table.", _names.RemoveFrom("The jdoe2 table."));
     }
 
-    // The folder of another user, whose name begins with the one of this user.
+    // The profile folder of another user, whose name begins with the name of this user.
     [Fact]
     public void RemoveFrom_FolderThatBeginsWithTheProfile_KeepsTheFolder()
     {
@@ -40,7 +40,7 @@ public sealed class PersonalNamesTests
         Assert.Equal(Text, names.RemoveFrom(Text));
     }
 
-    // Windows cuts its name of the computer at 15 characters; the network has the whole one.
+    // Windows truncates the NetBIOS name of the computer to 15 characters; the DNS host name is the whole name.
     [Fact]
     public void RemoveFrom_NameOfTheComputerOnTheNetwork_ReplacesTheWholeName()
     {

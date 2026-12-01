@@ -22,7 +22,8 @@ public sealed class CrashReporterTests
         Assert.Equal(new CrashReporterStart(@"C:\Data\Logs\Bravo-1.crash.json", DevelopmentOptions.None), start);
     }
 
-    // The external tool of Power BI Desktop starts the application with its own arguments: never the reporter.
+    // The Power BI Desktop external tool starts the application with its own arguments, which never start the crash
+    // reporter.
     [Theory]
     [InlineData]
     [InlineData("--crash-report")]
@@ -50,8 +51,8 @@ public sealed class CrashReporterTests
         Assert.Equal(["--crash-report", "report.json"], CrashReporter.CreateArguments("report.json", DevelopmentOptions.None));
     }
 
-    // The reporter of a development build finds the data folder, the policies and the endpoint of the process
-    // that crashed, and nothing else of its command line.
+    // The crash reporter of a development build gets the data folder, the policy key and the telemetry endpoint of
+    // the crashed process, and no other option of its command line.
     [Fact]
     public void CreateArguments_DevelopmentOptions_AreReadBackByTheReporter()
     {

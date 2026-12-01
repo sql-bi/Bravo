@@ -19,7 +19,8 @@ public sealed class CrashReportingTests : IDisposable
 
     private static readonly TelemetrySession s_session = new("session-of-the-test");
 
-    // What the reporter of a development build is started with: the options of the process that crashed.
+    // The options that the crash reporter of a development build is started with: the development options of the
+    // crashed process.
     private static readonly DevelopmentOptions s_development = new() { TelemetryEndpoint = "http://127.0.0.1:8097" };
 
     private readonly TemporaryFolder _dataFolder = new();
@@ -126,7 +127,7 @@ public sealed class CrashReportingTests : IDisposable
     [Fact]
     public void Handle_ReportThatCannotBeWritten_RecordsWhyAndTellsTheUser()
     {
-        // A file where the folder of the logs would be.
+        // The data folder is a file, so the folder of the log files cannot be created in it.
         var blocked = _dataFolder.Combine("blocked");
         File.WriteAllText(blocked, "Not a folder.");
         _reporting.WriteReportsIn(new DataFolder(blocked), Version, s_session, s_development);
@@ -140,7 +141,8 @@ public sealed class CrashReportingTests : IDisposable
         _reporter.DidNotReceiveWithAnyArgs().TryStart(default!, default!);
     }
 
-    // Not only the disk: a text of the exception, or the names of the user, can fail to be read.
+    // Not only writing to the disk can fail: reading the text of the exception or the personal names of the user
+    // can fail too.
     [Fact]
     public void Handle_ReportThatCannotBeCreated_RecordsWhyAndTellsTheUser()
     {

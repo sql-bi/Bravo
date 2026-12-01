@@ -1,8 +1,8 @@
 ﻿namespace Bravo.Desktop.Tests.Network;
 
 /// <summary>
-/// The update feed of the tests of the network. Its address has a name that only the proxy of a test answers,
-/// on the loopback address: a request for it never leaves the machine.
+/// The update feed of the network tests. Its URL has a host name that only a test proxy, on the loopback address,
+/// responds for: a request for it never leaves the machine.
 /// </summary>
 internal static class TestUpdateFeed
 {

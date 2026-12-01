@@ -29,11 +29,11 @@ using Xunit;
 namespace Bravo.Desktop.Tests.Hosting;
 
 /// <summary>
-/// The host as the application builds it, started: the API on a real socket, without a window.
+/// Starts the host as the application builds it, with the API on a real socket and without a window.
 /// </summary>
 public sealed class DesktopHostApiTests : IAsyncLifetime
 {
-    // A development build without an update feed: its update check is a foreseen error.
+    // A development build has no update feed, so its update check fails with an expected error.
     private const string ForeseenErrorRoute = "/releases/latest";
     private const string ForeseenErrorCategory = "Bravo.Api.Problems.BravoExceptionHandler";
 
@@ -128,8 +128,8 @@ public sealed class DesktopHostApiTests : IAsyncLifetime
         await pump;
     }
 
-    // A request that the host did not end would hold the stop for its whole limit, and then be cut off: the
-    // page would get an error, not an answer.
+    // A pending request that the host did not complete would delay the shutdown for the whole shutdown timeout and
+    // would then be aborted: the web UI would get an error instead of a response.
     [Fact]
     public async Task Stop_WhileAPageWaitsForAnEvent_AnswersThePageWithNoEvent()
     {
@@ -146,7 +146,7 @@ public sealed class DesktopHostApiTests : IAsyncLifetime
         Assert.Equal(0, batch.GetProperty("events").GetArrayLength());
     }
 
-    // The pane reads the log of the host through the API.
+    // The diagnostics pane of the web UI reads the log of the host through the API.
     [Fact]
     public async Task Error_ForeseenByAUseCase_IsReadFromTheLogUnderTheTraceOfItsAnswer()
     {
@@ -170,8 +170,8 @@ public sealed class DesktopHostApiTests : IAsyncLifetime
         Assert.Contains($" Warning {traceId} {ForeseenErrorCategory}[1] ", ReadLogFile(), StringComparison.Ordinal);
     }
 
-    // The requests are served after the start: none of them belongs to the trace of the start, or to the one
-    // of another request.
+    // The requests are served after the host has started: none of them belongs to the trace of the startup, or to
+    // the trace of another request.
     [Fact]
     public async Task Requests_TwoOfThem_HaveATraceEach()
     {
@@ -201,7 +201,8 @@ public sealed class DesktopHostApiTests : IAsyncLifetime
         Assert.DoesNotContain(token, recorded, StringComparison.Ordinal);
     }
 
-    // The traceId of a problem is the identifier of its request in the W3C format: its middle part is the trace.
+    // The traceId of a problem details response is the Activity ID of its request in the W3C format,
+    // "00-<trace ID>-<span ID>-<flags>": the second field is the trace ID.
     private static async Task<string> ReadTraceIdAsync(HttpResponseMessage response)
     {
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
@@ -216,7 +217,7 @@ public sealed class DesktopHostApiTests : IAsyncLifetime
         return OpenFile.ReadAllText(_dataFolder.Log.FilePath!);
     }
 
-    // No proxy: a request goes to the socket of the host, whatever the settings of the machine.
+    // No proxy: a request goes directly to the socket of the host, whatever the proxy settings of the machine.
     private static HttpClient CreateClient()
     {
         return new HttpClient(new SocketsHttpHandler { UseProxy = false }, disposeHandler: true);

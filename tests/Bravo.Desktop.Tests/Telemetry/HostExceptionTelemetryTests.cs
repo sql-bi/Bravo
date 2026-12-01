@@ -20,12 +20,12 @@ using Xunit;
 namespace Bravo.Desktop.Tests.Telemetry;
 
 /// <summary>
-/// The telemetry of the host, with the SDK of Application Insights, against an endpoint of the test on the
+/// Tests the telemetry of the host, with the Application Insights SDK, against a test ingestion endpoint on the
 /// loopback address.
 /// </summary>
 public sealed class HostExceptionTelemetryTests : IDisposable
 {
-    // Names that only these tests use: what the item carries can be searched for them.
+    // Names that only these tests use, so that a test can search the content of a telemetry item for them.
     private static readonly PersonalNames s_names = new(@"C:\Users\canary-user", "canary-user", "CANARY-PC");
 
     private readonly TemporaryFolder _folder = new();
@@ -66,7 +66,7 @@ public sealed class HostExceptionTelemetryTests : IDisposable
         Assert.Equal(nameof(Thrown), Method(exception.GetProperty("parsedStack")[0]).Split('.')[^1]);
     }
 
-    // The computer is named by a hash in both fields, or the SDK sends its name in the one left empty.
+    // Both tags hold a hash of the computer name: the SDK sends the computer name in a tag that is left empty.
     [Fact]
     public async Task Track_AnyException_NamesTheComputerByItsHashOnly()
     {
@@ -98,7 +98,8 @@ public sealed class HostExceptionTelemetryTests : IDisposable
         Assert.DoesNotContain("CANARY-PC", body, StringComparison.OrdinalIgnoreCase);
     }
 
-    // The item and the records of the log of the same work share its trace: support finds one from the other.
+    // The telemetry item and the log records of the same operation share its trace ID, so support can find one
+    // from the other.
     [Fact]
     public async Task Track_UnderAnActivity_SendsItsTraceAsTheOperation()
     {
@@ -211,7 +212,8 @@ public sealed class HostExceptionTelemetryTests : IDisposable
         Assert.Equal(1, Assert.Single(_logger.Entries).Id.Id);
     }
 
-    // On .NET the channel keeps nothing when the process ends: the stop of the host keeps what it could not send.
+    // On .NET the telemetry channel stores nothing when the process exits, so the host, when it stops, stores the
+    // items that it could not send.
     [Fact]
     public async Task StopAsync_EndpointThatCannotBeReached_KeepsTheExceptionForTheNextStart()
     {
@@ -229,7 +231,8 @@ public sealed class HostExceptionTelemetryTests : IDisposable
         Assert.Equal("Kept.", Message(Assert.Single(await ingestion.WaitForItemsAsync(1))));
     }
 
-    // A host whose start failed is disposed without a stop: what the channel could not send is kept all the same.
+    // A host whose start failed is disposed without being stopped: the items that the channel could not send are
+    // stored all the same.
     [Fact]
     public async Task Dispose_WithoutAStop_KeepsTheExceptionForTheNextStart()
     {
@@ -241,7 +244,8 @@ public sealed class HostExceptionTelemetryTests : IDisposable
         Assert.NotEmpty(Directory.GetFiles(StorageFolder));
     }
 
-    // A change that was already running when the host stopped leaves the pipeline to the flush of the stop.
+    // A settings change that was already being handled when the host stopped does not dispose the pipeline: the
+    // flush of the stop still uses it.
     [Fact]
     public async Task OptionTurnedOffWhileStopping_LeavesThePipelineToTheFlush()
     {
@@ -259,7 +263,7 @@ public sealed class HostExceptionTelemetryTests : IDisposable
         pipeline.DidNotReceive().Dispose();
     }
 
-    // The SDK, unless the test gives a pipeline of its own.
+    // Uses the pipeline of the Application Insights SDK, unless the test provides a pipeline of its own.
     private async Task<HostExceptionTelemetry> StartAsync(
         string? connectionString,
         ApplicationPolicies? policies = null,

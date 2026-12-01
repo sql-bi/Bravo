@@ -19,7 +19,7 @@ using Xunit;
 
 namespace Bravo.Desktop.Tests.Hosting;
 
-// Each test stays on one thread: the ownership is released by the thread that acquired it.
+// Each test stays on one thread: the instance ownership must be released by the thread that acquired it.
 public sealed class DesktopHostTests : IDisposable
 {
     private static readonly BuildIdentity s_identity = BuildIdentity.Development("1.1.0");
@@ -114,7 +114,7 @@ public sealed class DesktopHostTests : IDisposable
         Assert.Equal(_dataFolder.Combine("WebView2"), options.UserDataFolder);
     }
 
-    // The host reads the settings when they are first asked for: the test writes the file before.
+    // The host reads the settings file on first access, so the test can write the file before that.
     [Fact]
     public void Build_SettingsOfTheUser_AreTheFileOf1014InTheDataFolder()
     {
@@ -125,7 +125,7 @@ public sealed class DesktopHostTests : IDisposable
         Assert.Equal(Theme.Dark, settings.Theme);
     }
 
-    // The configuration of the web host is one source of the configuration of the application.
+    // The web host configuration is a chained source of the application configuration.
     private static IEnumerable<IConfigurationProvider> Flatten(IConfigurationRoot configuration)
     {
         foreach (var provider in configuration.Providers)
