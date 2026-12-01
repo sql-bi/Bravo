@@ -3,8 +3,8 @@
 Facts that hold across several files of the system and that no single file shows. This file covers the network
 (the connections of the host and of WebView2, their proxy and its credentials), the user settings, the
 administrator policies, the diagnostics (the log, the crash reports and the crash reporter), telemetry, the
-update check, the startup sequence and the single instance. The other parts of the system are in
-[`design/`](design/README.md).
+update check, the startup sequence, the single instance, and the main window with WebView2. The other parts of
+the system are in [`design/`](design/README.md).
 
 ## Invariants
 
@@ -22,6 +22,9 @@ update check, the startup sequence and the single instance. The other parts of t
 - The page calls one server outside the machine, the endpoint of its telemetry. `WebViewProxy` computes the
   proxy of the webview for that one address, and gives the credentials of the user only to the proxy server on
   the way to it. A second server needs a change of `WebViewProxy` first.
+- Only the code in `src/Bravo.Desktop/WebView/` references `Microsoft.Web.WebView2`. `MainWindow` and the rest
+  of the host use `WebViewHost`, so replacing the browser engine means rewriting that folder. No tool enforces
+  it. Set aside: an engine-neutral interface, which has no second implementation to shape it.
 - Code opens a web page only through `IBrowserLauncher`. `DefaultBrowserLauncher` refuses a URL that
   `TrustedSites` does not contain, and no other code starts a process with a URL. The web UI opens a link, and
   the download of an update, through `POST /browser/open`. No tool enforces it.
@@ -209,12 +212,22 @@ update check, the startup sequence and the single instance. The other parts of t
   application, which needs progress reporting and temporary files and still shows an elevation prompt for a
   per-machine installation; a silent update in the background, which needs an elevated service for a
   per-machine installation and removes the administrators' control over the installed version.
+- The web UI is the same page in the main window and in a browser, with no code path of its own for either.
+  Whoever serves the page defines `window.bravoHost`, a frozen object with the base URL (`address`) and the
+  token (`token`) of the API, before any script of the page runs: `PageConnectionScript` through WebView2,
+  `web/dev-server.mjs` for a browser. `start` in `web/main.ts` reads it, and everything else goes through the
+  HTTP API. In the main window, WebView2 serves the page from the `wwwroot` folder under the virtual host name
+  `bravo.invalid` (`PageAddress`): the origin is constant, so `localStorage` survives a restart.
+  `WebViewHostTests` pins the object in WebView2; no test pins the one of the development server. Set aside:
+  the page served by the API at `http://127.0.0.1:<port>`, an origin that changes with the port, which Windows
+  assigns at every start; WebView2 web messages and host objects, which a browser does not have.
 
 ## Checked by hand
 
 No test covers these. A change of the network is checked by hand on the first three, a change of the crash
 handling or of the crash reporter on the next three, a change of telemetry on the seventh, a change of the
-update check on the eighth, a change of the single instance on the last one:
+update check on the eighth, a change of the single instance on the ninth, a change of the theme of the main
+window on the last one:
 
 - A real proxy server of an enterprise, an auto-configuration script of an organization, and a network that
   inspects the connections with a certificate of its own.
@@ -234,3 +247,7 @@ update check on the eighth, a change of the single instance on the last one:
   elevated, or the reverse, shows the message box of `HandOverFailure.AccessDenied`. A second start at the same
   elevation level brings the main window to the foreground. The tests replace the elevation with an access
   control list that denies access, and none checks which window is in the foreground.
+- The title bar of the main window in the dark and in the light theme. `ColorModeInteropTests` checks that
+  Windows accepts the attribute and which messages `RedrawFrame` sends, not what Windows draws. Windows 10 is
+  checked separately: only there `MainWindow.ApplyFrame` calls `ColorModeInterop.RedrawFrame`, and
+  `TryUseDarkFrame` can fall back to the attribute of the earlier Windows 10 versions.
