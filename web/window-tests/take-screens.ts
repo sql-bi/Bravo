@@ -3,20 +3,22 @@ import path from 'node:path';
 import { type Bravo, expect, test } from './bravo';
 import { chooseOption, closeOptions } from './options';
 
-// The screens of the window that two builds of the bundle are compared on (ADR 0019). Not a test of the window:
-// "npm run screens -- take <name>" runs it, with its own configuration, playwright.screens.config.ts, and
-// gives it the folder to write in. Each theme has an application of its own, which starts with the theme Auto.
+// Takes the screenshots that "npm run screens" compares between two builds of the bundle (screens.mts). It uses
+// the fixture of the window tests but is not a window test: only "npm run screens -- take <name>" runs it, with
+// playwright.screens.config.ts, and passes the output folder in the BRAVO_SCREENS_FOLDER environment variable.
+// Each theme is a test of its own, so each has its own application, which starts with the Auto theme.
 
 const folder = process.env.BRAVO_SCREENS_FOLDER;
 
-/** The sections of the options dialog, in the order of its menu. */
+/** The sections of the options dialog, in the order of its menu. Each one gets a screenshot. */
 const sections = ['general', 'formatting', 'proxy', 'telemetry', 'dev', 'about'];
 
 const themes = ['Dark', 'Light'];
 
 /**
- * Writes a screen of the page, as `<theme>-<name>.png`, once the fonts of the page are loaded and the engine has
- * drawn two frames since the last change: a screen taken earlier can hold a piece of the frame before.
+ * Writes a screenshot of the page to `<theme>-<name>.png`. It first waits until the fonts of the page are loaded
+ * and two animation frames have passed since the last change: an earlier screenshot can contain part of the
+ * previous frame.
  */
 async function take(bravo: Bravo, theme: string, name: string) {
     const { page } = bravo;
@@ -56,7 +58,8 @@ for (const theme of themes) {
         }
         await closeOptions(bravo);
 
-        // A feature that has no route yet: a VPAX file opened from the welcome page
+        // Opening a VPAX file from the welcome page calls a feature that has no route in the host API yet, so
+        // the web UI shows its error page
         await page.locator('.quick-open-vpax').click();
         await page.locator('#dialog-connect input.file-browser').setInputFiles({
             name: 'Model.vpax',
@@ -72,7 +75,8 @@ for (const theme of themes) {
         await closeOptions(bravo);
         await expect(page.locator('#diagnostics')).toBeVisible();
 
-        // The times of the log are those of the run: each is written as the same time, in the style of the pane
+        // The diagnostics pane shows the time of each log record, which differs in every run. Replace each
+        // time with 00:00:00, so that the screenshots of two runs can be equal.
         await page.locator('#diagnostics .timestamp').evaluateAll(times => times.forEach(time => time.textContent = '00:00:00'));
         await take(bravo, theme, 'diagnostics');
     });

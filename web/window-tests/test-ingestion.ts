@@ -2,12 +2,13 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { gunzipSync } from 'node:zlib';
 import { closeServer, listenOnLoopback } from './loopback-server';
 
-// The endpoint of Application Insights of a test, on the loopback address, which the application names with
-// --dev-telemetry-endpoint: no item of a test reaches a real resource. It accepts every item, as the ingestion
-// does, and keeps it. The page posts to it from its own origin, after the preflight of the engine; the host
-// posts compressed lines.
+// The Application Insights ingestion endpoint of a test, on the loopback address. The application sends its
+// telemetry to it when --dev-telemetry-endpoint names it, so no item of a test reaches an Application Insights
+// resource. The endpoint accepts and records every item. Two clients post to it: the web UI, with a
+// cross-origin request that follows a CORS preflight request, and the host, with gzip-compressed
+// newline-delimited JSON.
 
-/** An item of the telemetry as the SDKs put it on the wire. */
+/** A telemetry item in the JSON format that the Application Insights SDKs post. */
 export interface TelemetryItem {
     name: string
     tags: Record<string, string>
@@ -16,12 +17,11 @@ export interface TelemetryItem {
 
 export class TestIngestion {
 
-    /** The items that the endpoint received, in their order. */
     readonly items: TelemetryItem[] = [];
 
     private constructor(private readonly server: Server, private readonly port: number) { }
 
-    /** Starts the endpoint, which answers the page of an origin. */
+    /** Starts the endpoint. Its CORS headers allow `pageOrigin`, the origin of the web UI. */
     static async start(pageOrigin: string): Promise<TestIngestion> {
         const server = createServer();
         const ingestion = new TestIngestion(server, await listenOnLoopback(server));
@@ -46,7 +46,7 @@ export class TestIngestion {
         return ingestion;
     }
 
-    /** The origin of the endpoint, as the command line of the application names it. */
+    /** The origin of the endpoint: the value that the fixture passes as --dev-telemetry-endpoint. */
     get origin(): string {
         return `http://127.0.0.1:${this.port}`;
     }
@@ -65,7 +65,7 @@ async function readBody(request: IncomingMessage): Promise<string> {
     return (request.headers['content-encoding'] === 'gzip' ? gunzipSync(body) : body).toString('utf8');
 }
 
-// The page posts a JSON array; the host, one item on each line
+// The web UI posts a JSON array. The host posts newline-delimited JSON, one item on each line.
 function parseItems(body: string): TelemetryItem[] {
     const text = body.trim();
     if (text.startsWith('['))

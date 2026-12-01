@@ -1,27 +1,31 @@
 import path from 'node:path';
 import { defineConfig } from '@playwright/test';
 
-// The tests of the user interface in the window of the application. Each test starts Bravo.exe and drives its
-// webview through the DevTools protocol (window-tests/bravo.ts). The application has one instance for each
-// user, so one test runs at a time.
+// Configuration of the window tests: the Playwright tests in window-tests/, which run against the web UI in the
+// main window of Bravo.exe. For each test, the fixture in window-tests/bravo.ts starts the application and
+// attaches Playwright to its WebView2 control over the Chrome DevTools Protocol.
 const output = path.join(__dirname, '..', 'artifacts', 'window-tests');
 
 export default defineConfig({
     testDir: 'window-tests',
 
-    // Only the specs: the default pattern also takes the unit tests, *.test.ts
+    // A window test is a *.spec.ts file. The default pattern also matches *.test.ts, the file name pattern of
+    // the Vitest unit tests.
     testMatch: '**/*.spec.ts',
 
+    // One test at a time. Bravo is a single-instance application: while the Bravo.exe of one test runs, the
+    // Bravo.exe of a second test would hand its start over to it and exit.
     workers: 1,
     fullyParallel: false,
     forbidOnly: !!process.env.CI,
 
-    // A test that fails only sometimes is a defect to correct, not to repeat
+    // No retry: a flaky test is a defect to fix, and a retry would hide it
     retries: 0,
 
     timeout: 60_000,
 
-    // On a runner of GitHub Actions, the policies that a test gives the webview are taken back once more here
+    // On a GitHub Actions runner, deletes the WebView2 machine policy that a test wrote and did not delete
+    // (window-tests/webview-settings.ts)
     globalTeardown: './window-tests/global-teardown.ts',
 
     outputDir: path.join(output, 'results'),
@@ -29,8 +33,8 @@ export default defineConfig({
         ? [['list'], ['html', { outputFolder: path.join(output, 'report'), open: 'never' }]]
         : [['list']],
 
-    // The fixture traces the page of a test and keeps the trace when the test fails: Playwright Test traces
-    // only the contexts that it creates
+    // The fixture records the trace of each test itself, with context.tracing, and keeps it only when the test
+    // fails
     use: {
         trace: 'off'
     }

@@ -2,8 +2,9 @@ import { expect, test } from './bravo';
 import { chooseOption, closeOptions, openOptions, showSection } from './options';
 import { feedOf } from './update-feed';
 
-// A development build is installed by no package and carries no runtime: the file of its update is the
-// archive without the runtime, in the folder of the package that the feed names.
+// The feed names the MSI package of a release. The build under test was not installed by a package and is
+// framework-dependent, so the application derives the download URL of its own kind of copy: the
+// framework-dependent portable archive, in the same folder as the package.
 const download = 'https://github.com/sql-bi/Bravo/releases/download/v99.0.0/Bravo.99.0.0.x64.msi';
 const downloadOfThisCopy = 'https://github.com/sql-bi/Bravo/releases/download/v99.0.0/Bravo.99.0.0.x64-frameworkdependent-portable.zip';
 
@@ -40,7 +41,8 @@ test.describe('no update feed', () => {
         await expect(notice).toHaveText('Unable to check for updates - see the diagnostics pane for details.');
     });
 
-    // The page tells the code of the error alone: its cause is in the record that the host wrote under its trace
+    // The web UI shows only the problem code of the failed check. The cause is in the log record of the host,
+    // which the diagnostics pane shows with the trace ID of the request
     test('the diagnostics pane shows the error that the host recorded, with its trace', async ({ bravo }) => {
         const { page } = bravo;
         await openOptions(bravo, 'about');

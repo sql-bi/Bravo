@@ -6,8 +6,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// The page as a whole is not started: the module gets a logger and notifications of the test, and a route of
-// the test
+// main.ts is mocked, so the web UI does not start: HostEvents gets the logger and the notification center of the
+// mock. getEvents, the function of the generated API client that HostEvents calls, is mocked as well.
 vi.mock("../../main", async () => (await import("../main-mock")).createMainMock());
 vi.mock("../../generated/bravo", async importOriginal => ({
     ...(await importOriginal<typeof import('../../generated/bravo')>()),
@@ -32,7 +32,8 @@ describe("HostEvents", () => {
     let requests: PendingRequest[];
     let hostEvents: HostEvents;
 
-    // Each request of the page waits, as in the host, until the test answers it
+    // The mocked getEvents returns a promise that stays pending, as a long-polling request does, until the test
+    // resolves it with `answer` or rejects it with `fail`
     beforeEach(() => {
         vi.useFakeTimers();
         sessionStorage.clear();
@@ -57,7 +58,7 @@ describe("HostEvents", () => {
         return hostEvents;
     }
 
-    // Lets the page go on after an answer, and moves the clock of its waits
+    // Runs the promise callbacks of HostEvents that are pending, and advances the fake timers of its retry delay
     async function elapse(milliseconds = 0) {
         await vi.advanceTimersByTimeAsync(milliseconds);
     }
@@ -148,7 +149,7 @@ describe("HostEvents", () => {
                 requests[failure - 1].fail(new Error("The host is busy."));
                 await elapse();
 
-                // No request until the wait is over, and one as soon as it is
+                // Advance one second at a time until HostEvents sends the next request: `seconds` is the retry delay
                 let seconds = 0;
                 while (requests.length == failure && seconds < 60) {
                     await elapse(1000);

@@ -1,10 +1,10 @@
 import { type Bravo, expect, test } from './bravo';
 import { openOptions, showSection } from './options';
 
-// The proxy options: the proxy server of the user and its credentials. The proxy server is one of the test,
-// on the loopback address, and the host reaches it as it reaches any other. No test shows
-// the dialog of Windows that asks for the credentials, nor touches the credentials of the machine: a test of
-// the credentials answers in place of the host, and has no proxy server that would ask for them.
+// Tests of the proxy options: a custom proxy server and its credentials. The proxy server is the test proxy
+// server (test-proxy.ts), which the host uses as it would use any proxy server. No test shows the Windows
+// credential dialog or changes the Windows Credential Manager: a credential test fulfills the two credential
+// requests in place of the host (bravo.answerProxyCredentialRequests) and uses no proxy server.
 
 const credentialsAsked = 'The proxy server of your network asks for a user name and a password. Enter them in the proxy options.';
 const restartNotice = 'Changes to the proxy server, its address and its exclusions take effect the next time you start Bravo.';
@@ -12,7 +12,7 @@ const restartNotice = 'Changes to the proxy server, its address and its exclusio
 const promptRequest = 'POST /network/proxy-credentials/prompt';
 const deleteRequest = 'DELETE /network/proxy-credentials';
 
-/** The switch of the custom credentials: its input, which tells its state, and its slider, which the user clicks. */
+/** The custom credentials toggle: its input, which holds the state, and its slider, which a user clicks. */
 function customCredentials(bravo: Bravo) {
     const option = bravo.page.locator('#dialog-options #proxy-usedefaultcredentials');
     return { input: option.locator('input.listener'), slider: option.locator('.slider') };
@@ -59,13 +59,13 @@ test('custom credentials are asked for when the user turns them on, and are on o
     const { input, slider } = customCredentials(bravo);
     await openOptions(bravo, 'proxy');
 
-    // A user who closes the dialog of Windows with no credentials
+    // As a user who cancels the Windows credential dialog
     await bravo.answerProxyCredentialRequests(false);
     await slider.click();
     await expect.poll(() => bravo.hostRequests()).toContain(promptRequest);
     await expect(input).not.toBeChecked();
 
-    // A user who enters them
+    // As a user who enters credentials in the dialog
     await bravo.answerProxyCredentialRequests(true);
     const saved = bravo.page.waitForResponse(response =>
         response.url() === `${bravo.address}/options` && response.request().method() === 'PUT');

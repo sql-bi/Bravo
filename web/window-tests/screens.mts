@@ -2,14 +2,19 @@ import { spawnSync } from 'node:child_process';
 import { readdir, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 
-// The command of the screens of the window, which compares two builds of the bundle (ADR 0019):
+// Takes screenshots of the web UI in the main window, and compares the screenshots of two builds of the bundle.
+// This is how a change of the build tools (webpack, a loader, Less) is checked: no test fails when such a
+// change drops or rewrites a CSS declaration.
 //
-//   npm run screens -- take <name>              takes the screens of the bundle beside Bravo.exe
-//   npm run screens -- compare <name> <name>    compares two sets of screens, byte for byte
+//   npm run screens -- take <name>              takes the screenshots of the bundle next to Bravo.exe
+//   npm run screens -- compare <name> <name>    compares two sets of screenshots, byte for byte
 //
-// A set is the folder artifacts/screens/<name>, which take replaces. Compare names the screens that differ or
-// that only one set has, and ends with 1 when there is one, with 2 when it cannot compare. Rendering changes
-// with the machine: two sets are compared only when one machine took both, one after the other.
+// A set is the folder artifacts/screens/<name>, which "take" replaces. "compare" lists the screenshots that
+// differ or that only one set has. It exits with code 1 if it lists any, and with code 2 if it cannot compare.
+//
+// Browser rendering varies with the machine (https://playwright.dev/docs/test-snapshots), so the repository
+// has no reference screenshots, and two sets are comparable only if one machine took both, one right after the
+// other.
 
 const web = path.join(import.meta.dirname, '..');
 const sets = path.join(web, '..', 'artifacts', 'screens');
@@ -28,7 +33,11 @@ async function screensOf(folder: string): Promise<string[]> {
     return names.filter(name => name.endsWith('.png')).sort();
 }
 
-/** Runs take-screens.ts with the Playwright Test of the project, which writes the set in a new folder. */
+/**
+ * Deletes the folder of the set, then runs take-screens.ts with the Playwright Test of node_modules and
+ * playwright.screens.config.ts. take-screens.ts gets the folder in the BRAVO_SCREENS_FOLDER environment
+ * variable.
+ */
 async function take(name: string): Promise<number> {
     const folder = setFolder(name);
     await rm(folder, { recursive: true, force: true });

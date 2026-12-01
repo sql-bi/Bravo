@@ -1,12 +1,14 @@
 import { type Bravo, expect, test } from './bravo';
 import { chooseOption, openOptions, type OptionsSection, showSection } from './options';
 
-// The policies of 1.0.x, with the values that their templates write: the page reads them at its start and locks
-// their options, which keep the choice of the user.
+// The tests use the policy names of 1.0.x, with the values that the administrative templates write. The web UI
+// reads the policies when it starts and disables the options that they control. The settings file keeps the
+// choices of the user.
 
 const policyNotice = 'This option is managed by your organization.';
 
-// The file of the settings of a user who turned on the other switches that the policies lock
+// Returns the text of a settings file in which the user enabled every option that the policies of these tests
+// control, except the update check, which the caller sets
 function settingsOf(updateCheckEnabled: boolean) {
     return JSON.stringify({
         telemetryEnabled: true,
@@ -16,7 +18,11 @@ function settingsOf(updateCheckEnabled: boolean) {
     });
 }
 
-/** The requests of a start of the page to the host, until it reads the events, after its own update check. */
+/**
+ * Reloads the page and returns the requests of that start to the host API, up to the first GET /events. The web
+ * UI sends GET /events after its update check, so the list includes GET /releases/latest if the start checked
+ * for an update.
+ */
 async function requestsOfAStart(bravo: Bravo): Promise<string[]> {
     bravo.clear();
     await bravo.page.reload();
@@ -24,7 +30,10 @@ async function requestsOfAStart(bravo: Bravo): Promise<string[]> {
     return bravo.hostRequests();
 }
 
-/** Expects a switch of the section that the options dialog shows to be locked by a policy, on or off. */
+/**
+ * Expects a toggle of the section that the options dialog shows to be disabled, to have the value `on`, and to
+ * show the policy notice.
+ */
 async function expectSwitchLocked(bravo: Bravo, section: OptionsSection, option: string, on: boolean) {
     const control = bravo.page.locator(`#dialog-options #body-${section} #${option}`);
     await expect(control.locator('input.listener')).toBeDisabled();
@@ -32,7 +41,7 @@ async function expectSwitchLocked(bravo: Bravo, section: OptionsSection, option:
     await expect(control.locator('.policy-notice')).toHaveText(policyNotice);
 }
 
-/** Expects the update check of the section About, which the options dialog shows, to be locked by a policy. */
+/** The same for the update check toggle of the About section, which has its own markup. */
 async function expectUpdateCheckLocked(bravo: Bravo, on: boolean) {
     const about = bravo.page.locator('#dialog-options #body-about');
     await expect(about.locator('.auto-check-option input')).toBeDisabled();
@@ -62,7 +71,8 @@ test.describe('policies that turn the switches off', () => {
         await showSection(bravo, 'dev');
         await expectSwitchLocked(bravo, 'dev', 'customtemplatesenabled', false);
 
-        // The update check can be neither asked for nor turned on
+        // The About section shows no update status and its update check toggle is disabled: the user can
+        // neither check for an update nor enable the check
         await showSection(bravo, 'about');
         await expectUpdateCheckLocked(bravo, false);
         await expect(bravo.page.locator('#dialog-options #body-about .update-status')).toHaveCount(0);

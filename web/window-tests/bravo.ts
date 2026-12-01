@@ -12,25 +12,28 @@ import { type TestProxyKind, TestProxyServer } from './test-proxy';
 import { releasedFeed, UpdateFeedServer } from './update-feed';
 import { chooseWebViewSettings, type WebViewSettings } from './webview-settings';
 
-// The fixture of the tests of the window: it starts the Bravo.exe that the build wrote, with a new data folder,
-// which holds its settings and the profile of its webview, and the DevTools protocol on a port that the engine
-// chooses, attaches Playwright to the page, and closes the application as a user does. Nothing of the
-// application changes for a test: the browser argument is read by the WebView2 runtime (webview-settings.ts),
-// and the application passes none of its own. Its arguments name the data folder of the test, where a test can
-// put the file of the settings that the application finds at its start (settingsFile), the update feed of the
-// test, which a server of the test serves (update-feed.ts), and the key of the policies of the test, which the
-// test writes (policy-key.ts). A test that opens a page in the default browser of the machine answers the request
-// itself (answerBrowserRequests), and so does one that asks for the credentials of the proxy server or forgets
-// them (answerProxyCredentialRequests). With the option proxyServer the settings name a proxy server of the test
-// (test-proxy.ts). With the option telemetry the application sends its telemetry to an endpoint of the test
-// (test-ingestion.ts). The proxy variables of the environment of the tests do not reach the application.
+// The test fixture of the window tests. For each test it starts the Bravo.exe that the build wrote, attaches
+// Playwright to the web UI in its WebView2 control with connectOverCDP, and closes the application as a user
+// does, by closing the main window.
+//
+// A test runs the application as the build wrote it. What differs from a normal start comes from the options of
+// a development build on the command line, and from outside the process:
+// - The WebView2 runtime itself reads the browser argument that opens the Chrome DevTools Protocol port
+//   (webview-settings.ts).
+// - --dev-data-folder names a new temporary data folder, which holds the settings file and the WebView2 user
+//   data folder: no test reads or writes the data of the developer.
+// - --dev-update-feed, --dev-policy-key and --dev-telemetry-endpoint name the update feed (update-feed.ts),
+//   the policy registry key (policy-key.ts) and the telemetry endpoint (test-ingestion.ts) of the test.
+//
+// The fixture options (updateFeed, settingsFile, policies, proxyServer, telemetry) are described where
+// `test` defines them.
 
 const executable = path.join(__dirname, '..', '..', 'artifacts', 'bin', 'Bravo.Desktop', 'release', 'Bravo.exe');
 const bundle = path.join(path.dirname(executable), 'wwwroot', 'js', 'main.js');
 const pageOrigin = 'https://bravo.invalid';
 const settingsFileName = 'usersettings.json';
 
-/** The size of the page in every test, whatever the size of the window. */
+/** The viewport size that the fixture gives the page in every test, whatever the size of the main window. */
 export const pageSize = { width: 1280, height: 800 };
 
 const startSeconds = 60;
@@ -38,7 +41,7 @@ const closeSeconds = 10;
 
 const execFileAsync = promisify(execFile);
 
-/** A request of the page, without its headers: they hold the token of the host. */
+/** A request that the web UI sent. Its headers are not recorded: the Authorization header holds the API token. */
 export interface PageRequest {
     method: string
     url: string
@@ -49,25 +52,29 @@ export interface ConsoleEntry {
     text: string
 }
 
-/** What a test answers a request with, in place of the host. */
+/** The response with which a test fulfills a request of the web UI in place of the host. */
 interface HostAnswer {
     status: number
     json?: unknown
 }
 
-/** The application of one test, with what its page did since the test attached to it. */
+/**
+ * The application that the fixture started for one test, with the requests, the console messages and the
+ * uncaught errors of its web UI since Playwright attached to the page.
+ */
 export class Bravo {
 
     readonly requests: PageRequest[] = [];
     readonly console: ConsoleEntry[] = [];
     readonly pageErrors: string[] = [];
-    /** The addresses that the page asked the host to open in the default browser. */
+    /** The URLs of the POST /browser/open requests that answerBrowserRequests fulfilled. */
     readonly openedInBrowser: string[] = [];
     private readonly answers = new Map<string, (request: Request) => HostAnswer>();
 
     /**
-     *  proxy The proxy server of the test that the settings of the application name, when the test has one.
-     *  ingestion The endpoint of the test that the application sends its telemetry to, when the test has one.
+     * @param address The base URL of the host API, read from window.bravoHost.
+     * @param proxy The test proxy server, when the test sets the proxyServer option.
+     * @param ingestion The test telemetry endpoint, when the test sets the telemetry option.
      */
     constructor(readonly page: Page, readonly address: string, readonly dataFolder: string, readonly proxy?: TestProxyServer, readonly ingestion?: TestIngestion) {
         page.on('request', request => this.requests.push({ method: request.method(), url: request.url() }));
@@ -75,19 +82,17 @@ export class Bravo {
         page.on('pageerror', error => this.pageErrors.push(String(error)));
     }
 
-    /** The requests of the page to the host, as `METHOD /path`, without the query and the preflights. */
+    /** The requests of the web UI to the host API, as `METHOD /path`: no query string and no CORS preflight request. */
     hostRequests(): string[] {
         return this.requests
             .filter(request => request.url.startsWith(`${this.address}/`) && request.method !== 'OPTIONS')
             .map(request => `${request.method} ${new URL(request.url).pathname}`);
     }
 
-    /** The text of the file of the settings in the data folder of the application. */
     async readSettingsFile(): Promise<string> {
         return await readFile(path.join(this.dataFolder, settingsFileName), 'utf8');
     }
 
-    /** Forgets what the page did until now. */
     clear() {
         this.requests.length = 0;
         this.console.length = 0;
@@ -96,8 +101,8 @@ export class Bravo {
     }
 
     /**
-     * Answers in place of the host the requests that open a page in the default browser, and keeps their
-     * addresses in `openedInBrowser`.
+     * Fulfills POST /browser/open in place of the host and records the requested URL in `openedInBrowser`. A
+     * test that clicks a link calls it first: the host would open the default browser of the machine.
      */
     async answerBrowserRequests() {
         await this.answerInPlaceOfHost('/browser/open', request => {
@@ -107,9 +112,11 @@ export class Bravo {
     }
 
     /**
-     * Answers in place of the host the request that asks the user for the credentials of the proxy server, as a
-     * user who entered them or who did not, and the one that forgets them. The host would show a dialog of
-     * Windows that no test can close, and would delete from the Credential Manager of the machine.
+     * Fulfills the two proxy credential requests in place of the host. POST /network/proxy-credentials/prompt
+     * returns `entered`: true for a user who entered credentials, false for a user who canceled. DELETE
+     * /network/proxy-credentials returns status 204. A test that sends either request calls it first: the
+     * host would show the Windows credential dialog, which a test cannot close, and would delete the stored
+     * credential from the Windows Credential Manager of the machine.
      */
     async answerProxyCredentialRequests(entered: boolean) {
         await this.answerInPlaceOfHost('/network/proxy-credentials', request =>
@@ -117,9 +124,11 @@ export class Bravo {
     }
 
     /**
-     * Answers in place of the host the requests whose path starts with a prefix; a second call for the prefix
-     * changes the answer. Only a test that needs it calls it: while the page has a route, Playwright answers
-     * every CORS preflight of the page itself, in place of the host, and turns off the cache.
+     * Fulfills the requests to the host API whose path starts with `prefix`. A second call for the same prefix
+     * replaces the answer. Only a test that needs it adds a route. While a page has a route, Playwright
+     * disables the HTTP cache (https://playwright.dev/docs/api/class-page#page-route) and fulfills every CORS
+     * preflight request of the page itself, so the host receives none. The tests without a route still
+     * exercise the CORS policy of the host.
      */
     private async answerInPlaceOfHost(prefix: string, answer: (request: Request) => HostAnswer) {
         const isRouted = this.answers.has(prefix);
@@ -132,7 +141,7 @@ export class Bravo {
         });
     }
 
-    /** Starts Bravo.exe once more, as a user or Power BI Desktop does, and returns the code that it ends with. */
+    /** Starts a second Bravo.exe process while the application runs, as a user or Power BI Desktop does, and returns its exit code. */
     async startAgain(args: string[]): Promise<number> {
         const second = new BravoProcess(args, {});
         const code = await second.exitWithin(startSeconds);
@@ -145,7 +154,7 @@ export class Bravo {
     }
 }
 
-/** A process of Bravo.exe, started with no shell, so that its identifier is the one of the application. */
+/** A Bravo.exe process. It is spawned without a shell, so that child.pid is the process ID of Bravo.exe itself. */
 class BravoProcess {
 
     readonly child: ChildProcess;
@@ -154,8 +163,10 @@ class BravoProcess {
 
     constructor(args: string[], environment: NodeJS.ProcessEnv) {
 
-        // A variable of the runtime that the environment of the tests already has would reach every start, and
-        // so would a proxy that it names: .NET reads it before the settings of Windows
+        // The application does not inherit the WEBVIEW2_* variables or the proxy variables (HTTP_PROXY,
+        // HTTPS_PROXY, ALL_PROXY, NO_PROXY) of the process that runs the tests. A WEBVIEW2_* variable overrides
+        // a setting of the WebView2 runtime, and .NET takes its default proxy from the proxy variables in
+        // preference to the Windows proxy settings.
         const inherited = Object.fromEntries(Object.entries(process.env)
             .filter(([name]) => !name.startsWith('WEBVIEW2_') && !/^(HTTP|HTTPS|ALL|NO)_PROXY$/i.test(name)));
 
@@ -168,7 +179,8 @@ class BravoProcess {
             });
         });
 
-        // A process that could not start is reported to whoever awaits its end
+        // A spawn error rejects `exited`, and the code that awaits `exited` reports it. This empty handler only
+        // prevents an unhandled promise rejection while nothing awaits `exited` yet.
         this.exited.catch(() => { });
     }
 
@@ -176,7 +188,7 @@ class BravoProcess {
         return this.exitCode === undefined;
     }
 
-    /** The exit code, or undefined when the process still runs after that many seconds. */
+    /** Returns the exit code, or undefined if the process is still running after `seconds`. */
     async exitWithin(seconds: number): Promise<number | undefined> {
         const timer = new AbortController();
         try {
@@ -186,11 +198,14 @@ class BravoProcess {
         }
     }
 
-    /** Asks the window to close, as a user does, and returns the exit code; ends the processes if it does not. */
+    /**
+     * Asks the main window to close, as a user does, and returns the exit code. If the process is still running
+     * after closeSeconds, kills its process tree and throws.
+     */
     async close(): Promise<number> {
         if (!this.running) return this.exitCode;
 
-        // Without /F, taskkill posts WM_CLOSE to the windows of the process
+        // Without /F, taskkill does not terminate the process: it posts WM_CLOSE to its windows
         await execFileAsync('taskkill', ['/PID', String(this.child.pid)]).catch(() => { });
 
         const code = await this.exitWithin(closeSeconds);
@@ -216,7 +231,10 @@ function checkBuild() {
         throw new Error(`The bundle of the user interface is not beside Bravo.exe: ${bundle}. ${build}, which copies it there.`);
 }
 
-/** Waits for a value, asking again every tenth of a second, while the application runs. */
+/**
+ * Polls `probe` every 100 ms until it returns a value. Throws if the application exits first, or if startSeconds
+ * pass: `explain` then adds its text to the error message.
+ */
 async function waitFor<T>(what: string, application: BravoProcess, probe: () => Promise<T | undefined>, explain = async () => ''): Promise<T> {
     const limit = Date.now() + startSeconds * 1000;
     for (; ;) {
@@ -224,7 +242,8 @@ async function waitFor<T>(what: string, application: BravoProcess, probe: () => 
         if (value !== undefined) return value;
 
         if (!application.running) {
-            // A start that is handed over to the instance that runs ends with 0, and shows nothing
+            // Exit code 0 before the page exists: a development build was already running, and the single
+            // instance handed this start over to it
             if (application.exitCode === 0)
                 throw new Error('A development build of Bravo is already running, and the start of the test was handed over to it: close its window and run the tests again.');
             throw new Error(`Bravo.exe ended with code ${application.exitCode} before ${what} was there.`);
@@ -237,9 +256,9 @@ async function waitFor<T>(what: string, application: BravoProcess, probe: () => 
 }
 
 /**
- * What tells why the engine did not answer: the title of the window of the application, the command lines of
- * the browser processes of the webviews of Bravo.exe that run on the machine, and the names of what the data
- * folder of the test and the profile of the webview in it hold.
+ * Describes a start that timed out, for the error message: the title of the main window, the command lines of
+ * the WebView2 browser processes of every Bravo.exe on the machine, and the names of the files in the data
+ * folder of the test and in the EBWebView folder inside it.
  */
 async function describeStart(application: BravoProcess, dataFolder: string): Promise<string> {
     const names = async (folder: string) => (await readdir(folder).catch((): string[] => [])).sort().join(', ') || 'nothing';
@@ -254,12 +273,18 @@ async function describeStart(application: BravoProcess, dataFolder: string): Pro
     return `${stdout.trim().replace(/\r?\n/g, ' ')} The data folder holds ${await names(dataFolder)}; the folder EBWebView of its profile holds ${await names(engineFolder(dataFolder))}.`;
 }
 
-/** The folder of the engine in the profile of the webview, which the application keeps in its data folder. */
+/**
+ * The EBWebView folder, where the WebView2 runtime keeps its browser data. It is in the WebView2 user data
+ * folder, which the application creates as `WebView2` in its data folder.
+ */
 function engineFolder(dataFolder: string) {
     return path.join(dataFolder, 'WebView2', 'EBWebView');
 }
 
-/** The port of the DevTools protocol, which the engine writes in its folder once it listens. */
+/**
+ * Reads the Chrome DevTools Protocol port from the DevToolsActivePort file, which the WebView2 browser process
+ * writes in the EBWebView folder once it listens. Returns undefined while the file does not exist.
+ */
 async function readDevToolsPort(dataFolder: string): Promise<number | undefined> {
     try {
         const [port] = (await readFile(path.join(engineFolder(dataFolder), 'DevToolsActivePort'), 'utf8')).split('\n');
@@ -269,13 +294,19 @@ async function readDevToolsPort(dataFolder: string): Promise<number | undefined>
     }
 }
 
-/** Whether the engine lists the page of the application: Playwright is told only of the pages that exist when it attaches. */
+/**
+ * Returns true once the DevTools HTTP endpoint lists a page target at the origin of the web UI (GET /json/list).
+ * The fixture attaches Playwright only after that.
+ */
 async function hasPage(port: number): Promise<true | undefined> {
     const targets = <{ type: string, url: string }[]>await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
     return targets.some(target => target.type === 'page' && target.url.startsWith(pageOrigin)) || undefined;
 }
 
-/** The processes of the webview whose profile is in a data folder, which end after the application. */
+/**
+ * Returns the IDs of the msedgewebview2.exe processes whose command line contains the name of the data folder:
+ * the WebView2 processes of one test. They exit a short time after Bravo.exe.
+ */
 async function webViewProcesses(dataFolder: string): Promise<number[]> {
     const { stdout } = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
         "Get-CimInstance Win32_Process -Filter \"Name = 'msedgewebview2.exe'\" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($env:BRAVO_TEST_FOLDER) } | ForEach-Object { $_.ProcessId }"],
@@ -296,12 +327,15 @@ async function waitForWebViewEnd(dataFolder: string) {
     }
 }
 
-/** Closes the application, waits for the end of its webview and removes its data folder; returns the exit code. */
+/**
+ * Closes the application, waits until its WebView2 processes have exited and deletes the data folder. Returns
+ * the exit code of Bravo.exe.
+ */
 async function end(application: BravoProcess | undefined, browser: Browser | undefined, dataFolder: string): Promise<number | undefined> {
     try {
         return await application?.close();
     } finally {
-        // Only now: closing a browser of the DevTools protocol would end the processes of the webview
+        // Playwright disconnects only after Bravo.exe has exited
         await browser?.close().catch(() => { });
         try {
             await waitForWebViewEnd(dataFolder);
@@ -311,7 +345,10 @@ async function end(application: BravoProcess | undefined, browser: Browser | und
     }
 }
 
-/** The file of the settings that names a proxy server of the user, as the application keeps it: the kind of the proxy is a number there. */
+/**
+ * Returns the text of a settings file whose proxy is the custom proxy server at `address`. The settings file
+ * stores an enum as a number: 2 is the Custom proxy type.
+ */
 function proxySettings(address: string) {
     return JSON.stringify({ proxy: { type: 2, useDefaultCredentials: true, address, bypassOnLocal: false } });
 }
@@ -322,38 +359,43 @@ interface PageWithHost {
 
 export const test = base.extend<{ bravo: Bravo, updateFeed: string | null, settingsFile: string | null, policies: PolicyValues | null, proxyServer: TestProxyKind | null, telemetry: boolean }, { webView: WebViewSettings }>({
 
-    // The update feed that the application of a test reads, by default one with an older release; with null
-    // the application has none, and its update check fails
+    // The text of the update feed that the application reads, from a server of the test. The default is the
+    // feed of release 1.0.14, which is older than any build. With null the application has no update feed, and
+    // its update check fails.
     updateFeed: [releasedFeed, { option: true }],
 
-    // The text of the file of the settings that the application finds in its data folder at its start; with
-    // null, the default, there is no file
+    // The text of the settings file that the fixture writes to the data folder before it starts the
+    // application. With null, the default, the data folder has no settings file.
     settingsFile: [null, { option: true }],
 
-    // The values of the policies that the application reads at its start, by their names; with null, the
-    // default, it reads no key of policies
+    // The policy values that the application reads at startup, by policy name. With null, the default, the
+    // application reads no policy key.
     policies: [null, { option: true }],
 
-    // What the proxy server of the test does, which the settings of the application then name as the proxy
-    // server of the user: it answers with the update feed, or asks for credentials. With null, the default,
-    // the test has none. A test gives this option or the file of the settings, not both
+    // The behavior of the test proxy server: "answers" returns the update feed to every request, "asks"
+    // responds with status 407. The fixture writes a settings file that sets the server as the custom proxy,
+    // so a test sets this option or settingsFile, not both. With null, the default, the test has no proxy
+    // server.
     proxyServer: [null, { option: true }],
 
-    // Whether the application sends its telemetry, to an endpoint of the test; by default it sends none
+    // Whether the application sends telemetry, to an ingestion endpoint of the test. By default it sends none.
     telemetry: [false, { option: true }],
 
-    // Decided once for the tests of a worker, and said in the log of the run
+    // How the WebView2 control gets the remote debugging argument. It is chosen once for each worker and
+    // written to the output of the run.
     webView: [async ({ }, use) => {
         const webView = await chooseWebViewSettings();
         console.log(`The webview of Bravo.exe gets the DevTools port from ${webView.source}.`);
         await use(webView);
     }, { scope: 'worker' }],
 
-    // The start and the end of the application have a time of their own, which the test does not share
+    // The fixture has a timeout of its own for starting and closing the application, separate from the test
+    // timeout
     bravo: [async ({ webView, updateFeed, settingsFile, policies, proxyServer, telemetry }, use, testInfo) => {
         checkBuild();
 
-        // The long path: the temporary folder of a runner of continuous integration is a short 8.3 path
+        // os.tmpdir() can return a short 8.3 path, as it does on a GitHub Actions runner. realpathSync.native
+        // converts it to the long path.
         const dataFolder = await mkdtemp(path.join(realpathSync.native(os.tmpdir()), 'bravo-window-test-'));
 
         let feed: UpdateFeedServer | undefined;
@@ -387,26 +429,31 @@ export const test = base.extend<{ bravo: Bravo, updateFeed: string | null, setti
             const port = await waitFor('the DevTools protocol', started, () => readDevToolsPort(dataFolder), () => describeStart(started, dataFolder));
             await waitFor('its page', started, () => hasPage(port));
 
+            // connectOverCDP has lower fidelity than a connection over the Playwright protocol, so a Playwright
+            // feature may not work on this page:
+            // https://playwright.dev/docs/api/class-browsertype#browser-type-connect-over-cdp
             browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
             const context = browser.contexts()[0];
 
-            // The engine lists the address that the first navigation goes to before the page commits it, and
-            // Playwright tells the address that the page committed: on a slow first start they differ for a while
+            // /json/list reports the URL that the first navigation is loading, and page.url() the URL of the
+            // last committed navigation. On a slow first start the two differ for a while, so wait until
+            // Playwright reports the page at the origin of the web UI.
             const page = await waitFor('its page to Playwright', started,
                 async () => context.pages().find(candidate => candidate.url().startsWith(pageOrigin)),
                 async () => `Playwright tells the pages ${context.pages().map(candidate => candidate.url()).join(', ') || 'none'}.`);
 
-            // Playwright Test traces only the contexts that it creates: this one is traced here, and the trace
-            // is kept for a test that fails. It holds the headers of the requests, and so the token of the host.
+            // The fixture records the trace itself (the trace option of playwright.config.ts is off) and keeps
+            // it only when the test fails. A trace contains the request headers, and therefore the API token.
+            // The token is valid only for this Bravo.exe process, which exits at the end of the test.
             await context.tracing.start({ title: testInfo.title, screenshots: true, snapshots: true });
 
             await page.setViewportSize(pageSize);
 
-            // Playwright gives a page the light color scheme unless told otherwise: the page has the one that
-            // the window gives it, from the theme of the user
+            // Playwright emulates the light color scheme by default. Without the emulation, the page has the
+            // prefers-color-scheme that the host sets on the WebView2 profile from the theme of the user.
             await page.emulateMedia({ colorScheme: null });
 
-            // The address only: no test reads the token of the host
+            // Read the base URL only: no test reads the API token
             const address = await page.evaluate(() => (<PageWithHost><unknown>window).bravoHost.address);
             const bravo = new Bravo(page, address, dataFolder, testProxy, ingestion);
 
@@ -442,7 +489,7 @@ export const test = base.extend<{ bravo: Bravo, updateFeed: string | null, setti
         }
 
         if (failure instanceof Error && code !== undefined) {
-            // The code that the application ended with tells what happened to it
+            // The exit code of Bravo.exe tells how the application ended: add it to the error of the test
             failure.message += `\nBravo.exe ended with code ${code}.`;
         }
         if (failure)

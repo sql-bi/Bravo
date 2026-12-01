@@ -1,23 +1,23 @@
 import { randomUUID } from 'node:crypto';
 import { reg } from './windows-tools';
 
-// The policies of the application of a test, in a key of that test under HKEY_CURRENT_USER, which a development
-// build reads in place of the keys of the policies when its command line names it (--dev-policy-key). No test
-// writes the policies of the machine or of the user.
+// The policies of one test. The test writes them to a registry key of its own under
+// HKEY_CURRENT_USER\Software\Bravo.Tests. A development build reads its policies from that key, and from no
+// other, when --dev-policy-key names it. No test writes the policy keys that the installed application reads.
 
-/** The values of the policies by their names: a number is written as a DWORD, a text as a string. */
+/** Policy values by policy name. A number is written as a REG_DWORD value, a string as a REG_SZ value. */
 export type PolicyValues = Record<string, number | string>;
 
 const parentName = 'Software\\Bravo.Tests';
 
 export class PolicyKey {
 
-    /** The path of the key under HKEY_CURRENT_USER, as --dev-policy-key takes it. */
+    /** The path of the key relative to HKEY_CURRENT_USER: the format that --dev-policy-key takes. */
     readonly name = `${parentName}\\${randomUUID().replace(/-/g, '')}`;
 
     private constructor() { }
 
-    /** Writes the values in a new key. */
+    /** Creates a key with a random name and writes the values to it. */
     static async write(values: PolicyValues): Promise<PolicyKey> {
         const key = new PolicyKey();
         try {
@@ -33,11 +33,12 @@ export class PolicyKey {
         return key;
     }
 
-    /** Removes the key, and the key of the tests when nothing else is left in it. */
+    /** Deletes the key, and then its parent key Software\Bravo.Tests if the parent is empty. */
     async remove() {
         await reg(['delete', `HKCU\\${this.name}`, '/f']).catch(() => { });
 
-        // reg lists the key itself, then each of its values and subkeys on a line of its own
+        // reg query prints the key itself, then one line for each of its values and subkeys: a single line
+        // means that the parent key is empty
         const { stdout } = await reg(['query', `HKCU\\${parentName}`]).catch(() => ({ stdout: '' }));
         if (stdout.split(/\r?\n/).filter(line => line.trim()).length === 1)
             await reg(['delete', `HKCU\\${parentName}`, '/f']).catch(() => { });

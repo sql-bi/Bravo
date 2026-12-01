@@ -1,32 +1,48 @@
 import { reg, whoami } from './windows-tools';
 
-// Where the webview of a test gets the browser argument that opens the DevTools protocol, which the WebView2
-// runtime reads when the application creates its environment and which the application does not pass. The
-// profile is not given: the application keeps it in its data folder, which the fixture names on its command line.
+// How the WebView2 control of a test gets the browser argument --remote-debugging-port, which opens the Chrome
+// DevTools Protocol port that Playwright attaches to (https://playwright.dev/docs/webview2). The WebView2
+// runtime reads the argument itself when the application creates the WebView2 environment. The application has
+// no option that opens the port, not even in a development build: the tests run the application as it is
+// built, and no code of the application can open a debugging port. The tests do not set a user data folder
+// either: the application creates it in its data folder, which the fixture sets with --dev-data-folder.
 //
-// A process that is not elevated gets the argument from an environment variable of the runtime. An elevated
-// process ignores that variable and honors the policies of the machine
+// A process that is not elevated gets the argument from the WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS environment
+// variable. An elevated process ignores the WEBVIEW2_* variables and honors the machine policies under
+// HKEY_LOCAL_MACHINE
 // (https://learn.microsoft.com/microsoft-edge/webview2/concepts/security#for-an-elevated-host-app-use-appropriate-override-flags).
-// On a runner of GitHub Actions the tests run elevated: there, and only there, the same value is given as a policy
-// of the machine for Bravo.exe, and taken back after each test. Elsewhere the registry is never touched.
+// A GitHub-hosted Windows runner runs every process elevated, as an administrator with UAC disabled
+// (https://docs.github.com/en/actions/reference/runners/github-hosted-runners). There, and only there, the
+// fixture writes the same argument as the AdditionalBrowserArguments machine policy for Bravo.exe, and deletes
+// it after each test. On any other machine an elevated run fails, and nothing is written under
+// HKEY_LOCAL_MACHINE.
 
-/** The browser argument of every test: the engine chooses the port and writes it in the profile. */
+/**
+ * The browser argument of every test. With port 0 the browser process chooses a free port and writes it to the
+ * DevToolsActivePort file (readDevToolsPort in bravo.ts).
+ */
 const browserArguments = '--remote-debugging-port=0';
 
 const argumentsKey = 'HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments';
 
-/** The name of the value of a policy: the executable that it applies to, never the * of every application. */
+/**
+ * The name of the registry value: the executable that the policy applies to. It is never "*", which applies the
+ * policy to every WebView2 application of the machine.
+ */
 const valueName = 'Bravo.exe';
 
 export interface WebViewSettings {
 
-    /** Where the webview gets the value, for the log of the run. */
+    /** Where the WebView2 control gets the argument from: a text for the output of the run. */
     readonly source: string
 
-    /** Gives the value to the next start of Bravo.exe; returns the environment variables of that start. */
+    /**
+     * Makes the argument available to the next Bravo.exe process, and returns the environment variables to
+     * start that process with.
+     */
     give(): Promise<NodeJS.ProcessEnv>
 
-    /** Takes back what `give` wrote, also when it failed halfway. */
+    /** Deletes what `give` wrote, also after a `give` that failed partway. */
     takeBack(): Promise<void>
 }
 
@@ -45,7 +61,7 @@ class MachinePolicies implements WebViewSettings {
 
     readonly source = `the policy of the machine AdditionalBrowserArguments for ${valueName}: the process is elevated, on a runner of GitHub Actions`;
 
-    /** Whether the policy has the value of `give`, until `takeBack`. */
+    /** True from `give` to `takeBack`: `give` found no value for Bravo.exe and may have written its own. */
     private given = false;
 
     async give() {
@@ -60,14 +76,19 @@ class MachinePolicies implements WebViewSettings {
     async takeBack() {
         if (!this.given) return;
 
-        // give found no value: whatever has its data now was written by it
+        // `give` found no value for Bravo.exe, so a value that now has the data of the tests is the one that
+        // `give` wrote
         await deleteWrittenPolicy();
 
         this.given = false;
     }
 }
 
-/** Where the webview of the tests of a worker gets its value. */
+/**
+ * Chooses how the WebView2 control gets the argument: the environment variable in a process that is not
+ * elevated, the machine policy in an elevated process on a GitHub Actions runner. Throws in an elevated
+ * process anywhere else.
+ */
 export async function chooseWebViewSettings(): Promise<WebViewSettings> {
     if (!await isElevated())
         return new EnvironmentVariables();
@@ -79,8 +100,8 @@ export async function chooseWebViewSettings(): Promise<WebViewSettings> {
 }
 
 /**
- * The end of a run: on a runner of GitHub Actions, no policy that a test wrote is left, also after a test that
- * failed. The data tell whether a test wrote the value.
+ * Runs once at the end of a test run (global-teardown.ts). On a GitHub Actions runner it deletes the policy
+ * value if a test left it behind. deleteWrittenPolicy recognizes the value of the tests by its data.
  */
 export async function removeLeftPolicies() {
     if (!onGitHubActions() || !await isElevated()) return;
@@ -92,19 +113,19 @@ function onGitHubActions() {
     return process.env.GITHUB_ACTIONS === 'true';
 }
 
-/** Whether the process is elevated: its integrity level is High, S-1-16-12288, among the groups that whoami lists. */
+/** Returns true if the process is elevated: `whoami /groups` lists the High integrity level, S-1-16-12288. */
 async function isElevated(): Promise<boolean> {
     const { stdout } = await whoami(['/groups', '/fo', 'csv', '/nh']);
     return stdout.includes('"S-1-16-12288"');
 }
 
-/** The data of the value of Bravo.exe under the key of the policy, or undefined when there is none. */
+/** Returns the data of the Bravo.exe value under the policy key, or undefined if the value does not exist. */
 async function readPolicy(): Promise<string | undefined> {
     let stdout: string;
     try {
         ({ stdout } = await reg(['query', argumentsKey, '/v', valueName]));
     } catch {
-        // reg ends with 1 when the key or the value is not there
+        // reg.exe exits with code 1 when the key or the value does not exist
         return undefined;
     }
 
@@ -115,7 +136,7 @@ async function writePolicy() {
     await reg(['add', argumentsKey, '/v', valueName, '/t', 'REG_SZ', '/d', browserArguments, '/f']);
 }
 
-/** Deletes the value of Bravo.exe when its data are the ones that the tests write. */
+/** Deletes the Bravo.exe value only if its data are the argument that the tests write. */
 async function deleteWrittenPolicy() {
     if (await readPolicy() === browserArguments)
         await reg(['delete', argumentsKey, '/v', valueName, '/f']);

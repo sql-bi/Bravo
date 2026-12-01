@@ -52,7 +52,8 @@ describe("AppError", () => {
             expect(error.message).toBe(english(strings.errorNotAuthorized));
         });
 
-        // No use case reports an error yet: any code of the list stands for the first one
+        // NotFound stands for any code of the ProblemCode list: AppError.InitFromHostProblem handles every
+        // listed code of a 409 response in the same way
         it("is shown by its code when a use case foresaw it", () => {
             const error = AppError.InitFromHostProblem(problem(409, "NotFound", { detail: "The model was changed by another program." }));
 

@@ -4,7 +4,7 @@ test('a feature that has no route yet says so, and asks nothing of the host', as
     const { page } = bravo;
     bravo.clear();
 
-    // Open a VPAX file, from the welcome page: the model is read by a call that has no route
+    // Open a VPAX file from the welcome page: reading the model is a call that has no route in the host API yet
     await page.locator('.quick-open-vpax').click();
     await page.locator('#dialog-connect input.file-browser').setInputFiles({
         name: 'Model.vpax',
@@ -14,6 +14,6 @@ test('a feature that has no route yet says so, and asks nothing of the host', as
 
     await expect(page.locator('.error-scene .message')).toHaveText('This feature is not available yet.');
 
-    // The page reads the events of the host all the time, on its own
+    // GET /events is excluded: the web UI long-polls the host events all the time, whatever the user does
     expect(bravo.hostRequests().filter(request => request !== 'GET /events')).toEqual([]);
 });

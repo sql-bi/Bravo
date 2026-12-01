@@ -7,9 +7,9 @@
 import { vi } from 'vitest';
 
 /**
- * What stands for main.ts in a test. main.ts starts the whole page when it is loaded, and the modules read
- * from it the parts of the page that they talk to: a test gives the module under test parts that do nothing,
- * and its own in place of the ones that it looks at.
+ * Creates the mock of main.ts for a unit test. Importing the real main.ts starts the whole web UI, and the
+ * other modules import the controllers from it (optionsController, logger, telemetry and so on). The mock
+ * exports stubs that do nothing. A test passes in `parts` the exports that it needs to control.
  *
  *     vi.mock("../../main", async () => (await import("../main-mock")).createMainMock());
  */

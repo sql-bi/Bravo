@@ -32,7 +32,8 @@ describe("a page that cannot start", () => {
     it("speaks the language of the browser where it has the text, and English where it has not", () => {
         showStartFailure(root, new Error("The host did not answer."), { language: "it-IT" });
 
-        // The new text is in English only; the one of the button is translated
+        // The Italian locale has no translation of errorStart, so the heading is in English. It has a
+        // translation of errorRetry, the text of the button.
         expect(root.querySelector("h1").textContent).toBe(it_.strings[strings.errorStart] ?? en.strings[strings.errorStart]);
         expect(root.querySelector("button").textContent).toBe(it_.strings[strings.errorRetry]);
         expect(it_.strings[strings.errorRetry]).not.toBe(en.strings[strings.errorRetry]);

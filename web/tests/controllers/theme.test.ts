@@ -14,7 +14,8 @@ import { optionsController } from '../../main';
 
 describe("ThemeController", () => {
 
-    // What the page is told of the color scheme: in the window of Bravo, the theme that the host set
+    // The listener that ThemeController adds for a change of prefers-color-scheme. In the main window, the host
+    // sets that color scheme from the theme of the user.
     let schemeListener: (event: { matches: boolean }) => void;
 
     function tellColorScheme(dark: boolean) {

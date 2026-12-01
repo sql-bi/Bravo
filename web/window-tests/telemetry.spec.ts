@@ -3,10 +3,13 @@ import { type Bravo, expect, test } from './bravo';
 import { chooseOption, openOptions, showSection } from './options';
 import type { TelemetryItem } from './test-ingestion';
 
-// The telemetry of the page, sent to an endpoint of the test: the page gets it from the host, with the values of
-// the host, and follows the consent of the user and the policy of an administrator.
+// Tests of the web UI telemetry, which the application sends to the ingestion endpoint of the test
+// (test-ingestion.ts). The web UI gets its telemetry configuration from the host (GET /telemetry): the
+// connection string, the user ID, the session ID and the custom properties. It sends telemetry only with the
+// consent of the user, unless the TelemetryEnabled policy decides.
 
-// The SDK of the page sends what it tracked at most 15 seconds later, all at once
+// The Application Insights SDK of the web UI buffers the items and sends them in one batch, at most 15 seconds
+// after the first one: the default of its maxBatchInterval setting
 const sendSeconds = 15;
 
 function namesOf(items: TelemetryItem[]) {
@@ -17,7 +20,7 @@ function themesOf(items: TelemetryItem[]) {
     return items.filter(item => item.data.baseData.name === 'Theme').map(item => item.data.baseData.properties?.theme);
 }
 
-/** Turns telemetry on or off with its switch in the options dialog, and waits until the host has saved it. */
+/** Clicks the telemetry toggle in the options dialog, and expects the PUT /options response to hold the value `on`. */
 async function turnTelemetry(bravo: Bravo, on: boolean) {
     await showSection(bravo, 'telemetry');
     const control = bravo.page.locator('#dialog-options #body-telemetry #telemetryenabled');
@@ -37,7 +40,7 @@ test.describe('telemetry on', () => {
 
         await expect.poll(() => namesOf(items), { timeout: 2 * sendSeconds * 1000 }).toEqual(expect.arrayContaining(['Start', 'Welcome']));
 
-        // The identifier of 1.0.x: the hash of the computer and of the user, which names neither
+        // The user ID of 1.0.x: the SHA-256 hash of `<computer name>\<user name>`, which reveals neither name
         const userId = createHash('sha256').update(`${process.env.COMPUTERNAME}\\${process.env.USERNAME}`, 'utf8').digest('hex');
         const start = items.find(item => item.data.baseData.name === 'Start');
         expect(start.tags['ai.user.id']).toBe(userId);
@@ -58,7 +61,8 @@ test.describe('telemetry on', () => {
         await showSection(bravo, 'general');
         expect((await chooseOption(bravo, 'theme', 'Light')).status()).toBe(200);
 
-        // The change made while it was off would have gone with the one after, or before it
+        // If the web UI had tracked the Dark theme while telemetry was off, the SDK would send it in the same
+        // batch as Light or in an earlier one: when Light arrives, Dark would have arrived too
         await expect.poll(() => themesOf(items), { timeout: 2 * sendSeconds * 1000 }).toContain('Light');
         expect(themesOf(items)).toEqual(['Light']);
     });
@@ -72,7 +76,8 @@ test.describe('a policy that turns telemetry off', () => {
         await openOptions(bravo, 'general');
         expect((await chooseOption(bravo, 'theme', 'Dark')).status()).toBe(200);
 
-        // Nothing can tell that an item will not come: the test waits longer than the SDK waits to send
+        // No event signals that an item will never arrive, so the test needs a fixed wait: 5 seconds longer
+        // than the SDK buffers an item before it sends it
         await bravo.page.waitForTimeout((sendSeconds + 5) * 1000);
 
         expect(bravo.ingestion.items).toEqual([]);

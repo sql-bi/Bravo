@@ -1,8 +1,8 @@
 import { expect, test } from './bravo';
 import { chooseOption, closeOptions, openOptions } from './options';
 
-// The file of the settings as 1.0.14 writes it, with the line ends of Windows: the dark theme, the diagnostic
-// level Basic, and the update channel, a member that this version does not know.
+// A settings file as 1.0.14 writes it, with CRLF line endings: the Dark theme (2), the Basic diagnostic level
+// (1), and `updateChannel`, a member that 1.1.0 does not know.
 const fileOf1014 = [
     '{',
     '  "telemetryEnabled": true,',
@@ -29,7 +29,7 @@ test.describe('the file of 1.0.14', () => {
         await expect(page.locator('#diagnostics')).toBeVisible();
         await expect(page.locator('#notification-sidebar .item', { hasText: readFailure })).toHaveCount(0);
 
-        // The options say the theme of the file, whatever the theme of the machine
+        // The options dialog shows the theme of the settings file, whatever the color mode of Windows
         await openOptions(bravo, 'general');
         await expect(page.locator('#dialog-options #theme select.listener')).toHaveValue('Dark');
         await closeOptions(bravo);
@@ -40,7 +40,8 @@ test.describe('the file of 1.0.14', () => {
         const saved = await chooseOption(bravo, 'theme', 'Light');
         expect(saved.status()).toBe(200);
 
-        // The host answers once the file is replaced; an enum stays a number, which 1.0.14 reads
+        // The host responds to PUT /options after it has replaced the settings file, so the file can be read
+        // now. An enum is still a number in the file, the format that 1.0.14 reads.
         const file = JSON.parse(await bravo.readSettingsFile());
         expect(file).toMatchObject({ theme: 1, diagnosticLevel: 1, updateChannel: 0, proxy: { type: 1 } });
     });

@@ -3,15 +3,16 @@ import { expect, pageSize, test } from './bravo';
 test('the page starts with a clean console, reads the host and the latest release, and saves no option', async ({ bravo }) => {
     const { page } = bravo;
 
-    // The first start of the page is over before a test can attach to it: the test sees the next one, the
-    // same start of the same page against the same host
+    // The web UI starts before Playwright attaches, so the fixture does not record all the requests of that
+    // start. The test reloads the page and observes a second start, against the same host.
     bravo.clear();
     await page.reload();
     await expect(page.locator('#ctrl-theme')).toBeVisible();
 
-    // A wait for a time, as in the test of a policy that turns telemetry off: to say that nothing else happens,
-    // it lasts more than the 10 seconds after which the page asks for the list of the local reports, a call
-    // that has no route
+    // A fixed wait is the only way to assert that nothing else happens. 12 seconds is longer than
+    // PBIDesktop.CheckSeconds, the 10 seconds after which the web UI first asks for the reports open in Power
+    // BI Desktop: that call has no route yet and must send no request. The telemetry policy test has the only
+    // other fixed wait.
     await page.waitForTimeout(12_000);
 
     expect(bravo.pageErrors).toEqual([]);
@@ -21,7 +22,8 @@ test('the page starts with a clean console, reads the host and the latest releas
     expect(bravo.requests.filter(request =>
         !request.url.startsWith('https://bravo.invalid/') && !request.url.startsWith(`${bravo.address}/`))).toEqual([]);
 
-    // The page has the size of the tests, and a screenshot has it too
+    // The viewport has the size that the fixture sets, and so has a screenshot: bytes 16 to 23 of a PNG file are
+    // its width and height
     expect(await page.evaluate(() => [window.innerWidth, window.innerHeight])).toEqual([pageSize.width, pageSize.height]);
     const screenshot = await page.screenshot();
     expect([screenshot.readUInt32BE(16), screenshot.readUInt32BE(20)]).toEqual([pageSize.width, pageSize.height]);

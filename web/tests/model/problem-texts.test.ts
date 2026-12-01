@@ -12,7 +12,8 @@ import { strings } from '../../model/strings';
 
 describe("the texts of the error codes", () => {
 
-    // The type check of the build asks for the same: here it is asked of the list as the host wrote it
+    // The type of problemTexts, Record<ProblemCode, strings>, makes the type check enforce the same rule. This
+    // test checks it at run time, against the values of the generated ProblemCode object.
     it("are one for each code of the contract, and for no other", () => {
         expect(Object.keys(problemTexts).sort()).toEqual(Object.values(ProblemCode).sort());
     });

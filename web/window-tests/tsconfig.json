@@ -1,6 +1,7 @@
 {
-  // The tests of the window and their configuration run in Node.js, and the functions that they give to the
-  // page run in the page: the types of Node.js are here, and not in the program of the sources
+  // The TypeScript project of the window tests and of the Playwright configuration files, which run in Node.js.
+  // It adds the Node.js types to the options of ../tsconfig.json: the project of the web UI sources does not
+  // have them. The callbacks that a test passes to page.evaluate run in the web UI and use the DOM types.
   "extends": "../tsconfig.json",
   "compilerOptions": {
     "types": [

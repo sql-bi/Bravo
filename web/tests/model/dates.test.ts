@@ -10,7 +10,8 @@ vi.mock("../../main", async () => (await import("../main-mock")).createMainMock(
 
 import { DateTemplateType, sanitizeTemplates } from '../../model/dates';
 
-// sanitize-html keeps the text of a name and drops its markup, as everywhere the user interface calls it
+// sanitizeTemplates passes each template name through sanitize-html, which removes the HTML tags and escapes
+// the special characters of the remaining text
 describe("sanitizeTemplates", () => {
 
     it.each([

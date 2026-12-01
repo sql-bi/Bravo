@@ -17,7 +17,7 @@ import { strings } from '../../model/strings';
 
 const address = "http://127.0.0.1:50000";
 
-// The options as the host writes them: every enum is the name of its value
+// The options as GET /options returns them: the value of an enum is its name, not a number
 const optionsOfTheHost = {
     theme: "Dark",
     telemetryEnabled: true,
@@ -214,7 +214,7 @@ describe("Host", () => {
             expect(JSON.parse(<string>init?.body)).toEqual({ address: page });
         });
 
-        // Its callers do not wait for it: a failure that reached them would be an error that nobody handles
+        // The callers of navigateTo do not await it: a rejection would be an unhandled promise rejection
         it("that the host refuses is logged, and the call does not fail", async () => {
             const problem = { status: 400, code: "ValidationFailed", errors: { address: ["The address is not the one of a page on a site that the application trusts."] } };
             fetchMock.mockResolvedValue(answer(400, problem, "application/problem+json"));
@@ -242,7 +242,8 @@ describe("Host", () => {
             expect(error.message).toBe("This feature is not available yet.");
         });
 
-        // A view may use what it built only after the task in which it asked: so it could with a request
+        // A real request never rejects in the task that sent it. A view can rely on that and finish its own
+        // setup after the call, so a call without a route must not reject earlier either
         it("fails in a later task, as the answer to a request arrives", async () => {
             vi.useFakeTimers();
             try {

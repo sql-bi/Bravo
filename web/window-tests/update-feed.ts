@@ -1,18 +1,27 @@
 import { createServer, type Server } from 'node:http';
 import { closeServer, listenOnLoopback } from './loopback-server';
 
-// The update feed of a test, which the application reads in place of the one of the releases: a development
-// build checks only the feed that its command line names.
+// The update feed of a test. A development build has no update feed unless --dev-update-feed names one, so the
+// application of a test reads this feed and never the published one.
 
-/** The text of an update feed that names a release, with the members that installed copies read. */
+/**
+ * Returns the JSON text of an update feed for one release, with the members of the published feed. The
+ * application reads `version`, `download` and `changelog`.
+ */
 export function feedOf(version: string, download: string): string {
     return JSON.stringify({ channel: 'Stable', version, download, changelog: 'https://github.com/sql-bi/Bravo/releases' });
 }
 
-/** The feed of release 1.0.14, as the storage of the releases has it: older than any build of this branch. */
+/**
+ * The feed of release 1.0.14, with the values of the published feed. 1.0.14 is older than any build under test,
+ * so the update check finds no update.
+ */
 export const releasedFeed = feedOf('1.0.9805.22885', 'https://github.com/sql-bi/Bravo/releases/download/v1.0.14/Bravo.1.0.14.x64.msi');
 
-/** Serves a feed as the storage of the releases does: UTF-16 with a byte order mark, and no charset. */
+/**
+ * Serves a feed as the published feed is served: encoded as UTF-16 LE with a byte order mark, with the content
+ * type application/json and no charset.
+ */
 export class UpdateFeedServer {
 
     private constructor(private readonly server: Server, private readonly port: number) { }

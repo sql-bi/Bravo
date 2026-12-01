@@ -14,8 +14,10 @@ import { MultiViewPaneMode } from '../view/multiview-pane';
 import { DiagnosticLevel, PolicyDetails, ProxyType, Theme, UserOptions } from '../generated/bravo';
 
 /**
- * The options of the user as the host keeps them, with the names of the host. The host keeps as any value
- * the ones that only the user interface reads, which here have their type.
+ * The user options as the host API returns them (UserOptions), with a type for customOptions. customOptions
+ * holds the options that only the web UI reads: the host stores this JSON value and returns it unchanged. An
+ * enum inside it, such as DaxFormatterLineStyle, stays a numeric enum and is not replaced by names: a settings
+ * file that 1.0.x saved contains these numbers, and 1.0.x and 1.1.0 read the same file.
  */
 export interface Options extends UserOptions {
     customOptions?: ClientOptions

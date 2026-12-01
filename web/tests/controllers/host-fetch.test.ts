@@ -18,7 +18,7 @@ describe("hostFetch", () => {
 
     const fetchMock = vi.fn<typeof fetch>();
 
-    // The first request that the function under test sent
+    // The URL and the options of the first fetch call that hostFetch made
     function sentRequest() {
         const [url, init] = fetchMock.mock.calls[0];
         return { url: url, init: init ?? {} };

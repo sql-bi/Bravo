@@ -12,14 +12,14 @@ import { Telemetry } from '../../controllers/telemetry';
 import { TelemetryDetails } from '../../generated/bravo';
 import { optionsController } from '../../main';
 
-/** An item as the SDK puts it on the wire. */
+/** A telemetry item in the JSON format that the Application Insights SDK posts to the ingestion endpoint. */
 interface Envelope {
     name: string
     tags: Record<string, string>
     data: { baseType: string, baseData: { name?: string, message?: string, properties?: Record<string, string> } }
 }
 
-/** What the SDK sends, with no request leaving the test: each body that it posts, and where. */
+/** Replaces XMLHttpRequest: it records the URL and the body of every request of the SDK and sends nothing. */
 class RecordingXhr {
     static readonly posts: { url: string, envelopes: Envelope[] }[] = [];
     private url: string;
@@ -48,14 +48,17 @@ describe("Telemetry", () => {
     let consent: boolean;
     let telemetry: Telemetry;
 
-    /** What the user chooses, or the policy that locks the option, as the page hears of a change. */
+    /**
+     * Sets the value that optionsController.getOption returns for telemetryEnabled, which is the policy value or
+     * the user option, and calls the listener of the "telemetryEnabled.change" event.
+     */
     function changeConsent(given: boolean) {
         consent = given;
         const [, listener] = vi.mocked(optionsController.on).mock.calls.find(([event]) => event === "telemetryEnabled.change");
         (<() => void>listener)();
     }
 
-    /** The items that reached the wire, by the name of their data, after the page has sent what waits. */
+    /** Flushes the buffer of the SDK and returns every item that the SDK has posted. */
     function sentItems(): Envelope[] {
         telemetry.appInsights?.flush(false);
         return RecordingXhr.posts.flatMap(post => post.envelopes);
@@ -65,12 +68,12 @@ describe("Telemetry", () => {
         return items.map(item => item.data.baseData.name);
     }
 
-    /** The events among the items, without the messages of the SDK. */
+    /** Returns the custom events among the items, without the internal log messages of the SDK. */
     function eventsOf(items: Envelope[]) {
         return items.filter(item => item.data.baseType === "EventData");
     }
 
-    /** The page loaded again: the SDK of the page that goes away ends, and a new page creates its own. */
+    /** Simulates a reload of the page: unloads the SDK of the current Telemetry, then creates a new Telemetry. */
     function reloadPage() {
         telemetry.appInsights?.unload(false);
         RecordingXhr.posts.length = 0;
@@ -123,7 +126,8 @@ describe("Telemetry", () => {
 
         telemetry.trackPage("Welcome");
         telemetry.appInsights.appInsights.core.logger.throwInternal(1, 1, "A failure of the SDK", undefined, true);
-        // The SDK sends its own errors every 10 seconds
+        // The SDK sends its internal log messages 10 seconds after it queued the first one: the default of its
+        // diagnosticLogInterval setting
         vi.advanceTimersByTime(10_000);
 
         const messages = sentItems().filter(item => item.data.baseType === "MessageData").map(item => item.data.baseData.message);

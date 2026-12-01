@@ -40,7 +40,8 @@ describe("Sidebar", () => {
             expect(mainPane.classList.contains("has-sidebar")).toBe(!collapsed);
         });
 
-        // The page has just read the options: it does not send them back
+        // The sidebar applies the options that the web UI has just read from the host: it must not save them
+        // again
         it.each([true, false])("saves no option, with the sidebar collapsed: %s", collapsed => {
             create(collapsed);
 

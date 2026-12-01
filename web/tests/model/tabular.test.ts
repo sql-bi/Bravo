@@ -12,13 +12,14 @@ import {
     TabularTableFeatureUnsupportedReason
 } from '../../model/tabular';
 
-// The members of a numeric enum, without the names that TypeScript adds for each value
+// Returns the members of a numeric enum by name, without the reverse mappings, from value to name, that
+// TypeScript adds to the enum object
 function members(enumObject: object) {
     return Object.fromEntries(Object.entries(enumObject).filter(([name]) => isNaN(Number(name))));
 }
 
-// The flags travel with the host. Several were written as a shift by more than 31 bits, which JavaScript takes
-// modulo 32: these are the values that the user interface has always had.
+// The web UI and the host exchange these flags as numbers, so the value of a flag must not change. The tests
+// pin the values that the web UI has always used.
 describe("the flags of the features", () => {
 
     it("of a table keep their values", () => {

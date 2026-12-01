@@ -6,8 +6,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// The page as a whole is not started: the module gets a host of the test, which answers with the records
-// that the test gives it
+// main.ts is mocked, so the web UI does not start. host.getLog is a mock: each test sets the log records that it
+// returns.
 vi.mock("../../main", async () => (await import("../main-mock")).createMainMock({ host: { getLog: vi.fn() } }));
 
 import { Logger, LogMessage } from '../../controllers/logger';
@@ -34,7 +34,8 @@ function records(first: number, last: number) {
 
 describe("Logger", () => {
 
-    // The levels are names: which one shows more is said here, and not by the order of two numbers
+    // The diagnostic levels are names, not numbers, so comparing two values does not order them. This table
+    // states which level of the user includes which level of a message.
     it.each([
         ["Basic", "Basic", true],
         ["Basic", "Verbose", true],
@@ -131,7 +132,8 @@ describe("Logger", () => {
         });
     });
 
-    // Shown at every level, as an error that a call returns
+    // The uncaught errors and the unhandled promise rejections of the web UI are shown at every diagnostic
+    // level, None included
     describe("the errors of the page", () => {
 
         let logger: Logger;

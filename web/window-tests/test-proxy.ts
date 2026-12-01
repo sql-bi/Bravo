@@ -1,16 +1,16 @@
 import { createServer, type Server } from 'node:http';
 import { closeServer, listenOnLoopback } from './loopback-server';
 
-// The proxy server of a test, on the loopback address, which the settings of the application name. It forwards
-// nothing: it answers every request itself, with the update feed of the test, or asks for credentials that
-// no test has, and keeps the addresses that it was asked for.
+// The proxy server of a test. It listens on the loopback address, and the settings file of the test sets it as
+// the custom proxy. It forwards no request. It responds to every request itself: with the update feed of the
+// test, or with status 407 and a Basic authentication challenge, for which no test has credentials. It records
+// the URL of every request.
 
-/** What the proxy server of a test does with a request: it answers it, or asks for credentials. */
+/** How the test proxy server responds: `answers` returns the update feed, `asks` returns status 407. */
 export type TestProxyKind = 'answers' | 'asks';
 
 export class TestProxyServer {
 
-    /** The addresses that the proxy server was asked for. */
     readonly requests: string[] = [];
 
     private constructor(private readonly server: Server, private readonly port: number) { }
@@ -32,7 +32,7 @@ export class TestProxyServer {
         return proxy;
     }
 
-    /** The address of the proxy server, as the application writes it. */
+    /** The URL of the proxy server, in the format of the `address` proxy setting. */
     get address(): string {
         return `http://127.0.0.1:${this.port}/`;
     }
