@@ -1,5 +1,5 @@
 ﻿using System;
-using System.Globalization;
+using System.Collections.Immutable;
 
 namespace Bravo.Platform.Windows.PowerBIDesktop;
 
@@ -8,23 +8,25 @@ namespace Bravo.Platform.Windows.PowerBIDesktop;
 /// </summary>
 public static class PowerBIDesktopWindowTitle
 {
-    private const string ProductName = "Power BI Desktop";
+    // The title is the report name alone when saving to OneDrive and SharePoint is on, else the PowerBIWindowTitle
+    // resource: "{0} - {1}" in English, another separator in some languages
+    // (https://github.com/sql-bi/Bravo/issues/476, https://github.com/sql-bi/Bravo/issues/510).
+    // PowerBIDesktopWindowTitleTests checks this list against the resources of an installed Power BI Desktop.
+    private static readonly ImmutableArray<string> s_suffixes =
+    [
+        " - Power BI Desktop",
+        " – Power BI Desktop", // en dash
+        " — Power BI Desktop", // em dash
+        "–Power BI Desktop", // en dash without spaces
+        " — Power BI Desktop", // no-break space and em dash
+    ];
 
-    // Power BI Desktop documents no format for the title. It has been seen in two forms: the name of the report
-    // alone, and the name followed by a dash and the product name, as in "Sales - Power BI Desktop". The dash and
-    // the spaces around it change with the language of Power BI Desktop: a hyphen, an en dash or an em dash, with
-    // a space, a no-break space or nothing before it. The product name is the same in every language. The edition
-    // of Power BI Desktop for Power BI Report Server shows its release in parentheses after the product name, as
-    // in "Power BI Desktop (September 2025)":
-    // https://learn.microsoft.com/power-bi/report-server/install-powerbi-desktop#verify-youre-using-the-correct-version
-    //
-    // The suffix is removed only at the end of the title, so a report whose name contains the product name keeps
-    // it. One case cannot be told apart: a title that is the name alone, of a report whose name itself ends with
-    // a dash and the product name, with or without a part in parentheses.
+    // Only the last suffix in the title is removed, so a report name that contains a suffix keeps it. A title that
+    // is a report name alone, ending with a suffix, cannot be told apart from a title with the suffix.
     /// <summary>
-    /// Returns the name of the report in <paramref name="windowTitle"/>: the title without the product name, and
-    /// the release of the edition for Power BI Report Server, that can follow the name. Returns
-    /// <see langword="null"/> if the title is <see langword="null"/>, empty or white space.
+    /// Returns the name of the report in <paramref name="windowTitle"/>: the title without the product name that
+    /// can follow the name. Returns <see langword="null"/> if the title is <see langword="null"/>, empty or
+    /// white space.
     /// </summary>
     public static string? GetReportName(string? windowTitle)
     {
@@ -34,46 +36,23 @@ public static class PowerBIDesktopWindowTitle
         }
 
         var title = windowTitle.Trim();
-        var productNameIndex = title.LastIndexOf(ProductName, StringComparison.Ordinal);
-        if (productNameIndex < 0 || !IsEndOfTitle(title.AsSpan(productNameIndex + ProductName.Length)))
+        foreach (var suffix in s_suffixes)
         {
-            return title;
+            var index = title.LastIndexOf(suffix, StringComparison.Ordinal);
+            if (index > 0 && IsEndOfTitle(title.AsSpan(index + suffix.Length)))
+            {
+                return title[..index];
+            }
         }
 
-        var beforeProductName = title.AsSpan(0, productNameIndex).TrimEnd();
-        if (beforeProductName.IsEmpty || !IsDash(beforeProductName[^1]))
-        {
-            return title;
-        }
-
-        var name = beforeProductName[..^1].TrimEnd();
-        if (name.IsEmpty)
-        {
-            return title;
-        }
-
-        return name.ToString();
+        return title;
     }
 
-    // What follows the product name at the end of the title: nothing, or a part in parentheses. Any opening and
-    // closing punctuation is accepted, by Unicode category, because the title of that edition in other languages
-    // is not documented.
-    private static bool IsEndOfTitle(ReadOnlySpan<char> afterProductName)
+    // The edition for Power BI Report Server appends its release to the product name, as in
+    // "Power BI Desktop (September 2025)":
+    // https://learn.microsoft.com/power-bi/report-server/install-powerbi-desktop#verify-youre-using-the-correct-version
+    private static bool IsEndOfTitle(ReadOnlySpan<char> afterSuffix)
     {
-        var rest = afterProductName.TrimStart();
-        if (rest.IsEmpty)
-        {
-            return true;
-        }
-
-        return rest.Length >= 2
-            && char.GetUnicodeCategory(rest[0]) == UnicodeCategory.OpenPunctuation
-            && char.GetUnicodeCategory(rest[^1]) == UnicodeCategory.ClosePunctuation;
-    }
-
-    // The minus sign (U+2212) is a mathematical symbol for Unicode, not dash punctuation.
-    private static bool IsDash(char character)
-    {
-        return char.GetUnicodeCategory(character) == UnicodeCategory.DashPunctuation || character == '−';
+        return afterSuffix.IsEmpty || (afterSuffix.StartsWith(" (", StringComparison.Ordinal) && afterSuffix.EndsWith(')'));
     }
 }
