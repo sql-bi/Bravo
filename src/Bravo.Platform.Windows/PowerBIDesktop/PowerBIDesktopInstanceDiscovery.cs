@@ -6,7 +6,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
-using System.Net.Sockets;
 using Bravo.Platform.Windows.PowerBIDesktop.Interop;
 
 namespace Bravo.Platform.Windows.PowerBIDesktop;
@@ -21,7 +20,7 @@ internal static class PowerBIDesktopInstanceDiscovery
     public static ImmutableArray<PowerBIDesktopInstance> Discover()
     {
         using var current = Process.GetCurrentProcess();
-        var processes = ProcessSnapshotInterop.GetProcesses()
+        var processes = ProcessInterop.GetProcesses()
             .Select(Describe)
             .OfType<ProcessDetails>()
             .ToList();
@@ -29,7 +28,7 @@ internal static class PowerBIDesktopInstanceDiscovery
 
         return
         [
-            .. Match(processes, listeners, current.SessionId)
+            .. Match(processes, listeners, ReadSessionId(current))
                 .Select(instance => instance with { ReportName = ReadReportName(instance.ProcessId) }),
         ];
     }
@@ -44,7 +43,7 @@ internal static class PowerBIDesktopInstanceDiscovery
         int sessionId)
     {
         var instances = new List<PowerBIDesktopInstance>();
-        foreach (var desktop in processes.Where(process => IsNamed(process, DesktopProcessName) && process.SessionId == sessionId))
+        foreach (var desktop in processes.Where(process => IsNamed(process.Name, DesktopProcessName) && process.SessionId == sessionId))
         {
             var engine = FindEngine(processes, desktop);
             var instance = new PowerBIDesktopInstance
@@ -64,7 +63,7 @@ internal static class PowerBIDesktopInstanceDiscovery
     private static ProcessDetails? FindEngine(IReadOnlyList<ProcessDetails> processes, ProcessDetails desktop)
     {
         var engines = processes
-            .Where(process => IsNamed(process, EngineProcessName) && IsChildOf(process, desktop))
+            .Where(process => IsNamed(process.Name, EngineProcessName) && IsChildOf(process, desktop))
             .Take(2)
             .ToList();
 
@@ -85,21 +84,17 @@ internal static class PowerBIDesktopInstanceDiscovery
     }
 
     // The engine of Power BI Desktop listens on the loopback addresses only, 127.0.0.1 and ::1, on one port. If
-    // it ever had two ports, the IPv4 one and then the lowest is taken, so that every call gives the same answer.
+    // it ever had two ports, the lowest is taken, so that every call gives the same answer.
     private static int? FindPort(IReadOnlyList<TcpListenerEntry> listeners, int engineProcessId)
     {
-        var ports = listeners
+        return listeners
             .Where(listener => listener.ProcessId == engineProcessId && IPAddress.IsLoopback(listener.Address))
-            .OrderBy(listener => listener.Address.AddressFamily == AddressFamily.InterNetwork ? 0 : 1)
-            .ThenBy(listener => listener.Port)
-            .Select(listener => (int?)listener.Port);
-
-        return ports.FirstOrDefault();
+            .Min(listener => (int?)listener.Port);
     }
 
-    private static bool IsNamed(ProcessDetails process, string name)
+    private static bool IsNamed(string name, string expected)
     {
-        return string.Equals(process.Name, name, StringComparison.OrdinalIgnoreCase);
+        return string.Equals(name, expected, StringComparison.OrdinalIgnoreCase);
     }
 
     // Returns null for a process that is neither Power BI Desktop nor an engine, and for one that has exited
@@ -107,9 +102,8 @@ internal static class PowerBIDesktopInstanceDiscovery
     private static ProcessDetails? Describe(ProcessEntry entry)
     {
         var name = Path.GetFileNameWithoutExtension(entry.ImageName);
-        var isCandidate = string.Equals(name, DesktopProcessName, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(name, EngineProcessName, StringComparison.OrdinalIgnoreCase);
-        if (!isCandidate)
+        var isDesktop = IsNamed(name, DesktopProcessName);
+        if (!isDesktop && !IsNamed(name, EngineProcessName))
         {
             return null;
         }
@@ -117,8 +111,9 @@ internal static class PowerBIDesktopInstanceDiscovery
         try
         {
             using var process = Process.GetProcessById(entry.ProcessId);
+            int? sessionId = isDesktop ? ReadSessionId(process) : null;
 
-            return new ProcessDetails(entry.ProcessId, entry.ParentProcessId, name, process.SessionId, ReadStartTime(process));
+            return new ProcessDetails(entry.ProcessId, entry.ParentProcessId, name, sessionId, ReadStartTime(process));
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
         {
@@ -126,12 +121,21 @@ internal static class PowerBIDesktopInstanceDiscovery
         }
     }
 
-    // Process.StartTime opens the process, which Windows can refuse, as for a process of another user.
+    // ProcessIdToSessionId answers for one process alone, and Windows refuses it for some processes that the
+    // caller has no right to query. Process.SessionId answers for every process, and to do so it reads all the
+    // processes and threads of the computer at each call: it is the fallback.
+    private static int ReadSessionId(Process process)
+    {
+        return ProcessInterop.GetSessionId(process.Id) ?? process.SessionId;
+    }
+
+    // Process.StartTime opens the process, which Windows can refuse, as for a process of another user. The time
+    // is compared in UTC: a local time repeats one hour when daylight saving time ends.
     private static DateTime? ReadStartTime(Process process)
     {
         try
         {
-            return process.StartTime;
+            return process.StartTime.ToUniversalTime();
         }
         catch (Exception exception) when (exception is Win32Exception or InvalidOperationException)
         {

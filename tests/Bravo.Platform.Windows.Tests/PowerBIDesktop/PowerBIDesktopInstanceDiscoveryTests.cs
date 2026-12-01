@@ -10,7 +10,7 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
 {
     private const int Session = 3;
 
-    private static readonly DateTime s_start = new(2026, 12, 1, 9, 0, 0, DateTimeKind.Local);
+    private static readonly DateTime s_start = new(2026, 12, 1, 9, 0, 0, DateTimeKind.Utc);
 
     [Fact]
     public void Match_DesktopWithAnEngineThatListens_ReturnsItsEngineAndPort()
@@ -127,7 +127,7 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
     }
 
     [Fact]
-    public void Match_EngineWithSeveralLoopbackPorts_TakesTheIPv4OneThenTheLowest()
+    public void Match_EngineWithSeveralLoopbackPorts_TakesTheLowest()
     {
         ProcessDetails[] processes = [Desktop(100), Engine(200, parent: 100)];
         TcpListenerEntry[] listeners =
@@ -139,7 +139,7 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
 
         var instances = PowerBIDesktopInstanceDiscovery.Match(processes, listeners, Session);
 
-        Assert.Equal(51000, Assert.Single(instances).Port);
+        Assert.Equal(50000, Assert.Single(instances).Port);
     }
 
     [Fact]
@@ -163,6 +163,6 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
 
     private static ProcessDetails Engine(int processId, int parent)
     {
-        return new ProcessDetails(processId, parent, "msmdsrv", Session, s_start.AddSeconds(5));
+        return new ProcessDetails(processId, parent, "msmdsrv", SessionId: null, s_start.AddSeconds(5));
     }
 }

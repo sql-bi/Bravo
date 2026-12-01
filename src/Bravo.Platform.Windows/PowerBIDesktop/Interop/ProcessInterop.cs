@@ -7,7 +7,7 @@ using Windows.Win32.System.Diagnostics.ToolHelp;
 
 namespace Bravo.Platform.Windows.PowerBIDesktop.Interop;
 
-internal static class ProcessSnapshotInterop
+internal static class ProcessInterop
 {
     // A Toolhelp snapshot gives the parent of every process in one call and opens no process, so it also lists
     // the processes that the caller has no right to open, such as an elevated one.
@@ -41,5 +41,14 @@ internal static class ProcessSnapshotInterop
         }
 
         return processes;
+    }
+
+    /// <summary>
+    /// Returns the ID of the Windows session of a process, or <see langword="null"/> if Windows does not tell
+    /// it: the process has exited, or the caller has no right to query it.
+    /// </summary>
+    public static int? GetSessionId(int processId)
+    {
+        return PInvoke.ProcessIdToSessionId((uint)processId, out var sessionId) ? (int)sessionId : null;
     }
 }

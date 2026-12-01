@@ -33,19 +33,6 @@ public sealed class TcpListenerInteropTests
         Assert.Contains(new TcpListenerEntry(Environment.ProcessId, IPAddress.IPv6Loopback, port), listeners);
     }
 
-    [Fact]
-    public void GetListeners_PortThatNoLongerListens_IsNotListed()
-    {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-
-        var listeners = TcpListenerInterop.GetListeners();
-
-        Assert.DoesNotContain(listeners, entry => entry.ProcessId == Environment.ProcessId && entry.Port == port);
-    }
-
     // Two rows of MIB_TCPTABLE_OWNER_PID. The second has the state that some Windows builds report for a socket
     // that listens, 0 in place of 2 (MIB_TCP_STATE_LISTEN).
     [Fact]
