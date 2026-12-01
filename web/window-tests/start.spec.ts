@@ -11,7 +11,7 @@ test('the page starts with a clean console, reads the host and the latest releas
 
     // A fixed wait is the only way to assert that nothing else happens. 12 seconds is longer than
     // PBIDesktop.CheckSeconds, the 10 seconds of the timer that asks for the reports open in Power BI Desktop:
-    // it asks only while the Connect dialog or the sheet of a report listens, so the welcome page must send no
+    // it asks only while something listens to it (PBIDesktop.poll), so the welcome page must send no
     // GET /power-bi/desktop/reports. The telemetry policy test has the only other fixed wait.
     await page.waitForTimeout(12_000);
 

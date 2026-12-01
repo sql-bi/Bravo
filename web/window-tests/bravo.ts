@@ -32,6 +32,10 @@ const executable = path.join(__dirname, '..', '..', 'artifacts', 'bin', 'Bravo.D
 const bundle = path.join(path.dirname(executable), 'wwwroot', 'js', 'main.js');
 const pageOrigin = 'https://bravo.invalid';
 const settingsFileName = 'usersettings.json';
+const reportsPath = '/power-bi/desktop/reports';
+
+/** The text of the error page of a feature whose calls have no route in the host API yet. */
+export const featureNotAvailable = 'This feature is not available yet.';
 
 /** The viewport size that the fixture gives the page in every test, whatever the size of the main window. */
 export const pageSize = { width: 1280, height: 800 };
@@ -129,7 +133,12 @@ export class Bravo {
      * the test has open, nothing on a GitHub Actions runner and any report on the computer of a developer.
      */
     async answerReportRequests(reports: unknown[]) {
-        await this.answerInPlaceOfHost('/power-bi/desktop/reports', () => ({ status: 200, json: reports }));
+        await this.answerInPlaceOfHost(reportsPath, () => ({ status: 200, json: reports }));
+    }
+
+    /** The requests of the web UI for the reports of Power BI Desktop, whoever answered them. */
+    reportRequests(): string[] {
+        return this.hostRequests().filter(request => request === `GET ${reportsPath}`);
     }
 
     /**

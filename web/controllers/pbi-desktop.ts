@@ -15,6 +15,7 @@ export class PBIDesktop extends Dispatchable {
     checkTimeout: number;
 
     reports: DesktopReportDetails[] = [];
+    request: Promise<void>;
 
     constructor() {
         super();
@@ -27,7 +28,8 @@ export class PBIDesktop extends Dispatchable {
 
     /**
      * Asks the host for the reports of Power BI Desktop and tells the listeners of "poll" whether the list
-     * changed. It asks nothing while nothing listens: only the Connect dialog and a sheet of a report do.
+     * changed. It asks nothing while nothing listens: the listeners are the tab of the Connect dialog that
+     * lists the reports, and the sheet of a report. While a request is pending it sends no other one.
      */
     poll() {
 
@@ -36,25 +38,29 @@ export class PBIDesktop extends Dispatchable {
             return;
         }
 
-        const processReponse = (reports: DesktopReportDetails[]) => {
+        if (!this.request) {
+            this.request = host.listReports()
+                .then(listed => {
 
-            // The host returns the reports in no particular order
-            reports.sort((a, b) => a.id - b.id);
-            const changed = (!deepEqual(reports, this.reports));
+                    // The host returns the reports in no particular order
+                    const reports = listed.filter(report => report.connectionMode != DesktopReportConnectionMode.UnsupportedProcessNotReady);
+                    reports.sort((a, b) => a.id - b.id);
+                    const changed = (!deepEqual(reports, this.reports));
 
-            this.reports = reports;
-            this.trigger("poll", changed);
-        };
+                    this.request = null;
+                    this.reports = reports;
+                    this.trigger("poll", changed);
 
-        return host.listReports()
-            .then(reports => {
-                processReponse(reports.filter(report => report.connectionMode != DesktopReportConnectionMode.UnsupportedProcessNotReady));
-            })
-            .catch(ignore => {
-                // A request that failed says nothing about the reports: the list stays as it was, so that the
-                // sheet of a report that is still open in Power BI Desktop is not marked as closed
-                this.trigger("poll", false);
-            });
+                }, ignore => {
+
+                    // A request that failed says nothing about the reports: the list stays as it was, so that
+                    // the sheet of a report that is still open in Power BI Desktop is not marked as closed
+                    this.request = null;
+                    this.trigger("poll", false);
+                });
+        }
+
+        return this.request;
     }
 
     destroy() {

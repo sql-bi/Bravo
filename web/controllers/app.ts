@@ -342,8 +342,8 @@ export class App {
 
         telemetry.trackPage("Connect");
 
-        let dialog = new Connect(openedDocs);
-        dialog.show(selectedMenu)
+        let dialog = new Connect(openedDocs, selectedMenu);
+        dialog.show()
             .then((response: ConnectResponse) => {
                 if (response.data) {
 

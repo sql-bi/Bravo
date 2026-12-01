@@ -6,10 +6,10 @@ Instructions for agents working on the user interface, in `web/`. They add to
 `web/` holds the user interface of the previous implementation: TypeScript and LESS, bundled by webpack. It
 reads what the application is, the options, the events, the latest release, the settings of its telemetry,
 the log of the host and the reports of Power BI Desktop, opens links in the browser and asks for the
-credentials of the proxy server, through the client generated from the OpenAPI document. Its other calls belong to features that have not moved: they go
-through `Host.apiCall`, which sends nothing and fails at once with an error that says that the feature is not
-available yet. Its commands run in `web/` and need Node.js 26 with npm:
-`package.json` pins that line in `devEngines`, and npm stops with an error on another one.
+credentials of the proxy server, through the client generated from the OpenAPI document. Its other calls
+belong to features that have not moved: they go through `Host.apiCall`, which sends nothing and fails at once
+with an error that says that the feature is not available yet. Its commands run in `web/` and need Node.js 26
+with npm: `package.json` pins that line in `devEngines`, and npm stops with an error on another one.
 
 | Task | Command |
 | --- | --- |
@@ -163,10 +163,9 @@ The tests of the window are in `web/window-tests`, one file `*.spec.ts` for each
   test sets a route: while the page has one, Playwright answers every CORS preflight and turns off the cache.
 - A test waits for an event or a state of the page, never for a time. Two tests wait, to say that nothing
   else happens: the test of the start, 12 seconds, longer than the 10 seconds of the timer of the reports of
-  Power BI Desktop, which asks only while the Connect dialog or the sheet of a report is open, and the test of
-  the policy that turns telemetry off, 20 seconds, longer than the 15 seconds after which the page sends what
-  it tracked. The first start of the page is over before the test of the start can attach, so that test loads
-  the page again and watches that start.
+  Power BI Desktop, and the test of the policy that turns telemetry off, 20 seconds, longer than the 15
+  seconds after which the page sends what it tracked. The first start of the page is over before the test of
+  the start can attach, so that test loads the page again and watches that start.
 - A test that reads a text of the page reads the English one, which the page shows on an English Windows.
 - No retry: a test that fails only sometimes is a defect. A test that fails keeps its trace and a
   screenshot in `artifacts/window-tests/results`. The fixture traces the page itself: Playwright Test traces

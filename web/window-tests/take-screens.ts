@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import { type Bravo, expect, test } from './bravo';
+import { type Bravo, expect, featureNotAvailable, test } from './bravo';
 import { chooseOption, closeOptions } from './options';
 
 // Takes the screenshots that "npm run screens" compares between two builds of the bundle (screens.mts). It uses
@@ -66,7 +66,7 @@ for (const theme of themes) {
             mimeType: 'application/octet-stream',
             buffer: Buffer.alloc(0)
         });
-        await expect(page.locator('.error-scene .message')).toHaveText('This feature is not available yet.');
+        await expect(page.locator('.error-scene .message')).toHaveText(featureNotAvailable);
         await take(bravo, theme, 'error');
 
         await page.locator('#ctrl-options').click();

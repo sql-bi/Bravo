@@ -295,13 +295,13 @@ Dependency rules:
   extension.
 - The host finds the reports of Power BI Desktop when a request asks for them, and keeps nothing between two
   requests: `GET /power-bi/desktop/reports` reads the processes and the TCP listeners of the computer each
-  time (`DesktopReportSource`). The web UI decides when to ask: every 10 seconds while the Connect dialog or
-  the sheet of a report is open (`web/controllers/pbi-desktop.ts`). The web UI also resolves an activation:
-  it finds the report of the `--server` argument in the same list (`HostEvents.openReport`), so the
-  `Activation` event and the hand-over payload carry no report, and `--ppid` is parsed and not used. Set
-  aside: a background service that watches the processes and publishes a host event, which nothing needs
-  while the web UI polls; the report resolved by the host from the parent process of the started process, as
-  in 1.0.x, which the single-instance owner cannot read for a start that was handed over to it.
+  time (`DesktopReportSource`). The web UI decides when to ask, on a timer of its own
+  (`web/controllers/pbi-desktop.ts`). The web UI also resolves an activation: it finds the report of the
+  `--server` argument in the same list (`HostEvents.openReport`), so the `Activation` event and the hand-over
+  payload carry no report, and `--ppid` is parsed and not used. Set aside: a background service that watches
+  the processes and publishes a host event, which nothing needs while the web UI polls; the report resolved by
+  the host from the parent process of the started process, as in 1.0.x, which the single-instance owner cannot
+  read for a start that was handed over to it.
 - `src/Bravo.Platform.Windows/PowerBIDesktop/` is an independent component, as
   [AGENTS.md](../AGENTS.md#code) defines one: it references no type of the application outside its folder.
   `DesktopReportSource` is the only code that uses it, and maps its result to the types of

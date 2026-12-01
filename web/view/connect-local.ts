@@ -18,7 +18,6 @@ export class ConnectLocal extends ConnectMenuItem {
     table: Tabulator;
     tableBuilt = false;
     tableId: string;
-    refreshScheduled = false;
     waitForReportOpenTimeout: number;
 
     render(element: HTMLElement) {
@@ -75,7 +74,7 @@ export class ConnectLocal extends ConnectMenuItem {
         if (this.table) {
 
             // Tabulator builds a table in a task after its constructor, and until then it accepts no data: the
-            // handler of tableBuilt calls this method again, with the list of that moment
+            // handler of tableBuilt calls this method again, and gives the table the list of that moment
             if (!this.tableBuilt) return;
 
             if (!unopenedReports.length) {
@@ -108,8 +107,7 @@ export class ConnectLocal extends ConnectMenuItem {
                             return name;
                         }
                     }
-                ],
-                data: unopenedReports,
+                ]
             });
 
             this.table.on("tableBuilt", () => {
@@ -140,23 +138,12 @@ export class ConnectLocal extends ConnectMenuItem {
         this.dialog.okButton.toggleAttr("disabled", true);
     }
 
-    /**
-     * Asks for the list of the reports once for each time the tab appears. The dialog selects this tab when it
-     * is built, and selects a tab again when it is shown: the two selections of one opening make one request,
-     * and none when the dialog opens on another tab.
-     */
     appear() {
         this.dialog.okButton.toggle(true);
 
-        if (this.refreshScheduled) return;
-        this.refreshScheduled = true;
-
         // Use timeout to avoid animation interfering with selection
-        window.setTimeout(()=>{ 
-            this.refreshScheduled = false;
-            if (!this.element || this.element.hidden) return;
-
-            this.deselectRows(); 
+        window.setTimeout(()=>{
+            this.deselectRows();
             pbiDesktop.poll().then(()=> {
                 if (this.table && this.tableBuilt)
                     this.table.redraw(true)

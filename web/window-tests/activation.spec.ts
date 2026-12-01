@@ -1,12 +1,9 @@
-import { expect, test } from './bravo';
+import { expect, featureNotAvailable, test } from './bravo';
 import { chooseOption, closeOptions, openOptions } from './options';
 
 // The arguments with which Power BI Desktop starts Bravo as an external tool: the server of the Analysis
 // Services engine of the report, and the name of its database
 const externalToolArguments = ['--server=localhost:12345', '--database=db'];
-
-// The model of a report has no route in the host API yet, so the sheet of the report shows this error
-const noModelYet = 'This feature is not available yet.';
 
 test('a second start with a server is handed over, and the page logs it as an activation', async ({ bravo }) => {
     const { page } = bravo;
@@ -34,8 +31,9 @@ test('a second start with the server of a report that Power BI Desktop has open 
 
     expect(await bravo.startAgain(externalToolArguments)).toBe(0);
 
+    // The model of a report has no route in the host API yet, so the sheet of the report shows that error
     await expect(page.locator('.chrome-tab-title')).toHaveText(['Sales']);
-    await expect(page.locator('.error-scene .message')).toHaveText(noModelYet);
+    await expect(page.locator('.error-scene .message')).toHaveText(featureNotAvailable);
 });
 
 // The host of this test lists the reports of the computer of the test, and no Power BI Desktop there has an
@@ -47,6 +45,6 @@ test('a second start with a server that no report has opens a report under the n
     expect(await bravo.startAgain(externalToolArguments)).toBe(0);
 
     await expect(page.locator('.chrome-tab-title')).toHaveText(['localhost:12345']);
-    await expect(page.locator('.error-scene .message')).toHaveText(noModelYet);
-    expect(bravo.hostRequests().filter(request => request === 'GET /power-bi/desktop/reports')).toHaveLength(1);
+    await expect(page.locator('.error-scene .message')).toHaveText(featureNotAvailable);
+    expect(bravo.reportRequests()).toHaveLength(1);
 });

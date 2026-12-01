@@ -30,7 +30,11 @@ export class Connect extends Dialog {
     openDocIds: string[];
     data: ConnectResponseData;
 
-    constructor(openDocIds: string[]) {
+    /**
+     * @param selectedId The tab that the dialog opens on; the first one when absent. The menu selects it when
+     * it is built: a tab is rendered and told that it appears once, when it is selected.
+     */
+    constructor(openDocIds: string[], selectedId?: string) {
 
         super("connect", document.body, i18n(strings.connectDialogTitle), [
             { name: i18n(strings.dialogOpen), action: "ok" },
@@ -69,7 +73,10 @@ export class Connect extends Dialog {
                 onDestroy: ()=> { connectFile.destroy() },
                 onChange: ()=> { connectFile.appear() },
             }
-        });
+        }, true, selectedId);
+
+        // The menu selected its tab before anything listened to its changes
+        this.data.lastOpenedMenu = this.menu.currentItems[0];
 
         this.listen();
     }
@@ -77,14 +84,6 @@ export class Connect extends Dialog {
     listen() {
 
         this.menu.on("change", (item: string) => this.data.lastOpenedMenu = item);
-    }
-
-    show(selectedId?: string) {
-        if (!selectedId)
-            selectedId = Object.keys(this.menu.items)[0];
-        this.menu.select(selectedId);
-
-        return super.show();
     }
 
     destroy() {

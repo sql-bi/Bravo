@@ -1,6 +1,15 @@
-import { expect, test } from './bravo';
+import { type Bravo, expect, featureNotAvailable, test } from './bravo';
 
 const rows = '#dialog-connect .tabulator-row';
+
+/** Opens the Connect dialog on the reports of Power BI Desktop, chooses the report `name` and confirms. */
+async function openReport(bravo: Bravo, name: string) {
+    const { page } = bravo;
+
+    await page.locator('.quick-attach-pbi').click();
+    await page.locator(rows).getByText(name).click();
+    await page.locator('#dialog-connect .button[data-action=ok]').click();
+}
 
 test('the Connect dialog asks for the reports of Power BI Desktop once when it opens, and lists them by name', async ({ bravo }) => {
     const { page } = bravo;
@@ -16,7 +25,7 @@ test('the Connect dialog asks for the reports of Power BI Desktop once when it o
     // A report that is not ready has no name yet and is left out. A name is shown as text: its markup is
     // not interpreted.
     await expect(page.locator(rows)).toHaveText(['Budget', 'Sales <i>2026</i>']);
-    expect(bravo.hostRequests().filter(request => request === 'GET /power-bi/desktop/reports')).toHaveLength(1);
+    expect(bravo.reportRequests()).toHaveLength(1);
     expect(bravo.console.filter(entry => entry.type === 'error' || entry.type === 'warning')).toEqual([]);
 });
 
@@ -26,13 +35,11 @@ test('a report chosen in the Connect dialog opens in a sheet under its name', as
         { id: 100, reportName: 'Budget', serverName: 'localhost:50000', connectionMode: 'Supported' }
     ]);
 
-    await page.locator('.quick-attach-pbi').click();
-    await page.locator(rows).getByText('Budget').click();
-    await page.locator('#dialog-connect .button[data-action=ok]').click();
+    await openReport(bravo, 'Budget');
 
     // The model of a report has no route in the host API yet
     await expect(page.locator('.chrome-tab-title')).toHaveText(['Budget']);
-    await expect(page.locator('.error-scene .message')).toHaveText('This feature is not available yet.');
+    await expect(page.locator('.error-scene .message')).toHaveText(featureNotAvailable);
 });
 
 test('a report without an Analysis Services engine opens with the reason why it has no model', async ({ bravo }) => {
@@ -41,16 +48,14 @@ test('a report without an Analysis Services engine opens with the reason why it 
         { id: 100, reportName: 'Live', connectionMode: 'UnsupportedAnalysisServicesProcessNotFound' }
     ]);
 
-    await page.locator('.quick-attach-pbi').click();
-    await page.locator(rows).getByText('Live').click();
-    await page.locator('#dialog-connect .button[data-action=ok]').click();
+    await openReport(bravo, 'Live');
 
     await expect(page.locator('.chrome-tab-title')).toHaveText(['Live']);
     await expect(page.locator('.error-scene .message')).toContainText('Analysis Services');
 });
 
 // The host of this test reads the computer of the test: whatever Power BI Desktop has open there, the dialog
-// shows the list or the text of an empty one, and the page reports no error
+// shows the list or the text of an empty one, and the request of the list does not fail
 test('the Connect dialog shows the reports that the host finds on this computer', async ({ bravo }) => {
     const { page } = bravo;
     bravo.clear();
@@ -58,6 +63,7 @@ test('the Connect dialog shows the reports that the host finds on this computer'
     await page.locator('.quick-attach-pbi').click();
 
     await expect(page.locator(`${rows}, #dialog-connect .tabulator-placeholder`).first()).toBeVisible();
-    expect(bravo.hostRequests().filter(request => request === 'GET /power-bi/desktop/reports')).toHaveLength(1);
+    expect(bravo.reportRequests()).toHaveLength(1);
     expect(bravo.pageErrors).toEqual([]);
+    expect(bravo.console.filter(entry => entry.type === 'error' || entry.type === 'warning')).toEqual([]);
 });

@@ -1,4 +1,4 @@
-import { expect, test } from './bravo';
+import { expect, featureNotAvailable, test } from './bravo';
 
 test('a feature that has no route yet says so, and asks nothing of the host', async ({ bravo }) => {
     const { page } = bravo;
@@ -12,7 +12,7 @@ test('a feature that has no route yet says so, and asks nothing of the host', as
         buffer: Buffer.alloc(0)
     });
 
-    await expect(page.locator('.error-scene .message')).toHaveText('This feature is not available yet.');
+    await expect(page.locator('.error-scene .message')).toHaveText(featureNotAvailable);
 
     // GET /events is excluded: the web UI long-polls the host events all the time, whatever the user does
     expect(bravo.hostRequests().filter(request => request !== 'GET /events')).toEqual([]);
