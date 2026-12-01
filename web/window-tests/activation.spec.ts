@@ -48,5 +48,5 @@ test('a second start with a server that no report has opens a report under the n
 
     await expect(page.locator('.chrome-tab-title')).toHaveText(['localhost:12345']);
     await expect(page.locator('.error-scene .message')).toHaveText(noModelYet);
-    expect(bravo.hostRequests().filter(request => request === 'GET /reports')).toHaveLength(1);
+    expect(bravo.hostRequests().filter(request => request === 'GET /power-bi/desktop/reports')).toHaveLength(1);
 });

@@ -1,9 +1,9 @@
-﻿namespace Bravo.Core.Reports;
+﻿namespace Bravo.Core.PowerBI.Desktop;
 
 /// <summary>
 /// A report that is open in an instance of Power BI Desktop on this computer.
 /// </summary>
-public sealed record LocalReport
+public sealed record DesktopReport
 {
     /// <summary>
     /// The ID of the Power BI Desktop process.
@@ -18,9 +18,9 @@ public sealed record LocalReport
     /// <summary>
     /// The server name of the local Analysis Services engine of the report, such as <c>localhost:51000</c>.
     /// <see langword="null"/> unless <see cref="ConnectionMode"/> is
-    /// <see cref="LocalReportConnectionMode.Supported"/>.
+    /// <see cref="DesktopReportConnectionMode.Supported"/>.
     /// </summary>
     public string? ServerName { get; init; }
 
-    public required LocalReportConnectionMode ConnectionMode { get; init; }
+    public required DesktopReportConnectionMode ConnectionMode { get; init; }
 }

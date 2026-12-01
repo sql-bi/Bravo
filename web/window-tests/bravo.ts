@@ -124,12 +124,12 @@ export class Bravo {
     }
 
     /**
-     * Fulfills GET /reports in place of the host with `reports`, the reports that Power BI Desktop has open. A
-     * test that needs a known list calls it first: the host would list what the computer of the test has open,
-     * nothing on a GitHub Actions runner and any report on the computer of a developer.
+     * Fulfills GET /power-bi/desktop/reports in place of the host with `reports`, the reports that Power BI
+     * Desktop has open. A test that needs a known list calls it first: the host would list what the computer of
+     * the test has open, nothing on a GitHub Actions runner and any report on the computer of a developer.
      */
     async answerReportRequests(reports: unknown[]) {
-        await this.answerInPlaceOfHost('/reports', () => ({ status: 200, json: reports }));
+        await this.answerInPlaceOfHost('/power-bi/desktop/reports', () => ({ status: 200, json: reports }));
     }
 
     /**

@@ -16,7 +16,7 @@ test('the Connect dialog asks for the reports of Power BI Desktop once when it o
     // A report that is not ready has no name yet and is left out. A name is shown as text: its markup is
     // not interpreted.
     await expect(page.locator(rows)).toHaveText(['Budget', 'Sales <i>2026</i>']);
-    expect(bravo.hostRequests().filter(request => request === 'GET /reports')).toHaveLength(1);
+    expect(bravo.hostRequests().filter(request => request === 'GET /power-bi/desktop/reports')).toHaveLength(1);
     expect(bravo.console.filter(entry => entry.type === 'error' || entry.type === 'warning')).toEqual([]);
 });
 
@@ -58,6 +58,6 @@ test('the Connect dialog shows the reports that the host finds on this computer'
     await page.locator('.quick-attach-pbi').click();
 
     await expect(page.locator(`${rows}, #dialog-connect .tabulator-placeholder`).first()).toBeVisible();
-    expect(bravo.hostRequests().filter(request => request === 'GET /reports')).toHaveLength(1);
+    expect(bravo.hostRequests().filter(request => request === 'GET /power-bi/desktop/reports')).toHaveLength(1);
     expect(bravo.pageErrors).toEqual([]);
 });

@@ -159,14 +159,14 @@ The tests of the window are in `web/window-tests`, one file `*.spec.ts` for each
   nor deletes from the Credential Manager of the machine: one that asks for the credentials or forgets them
   first calls `bravo.answerProxyCredentialRequests(entered)`, which answers both requests, the first as a user
   who entered credentials or who did not. A test that needs a known list of reports first calls
-  `bravo.answerReportRequests(reports)`: the host lists what Power BI Desktop has open on its computer. No
-  other test sets a route: while the page has one, Playwright answers every CORS preflight in place of the
-  host and turns off the cache.
+  `bravo.answerReportRequests(reports)`: the host lists what Power BI Desktop has open on its computer. No other
+  test sets a route: while the page has one, Playwright answers every CORS preflight and turns off the cache.
 - A test waits for an event or a state of the page, never for a time. Two tests wait, to say that nothing
-  else happens: the test of the start, 12 seconds, longer than the 10 seconds of the timer of `GET /reports`,
-  which asks only while the Connect dialog or the sheet of a report is open, and the test of the policy that turns telemetry off, 20 seconds, longer than
-  the 15 seconds after which the page sends what it tracked. The first start of the page is over before the
-  test of the start can attach, so that test loads the page again and watches that start.
+  else happens: the test of the start, 12 seconds, longer than the 10 seconds of the timer of the reports of
+  Power BI Desktop, which asks only while the Connect dialog or the sheet of a report is open, and the test of
+  the policy that turns telemetry off, 20 seconds, longer than the 15 seconds after which the page sends what
+  it tracked. The first start of the page is over before the test of the start can attach, so that test loads
+  the page again and watches that start.
 - A test that reads a text of the page reads the English one, which the page shows on an English Windows.
 - No retry: a test that fails only sometimes is a defect. A test that fails keeps its trace and a
   screenshot in `artifacts/window-tests/results`. The fixture traces the page itself: Playwright Test traces

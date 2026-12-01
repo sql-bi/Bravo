@@ -1,15 +1,15 @@
 ﻿using System.Net;
 using System.Text.Json;
 using System.Threading.Tasks;
-using Bravo.Core.Reports;
+using Bravo.Core.PowerBI.Desktop;
 using NSubstitute;
 using Xunit;
 
-namespace Bravo.Api.Tests.Reports;
+namespace Bravo.Api.Tests.PowerBI.Desktop;
 
-public sealed class ReportsEndpointsTests
+public sealed class DesktopReportsEndpointsTests
 {
-    private const string Route = "/reports";
+    private const string Route = "/power-bi/desktop/reports";
 
     // A member that has no value is omitted from the JSON, never written as null, and the connection mode is
     // written as its name.
@@ -17,30 +17,30 @@ public sealed class ReportsEndpointsTests
     public async Task ListReports_ReportsInEveryConnectionMode_ReturnsEachWithTheMembersThatItHas()
     {
         await using var api = await TestApi.StartAsync();
-        LocalReport[] reports =
+        DesktopReport[] reports =
         [
             new()
             {
                 ProcessId = 9188,
                 Name = "Sales",
                 ServerName = "localhost:51000",
-                ConnectionMode = LocalReportConnectionMode.Supported,
+                ConnectionMode = DesktopReportConnectionMode.Supported,
             },
-            new() { ProcessId = 4242, ConnectionMode = LocalReportConnectionMode.UnsupportedProcessNotReady },
+            new() { ProcessId = 4242, ConnectionMode = DesktopReportConnectionMode.UnsupportedProcessNotReady },
             new()
             {
                 ProcessId = 5000,
                 Name = "Live",
-                ConnectionMode = LocalReportConnectionMode.UnsupportedAnalysisServicesProcessNotFound,
+                ConnectionMode = DesktopReportConnectionMode.UnsupportedAnalysisServicesProcessNotFound,
             },
             new()
             {
                 ProcessId = 6000,
                 Name = "Starting",
-                ConnectionMode = LocalReportConnectionMode.UnsupportedAnalysisServicesConnectionNotFound,
+                ConnectionMode = DesktopReportConnectionMode.UnsupportedAnalysisServicesConnectionNotFound,
             },
         ];
-        api.LocalReports.GetReports().Returns(reports);
+        api.DesktopReports.GetReports().Returns(reports);
 
         using var response = await api.Client.GetAsync(Route, TestContext.Current.CancellationToken);
 
@@ -62,7 +62,7 @@ public sealed class ReportsEndpointsTests
     public async Task ListReports_PowerBIDesktopNotRunning_ReturnsAnEmptyList()
     {
         await using var api = await TestApi.StartAsync();
-        api.LocalReports.GetReports().Returns([]);
+        api.DesktopReports.GetReports().Returns([]);
 
         using var response = await api.Client.GetAsync(Route, TestContext.Current.CancellationToken);
 
@@ -77,12 +77,12 @@ public sealed class ReportsEndpointsTests
     public async Task ListReports_AskedTwice_ReadsTheReportsAgain()
     {
         await using var api = await TestApi.StartAsync();
-        api.LocalReports.GetReports().Returns([]);
+        api.DesktopReports.GetReports().Returns([]);
 
         using var first = await api.Client.GetAsync(Route, TestContext.Current.CancellationToken);
         using var second = await api.Client.GetAsync(Route, TestContext.Current.CancellationToken);
 
-        _ = api.LocalReports.Received(2).GetReports();
+        _ = api.DesktopReports.Received(2).GetReports();
     }
 
     [Fact]

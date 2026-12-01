@@ -5,7 +5,7 @@
 */
 
 import { deepEqual } from 'fast-equals';
-import { LocalReportConnectionMode, LocalReportDetails } from '../generated/bravo';
+import { DesktopReportConnectionMode, DesktopReportDetails } from '../generated/bravo';
 import { Dispatchable } from '../helpers/dispatchable';
 import { host } from '../main';
 
@@ -14,7 +14,7 @@ export class PBIDesktop extends Dispatchable {
     static CheckSeconds = 10
     checkTimeout: number;
 
-    reports: LocalReportDetails[] = [];
+    reports: DesktopReportDetails[] = [];
 
     constructor() {
         super();
@@ -36,7 +36,7 @@ export class PBIDesktop extends Dispatchable {
             return;
         }
 
-        const processReponse = (reports: LocalReportDetails[]) => {
+        const processReponse = (reports: DesktopReportDetails[]) => {
 
             // The host returns the reports in no particular order
             reports.sort((a, b) => a.id - b.id);
@@ -48,7 +48,7 @@ export class PBIDesktop extends Dispatchable {
 
         return host.listReports()
             .then(reports => {
-                processReponse(reports.filter(report => report.connectionMode != LocalReportConnectionMode.UnsupportedProcessNotReady));
+                processReponse(reports.filter(report => report.connectionMode != DesktopReportConnectionMode.UnsupportedProcessNotReady));
             })
             .catch(ignore => {
                 // A request that failed says nothing about the reports: the list stays as it was, so that the

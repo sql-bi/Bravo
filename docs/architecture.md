@@ -294,8 +294,8 @@ Dependency rules:
   forwarded to Kestrel over a named pipe, which opens no TCP port but serves neither a browser nor the
   extension.
 - The host finds the reports of Power BI Desktop when a request asks for them, and keeps nothing between two
-  requests: `GET /reports` reads the processes and the TCP listeners of the computer each time
-  (`PowerBIDesktopReportSource`). The web UI decides when to ask: every 10 seconds while the Connect dialog or
+  requests: `GET /power-bi/desktop/reports` reads the processes and the TCP listeners of the computer each
+  time (`DesktopReportSource`). The web UI decides when to ask: every 10 seconds while the Connect dialog or
   the sheet of a report is open (`web/controllers/pbi-desktop.ts`). The web UI also resolves an activation:
   it finds the report of the `--server` argument in the same list (`HostEvents.openReport`), so the
   `Activation` event and the hand-over payload carry no report, and `--ppid` is parsed and not used. Set
@@ -304,7 +304,7 @@ Dependency rules:
   in 1.0.x, which the single-instance owner cannot read for a start that was handed over to it.
 - `src/Bravo.Platform.Windows/PowerBIDesktop/` is an independent component, as
   [AGENTS.md](../AGENTS.md#code) defines one: it references no type of the application outside its folder.
-  `PowerBIDesktopReportSource` is the only code that uses it, and maps its result to the types of
+  `DesktopReportSource` is the only code that uses it, and maps its result to the types of
   `Bravo.Core`. No tool enforces it.
 - The web UI has two kinds of tests. The Vitest unit tests (`web/tests/`) run one module in jsdom, with mocks
   in place of `main.ts` and of the host (`fetch` or the generated API client): they prove the logic of the

@@ -1,25 +1,25 @@
-﻿using Bravo.Core.Reports;
+﻿using Bravo.Core.PowerBI.Desktop;
 using Bravo.Platform.Windows.PowerBIDesktop;
-using Bravo.Platform.Windows.Reports;
+using Bravo.Platform.Windows.PowerBI.Desktop;
 using Xunit;
 
-namespace Bravo.Platform.Windows.Tests.Reports;
+namespace Bravo.Platform.Windows.Tests.PowerBI.Desktop;
 
-public sealed class PowerBIDesktopReportSourceTests
+public sealed class DesktopReportSourceTests
 {
     [Fact]
     public void FromInstance_InstanceWithANameAnEngineAndAPort_IsSupportedAtLocalhostAndThePort()
     {
         var instance = new PowerBIDesktopInstance { ProcessId = 9188, ReportName = "Sales", EngineProcessId = 35600, Port = 51000 };
 
-        var report = PowerBIDesktopReportSource.FromInstance(instance);
+        var report = DesktopReportSource.FromInstance(instance);
 
-        var expected = new LocalReport
+        var expected = new DesktopReport
         {
             ProcessId = 9188,
             Name = "Sales",
             ServerName = "localhost:51000",
-            ConnectionMode = LocalReportConnectionMode.Supported,
+            ConnectionMode = DesktopReportConnectionMode.Supported,
         };
         Assert.Equal(expected, report);
     }
@@ -30,9 +30,9 @@ public sealed class PowerBIDesktopReportSourceTests
     {
         var instance = new PowerBIDesktopInstance { ProcessId = 9188, EngineProcessId = 35600, Port = 51000 };
 
-        var report = PowerBIDesktopReportSource.FromInstance(instance);
+        var report = DesktopReportSource.FromInstance(instance);
 
-        var expected = new LocalReport { ProcessId = 9188, ConnectionMode = LocalReportConnectionMode.UnsupportedProcessNotReady };
+        var expected = new DesktopReport { ProcessId = 9188, ConnectionMode = DesktopReportConnectionMode.UnsupportedProcessNotReady };
         Assert.Equal(expected, report);
     }
 
@@ -41,9 +41,9 @@ public sealed class PowerBIDesktopReportSourceTests
     {
         var instance = new PowerBIDesktopInstance { ProcessId = 9188, ReportName = "Live" };
 
-        var report = PowerBIDesktopReportSource.FromInstance(instance);
+        var report = DesktopReportSource.FromInstance(instance);
 
-        Assert.Equal(LocalReportConnectionMode.UnsupportedAnalysisServicesProcessNotFound, report.ConnectionMode);
+        Assert.Equal(DesktopReportConnectionMode.UnsupportedAnalysisServicesProcessNotFound, report.ConnectionMode);
         Assert.Null(report.ServerName);
     }
 
@@ -52,9 +52,9 @@ public sealed class PowerBIDesktopReportSourceTests
     {
         var instance = new PowerBIDesktopInstance { ProcessId = 9188, ReportName = "Sales", EngineProcessId = 35600 };
 
-        var report = PowerBIDesktopReportSource.FromInstance(instance);
+        var report = DesktopReportSource.FromInstance(instance);
 
-        Assert.Equal(LocalReportConnectionMode.UnsupportedAnalysisServicesConnectionNotFound, report.ConnectionMode);
+        Assert.Equal(DesktopReportConnectionMode.UnsupportedAnalysisServicesConnectionNotFound, report.ConnectionMode);
         Assert.Null(report.ServerName);
     }
 }

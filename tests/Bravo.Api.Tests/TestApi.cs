@@ -11,7 +11,7 @@ using Bravo.Core.Application;
 using Bravo.Core.Browser;
 using Bravo.Core.Network;
 using Bravo.Core.Policies;
-using Bravo.Core.Reports;
+using Bravo.Core.PowerBI.Desktop;
 using Bravo.Core.Telemetry;
 using Bravo.Core.Updates;
 using Microsoft.AspNetCore.Builder;
@@ -94,7 +94,7 @@ internal sealed class TestApi : IAsyncDisposable
 
     public IBrowserLauncher BrowserLauncher => _app.Services.GetRequiredService<IBrowserLauncher>();
 
-    public ILocalReportSource LocalReports => _app.Services.GetRequiredService<ILocalReportSource>();
+    public IDesktopReportSource DesktopReports => _app.Services.GetRequiredService<IDesktopReportSource>();
 
     public IExceptionTelemetry ExceptionTelemetry => _app.Services.GetRequiredService<IExceptionTelemetry>();
 

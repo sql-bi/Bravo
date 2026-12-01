@@ -1,28 +1,28 @@
 ﻿using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using Bravo.Core.Reports;
+using Bravo.Core.PowerBI.Desktop;
 using Bravo.Platform.Windows.PowerBIDesktop;
 
-namespace Bravo.Platform.Windows.Reports;
+namespace Bravo.Platform.Windows.PowerBI.Desktop;
 
 /// <summary>
 /// Lists the reports of the running instances of Power BI Desktop. Every call reads the processes and the TCP
 /// listeners of the computer again: nothing is kept between two calls.
 /// </summary>
-public sealed class PowerBIDesktopReportSource : ILocalReportSource
+public sealed class DesktopReportSource : IDesktopReportSource
 {
-    public IReadOnlyList<LocalReport> GetReports()
+    public IReadOnlyList<DesktopReport> GetReports()
     {
         return [.. PowerBIDesktopInstance.GetInstances().Select(FromInstance)];
     }
 
-    internal static LocalReport FromInstance(PowerBIDesktopInstance instance)
+    internal static DesktopReport FromInstance(PowerBIDesktopInstance instance)
     {
         var connectionMode = GetConnectionMode(instance);
-        var isSupported = connectionMode == LocalReportConnectionMode.Supported;
+        var isSupported = connectionMode == DesktopReportConnectionMode.Supported;
 
-        return new LocalReport
+        return new DesktopReport
         {
             ProcessId = instance.ProcessId,
             Name = instance.ReportName,
@@ -33,24 +33,24 @@ public sealed class PowerBIDesktopReportSource : ILocalReportSource
 
     // The first thing that is missing, in the order in which an instance gets them while it starts: the title of
     // its window, its engine, the port of its engine.
-    private static LocalReportConnectionMode GetConnectionMode(PowerBIDesktopInstance instance)
+    private static DesktopReportConnectionMode GetConnectionMode(PowerBIDesktopInstance instance)
     {
         if (instance.ReportName is null)
         {
-            return LocalReportConnectionMode.UnsupportedProcessNotReady;
+            return DesktopReportConnectionMode.UnsupportedProcessNotReady;
         }
 
         if (instance.EngineProcessId is null)
         {
-            return LocalReportConnectionMode.UnsupportedAnalysisServicesProcessNotFound;
+            return DesktopReportConnectionMode.UnsupportedAnalysisServicesProcessNotFound;
         }
 
         if (instance.Port is null)
         {
-            return LocalReportConnectionMode.UnsupportedAnalysisServicesConnectionNotFound;
+            return DesktopReportConnectionMode.UnsupportedAnalysisServicesConnectionNotFound;
         }
 
-        return LocalReportConnectionMode.Supported;
+        return DesktopReportConnectionMode.Supported;
     }
 
     // The engine listens on the IPv4 and on the IPv6 loopback address, and "localhost" names both. It is also

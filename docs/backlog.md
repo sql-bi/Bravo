@@ -137,15 +137,15 @@ Exit: sign-in, the lists of reports and datasets, a model opened from Power BI D
   Hypothesis: they read the default proxy of the process
   ([`HttpClient.DefaultProxy`](https://learn.microsoft.com/dotnet/api/system.net.http.httpclient.defaultproxy)),
   which the host and the reporter of a crash set from the settings before they send; to prove with a proxy of
-  a test. Also, from B-10: `GET /reports` connects to no Analysis Services engine. A report of the list has
-  no database name, and its connection mode is `Supported` when its engine listens. In 1.0.x a connection to
-  the engine gave the database name and four more connection modes, which the web UI still has texts for: the
-  compatibility mode is not the one of Power BI, the engine has no database, as for a report with a live
-  connection, it has more than one, the connection failed. The web UI identifies the document of a report by
-  its server name and its database name (`Doc.getId`): until the list has the database name, a report that an
-  activation opened, which has the one of the command line, and the same report of the list are two
-  documents. The page sends a report back to the host with every operation on it: to decide, what the host
-  trusts of it.
+  a test. Also, from B-10: `GET /power-bi/desktop/reports` connects to no Analysis Services engine. A report
+  of the list has no database name, and its connection mode is `Supported` when its engine listens. In 1.0.x
+  a connection to the engine gave the database name and four more connection modes, which the web UI still
+  has texts for: the compatibility mode is not the one of Power BI, the engine has no database, as for a
+  report with a live connection, it has more than one, the connection failed. The web UI identifies the
+  document of a report by its server name and its database name (`Doc.getId`): until the list has the
+  database name, a report that an activation opened, which has the one of the command line, and the same
+  report of the list are two documents. The page sends a report back to the host with every operation on it:
+  to decide, what the host trusts of it.
 - [ ] B-66 The link "Browse..." of the Connect dialog: the user chooses a `.pbix` file, Power BI Desktop opens
   it, and the web UI opens its report. The page calls `api/PBIDesktopOpenPBIX`, which has no route. In 1.0.x
   one request showed the file dialog, started Power BI Desktop and waited up to five minutes for the title of
@@ -200,7 +200,8 @@ Exit, for each feature: the same results as `main` on the sample models; its row
   - It waits 60 seconds for an answer, which is JSON. An error is a ProblemDetails body; the statuses 401, 403,
     404 and 408 tell the extension that it is not connected.
   - `GetReports` and `PBIDesktopOpenPBIX` return a report of Power BI Desktop, and `GetModel` receives one, in
-    the JSON of 1.0.x, where the connection mode is a number. `GET /reports` writes it as a name.
+    the JSON of 1.0.x, where the connection mode is a number. `GET /power-bi/desktop/reports` writes it as a
+    name.
   - In the API its routes are a group that does not change. Its token is a second
     authentication scheme, read from a header without a scheme name and accepted by that group alone: the
     fallback policy of the API names only the scheme of the user interface. To decide, which token the routes

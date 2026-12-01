@@ -1,13 +1,13 @@
-﻿using Bravo.Core.Reports;
+﻿using Bravo.Core.PowerBI.Desktop;
 
-namespace Bravo.Api.Reports;
+namespace Bravo.Api.PowerBI.Desktop;
 
 // Public, like every type that the API sends or receives: validation and the OpenAPI descriptions are generated
 // only for public types.
 /// <summary>
 /// A report that is open in an instance of Power BI Desktop on this computer.
 /// </summary>
-public sealed record LocalReportDetails
+public sealed record DesktopReportDetails
 {
     /// <summary>
     /// The ID of the Power BI Desktop process. It identifies the report among the ones of a list.
@@ -30,11 +30,11 @@ public sealed record LocalReportDetails
     /// <summary>
     /// Whether the application can connect to the model of the report, and why not.
     /// </summary>
-    public required LocalReportConnectionMode ConnectionMode { get; init; }
+    public required DesktopReportConnectionMode ConnectionMode { get; init; }
 
-    internal static LocalReportDetails FromReport(LocalReport report)
+    internal static DesktopReportDetails FromReport(DesktopReport report)
     {
-        return new LocalReportDetails
+        return new DesktopReportDetails
         {
             Id = report.ProcessId,
             ReportName = report.Name,

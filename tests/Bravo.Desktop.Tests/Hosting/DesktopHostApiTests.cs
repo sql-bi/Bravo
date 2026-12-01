@@ -14,7 +14,7 @@ using Bravo.Api.Server;
 using Bravo.Core.Activation;
 using Bravo.Core.Errors;
 using Bravo.Core.Policies;
-using Bravo.Core.Reports;
+using Bravo.Core.PowerBI.Desktop;
 using Bravo.Desktop.Activation;
 using Bravo.Desktop.Development;
 using Bravo.Desktop.Hosting;
@@ -113,7 +113,7 @@ public sealed class DesktopHostApiTests : IAsyncLifetime
     [Fact]
     public async Task Reports_OfTheComputerOfTheTest_AreListedWithTheirProcessAndConnectionMode()
     {
-        using var response = await _client.GetAsync("/reports", TestContext.Current.CancellationToken);
+        using var response = await _client.GetAsync("/power-bi/desktop/reports", TestContext.Current.CancellationToken);
 
         var reports = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -121,7 +121,7 @@ public sealed class DesktopHostApiTests : IAsyncLifetime
         Assert.All(reports.EnumerateArray(), report =>
         {
             Assert.True(report.GetProperty("id").GetInt32() > 0, report.GetRawText());
-            Assert.True(Enum.TryParse<LocalReportConnectionMode>(report.GetProperty("connectionMode").GetString(), out _), report.GetRawText());
+            Assert.True(Enum.TryParse<DesktopReportConnectionMode>(report.GetProperty("connectionMode").GetString(), out _), report.GetRawText());
         });
     }
 

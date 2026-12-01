@@ -1,4 +1,4 @@
-﻿namespace Bravo.Core.Reports;
+﻿namespace Bravo.Core.PowerBI.Desktop;
 
 // The OpenAPI document has the summary of an enum type but not the summaries of its members, so the summary of the
 // type describes each value.
@@ -14,9 +14,9 @@
 /// <c>UnsupportedAnalysisServicesConnectionNotFound</c>: the Analysis Services engine does not listen for
 /// connections yet.
 /// </summary>
-public enum LocalReportConnectionMode
+public enum DesktopReportConnectionMode
 {
-    // The members start at 1, so that default(LocalReportConnectionMode), the value of an unassigned field, is
+    // The members start at 1, so that default(DesktopReportConnectionMode), the value of an unassigned field, is
     // not a valid mode.
 
     Supported = 1,

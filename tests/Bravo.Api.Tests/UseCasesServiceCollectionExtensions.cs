@@ -3,7 +3,7 @@ using Bravo.Api.Diagnostics;
 using Bravo.Core.Browser;
 using Bravo.Core.Network;
 using Bravo.Core.Policies;
-using Bravo.Core.Reports;
+using Bravo.Core.PowerBI.Desktop;
 using Bravo.Core.Settings;
 using Bravo.Core.Telemetry;
 using Bravo.Core.Updates;
@@ -49,7 +49,7 @@ internal static class UseCasesServiceCollectionExtensions
 
         services.AddSingleton(Substitute.For<IBrowserLauncher>());
 
-        services.AddSingleton(Substitute.For<ILocalReportSource>());
+        services.AddSingleton(Substitute.For<IDesktopReportSource>());
 
         services.AddSingleton(Substitute.For<IExceptionTelemetry>());
         services.AddSingleton(telemetry ?? TestApi.PageTelemetry);

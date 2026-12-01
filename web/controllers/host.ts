@@ -304,7 +304,7 @@ export class Host extends Dispatchable {
         const logSettings: ApiLogSettings = {};
 
         // The texts of the connection modes have the names that the host gives them
-        const connectionError = (connectionMode: hostApi.LocalReportConnectionMode) => {
+        const connectionError = (connectionMode: hostApi.DesktopReportConnectionMode) => {
             let errorKey = `errorReportConnection${connectionMode}`;
             let message = i18n(errorKey in strings ? (<any>strings)[errorKey] : strings.errorConnectionUnsupported);
 
@@ -312,7 +312,7 @@ export class Host extends Dispatchable {
         };
 
         return new Promise((resolve, reject) => {
-            if (report.connectionMode == hostApi.LocalReportConnectionMode.Supported) {
+            if (report.connectionMode == hostApi.DesktopReportConnectionMode.Supported) {
                 resolve(report);
             } else {
                 this.apiLog("api/GetModelFromReport", report, logSettings);
@@ -366,7 +366,7 @@ export class Host extends Dispatchable {
     }
 
     listReports() {
-        return this.apiClientCall("ListReports", init => hostApi.listReports(init));
+        return this.apiClientCall("ListDesktopReports", init => hostApi.listDesktopReports(init));
     }
 
     listDatasets() {

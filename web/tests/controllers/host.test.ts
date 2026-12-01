@@ -10,7 +10,7 @@ vi.mock("../../main", async () => (await import("../main-mock")).createMainMock(
 
 import { Host } from '../../controllers/host';
 import { Options } from '../../controllers/options';
-import { LocalReportDetails } from '../../generated/bravo';
+import { DesktopReportDetails } from '../../generated/bravo';
 import { logger, notificationCenter } from '../../main';
 import { AppError, AppErrorType } from '../../model/exceptions';
 import en from '../../model/i18n/en';
@@ -203,9 +203,9 @@ describe("Host", () => {
 
     describe("the reports of Power BI Desktop", () => {
 
-        // The list as GET /reports returns it: the connection mode is its name, and a report that is not ready
-        // has neither a name nor a server
-        const reports: LocalReportDetails[] = [
+        // The list as GET /power-bi/desktop/reports returns it: the connection mode is its name, and a report
+        // that is not ready has neither a name nor a server
+        const reports: DesktopReportDetails[] = [
             { id: 9188, reportName: "Sales", serverName: "localhost:51000", connectionMode: "Supported" },
             { id: 4242, connectionMode: "UnsupportedProcessNotReady" }
         ];
@@ -216,7 +216,7 @@ describe("Host", () => {
             const listed = await host.listReports();
 
             const [url, init] = fetchMock.mock.calls[0];
-            expect([url, init?.method]).toEqual([`${address}/reports`, "GET"]);
+            expect([url, init?.method]).toEqual([`${address}/power-bi/desktop/reports`, "GET"]);
             expect(listed).toEqual(reports);
         });
 

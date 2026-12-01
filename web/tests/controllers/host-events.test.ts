@@ -19,7 +19,7 @@ vi.mock("../../generated/bravo", async importOriginal => ({
 }));
 
 import { HostEvents } from '../../controllers/host-events';
-import { EventBatch, getEvents, HostEvent, LocalReportDetails } from '../../generated/bravo';
+import { EventBatch, getEvents, HostEvent, DesktopReportDetails } from '../../generated/bravo';
 import { app, host, logger, notificationCenter } from '../../main';
 
 const address = "http://127.0.0.1:50000";
@@ -261,7 +261,7 @@ describe("HostEvents", () => {
         });
 
         it("with the server of a report opens the report of the list that has it, with the database of the command line", async () => {
-            const listed: LocalReportDetails[] = [
+            const listed: DesktopReportDetails[] = [
                 { id: 100, reportName: "Budget", serverName: "localhost:50000", connectionMode: "Supported" },
                 { id: 9188, reportName: "Sales", serverName: "localhost:12345", connectionMode: "Supported" }
             ];

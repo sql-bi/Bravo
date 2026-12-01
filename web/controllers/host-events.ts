@@ -4,7 +4,7 @@
  * https://www.sqlbi.com
 */
 
-import { ActivationEvent, DiagnosticLevel, getEvents, HostEvent, LocalReportConnectionMode, LocalReportDetails } from '../generated/bravo';
+import { ActivationEvent, DiagnosticLevel, getEvents, HostEvent, DesktopReportConnectionMode, DesktopReportDetails } from '../generated/bravo';
 import { app, host, logger, notificationCenter } from '../main';
 import { i18n } from '../model/i18n';
 import { strings } from '../model/strings';
@@ -129,7 +129,7 @@ export class HostEvents {
      */
     async openReport(serverName: string, databaseName?: string) {
 
-        let reports: LocalReportDetails[] = [];
+        let reports: DesktopReportDetails[] = [];
         try {
             reports = await host.listReports();
         } catch (error) {
@@ -137,7 +137,7 @@ export class HostEvents {
         }
 
         const listed = reports.find(report => report.serverName?.toLowerCase() == serverName.toLowerCase());
-        const report = listed ?? { reportName: serverName, serverName: serverName, connectionMode: LocalReportConnectionMode.Supported };
+        const report = listed ?? { reportName: serverName, serverName: serverName, connectionMode: DesktopReportConnectionMode.Supported };
 
         app.openReport({ ...report, databaseName: databaseName });
     }
