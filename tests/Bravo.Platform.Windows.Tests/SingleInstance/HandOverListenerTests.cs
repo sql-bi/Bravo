@@ -12,7 +12,7 @@ namespace Bravo.Platform.Windows.Tests.SingleInstance;
 
 public sealed class HandOverListenerTests
 {
-    // Generous: only a test that fails waits for one of them.
+    // The timeouts are generous: only a failing test waits for one of them to expire.
     private static readonly SingleInstanceOptions s_options = new()
     {
         ConnectTimeout = TimeSpan.FromSeconds(30),
@@ -176,7 +176,7 @@ public sealed class HandOverListenerTests
         telemetry.DidNotReceiveWithAnyArgs().Track(default!);
     }
 
-    // The listener works outside any request: what it records has a trace of its own.
+    // The listener runs outside any request, so its log entries are written under a trace of its own.
     [Fact]
     public async Task RunAsync_PipeNameAlreadyTaken_LogsItUnderATrace()
     {

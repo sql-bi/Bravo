@@ -7,7 +7,7 @@ namespace Bravo.Platform.Windows.Tests.SingleInstance;
 
 public sealed class ActivationPayloadTests
 {
-    // The text that another version of the application reads: a change here needs a new protocol version.
+    // Another version of the application reads this JSON text: a change to it requires a new protocol version.
     [Fact]
     public void Encode_Request_WritesItsMembersAsJson()
     {

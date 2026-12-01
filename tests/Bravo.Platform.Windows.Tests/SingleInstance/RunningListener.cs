@@ -10,7 +10,7 @@ using NSubstitute;
 namespace Bravo.Platform.Windows.Tests.SingleInstance;
 
 /// <summary>
-/// An owner of the instance that listens, as the first process does, until it is disposed.
+/// Owns the instance and runs a <see cref="HandOverListener"/>, as the first process does, until it is disposed.
 /// </summary>
 internal sealed class RunningListener : IAsyncDisposable
 {

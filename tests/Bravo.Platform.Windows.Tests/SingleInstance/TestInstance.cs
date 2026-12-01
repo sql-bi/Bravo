@@ -15,7 +15,7 @@ internal static class TestInstance
     }
 
     /// <summary>
-    /// Limits short enough for a test that waits for one of them to expire.
+    /// Timeouts short enough for a test that waits for one of them to expire.
     /// </summary>
     public static SingleInstanceOptions ShortOptions { get; } = new()
     {

@@ -16,7 +16,8 @@ internal sealed class RecordingLogger<T> : ILogger<T>
     public IReadOnlyList<(LogLevel Level, EventId Id)> Entries => [.. _entries.Select(entry => (entry.Level, entry.Id))];
 
     /// <summary>
-    /// The trace of the activity that was current when each entry was written, or null for none.
+    /// The trace ID of the <see cref="Activity"/> that was current when each entry was written, or
+    /// <see langword="null"/> if there was none.
     /// </summary>
     public IReadOnlyList<string?> TraceIds => [.. _entries.Select(entry => entry.TraceId)];
 

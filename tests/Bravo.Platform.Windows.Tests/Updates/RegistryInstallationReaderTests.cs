@@ -30,7 +30,8 @@ public sealed class RegistryInstallationReaderTests
         Assert.Equal(Installation.PerUser, installation);
     }
 
-    // Both packages can be installed: the copy that runs is the one whose folder is named.
+    // The per-machine package and the per-user package can both be installed. The running copy belongs to the
+    // installation whose registry value names its folder.
     [Fact]
     public void Classify_BothValuesNameTheFolder_IsPerMachine()
     {
@@ -47,7 +48,7 @@ public sealed class RegistryInstallationReaderTests
         Assert.Equal(Installation.None, RegistryInstallationReader.Classify(machineFolder, userFolder, Folder));
     }
 
-    // Reads the registry of the machine and writes nothing: no package ever installs a new temporary folder.
+    // Reads the registry of the machine and writes nothing. No package is ever installed in a new temporary folder.
     [Fact]
     public void Read_FolderThatNoPackageInstalled_IsNoInstallation()
     {

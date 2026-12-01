@@ -7,7 +7,7 @@ namespace Bravo.Platform.Windows.Tests.SingleInstance;
 
 public sealed class SingleInstanceArbiterTests
 {
-    // Generous: only a test that fails waits for one of them.
+    // The timeouts are generous: only a failing test waits for one of them to expire.
     private static readonly SingleInstanceOptions s_options = new()
     {
         ConnectTimeout = TimeSpan.FromSeconds(30),
@@ -83,8 +83,8 @@ public sealed class SingleInstanceArbiterTests
         using var receiver = new RecordingReceiver(HandOverReply.ShuttingDown);
         var listener = new RunningListener(names, s_options, receiver);
 
-        // An owner that ends while the arbiter waits for its pipe is noticed when that wait is over: a short
-        // one here, so that the test does not last as long as a limit made for failures.
+        // The arbiter notices that the owner ended only when its wait for the pipe of the owner is over. That
+        // wait is short here, so that the test does not last as long as a timeout sized for failures.
         var options = s_options with { ConnectTimeout = TimeSpan.FromMilliseconds(200) };
 
         var arbitration = ArbitrateAsync(names, options);
@@ -120,7 +120,8 @@ public sealed class SingleInstanceArbiterTests
         Assert.Equal(new Outcome(IsOwner: false, HandOverFailure.AccessDenied), outcome);
     }
 
-    // On one thread from the arbitration to the release, as the entry thread of a process does.
+    // Runs on one thread from the arbitration to the release of the ownership, as the main thread of a process
+    // does.
     private static Task<Outcome> ArbitrateAsync(InstanceNames names, SingleInstanceOptions options)
     {
         return Task.Run(() =>

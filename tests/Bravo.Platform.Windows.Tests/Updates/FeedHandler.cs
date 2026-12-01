@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 namespace Bravo.Platform.Windows.Tests.Updates;
 
 /// <summary>
-/// Answers in place of the storage of the feed: no request of a test leaves the process.
+/// Responds in place of the storage service that hosts the update feed: no request of a test leaves the process.
 /// </summary>
 internal sealed class FeedHandler(Func<CancellationToken, Task<HttpResponseMessage>> answer) : HttpMessageHandler
 {

@@ -12,8 +12,9 @@ using Xunit;
 namespace Bravo.Platform.Windows.Tests.Policies;
 
 /// <summary>
-/// The templates of <c>policies/</c>, which an administrator deploys: every policy of 1.0.x is there with its
-/// key, its value and the values that it writes, and the reader reads what they write.
+/// Tests the Group Policy administrative templates in <c>policies/</c>, which an administrator deploys. Every
+/// policy of 1.0.x is in them with the same registry key, value name and written values, and
+/// <see cref="RegistryPolicyReader"/> reads what the templates write.
 /// </summary>
 public sealed partial class PolicyTemplateTests : IDisposable
 {
@@ -29,7 +30,8 @@ public sealed partial class PolicyTemplateTests : IDisposable
     }
 
     /// <summary>
-    /// The policies of the templates of 1.0.14, with the values that they write: on and off, or the channels.
+    /// The policies in the administrative templates of 1.0.14, with the registry values that each policy writes:
+    /// the values for Enabled and Disabled, or one value for each update channel.
     /// </summary>
     public static TheoryData<string, int[]> PoliciesOf1014 => new()
     {
@@ -60,7 +62,8 @@ public sealed partial class PolicyTemplateTests : IDisposable
         Assert.Equal(expected, names);
     }
 
-    // What an administrator gets from Enabled and Disabled is what the application reads, a switch on and off.
+    // The values that the template writes for Enabled and Disabled are the values that the application reads as
+    // true and false.
     [Theory]
     [InlineData("TelemetryEnabled")]
     [InlineData("UseSystemBrowserForAuthentication")]
@@ -92,7 +95,8 @@ public sealed partial class PolicyTemplateTests : IDisposable
         Assert.Equal(ApplicationPolicies.None, RegistryPolicyReader.Read([_registry.PolicyKey(TemplateKey)]));
     }
 
-    // A text or a presentation that the language file lacks makes the editors of Group Policy refuse the template.
+    // The Group Policy editors reject a template if its ADML language file lacks a string or a presentation that
+    // the template references.
     [Theory]
     [InlineData("bravo")]
     [InlineData("sqlbi")]
@@ -127,13 +131,14 @@ public sealed partial class PolicyTemplateTests : IDisposable
         return LoadTemplate("bravo.admx").Descendants("policy").Single(policy => (string?)policy.Attribute("name") == name);
     }
 
-    // A switch names its value on the policy; the channel on its list.
+    // An on/off policy has its registry value name on the policy element; UpdateChannel has it on its enum element.
     private static string? ReadValueName(XElement policy)
     {
         return (string?)policy.Attribute("valueName") ?? (string?)policy.Descendants("enum").Single().Attribute("valueName");
     }
 
-    // The decimal values that Enabled, then Disabled, or each item of the list write.
+    // The decimal values that the policy writes: the value for Enabled and then the value for Disabled, or one
+    // value for each item of the enum element.
     private static int[] ReadWrittenValues(XElement policy)
     {
         return [.. policy.Descendants("decimal").Select(value => (int)value.Attribute("value")!)];

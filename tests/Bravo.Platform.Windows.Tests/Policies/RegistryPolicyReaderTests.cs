@@ -18,7 +18,8 @@ public sealed class RegistryPolicyReaderTests : IDisposable
         _registry.Dispose();
     }
 
-    // The values that the templates write for Enabled and Disabled, and the two values without a template.
+    // The values that the administrative templates write for Enabled and Disabled, and the same two values for
+    // BuiltInTemplatesEnabled, which has no policy in the templates.
     public static TheoryData<string, int, ApplicationPolicies> SwitchesOf1014 => new()
     {
         { "TelemetryEnabled", 1, new() { TelemetryEnabled = true } },
@@ -107,7 +108,7 @@ public sealed class RegistryPolicyReaderTests : IDisposable
         Assert.Equal(ApplicationPolicies.None, RegistryPolicyReader.Read([_registry.PolicyKey(First)]));
     }
 
-    // The channel is gone: whatever a policy of 1.0.x says of it changes nothing.
+    // The application has no update channel: the UpdateChannel policy of 1.0.x is ignored, whatever its value.
     [Theory]
     [InlineData(0)]
     [InlineData(2)]
@@ -129,7 +130,8 @@ public sealed class RegistryPolicyReaderTests : IDisposable
         Assert.Equal(new ApplicationPolicies { TelemetryEnabled = false }, policies);
     }
 
-    // Value by value, as 1.0.x reads them: the first key does not hide what it does not set.
+    // The values are read one by one, as 1.0.x reads them: the first key does not hide a value of the second key
+    // that it does not set itself.
     [Fact]
     public void Read_ValuesInDifferentKeys_AreAllRead()
     {
@@ -159,8 +161,8 @@ public sealed class RegistryPolicyReaderTests : IDisposable
         Assert.Equal(new ApplicationPolicies { UpdateCheckEnabled = false }, policies);
     }
 
-    // The keys of the application are written only on a runner of GitHub Actions, which is elevated and thrown
-    // away after the run: nowhere else does a test touch the policies of a machine.
+    // The policy keys of the application are written only on a GitHub Actions runner, which runs elevated and is
+    // discarded after the run. On any other machine no test changes the policies.
     [Fact]
     public void Read_ApplicationKeys_ReadsTheComputerThenTheUserValueByValue()
     {

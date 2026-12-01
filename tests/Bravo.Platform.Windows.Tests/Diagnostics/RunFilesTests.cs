@@ -23,7 +23,7 @@ public sealed class RunFilesTests : IDisposable
         Assert.Equal("Bravo-20261122-093015-42.crash.json", RunFiles.GetName(start, processId: 42, ".crash.json"));
     }
 
-    // The reports of the crashes and the files of the log share a folder, each kind with a limit of its own.
+    // Crash reports and log files share a folder, and each kind has its own limit on the number of files.
     [Fact]
     public void MakeRoom_FilesOfAnotherKind_AreNeitherDeletedNorCounted()
     {
@@ -47,7 +47,7 @@ public sealed class RunFilesTests : IDisposable
             kept);
     }
 
-    // The first run, or a crash before the log was open: the folder is not there yet.
+    // On the first run, or on a crash before the log file was opened, the folder does not exist yet.
     [Fact]
     public void MakeRoom_FolderThatIsNotThere_CreatesIt()
     {

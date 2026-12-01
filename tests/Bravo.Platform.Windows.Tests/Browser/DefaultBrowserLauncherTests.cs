@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Bravo.Platform.Windows.Tests.Browser;
 
-// An address of a trusted site would open the browser of the machine: only the refusals are tested.
+// A URL on a trusted site would open the default browser of the machine, so only the rejected URLs are tested.
 public sealed class DefaultBrowserLauncherTests
 {
     [Theory]

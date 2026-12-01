@@ -153,7 +153,8 @@ public sealed class UserSettingsDocumentTests
         Assert.True(JsonElement.DeepEquals(expected.RootElement, addedLater));
     }
 
-    // As 1.0.14 writes a file, with the proxy that it would write after a change and its update channel last.
+    // The output has the format of a file that 1.0.14 writes, with two differences: the proxy is the object that
+    // 1.0.14 writes after a change, not null, and updateChannel, a member that is not a setting, comes last.
     [Fact]
     public void ToUtf8Bytes_FileOf1014WrittenBack_IsItsTextWithTheProxyAndTheMemberThatIsNoSettingLast()
     {

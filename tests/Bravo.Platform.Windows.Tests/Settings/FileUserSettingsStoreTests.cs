@@ -63,7 +63,7 @@ public sealed class FileUserSettingsStoreTests : IDisposable
         Assert.Equal([(LogLevel.Warning, new EventId(1, "LogReadFailed"))], _logger.Entries);
     }
 
-    // The host reads the file at its start, outside any request: the failure has a trace of its own.
+    // The host reads the file at startup, outside any request, so the failure is logged under a trace of its own.
     [Fact]
     public void Current_FileThatIsNotJson_IsLoggedUnderATrace()
     {
@@ -95,7 +95,7 @@ public sealed class FileUserSettingsStoreTests : IDisposable
         Assert.True(store.ReadFailed);
     }
 
-    // Another program that holds the file without sharing it: the read fails as for a file that is not JSON.
+    // Another program has the file open without sharing it: the read fails as it does for a file that is not JSON.
     [Fact]
     public void Current_FileHeldByAnotherProgram_IsTheDefaultsAndTheReadFailed()
     {
@@ -202,7 +202,7 @@ public sealed class FileUserSettingsStoreTests : IDisposable
         return new FileUserSettingsStore(path ?? _path, _installation, replacer, _logger);
     }
 
-    // The folder of the file is a file: no attempt can write it.
+    // The parent folder of the settings file is itself a file, so no attempt to write the settings file succeeds.
     private FileUserSettingsStore CreateStoreThatCannotWrite()
     {
         var notAFolder = _folder.Combine("Bravo");

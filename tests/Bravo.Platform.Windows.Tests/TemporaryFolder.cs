@@ -4,8 +4,8 @@ using System.IO;
 namespace Bravo.Platform.Windows.Tests;
 
 /// <summary>
-/// A folder of one test, under the temporary folder of the user, removed with everything in it when the test
-/// ends: no test reads or writes the data folder of the user.
+/// A folder for one test, in the temporary folder of the user, deleted with its content when the test ends. No
+/// test reads or writes the data folder of the user.
 /// </summary>
 internal sealed class TemporaryFolder : IDisposable
 {

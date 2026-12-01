@@ -4,16 +4,16 @@ using Xunit;
 namespace Bravo.Platform.Windows.Tests;
 
 /// <summary>
-/// The one machine that a test may write on: a runner of GitHub Actions, which is thrown away after the run.
-/// The tests of <c>Bravo.Desktop</c> compile the same file.
+/// The only machine that a test may write to: a GitHub Actions runner, which is discarded after the run. The
+/// <c>Bravo.Desktop</c> tests compile the same file.
 /// </summary>
 internal static class HostedRunner
 {
     /// <summary>
-    /// Skips the test on any other machine: no test writes the settings, the policies or the credentials of a
-    /// developer.
+    /// Skips the test on any other machine, so that no test writes to the settings, the policies or the credentials
+    /// of a developer.
     /// </summary>
-    /// <param name="whatTheTestWrites">What the test writes, as the reason of the skip names it.</param>
+    /// <param name="whatTheTestWrites">What the test writes, as it appears in the skip reason.</param>
     public static void SkipElsewhere(string whatTheTestWrites)
     {
         Assert.SkipUnless(

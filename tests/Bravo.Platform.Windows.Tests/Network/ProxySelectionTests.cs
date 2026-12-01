@@ -15,8 +15,8 @@ public sealed class ProxySelectionTests
 
     private readonly NetworkCredential _credentials = new("test-user", "test-password");
 
-    // No proxy object of the application: .NET uses its own, which follows the settings of Windows and goes on
-    // to the next proxy of a script.
+    // The application sets no IWebProxy of its own: .NET uses its built-in system proxy, which follows the Windows
+    // proxy settings and fails over between the proxies of a PAC script.
     [Fact]
     public void For_System_LeavesTheProxyToDotNetAndGivesItTheCredentials()
     {
@@ -63,8 +63,8 @@ public sealed class ProxySelectionTests
         Assert.Equal([@".*\.contoso\.test", @"10\..*"], proxy.BypassList);
     }
 
-    // The credentials are not on the proxy object: one answer serves the proxy of the system and the one of
-    // the user alike.
+    // The credentials are not set on the IWebProxy: the same DefaultProxyCredentials serve the system proxy and
+    // the custom proxy alike.
     [Fact]
     public void For_Custom_AnswersItsServerWithTheSameCredentialsAsTheSystemProxy()
     {
@@ -78,7 +78,8 @@ public sealed class ProxySelectionTests
         Assert.Same(_credentials, sockets.DefaultProxyCredentials);
     }
 
-    // The trace of the work that sends a request is recorded in the log of the host, and stays on the machine.
+    // The trace of the Activity that sends a request is recorded in the log of the host, and is not propagated to
+    // the server.
     [Fact]
     public async Task CreateHandler_RequestUnderAnActivity_TellsItsServerNothingOfTheTrace()
     {
@@ -102,7 +103,8 @@ public sealed class ProxySelectionTests
         Assert.True(proxy.IsBypassed(new Uri("https://server.bravo.test/")));
     }
 
-    // The object of .NET goes on to the next proxy of a script; one of the application would not.
+    // The system proxy of .NET fails over between the proxies of a PAC script; an IWebProxy of the application
+    // would not.
     [Fact]
     public void ForProcess_System_KeepsTheProxyOfDotNetAndGivesItTheCredentials()
     {
@@ -194,7 +196,7 @@ public sealed class ProxySelectionTests
         Assert.Null(selection.GetProxy(new Uri("https://ingestion.bravo.test/"), new WebProxy(s_server)));
     }
 
-    // The handler of the application wraps the one of .NET that holds the proxy.
+    // NetworkFailureHandler, the handler of the application, wraps the SocketsHttpHandler that holds the proxy.
     private static SocketsHttpHandler SocketsOf(NetworkFailureHandler handler)
     {
         return (SocketsHttpHandler)handler.InnerHandler!;

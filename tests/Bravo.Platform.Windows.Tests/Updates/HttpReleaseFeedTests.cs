@@ -35,7 +35,7 @@ public sealed class HttpReleaseFeedTests
         throw new InvalidOperationException("The delay ends only when it is cancelled.");
     };
 
-    // The feed of today: UTF-16 with a byte order mark, and no charset in the headers.
+    // The feed as currently published: UTF-16 with a byte order mark, and no charset in the Content-Type header.
     [Fact]
     public async Task ReadAsync_FeedInUtf16WithByteOrderMark_ReadsTheRelease()
     {
@@ -48,7 +48,7 @@ public sealed class HttpReleaseFeedTests
         Assert.Equal(new Uri("https://github.com/sql-bi/Bravo/releases"), release.ReleaseNotes);
     }
 
-    // What the release writes: UTF-8 with no byte order mark.
+    // The feed as the release process writes it: UTF-8 without a byte order mark.
     [Fact]
     public async Task ReadAsync_FeedInUtf8_ReadsTheRelease()
     {
@@ -124,8 +124,8 @@ public sealed class HttpReleaseFeedTests
         Assert.Equal(ErrorCode.ServerUnreachable, exception.Code);
     }
 
-    // The client of the application names the cause of a request that did not reach the feed: the check
-    // reports that cause, and not that it failed.
+    // When a request does not reach the feed, the HttpClient of the application throws a BravoException with the
+    // error code of the cause. The update check reports that cause, not UpdateCheckFailed.
     [Fact]
     public async Task ReadAsync_RequestThatFailedWithItsCause_FailsWithThatCause()
     {
@@ -138,7 +138,7 @@ public sealed class HttpReleaseFeedTests
         Assert.Same(cause, exception);
     }
 
-    // The request of the user interface was aborted: nothing failed, and nobody waits for an answer.
+    // The web UI aborted the request: nothing failed, and nobody waits for a response.
     [Fact]
     public async Task ReadAsync_RequestCancelledByTheCaller_IsCancelled()
     {
@@ -159,7 +159,8 @@ public sealed class HttpReleaseFeedTests
         return new HttpReleaseFeed(new HttpClient(handler), new FakeTimeProvider(s_now));
     }
 
-    // As blob storage answers: JSON with no charset, so that only the byte order mark tells the encoding.
+    // A response as Azure Blob Storage sends it: application/json without a charset, so only the byte order mark
+    // indicates the encoding.
     private static Task<HttpResponseMessage> Answer(byte[] preamble, byte[] body)
     {
         var content = new ByteArrayContent([.. preamble, .. body]);

@@ -3,8 +3,8 @@
 namespace Bravo.Platform.Windows.Tests;
 
 /// <summary>
-/// Reads a file that is still open for writing, as the file of a log is while its run goes on. The tests of
-/// <c>Bravo.Desktop</c> compile the same file.
+/// Reads a file that is still open for writing, as a log file is while the application runs. The
+/// <c>Bravo.Desktop</c> tests compile the same file.
 /// </summary>
 internal static class OpenFile
 {

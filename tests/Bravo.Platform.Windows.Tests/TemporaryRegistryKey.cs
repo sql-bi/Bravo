@@ -9,8 +9,8 @@ using Microsoft.Win32;
 namespace Bravo.Platform.Windows.Tests;
 
 /// <summary>
-/// A key of one test under <c>HKEY_CURRENT_USER\Software\Bravo.Tests</c>, removed with everything in it when the
-/// test ends: no test reads or writes a key of the application or of its policies.
+/// A registry key for one test under <c>HKEY_CURRENT_USER\Software\Bravo.Tests</c>, deleted with its subkeys and
+/// values when the test ends. No test reads or writes a registry key of the application or of its policies.
 /// </summary>
 internal sealed class TemporaryRegistryKey : IDisposable
 {
@@ -30,7 +30,8 @@ internal sealed class TemporaryRegistryKey : IDisposable
     public string Name { get; }
 
     /// <summary>
-    /// A key under this one, as the reader of the policies is given it. Nothing creates it.
+    /// Returns a subkey of this key as a <see cref="RegistryPolicyKey"/>, the type that the policy reader takes.
+    /// The subkey is not created.
     /// </summary>
     public RegistryPolicyKey PolicyKey(string subKeyName)
     {
@@ -44,10 +45,10 @@ internal sealed class TemporaryRegistryKey : IDisposable
     }
 
     /// <summary>
-    /// Creates a key under this one whose values the user is denied to read, as permissions that an
-    /// administrator set wrong would: opening it to read fails.
+    /// Creates a subkey of this key with an access rule that denies the current user the right to query its
+    /// values, as permissions misconfigured by an administrator would. Opening the subkey for reading then fails.
     /// </summary>
-    /// <returns>The path of the key under <c>HKEY_CURRENT_USER</c>.</returns>
+    /// <returns>The path of the subkey under <c>HKEY_CURRENT_USER</c>.</returns>
     public string DenyReading(string subKeyName)
     {
         var path = SubKeyPath(subKeyName);
@@ -62,7 +63,8 @@ internal sealed class TemporaryRegistryKey : IDisposable
 
     public void Dispose()
     {
-        // A key whose reading is denied cannot be deleted: it is opened to read its subkeys first.
+        // A key with the deny rule cannot be deleted, because deleting a key tree first opens the key to enumerate
+        // its subkeys. The deny rule is therefore removed first.
         foreach (var path in _deniedNames)
         {
             using var key = Registry.CurrentUser.OpenSubKey(
@@ -89,8 +91,9 @@ internal sealed class TemporaryRegistryKey : IDisposable
         return new RegistryAccessRule(user, RegistryRights.QueryValues, AccessControlType.Deny);
     }
 
-    // Another test, of this process or of another one, may add a key or remove the parent at the same time:
-    // Windows then refuses, or finds the parent removed, and the parent stays for the last test to remove.
+    // Another test, in this process or in another one, may add a subkey or delete the parent key at the same time.
+    // The deletion then fails, or finds the parent key already deleted. A parent key that could not be deleted
+    // stays until the last test deletes it.
     private static void RemoveEmptyParent()
     {
         try

@@ -17,8 +17,8 @@ using Xunit;
 namespace Bravo.Platform.Windows.Tests.Network;
 
 /// <summary>
-/// The requests go to a proxy and to a server of the test, on the loopback address: nothing leaves the machine,
-/// and no name is asked to a name server.
+/// The requests go to a test proxy and to a test server on the loopback address: no request leaves the machine,
+/// and no DNS query is sent.
 /// </summary>
 public sealed class NetworkFailureHandlerTests
 {
@@ -51,7 +51,7 @@ public sealed class NetworkFailureHandlerTests
         Assert.Equal(ErrorCode.ProxyAuthenticationRequired, exception.Code);
     }
 
-    // A client that sends without a task gets the same error.
+    // A client that sends synchronously gets the same error.
     [Fact]
     public async Task Send_ProxyThatAsksForCredentialsItDoesNotGet_FailsWithProxyAuthenticationRequired()
     {
@@ -89,7 +89,8 @@ public sealed class NetworkFailureHandlerTests
         Assert.Equal([null, "Basic"], proxy.Requests.Select(request => request.AuthorizationScheme));
     }
 
-    // The Windows user never sends a password: a proxy that asks with Basic gets nothing.
+    // No password is ever sent with the default Windows credentials: a proxy that requests Basic authentication
+    // gets no credentials.
     [Fact]
     public async Task SendAsync_ProxyThatAsksWithBasicAndTheWindowsUser_SendsNoCredentials()
     {
@@ -101,7 +102,7 @@ public sealed class NetworkFailureHandlerTests
         Assert.Equal([null], proxy.Requests.Select(request => request.AuthorizationScheme));
     }
 
-    // The first message of the exchange is all that a proxy of a test sees: it holds no secret.
+    // The test proxy sees only the first message of the Negotiate exchange, which contains no secret.
     [Fact]
     public async Task SendAsync_ProxyThatAsksWithNegotiate_IsAnsweredAsTheWindowsUser()
     {
@@ -138,7 +139,7 @@ public sealed class NetworkFailureHandlerTests
         Assert.Equal(ErrorCode.ServerUnreachable, exception.Code);
     }
 
-    // Any failure of the secure connection has this cause for .NET: a certificate that is not trusted too.
+    // .NET reports every TLS failure as HttpRequestError.SecureConnectionError, an untrusted certificate included.
     [Fact]
     public async Task SendAsync_ServerThatDoesNotSpeakTls_FailsWithSecureConnectionFailed()
     {
@@ -177,7 +178,7 @@ public sealed class NetworkFailureHandlerTests
         Assert.Same(unknown, exception);
     }
 
-    // The request of the user interface was aborted: nothing failed.
+    // The web UI aborted the request: nothing failed.
     [Fact]
     public async Task SendAsync_RequestCancelledByTheCaller_IsCancelled()
     {
@@ -192,8 +193,8 @@ public sealed class NetworkFailureHandlerTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.GetAsync(s_plain, cancellation.Token));
     }
 
-    // A proxy of the user at an address, with the handler that the application builds for it. No address: no
-    // proxy.
+    // A client that uses a custom proxy at the given address, with the handler that the application builds for
+    // it. Without an address the client uses no proxy.
     private static HttpClient CreateClient(Uri? proxy, ICredentials credentials)
     {
         var settings = new ProxySettings { Type = ProxyType.None };
@@ -212,7 +213,7 @@ public sealed class NetworkFailureHandlerTests
         return new HttpClient(new NetworkFailureHandler { InnerHandler = new FeedHandler(answer) });
     }
 
-    // The answer of the application to a proxy while the user has not chosen credentials of their own.
+    // The credentials that the application offers to a proxy when the user has not chosen custom credentials.
     private static ProxyCredentials WindowsUser()
     {
         var settings = Substitute.For<IUserSettingsStore>();

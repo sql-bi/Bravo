@@ -4,13 +4,14 @@ using System.Text.Json.Serialization;
 namespace Bravo.Platform.Windows.Tests.Settings;
 
 /// <summary>
-/// The settings file of 1.0.14: two files as it writes them, with the line ends of Windows, and its reader, with
-/// its types, its names and its options, without the policies.
+/// The user settings file of 1.0.14: two files as 1.0.14 writes them, with CRLF line endings, and a copy of its
+/// reader, with the same types, JSON property names and serializer options, without the policies.
 /// </summary>
 internal static class Release1014
 {
     /// <summary>
-    /// A user who chose the dark theme and nothing else: 1.0.14 writes null for a proxy never changed.
+    /// The file of a user who chose the dark theme and changed nothing else. 1.0.14 writes null for proxy settings
+    /// that were never changed.
     /// </summary>
     public const string ThemeOnlyFile = """
         {
@@ -27,7 +28,7 @@ internal static class Release1014
         """;
 
     /// <summary>
-    /// A user who changed every setting, with custom options that the page of 1.0.14 sends.
+    /// The file of a user who changed every setting, with custom options as the web UI of 1.0.14 sends them.
     /// </summary>
     public const string EverythingChangedFile = """
         {

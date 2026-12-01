@@ -10,9 +10,9 @@ using System.Threading.Tasks;
 namespace Bravo.Platform.Windows.Tests.Network;
 
 /// <summary>
-/// A proxy server of a test, on the loopback address. It forwards nothing: it answers every request itself,
-/// after the challenge when it has one, and records what it was asked. A request that names no proxy is
-/// answered in the same way, so it also stands for a server.
+/// A test proxy that listens on the loopback address. It forwards nothing: it responds to every request itself,
+/// after the authentication challenge if it has one, and records the requests that it receives. A request that
+/// is not sent through a proxy gets the same response, so the test proxy also serves as a test server.
 /// </summary>
 internal sealed class TestProxy : IAsyncDisposable
 {
@@ -35,7 +35,7 @@ internal sealed class TestProxy : IAsyncDisposable
     public Uri Address { get; }
 
     /// <summary>
-    /// An address of the loopback where nothing listens: a connection there is refused.
+    /// A loopback address with a port that nothing listens on: a connection to it is refused.
     /// </summary>
     public static Uri ClosedAddress()
     {
@@ -48,23 +48,25 @@ internal sealed class TestProxy : IAsyncDisposable
     }
 
     /// <summary>
-    /// The schemes that the proxy asks credentials with, such as <c>Basic realm="test"</c>. With none it asks
-    /// for no credentials.
+    /// The authentication challenges that the proxy sends, one <c>Proxy-Authenticate</c> header each, such as
+    /// <c>Basic realm="test"</c>. With none the proxy requests no authentication.
     /// </summary>
     public IReadOnlyList<string> Challenges { get; init; } = [];
 
     /// <summary>
-    /// The credentials that end the challenge, sent with Basic. With none, nothing ends it.
+    /// The credentials that satisfy the challenge when they are sent with the Basic scheme. With none, no
+    /// credentials satisfy it.
     /// </summary>
     public NetworkCredential? Accepts { get; init; }
 
     /// <summary>
-    /// The status that the proxy refuses a tunnel with. With none it says that the tunnel is open, and closes.
+    /// The status code with which the proxy refuses a <c>CONNECT</c> tunnel. With none the proxy responds that the
+    /// tunnel is established, and then closes the connection.
     /// </summary>
     public HttpStatusCode? TunnelStatus { get; init; }
 
     /// <summary>
-    /// What the proxy answers a request that is not a tunnel with.
+    /// The response body for a request that is not a <c>CONNECT</c> request.
     /// </summary>
     public string Body { get; init; } = "answered by the proxy of the test";
 
@@ -120,7 +122,7 @@ internal sealed class TestProxy : IAsyncDisposable
         }
     }
 
-    // One request for each connection: the answer closes it.
+    // One request per connection: the connection is closed after the response.
     private async Task AnswerAsync(TcpClient client)
     {
         try
@@ -140,7 +142,7 @@ internal sealed class TestProxy : IAsyncDisposable
         }
         catch (Exception exception) when (exception is System.IO.IOException or OperationCanceledException or SocketException)
         {
-            // The client went away.
+            // The client closed the connection.
         }
     }
 

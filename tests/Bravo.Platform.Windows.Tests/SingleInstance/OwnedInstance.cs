@@ -5,8 +5,8 @@ using Bravo.Platform.Windows.SingleInstance;
 namespace Bravo.Platform.Windows.Tests.SingleInstance;
 
 /// <summary>
-/// Holds the ownership of an instance on a thread of its own, as the entry thread of a process does: a mutex
-/// is released by the thread that acquired it, and a test does not stay on one thread.
+/// Holds the ownership of an instance on a dedicated thread, as the main thread of a process does. A mutex must
+/// be released by the thread that acquired it, and a test does not stay on one thread.
 /// </summary>
 internal sealed class OwnedInstance : IDisposable
 {
@@ -28,7 +28,7 @@ internal sealed class OwnedInstance : IDisposable
     public InstanceOwnership Ownership { get; }
 
     /// <summary>
-    /// Ends the owner without releasing the ownership, as a process that is killed does.
+    /// Ends the owner thread without releasing the ownership, as a killed process does.
     /// </summary>
     public void EndWithoutReleasing()
     {

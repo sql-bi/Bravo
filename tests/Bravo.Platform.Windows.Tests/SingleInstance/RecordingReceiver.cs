@@ -9,8 +9,8 @@ using Bravo.Platform.Windows.SingleInstance;
 namespace Bravo.Platform.Windows.Tests.SingleInstance;
 
 /// <summary>
-/// A receiver that keeps what it was given and answers what the test decided: its replies in order, then the
-/// last one for every later request.
+/// A receiver that records the payloads that it receives and returns the replies that the test configured: each
+/// reply in order, then the last reply for every later request.
 /// </summary>
 internal sealed class RecordingReceiver(params HandOverReply[] replies) : IHandOverReceiver, IDisposable
 {

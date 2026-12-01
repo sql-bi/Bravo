@@ -10,7 +10,7 @@ namespace Bravo.Platform.Windows.Tests.Network;
 
 public sealed class WindowsProxyCredentialStoreTests
 {
-    // A user and a password of the tests, which exist nowhere.
+    // A test user name and a test password that belong to no real account.
     private const string UserName = "test-user";
     private const string Password = "päss wörd ✓";
 
@@ -56,8 +56,8 @@ public sealed class WindowsProxyCredentialStoreTests
         }
     }
 
-    // The shape that 1.0.x writes and reads: the user name as text, and the password as its UTF-16 characters,
-    // with no terminator.
+    // The format that 1.0.x writes and reads: the user name as a string, and the password as UTF-16 without a null
+    // terminator.
     [Fact]
     public void Write_AnyCredentials_KeepsThePasswordAsItsUtf16Characters()
     {
@@ -77,7 +77,7 @@ public sealed class WindowsProxyCredentialStoreTests
         }
     }
 
-    // Written by a program of Windows, and not by the code that reads it.
+    // The credentials are written by cmdkey, a Windows tool, and not by the code that reads them.
     [Fact]
     public void Read_CredentialsThatAnotherProgramWrote_AreRead()
     {
@@ -131,7 +131,8 @@ public sealed class WindowsProxyCredentialStoreTests
         }
     }
 
-    // A password longer than the Credential Manager keeps: the user is told, and nothing else fails.
+    // The password is longer than the Windows Credential Manager can store: the user is shown an error, and nothing
+    // else fails.
     [Fact]
     public void Write_CredentialsThatWindowsDoesNotKeep_ThrowsTheForeseenError()
     {
