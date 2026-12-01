@@ -346,4 +346,6 @@ the fourteenth, a change of the release workflow or of the signing scripts on th
   custom actions on .NET Framework 4.6.2.
 - A real release. A dry run of `.github/workflows/release.yml` skips the Azure sign-in with the federated
   credential, signing with the publisher's certificate in Azure Key Vault, and the creation of the draft
-  release. What to check after a release is in the [guide](guides/make-a-release.md#check).
+  release. After a release, check by hand that the draft has the six files, that the
+  digital signature of a package names the publisher and has a timestamp, and, once the update feed is
+  uploaded, that an installed 1.0.x reports the new version.

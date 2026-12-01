@@ -21,7 +21,7 @@ the host retires on 2027-03-31, whatever the date of 1.1.0. Then B-47, the one i
 B-10, the first item of T5. Two items of T2 wait for a release of their tools: B-1 for TypeScript 7.1 and
 ts-loader 10, B-40 for a stable WebView2 SDK with the permission of Local Network Access. The first signed preview,
 the exit of T3 and the place where the exit of T4 is checked, waits for the maintainer: the identity that signs and
-the four variables of the repository ([guide](guides/make-a-release.md)). Telemetry sends to the instrumentation
+the four variables of the repository. Telemetry sends to the instrumentation
 key of 1.0.x until the maintainer gives the connection string of its resource.
 
 ## Next
@@ -219,8 +219,8 @@ Exit: manual checks complete and a preview tried in the field; the final pull re
 commit; `v1.1.0` released from GitHub Actions and announced by the feed; old branches and pull requests
 removed; the Azure DevOps project retired; dependency updates configured again.
 
-- [ ] B-31 The release from `main`. After the final merge the release changes branch
-  ([guide](guides/make-a-release.md)): the federated credential of the identity that signs names a branch,
+- [ ] B-31 The release from `main`. After the final merge the release changes branch:
+  the federated credential of the identity that signs names a branch,
   so `main` gets one and the one of `develop-vnext` is removed; `release.yml` is then started from the
   button of GitHub; the first stable release needs its update feed uploaded to the two containers; the
   pipeline of Azure DevOps and its client secret are retired with the project. Also: the dependency updates

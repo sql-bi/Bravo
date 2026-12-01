@@ -21,7 +21,7 @@ its structure as a model.
 | --- | --- |
 | [docs/backlog.md](docs/backlog.md) | The open work, in the order to take it; what comes after 1.1.0; the open decisions |
 | [docs/architecture.md](docs/architecture.md) | The components and their dependency rules, the invariants, the guarantees that 1.0.x users and other programs rely on, and the decisions that span several files. Read it before changing a boundary between components or anything it names |
-| [docs/guides/](docs/guides/) | How to do a task: add a route, make a release |
+| [docs/guides/add-a-route.md](docs/guides/add-a-route.md) | How to add a route to the HTTP API, and the conventions that every route follows |
 | [web/AGENTS.md](web/AGENTS.md) | The user interface: its commands, its rules, its tests |
 
 The code is the documentation of what the system does. The reason for a choice is in a comment next to the
@@ -137,7 +137,8 @@ as a filter that matches nothing, fails with exit code 8.
 | Start a release on a branch | `gh workflow run release.yml --ref <branch>` |
 | Try a release and publish nothing | `gh workflow run release.yml --ref <branch> -f dry-run=true` |
 
-The steps of a release are in [docs/guides/make-a-release.md](docs/guides/make-a-release.md).
+A release run creates a draft and publishes nothing. Its summary lists what is left for the maintainer to do
+by hand.
 
 ### Continuous integration
 

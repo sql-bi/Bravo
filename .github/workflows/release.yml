@@ -3,7 +3,7 @@ name: Release
 # The release workflow. The maintainer starts it (workflow_dispatch) on the commit to release, and the version
 # is the one that version.json has at that commit. The run builds and signs the six release files, installs the
 # signed packages on a runner, and creates a draft GitHub release: nothing is public until the maintainer
-# publishes the draft. The steps of a release are in docs/guides/make-a-release.md.
+# publishes the draft. The summary of the run lists what is left for the maintainer to do by hand.
 #
 # The workflow does not wait for CI and does not read its result: the maintainer checks that CI passed on the
 # commit before starting a release.
