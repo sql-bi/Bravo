@@ -1,6 +1,6 @@
 # Bravo: backlog
 
-Next ID: B-57
+Next ID: B-62
 
 The open work toward 1.1.0, in the order to take it ([ADR 0007](decisions/0007-redesign-on-a-development-branch.md)).
 Status: `[ ]` to do, `[~]` in progress, `[-]` dropped (say why); a done item leaves the backlog.
@@ -44,6 +44,44 @@ opens the options through the new API and the generated client.
   the application gets no permission request; the answer of the user is kept in the profile. In a probe outside
   the application, a grant through the DevTools protocol (`Browser.grantPermissions`) made the same request
   succeed. To watch: a runtime that turns the checks on before the application grants the permission.
+- [ ] B-57 A development build of the web UI that the minimizer does not process. Today
+  `optimization.minimize: { css: false }` in `web/webpack.config.js` turns the minimizer on in every mode: in
+  webpack 5.112.2 an options object implies `minimize: true`, so `web/wwwroot/js/main.js` passes through the
+  JavaScript minimizer in a development build too. Hypothesis: the object in production mode only. Done when
+  a development build no longer runs the minimizer and the release bundle is byte for byte the same. Also: the
+  rules with `extractSourceMap: true` for `.js` files and with `fullySpecified: false` for `.mjs` files have no
+  stated purpose. Find what needs each one, then state it in a comment or remove the rule.
+- [ ] B-58 The trace and the screenshot of a window test that fails while the fixture starts the application.
+  Today `web/window-tests/bravo.ts` saves both only after `await use(bravo)`: a failure before that line, such
+  as "The page did not start", leaves only `error-context.md`, and the report of a failed CI run has no trace
+  of it. Done when a start failure attaches the trace and a screenshot to the test, as a failure in the test
+  body does.
+- [ ] B-59 The intermittent start failure of the web UI in the window tests. Two tests have failed with "The
+  page did not start" and passed in the next run: one test of `telemetry.spec.ts`, more than once, and the
+  test of `proxy.spec.ts` with a proxy server that asks for credentials, once. In the second case the page
+  showed the start failure page with "Failed to fetch": a request of the web UI to the host API failed during
+  startup. The application kept running, and closed with exit code 0 when the fixture closed its window. Not
+  known: which request failed, and whether the cause is in the fixture or in the application, where a user
+  would see the same page. Explore after B-58, whose trace shows the failed request. Done when the cause is
+  found and removed: a retry is not a fix.
+- [ ] B-60 The assumptions about Playwright in the window test fixture, checked on the installed version.
+  `web/window-tests/bravo.ts` has code for three behaviors that the documentation of Playwright does not
+  state, listed below; the source of Playwright 1.65.1 puts the first two in doubt. Hypothesis: a probe for
+  each one; the code whose reason does not hold is removed, and a confirmed reason is stated in a comment.
+  Also: `testMatch` in `web/playwright.config.ts` has no effect, because `testDir` is `window-tests`. Also:
+  `web/AGENTS.md` states the first two behaviors as facts, and says that a run of Vitest reports a warning for
+  a TypeScript namespace that exports a variable, which Vitest 5.1.0 does not show: these statements are
+  corrected or removed with the result.
+  - Playwright Test records no trace for a browser context attached with `connectOverCDP`, so the fixture
+    records its own and the `trace` option is off.
+  - Playwright does not report a page created after it attaches, so the fixture waits for the page target
+    before `connectOverCDP` (`hasPage`).
+  - `browser.close()` on the attached browser ends the WebView2 processes, so the fixture disconnects only
+    after `Bravo.exe` has exited.
+- [ ] B-61 The titles of the web UI tests and the messages of the window test fixture in plain technical
+  English. They are code, so the item that rewrote the comments of these files left them as they were, such
+  as the title "is told at the start and by the update check of the options" and the message "The webview of
+  Bravo.exe gets the DevTools port from...". To decide first: whether the title of a test changes at all.
 
 ### T3 Distribution
 
@@ -196,7 +234,7 @@ After 1.1.0.
 
 - B-18 Rewrite of the TypeScript user interface.
 - B-19 Strict type checking of the user interface, if the rewrite does not come first: with TypeScript 6.0.3
-  `strict` reports 560 errors, about 380 of them for `null` and `undefined`, each a judgement on behavior.
+  `strict` reports 540 errors, about 370 of them for `null` and `undefined`, each a judgement on behavior.
 - B-20 Manage Calendars.
 - B-21 The Visual Studio Code extension for templates joins this repository.
 - B-22 A cross-platform shell.
