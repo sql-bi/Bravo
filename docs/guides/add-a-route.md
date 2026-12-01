@@ -1,5 +1,15 @@
 # How to add a route to the API
 
+Conventions for every route:
+
+- A route names a resource, such as `/options`. An operation that is not a create, read, update or delete is a
+  `POST` on the resource with a verb as the last path segment, such as `POST /browser/open`.
+- A `GET` changes no state, opens no dialog and starts no process.
+- No route opens a dialog as a side effect: the web UI asks for a file or a folder in a separate request and
+  passes the path to the operation.
+- An operation runs inside its request, and the web UI cancels it by aborting the request: an asynchronous
+  handler takes a `CancellationToken`.
+
 1. Map it in the endpoints class of its resource, such as `OptionsEndpoints`. A new resource gets a folder, a
    class with a `Map...` method, and a call in `ApiApplicationExtensions.MapRoutes`: a route mapped there asks
    for the token and declares the answers 401 and 500 without naming them.
@@ -24,5 +34,3 @@
    memory, with a clock that the test moves.
 7. Write the document again and commit `src/Bravo.Api/openapi.json` with the change: until the file matches the
    routes, `OpenApiDocumentTests` fails and says so.
-
-What the API is and where its parts live: [the design](../design/api.md).
