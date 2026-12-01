@@ -568,6 +568,50 @@
           }
         }
       }
+    },
+    "/reports": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Lists the reports that are open now in Power BI Desktop on this computer, one for each running instance of the Windows session of the application. The list is read again at every request, in no particular order. It is empty when Power BI Desktop is not running.",
+        "operationId": "ListReports",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LocalReportDetails"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -766,6 +810,43 @@
           }
         },
         "description": "The latest release in the update feed, with the download URL for the running copy of the application."
+      },
+      "LocalReportConnectionMode": {
+        "enum": [
+          "Supported",
+          "UnsupportedProcessNotReady",
+          "UnsupportedAnalysisServicesProcessNotFound",
+          "UnsupportedAnalysisServicesConnectionNotFound"
+        ],
+        "type": "string",
+        "description": "Whether the application can connect to the model of a report that is open in Power BI Desktop, and why not. `Supported`: the report has a local Analysis Services engine that listens for connections. `UnsupportedProcessNotReady`: Power BI Desktop has no main window with a title yet, as while it starts. `UnsupportedAnalysisServicesProcessNotFound`: Power BI Desktop has not started its Analysis Services engine, or the report has no local model, as with a live connection. `UnsupportedAnalysisServicesConnectionNotFound`: the Analysis Services engine does not listen for connections yet."
+      },
+      "LocalReportDetails": {
+        "required": [
+          "id",
+          "connectionMode"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "The ID of the Power BI Desktop process. It identifies the report among the ones of a list.",
+            "format": "int32"
+          },
+          "reportName": {
+            "type": "string",
+            "description": "The name of the report: the name of its file without the extension, or the name that Power BI Desktop gives a report that was never saved. Absent when `connectionMode` is `UnsupportedProcessNotReady`."
+          },
+          "serverName": {
+            "type": "string",
+            "description": "The server name of the local Analysis Services engine that holds the model of the report, such as `localhost:51000`. Present only when `connectionMode` is `Supported`."
+          },
+          "connectionMode": {
+            "description": "Whether the application can connect to the model of the report, and why not.",
+            "$ref": "#/components/schemas/LocalReportConnectionMode"
+          }
+        },
+        "description": "A report that is open in an instance of Power BI Desktop on this computer."
       },
       "LogBatch": {
         "required": [
@@ -1123,6 +1204,9 @@
     },
     {
       "name": "Telemetry"
+    },
+    {
+      "name": "Reports"
     }
   ]
 }

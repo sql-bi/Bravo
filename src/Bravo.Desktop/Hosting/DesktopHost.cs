@@ -12,6 +12,7 @@ using Bravo.Desktop.Development;
 using Bravo.Desktop.Diagnostics;
 using Bravo.Desktop.Network;
 using Bravo.Desktop.Policies;
+using Bravo.Desktop.Reports;
 using Bravo.Desktop.Settings;
 using Bravo.Desktop.Shell;
 using Bravo.Desktop.SingleInstance;
@@ -80,6 +81,7 @@ internal static class DesktopHost
         builder.Services.AddUserSettings(dataFolder);
         builder.Services.AddUpdates(identity, development.UpdateFeedAddress);
         builder.Services.AddNetwork(identity);
+        builder.Services.AddReports();
         builder.Services.AddApi();
 
         var app = builder.Build();

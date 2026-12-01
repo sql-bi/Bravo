@@ -1,0 +1,98 @@
+﻿using System.Net;
+using System.Text.Json;
+using System.Threading.Tasks;
+using Bravo.Core.Reports;
+using NSubstitute;
+using Xunit;
+
+namespace Bravo.Api.Tests.Reports;
+
+public sealed class ReportsEndpointsTests
+{
+    private const string Route = "/reports";
+
+    // A member that has no value is omitted from the JSON, never written as null, and the connection mode is
+    // written as its name.
+    [Fact]
+    public async Task ListReports_ReportsInEveryConnectionMode_ReturnsEachWithTheMembersThatItHas()
+    {
+        await using var api = await TestApi.StartAsync();
+        LocalReport[] reports =
+        [
+            new()
+            {
+                ProcessId = 9188,
+                Name = "Sales",
+                ServerName = "localhost:51000",
+                ConnectionMode = LocalReportConnectionMode.Supported,
+            },
+            new() { ProcessId = 4242, ConnectionMode = LocalReportConnectionMode.UnsupportedProcessNotReady },
+            new()
+            {
+                ProcessId = 5000,
+                Name = "Live",
+                ConnectionMode = LocalReportConnectionMode.UnsupportedAnalysisServicesProcessNotFound,
+            },
+            new()
+            {
+                ProcessId = 6000,
+                Name = "Starting",
+                ConnectionMode = LocalReportConnectionMode.UnsupportedAnalysisServicesConnectionNotFound,
+            },
+        ];
+        api.LocalReports.GetReports().Returns(reports);
+
+        using var response = await api.Client.GetAsync(Route, TestContext.Current.CancellationToken);
+
+        var expected = """
+            [
+              { "id": 9188, "reportName": "Sales", "serverName": "localhost:51000", "connectionMode": "Supported" },
+              { "id": 4242, "connectionMode": "UnsupportedProcessNotReady" },
+              { "id": 5000, "reportName": "Live", "connectionMode": "UnsupportedAnalysisServicesProcessNotFound" },
+              { "id": 6000, "reportName": "Starting", "connectionMode": "UnsupportedAnalysisServicesConnectionNotFound" }
+            ]
+            """;
+        var actual = await response.ReadJsonAsync();
+        using var expectedDocument = JsonDocument.Parse(expected);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(JsonElement.DeepEquals(expectedDocument.RootElement, actual), actual.GetRawText());
+    }
+
+    [Fact]
+    public async Task ListReports_PowerBIDesktopNotRunning_ReturnsAnEmptyList()
+    {
+        await using var api = await TestApi.StartAsync();
+        api.LocalReports.GetReports().Returns([]);
+
+        using var response = await api.Client.GetAsync(Route, TestContext.Current.CancellationToken);
+
+        var actual = await response.ReadJsonAsync();
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("[]", actual.GetRawText());
+    }
+
+    // Nothing is kept between two requests: a report that Power BI Desktop opened after the first one is in the
+    // answer of the second.
+    [Fact]
+    public async Task ListReports_AskedTwice_ReadsTheReportsAgain()
+    {
+        await using var api = await TestApi.StartAsync();
+        api.LocalReports.GetReports().Returns([]);
+
+        using var first = await api.Client.GetAsync(Route, TestContext.Current.CancellationToken);
+        using var second = await api.Client.GetAsync(Route, TestContext.Current.CancellationToken);
+
+        _ = api.LocalReports.Received(2).GetReports();
+    }
+
+    [Fact]
+    public async Task ListReports_WithoutTheToken_IsAnswered401()
+    {
+        await using var api = await TestApi.StartAsync();
+        using var client = api.CreateAnonymousClient();
+
+        using var response = await client.GetAsync(Route, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+}

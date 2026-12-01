@@ -11,6 +11,7 @@ using Bravo.Core.Application;
 using Bravo.Core.Browser;
 using Bravo.Core.Network;
 using Bravo.Core.Policies;
+using Bravo.Core.Reports;
 using Bravo.Core.Telemetry;
 using Bravo.Core.Updates;
 using Microsoft.AspNetCore.Builder;
@@ -92,6 +93,8 @@ internal sealed class TestApi : IAsyncDisposable
     public IInstallationReader InstallationReader => _app.Services.GetRequiredService<IInstallationReader>();
 
     public IBrowserLauncher BrowserLauncher => _app.Services.GetRequiredService<IBrowserLauncher>();
+
+    public ILocalReportSource LocalReports => _app.Services.GetRequiredService<ILocalReportSource>();
 
     public IExceptionTelemetry ExceptionTelemetry => _app.Services.GetRequiredService<IExceptionTelemetry>();
 

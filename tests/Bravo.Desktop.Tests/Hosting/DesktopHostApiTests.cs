@@ -14,6 +14,7 @@ using Bravo.Api.Server;
 using Bravo.Core.Activation;
 using Bravo.Core.Errors;
 using Bravo.Core.Policies;
+using Bravo.Core.Reports;
 using Bravo.Desktop.Activation;
 using Bravo.Desktop.Development;
 using Bravo.Desktop.Hosting;
@@ -105,6 +106,23 @@ public sealed class DesktopHostApiTests : IAsyncLifetime
         Assert.False(telemetry.TryGetProperty("connectionString", out _), telemetry.GetRawText());
         Assert.Equal(_session.Id, telemetry.GetProperty("sessionId").GetString());
         Assert.Equal("None", telemetry.GetProperty("properties").GetProperty("PublishMode").GetString());
+    }
+
+    // The host reads the real processes of the computer. What Power BI Desktop has open there is not known: no
+    // report on a GitHub Actions runner, any number on the computer of a developer.
+    [Fact]
+    public async Task Reports_OfTheComputerOfTheTest_AreListedWithTheirProcessAndConnectionMode()
+    {
+        using var response = await _client.GetAsync("/reports", TestContext.Current.CancellationToken);
+
+        var reports = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(JsonValueKind.Array, reports.ValueKind);
+        Assert.All(reports.EnumerateArray(), report =>
+        {
+            Assert.True(report.GetProperty("id").GetInt32() > 0, report.GetRawText());
+            Assert.True(Enum.TryParse<LocalReportConnectionMode>(report.GetProperty("connectionMode").GetString(), out _), report.GetRawText());
+        });
     }
 
     [Fact]

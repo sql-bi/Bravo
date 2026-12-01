@@ -3,6 +3,7 @@ using Bravo.Api.Diagnostics;
 using Bravo.Core.Browser;
 using Bravo.Core.Network;
 using Bravo.Core.Policies;
+using Bravo.Core.Reports;
 using Bravo.Core.Settings;
 using Bravo.Core.Telemetry;
 using Bravo.Core.Updates;
@@ -16,7 +17,7 @@ internal static class UseCasesServiceCollectionExtensions
     /// <summary>
     /// Registers the use cases that the routes call, as the application registers them, with substitutes for
     /// everything outside the process: no HTTP request is sent, no sound is played, no browser or dialog is
-    /// opened, no credentials are stored, and no telemetry is sent.
+    /// opened, no credentials are stored, no telemetry is sent, and the processes of the computer are not read.
     /// </summary>
     /// <param name="services">The services of the API.</param>
     /// <param name="policies">
@@ -47,6 +48,8 @@ internal static class UseCasesServiceCollectionExtensions
         services.AddTransient<UpdateCheck>();
 
         services.AddSingleton(Substitute.For<IBrowserLauncher>());
+
+        services.AddSingleton(Substitute.For<ILocalReportSource>());
 
         services.AddSingleton(Substitute.For<IExceptionTelemetry>());
         services.AddSingleton(telemetry ?? TestApi.PageTelemetry);
