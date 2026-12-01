@@ -7,8 +7,9 @@ namespace Bravo.Api.Server;
 public static class LoopbackServerWebHostBuilderExtensions
 {
     /// <summary>
-    /// Adds the server of the API: Kestrel, on plain HTTP, reachable from this machine only, on a port that
-    /// the system chooses when the host starts.
+    /// Adds Kestrel as the server of the API. It listens for HTTP without TLS on the IPv4 loopback address
+    /// <c>127.0.0.1</c>, which only programs on this computer can connect to, and on a port that Windows assigns
+    /// when the host starts.
     /// </summary>
     public static IWebHostBuilder UseLoopbackServer(this IWebHostBuilder builder)
     {
@@ -18,7 +19,9 @@ public static class LoopbackServerWebHostBuilderExtensions
         {
             options.AddServerHeader = false;
 
-            // The address and not the name localhost, which cannot be bound to a port chosen by the system.
+            // Port 0 requests a dynamic port. Kestrel does not support a dynamic port with ListenLocalhost, so the
+            // endpoint is the IPv4 loopback address alone.
+            // https://learn.microsoft.com/aspnet/core/fundamentals/servers/kestrel/endpoints#use-dynamic-port-binding
             options.Listen(IPAddress.Loopback, port: 0);
         });
     }

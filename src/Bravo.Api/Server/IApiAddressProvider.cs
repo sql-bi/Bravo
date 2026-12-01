@@ -3,13 +3,14 @@
 namespace Bravo.Api.Server;
 
 /// <summary>
-/// Where the API listens. The port is chosen by the system when the host starts, so the address is known
-/// only from then on.
+/// Provides the base URL of the API. Windows assigns the port when Kestrel starts, so the URL is available only
+/// after the host has started.
 /// </summary>
 public interface IApiAddressProvider
 {
     /// <summary>
-    /// The address that a client puts before the path of a route: scheme, loopback address and port.
+    /// Returns the base URL of the API: the <c>http</c> scheme, the loopback address and the port, such as
+    /// <c>http://127.0.0.1:52431</c>.
     /// </summary>
     /// <exception cref="InvalidOperationException">The host has not started.</exception>
     Uri GetAddress();

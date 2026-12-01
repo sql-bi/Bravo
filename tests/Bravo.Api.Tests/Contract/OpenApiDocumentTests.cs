@@ -16,10 +16,13 @@ using Xunit;
 
 namespace Bravo.Api.Tests.Contract;
 
-/// <summary>
-/// The OpenAPI document is a file of the repository, which the client of the user interface is generated
-/// from. A change of the API that the file does not show fails here.
-/// </summary>
+// src/Bravo.Api/openapi.json is committed, and the TypeScript client of the web UI is generated from it. These tests
+// generate the OpenAPI document from the routes and fail when the file differs, so a change of the API and the
+// change of the file are in the same commit.
+//
+// The document is not generated at build time with Microsoft.Extensions.ApiDescription.Server: that tool starts
+// the entry point of the application, and the entry point of Bravo.exe first takes the single-instance mutex.
+// https://learn.microsoft.com/aspnet/core/fundamentals/openapi/aspnetcore-openapi#generate-openapi-documents-at-build-time
 public sealed class OpenApiDocumentTests
 {
     private const string FilePath = "src/Bravo.Api/openapi.json";
@@ -54,7 +57,7 @@ public sealed class OpenApiDocumentTests
         Assert.Empty(nullable);
     }
 
-    // A description comes from a comment of the code: the document has its words, not its line breaks.
+    // A description is the text of an XML documentation comment. ContractSchema.OnOneLine removes its line breaks.
     [Fact]
     public async Task Document_NoDescription_HasALineBreak()
     {
@@ -99,8 +102,8 @@ public sealed class OpenApiDocumentTests
         });
     }
 
-    // The codes are a closed list of the contract: the client that is generated from the document knows
-    // every code that the host can write, and the user interface must have a text for each one.
+    // The ProblemCode schema lists exactly the codes that the host can write. The generated TypeScript client has it
+    // as a type, and the type check of the web UI requires a text for each code (web/model/problem-texts.ts).
     [Fact]
     public async Task Document_TheCodeOfAProblem_IsOneOfTheCodesThatTheHostCanWrite()
     {
@@ -116,8 +119,8 @@ public sealed class OpenApiDocumentTests
         Assert.All(problems, problem => Assert.Equal("#/components/schemas/ProblemCode", CodeReference(problem.Value)));
     }
 
-    // The validation and the descriptions of the document are generated for public types only, and neither
-    // says anything about a type that is not public.
+    // Validation and the OpenAPI descriptions are generated only for public types, and no build error or warning
+    // reports a type that is not public: its validation rules do not run and its descriptions are missing.
     [Fact]
     public async Task Document_EveryTypeOfTheApiThatTravels_IsPublic()
     {
@@ -131,9 +134,8 @@ public sealed class OpenApiDocumentTests
         Assert.All(travelling, type => Assert.True(type.IsPublic, $"{type.FullName} travels and is not public."));
     }
 
-    /// <summary>
-    /// Not a test: writes the document over the file of the repository. It runs only when asked for.
-    /// </summary>
+    // Not a test: it overwrites src/Bravo.Api/openapi.json with the generated document. It is an explicit test, so
+    // it runs only with "--explicit only" (UpdateCommand) and is reported as skipped in every other run.
     [Fact(Explicit = true)]
     public async Task WriteTheFileOfTheRepository()
     {
@@ -142,7 +144,8 @@ public sealed class OpenApiDocumentTests
         await File.WriteAllTextAsync(FindFile(), produced, new UTF8Encoding(false), TestContext.Current.CancellationToken);
     }
 
-    // The API as the application composes it, plus the services of the document, which no application adds.
+    // Builds the API with AddApi and UseApi, as the application does, and adds the OpenAPI services, which the
+    // application does not register.
     private static async Task<string> ProduceDocumentAsync()
     {
         var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions());
@@ -165,7 +168,7 @@ public sealed class OpenApiDocumentTests
         return Normalize(json) + "\n";
     }
 
-    // The file has the line endings of the checkout, the document the ones of the system.
+    // The file has the line endings of the Git checkout, and the generated document those of the operating system.
     private static string Normalize(string text)
     {
         return text.ReplaceLineEndings("\n").TrimEnd('\n');
@@ -195,7 +198,7 @@ public sealed class OpenApiDocumentTests
         return lines.ElementAtOrDefault(index!.Value);
     }
 
-    // The type of a schema is a name or a list of names, and null may also be one of the values of an enum.
+    // In JSON Schema the type keyword is one type name or an array of names, and null can also be an enum value.
     private static bool AllowsNull(JsonElement schema)
     {
         if (schema.TryGetProperty("type", out var type) && type.GetRawText().Contains("null", StringComparison.Ordinal))
@@ -224,7 +227,7 @@ public sealed class OpenApiDocumentTests
             && response.GetProperty("content").TryGetProperty("application/problem+json", out _);
     }
 
-    // Every object of the document, at any depth.
+    // Returns every JSON object of the document, at any depth.
     private static IEnumerable<JsonElement> Descendants(JsonElement element)
     {
         if (element.ValueKind == JsonValueKind.Object)

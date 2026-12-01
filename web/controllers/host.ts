@@ -158,24 +158,26 @@ export class Host extends Dispatchable {
     // Functions
 
     /**
-     * A call of the previous host, which the new one has no route for yet. Nothing is sent: the call fails
-     * at once with an error that says so. Each call moves to apiClientCall with its feature, and until then
-     * the parameters stay as its callers pass them.
+     * A call to an action of the 1.0.x host for which the host API has no route yet. It sends no request and
+     * rejects with an AppError that says that the feature is not available. When a feature gets its routes, its
+     * calls move to apiClientCall. Until then the signature stays as the callers use it.
      */
     apiCall(action: string, data = {}, options: RequestInit = {}, signinIfRequired = true, logSettings: ApiLogSettings = null, timeout = Host.DEFAULT_TIMEOUT): Promise<any> {
 
         let debugResponse = debug.catchApiCall(action, data);
         if (debugResponse !== null) return debugResponse;
 
-        // In a later task, as the answer to a request arrives: a caller may count on having gone on first
+        // Reject in a later task, as the response to a real request would: a caller can rely on running its next
+        // statements before the rejection
         return new Promise((resolve, reject) => {
             window.setTimeout(() => reject(AppError.InitFromNotAvailable()), 0);
         });
     }
 
     /**
-     * Calls a route of the host through the generated client. As with apiCall, the request can be aborted
-     * by the name of its operation, and a failure is an AppError.
+     * Calls a function of the generated client. The request is registered under the name of its operation, so
+     * that apiAbortByAction can abort it: aborting the request is how the web UI cancels an operation of the
+     * host. A failure rejects with an AppError.
      */
     apiClientCall<T>(operation: string, call: (init: RequestInit) => Promise<T>): Promise<T> {
 

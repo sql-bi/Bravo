@@ -5,14 +5,13 @@ namespace Bravo.Api.Events;
 internal sealed record EventLogOptions
 {
     /// <summary>
-    /// How many events are kept for a page that has not asked for them yet. Events are few: these are more
-    /// than a page misses while it loads.
+    /// The number of events that the log holds for a web UI that has not read them yet. Events are rare: the
+    /// default is meant to exceed the number that the web UI misses while it loads.
     /// </summary>
     public int Capacity { get; init; } = 64;
 
     /// <summary>
-    /// How long a request waits for an event before it is answered with none. A page that waits asks again
-    /// twice a minute, which also tells it that the host is still there.
+    /// The long-polling timeout: how long a read waits for an event before it returns an empty batch.
     /// </summary>
     public TimeSpan WaitLimit { get; init; } = TimeSpan.FromSeconds(30);
 }

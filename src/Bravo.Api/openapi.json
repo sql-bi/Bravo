@@ -579,20 +579,22 @@
         "type": "object",
         "properties": {
           "serverName": {
-            "type": "string"
+            "type": "string",
+            "description": "The value of the `--server` command-line option, such as `localhost:12345`. Absent if the command line has no such option."
           },
           "databaseName": {
-            "type": "string"
+            "type": "string",
+            "description": "The value of the `--database` command-line option. Absent if the command line has no such option."
           },
           "errors": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "What was wrong in the command line, in English. Empty for a start with no error."
+            "description": "The parse errors of the command line, as sentences in English. Empty if the command line is valid."
           }
         },
-        "description": "What a start of the application asked for on its command line."
+        "description": "The data of an `Activation` event: the options parsed from the command line of one start of the application."
       },
       "ApplicationCulture": {
         "required": [
@@ -603,14 +605,14 @@
         "properties": {
           "ietfLanguageTag": {
             "type": "string",
-            "description": "The language tag of the culture, such as `en-US`."
+            "description": "The BCP 47 language tag of the culture, such as `en-US`."
           },
           "twoLetterISOLanguageName": {
             "type": "string",
-            "description": "The two letters of the language of the culture, such as `en`."
+            "description": "The ISO 639-1 two-letter code of the language of the culture, such as `en`. For a language that has no two-letter code, the ISO 639-3 three-letter code."
           }
         },
-        "description": "The culture of the user, by which the user interface chooses its language and its formats."
+        "description": "The culture of the Windows user: the regional format set in Windows. The web UI takes its default locale from `ietfLanguageTag`."
       },
       "ApplicationDetails": {
         "required": [
@@ -622,17 +624,18 @@
         "properties": {
           "version": {
             "type": "string",
-            "description": "The version of the application as a user reads it, such as `1.1.0` or `1.1.0-beta.1`."
+            "description": "The version of the application in the form shown to the user, such as `1.1.0` or `1.1.0-beta.1`."
           },
           "culture": {
+            "description": "The culture of the Windows user.",
             "$ref": "#/components/schemas/ApplicationCulture"
           },
           "isDevelopmentBuild": {
             "type": "boolean",
-            "description": "Whether the build is a development build, and not one of the release pipeline."
+            "description": "`true` for a development build, `false` for a build that the release pipeline produced."
           }
         },
-        "description": "What the running application is. The values do not change while the application runs."
+        "description": "The running application: its version, the culture of the Windows user and the kind of build. The values do not change while the application runs."
       },
       "DiagnosticLevel": {
         "enum": [
@@ -641,7 +644,7 @@
           "Verbose"
         ],
         "type": "string",
-        "description": "How much the diagnostics pane of the user interface shows."
+        "description": "How much the diagnostics pane of the web UI shows. `None`: the pane is hidden. `Basic`: the main messages of the web UI, and the warnings and errors of the host log. `Verbose`: every message, including the host log records below the warning level."
       },
       "EventBatch": {
         "required": [
@@ -655,15 +658,15 @@
             "items": {
               "$ref": "#/components/schemas/HostEvent"
             },
-            "description": "The events after the number of the request, oldest first. Empty when none arrived within the limit. When the first number is not the one that follows the number of the request, the events between the two are no longer kept."
+            "description": "The events with a number greater than the requested one, oldest first. Empty if the host published no such event before the long-polling timeout or before it began to stop. If the number of the first event is not the requested number plus one, the host no longer holds the events in between."
           },
           "next": {
             "type": "integer",
-            "description": "The number to send with the next request: the one of the last event of the host.",
+            "description": "The number to pass in the next request: the number of the last event that the host has published.",
             "format": "int32"
           }
         },
-        "description": "The answer to a request for the events after a number."
+        "description": "The response to a request for the host events that follow a given event number."
       },
       "HostEvent": {
         "required": [
@@ -674,25 +677,27 @@
         "properties": {
           "number": {
             "type": "integer",
-            "description": "The position of the event among the events of this process: the first is 1, and none is skipped.",
+            "description": "The sequence number of the event. The host numbers its events in the order it publishes them, starting at 1 in each process and without gaps.",
             "format": "int32"
           },
           "kind": {
+            "description": "The kind of the event.",
             "$ref": "#/components/schemas/HostEventKind"
           },
           "activation": {
-            "description": "Present when `kind` is `Activation`.",
+            "description": "The data of an `Activation` event. Present only when `kind` is `Activation`.",
             "$ref": "#/components/schemas/ActivationEvent"
           }
         },
-        "description": "Something that happened in the host and that the user interface is told about. One type for every kind of event: `kind` names the kind, and the member with the data of that kind is the one present."
+        "description": "A host event: something that happened in the host and that the web UI must know. Every kind of event has this one type. `kind` names the kind, and a kind that has data has a member named after it, such as `activation`."
       },
       "HostEventKind": {
         "enum": [
           "Activation",
           "SettingsReadFailed"
         ],
-        "type": "string"
+        "type": "string",
+        "description": "The kind of a host event. `Activation`: the application was started, either the start that opened the main window or a later start that was handed over to the running instance. The `activation` member of the event has the data. `SettingsReadFailed`: the host could not read the user settings file, so it uses the default settings, and the next change of the user options overwrites the file. The host publishes it at most once, when it starts, and the event has no data."
       },
       "HttpValidationProblemDetails": {
         "required": [
@@ -867,24 +872,28 @@
         "type": "object",
         "properties": {
           "telemetryEnabled": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "The policy for the `telemetryEnabled` user option."
           },
           "updateCheckEnabled": {
             "type": "boolean",
-            "description": "With `false` the host makes no request to the update feed: `GET /releases/latest` answers the error `UpdateCheckDisabled`."
+            "description": "The policy for the `updateCheckEnabled` user option. With `false` the host sends no request to the update feed: `GET /releases/latest` responds with the error `UpdateCheckDisabled`."
           },
           "useSystemBrowserForAuthentication": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "The policy for the `useSystemBrowserForAuthentication` user option."
           },
           "builtInTemplatesEnabled": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "The policy that enables or disables the built-in date templates. No user option has this name."
           },
           "customTemplatesEnabled": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "The policy for the `customTemplatesEnabled` user option."
           },
           "customTemplatesOrganizationRepositoryPath": {
             "type": "string",
-            "description": "The folder of the templates of the organization, as the administrator wrote it."
+            "description": "The folder of the date templates of the organization, exactly as the administrator entered it. The host does not expand environment variables in it."
           }
         },
         "description": "The policies that an administrator set for the application, read when it started. A member that is absent is a policy that is not configured: the option of the user applies. A member that is present is the value of the option, which the user cannot change."
@@ -950,10 +959,10 @@
         "properties": {
           "entered": {
             "type": "boolean",
-            "description": "Whether the user entered credentials, which the application keeps and answers a proxy server with from now on. False when the user cancelled the dialog, or the application has no window to show it in: the credentials that were kept, if any, stay as they were."
+            "description": "`true` if the user entered credentials: the host stored them in the Windows Credential Manager and uses them from the next authentication challenge of a proxy server. `false` if the user cancelled the dialog or the application has no window to show it in: the stored credentials, if any, are unchanged."
           }
         },
-        "description": "What the user did in the dialog that asks for the credentials of the proxy server."
+        "description": "The result of the Windows credential dialog that asks the user for the proxy credentials."
       },
       "ProxyOptions": {
         "required": [
@@ -964,23 +973,27 @@
         "type": "object",
         "properties": {
           "type": {
+            "description": "Which proxy the application uses.",
             "$ref": "#/components/schemas/ProxyType"
           },
           "useDefaultCredentials": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "`true` to authenticate to the proxy server as the current Windows user. `false` to use the proxy credentials that the user stored with `POST /network/proxy-credentials/prompt`; if none are stored, the current Windows user is still used."
           },
           "address": {
             "type": "string",
-            "description": "The address of the proxy server, with or without `http://`. Empty means none."
+            "description": "The address of the proxy server, used only when `type` is `Custom`, such as `proxy.contoso.com:8080`. An address without a scheme is an HTTP proxy. Absent, empty or blank means no address. Any other text that is not a valid address is a validation error."
           },
           "bypassOnLocal": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "`true` to send the requests to local addresses directly, without the proxy server. Used only when `type` is `Custom`."
           },
           "bypassList": {
             "type": "string",
-            "description": "The addresses that do not go through the proxy server: regular expressions separated by semicolons. Empty means none."
+            "description": "The addresses that bypass the proxy server, used only when `type` is `Custom`: regular expressions separated by semicolons, such as `.*\\.contoso\\.com;10\\..*`. Absent, empty or blank means none. An entry that is not a valid regular expression is a validation error."
           }
-        }
+        },
+        "description": "The proxy options of the user, for the HTTP connections of the application. A change of `type`, `address`, `bypassOnLocal` or `bypassList` takes effect at the next start of the application."
       },
       "ProxyType": {
         "enum": [
@@ -988,7 +1001,8 @@
           "System",
           "Custom"
         ],
-        "type": "string"
+        "type": "string",
+        "description": "Which proxy the HTTP connections of the application use. `None`: no proxy, even if the system is configured with one. `System`: the proxy that the system is configured with. `Custom`: the proxy server of the `address` proxy option, with the `bypassOnLocal` and `bypassList` rules."
       },
       "TelemetryDetails": {
         "required": [
@@ -1031,7 +1045,8 @@
           "Light",
           "Dark"
         ],
-        "type": "string"
+        "type": "string",
+        "description": "The color theme of the application. `Auto` follows the app mode of Windows, light or dark. `Light` and `Dark` set the theme whatever the app mode is."
       },
       "UserOptions": {
         "required": [
@@ -1046,31 +1061,38 @@
         "type": "object",
         "properties": {
           "theme": {
+            "description": "The color theme of the application.",
             "$ref": "#/components/schemas/Theme"
           },
           "telemetryEnabled": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "`true` if the user allows the application to send telemetry."
           },
           "customTemplatesEnabled": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "`true` to enable the custom date templates in Manage Dates."
           },
           "updateCheckEnabled": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "`true` to check for a newer release automatically. With `false` the web UI checks only when the user asks."
           },
           "useSystemBrowserForAuthentication": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "`true` to sign in with the default browser, `false` to sign in with an embedded web browser."
           },
           "diagnosticLevel": {
+            "description": "How much the diagnostics pane of the web UI shows.",
             "$ref": "#/components/schemas/DiagnosticLevel"
           },
           "proxy": {
+            "description": "The proxy options.",
             "$ref": "#/components/schemas/ProxyOptions"
           },
           "customOptions": {
-            "description": "The options that only the user interface reads: any JSON value, returned as it was sent."
+            "description": "The options that only the web UI reads. The host stores this JSON value and returns it unchanged."
           }
         },
-        "description": "The options of the user, as the user interface reads them and replaces them."
+        "description": "The user options: what the user chooses in the options dialog of the web UI. `GET /options` returns them and `PUT /options` replaces all of them. They never include an administrator policy: `GET /policies` returns the policies, and a configured policy overrides the option of the same name."
       }
     }
   },

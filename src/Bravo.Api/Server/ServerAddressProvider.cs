@@ -11,7 +11,8 @@ internal sealed class ServerAddressProvider(IServer server) : IApiAddressProvide
 
     public Uri GetAddress()
     {
-        // The server writes here the port it was given, when it starts.
+        // Kestrel adds the address of its endpoint, with the assigned port, to IServerAddressesFeature.Addresses
+        // when it starts. Before that the collection is empty.
         var address = _server.Features.Get<IServerAddressesFeature>()?.Addresses.FirstOrDefault();
         if (address is null)
         {

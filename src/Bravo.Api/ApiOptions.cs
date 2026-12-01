@@ -2,14 +2,12 @@
 
 namespace Bravo.Api;
 
-/// <summary>
-/// What the application that hosts the API decides about it.
-/// </summary>
 public sealed class ApiOptions
 {
     /// <summary>
-    /// The origins whose pages may call the API from a browser, each written as scheme, host and port. A
-    /// browser refuses the answer to a page of any other origin, and to every page while this list is empty.
+    /// The origins that the CORS policy of the API allows, each as scheme, host and optional port, such as
+    /// <c>https://bravo.invalid</c>. A browser lets a document read a response of the API only if the origin of
+    /// the document is in this list. While the list is empty, no document can.
     /// </summary>
     public IList<string> AllowedOrigins { get; } = [];
 }

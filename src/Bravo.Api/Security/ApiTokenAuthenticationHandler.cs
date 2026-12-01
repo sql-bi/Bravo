@@ -11,7 +11,8 @@ using Microsoft.Extensions.Options;
 namespace Bravo.Api.Security;
 
 /// <summary>
-/// Accepts a request that carries the token of this process as <c>Authorization: Bearer</c>.
+/// Authenticates a request whose <c>Authorization</c> header is <c>Bearer</c> followed by the
+/// <see cref="ApiToken"/> of this process. The scheme name <c>Bearer</c> is matched without regard to case.
 /// </summary>
 internal sealed class ApiTokenAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
@@ -34,7 +35,8 @@ internal sealed class ApiTokenAuthenticationHandler(
 
         if (!_token.Matches(header.Parameter))
         {
-            // The text goes to the log: it never repeats what the request sent.
+            // ASP.NET Core passes this failure message to the logger: it must not contain the value that the
+            // request sent.
             return Task.FromResult(AuthenticateResult.Fail("The token is not the one of this process."));
         }
 

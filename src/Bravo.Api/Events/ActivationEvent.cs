@@ -4,16 +4,24 @@ using Bravo.Core.Activation;
 namespace Bravo.Api.Events;
 
 /// <summary>
-/// What a start of the application asked for on its command line.
+/// The data of an <c>Activation</c> event: the options parsed from the command line of one start of the
+/// application.
 /// </summary>
 public sealed record ActivationEvent
 {
+    /// <summary>
+    /// The value of the <c>--server</c> command-line option, such as <c>localhost:12345</c>. Absent if the command
+    /// line has no such option.
+    /// </summary>
     public string? ServerName { get; init; }
 
+    /// <summary>
+    /// The value of the <c>--database</c> command-line option. Absent if the command line has no such option.
+    /// </summary>
     public string? DatabaseName { get; init; }
 
     /// <summary>
-    /// What was wrong in the command line, in English. Empty for a start with no error.
+    /// The parse errors of the command line, as sentences in English. Empty if the command line is valid.
     /// </summary>
     public required IReadOnlyList<string> Errors { get; init; }
 

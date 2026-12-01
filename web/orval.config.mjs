@@ -1,7 +1,8 @@
 import { defineConfig } from 'orval';
 
-// The client of the host API is generated from the OpenAPI document of the repository, which a test of the
-// host keeps equal to the routes. The output folder is not committed: every build writes it again.
+// Orval generates the TypeScript client of the host API from src/Bravo.Api/openapi.json. OpenApiDocumentTests, in
+// tests/Bravo.Api.Tests, fails when that file differs from the routes of the host. Git ignores the output folder:
+// every build script generates the client again.
 export default defineConfig({
     bravo: {
         input: {
@@ -12,13 +13,15 @@ export default defineConfig({
             client: 'fetch',
             mode: 'single',
             override: {
-                // Every request goes through one function, which knows the address and the token of the host.
+                // Every generated function sends its request through hostFetch, which adds the base URL and the
+                // bearer token of the host API.
                 mutator: {
                     path: './controllers/host-fetch.ts',
                     name: 'hostFetch'
                 },
                 fetch: {
-                    // A function returns the body of the answer. An error answer is thrown by hostFetch.
+                    // A generated function returns the response body alone, without the status and the headers:
+                    // hostFetch throws a HostProblem for an error response.
                     includeHttpResponseReturnType: false
                 }
             }

@@ -16,6 +16,10 @@ internal sealed class UnexpectedExceptionTelemetry(IExceptionTelemetry telemetry
 {
     private readonly IExceptionTelemetry _telemetry = telemetry;
 
+    // The exception handler middleware calls no handler when the response has already started: it logs such an
+    // exception, which is therefore not sent as telemetry. No route can fail that way today, because every route
+    // handler returns a typed result that ASP.NET Core writes after the handler has returned. A route that writes
+    // to the response body itself, such as a file download, must send its own exceptions as telemetry.
     public ValueTask<bool> TryHandleAsync(
         HttpContext httpContext,
         Exception exception,

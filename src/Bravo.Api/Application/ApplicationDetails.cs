@@ -2,22 +2,27 @@
 
 namespace Bravo.Api.Application;
 
-// Public, as every type that travels: the validation and the descriptions of the document are generated
-// for public types only.
+// Public, like every type that the API sends or receives: validation and the OpenAPI descriptions are generated
+// only for public types.
 /// <summary>
-/// What the running application is. The values do not change while the application runs.
+/// The running application: its version, the culture of the Windows user and the kind of build. The values do not
+/// change while the application runs.
 /// </summary>
 public sealed record ApplicationDetails
 {
     /// <summary>
-    /// The version of the application as a user reads it, such as <c>1.1.0</c> or <c>1.1.0-beta.1</c>.
+    /// The version of the application in the form shown to the user, such as <c>1.1.0</c> or
+    /// <c>1.1.0-beta.1</c>.
     /// </summary>
     public required string Version { get; init; }
 
+    /// <summary>
+    /// The culture of the Windows user.
+    /// </summary>
     public required ApplicationCulture Culture { get; init; }
 
     /// <summary>
-    /// Whether the build is a development build, and not one of the release pipeline.
+    /// <c>true</c> for a development build, <c>false</c> for a build that the release pipeline produced.
     /// </summary>
     public required bool IsDevelopmentBuild { get; init; }
 

@@ -15,22 +15,35 @@ namespace Bravo.Api.Policies;
 /// </summary>
 public sealed record PolicyDetails
 {
+    /// <summary>
+    /// The policy for the <c>telemetryEnabled</c> user option.
+    /// </summary>
     public bool? TelemetryEnabled { get; init; }
 
     /// <summary>
-    /// With <c>false</c> the host makes no request to the update feed: <c>GET /releases/latest</c> answers the
-    /// error <c>UpdateCheckDisabled</c>.
+    /// The policy for the <c>updateCheckEnabled</c> user option. With <c>false</c> the host sends no request to the
+    /// update feed: <c>GET /releases/latest</c> responds with the error <c>UpdateCheckDisabled</c>.
     /// </summary>
     public bool? UpdateCheckEnabled { get; init; }
 
+    /// <summary>
+    /// The policy for the <c>useSystemBrowserForAuthentication</c> user option.
+    /// </summary>
     public bool? UseSystemBrowserForAuthentication { get; init; }
 
+    /// <summary>
+    /// The policy that enables or disables the built-in date templates. No user option has this name.
+    /// </summary>
     public bool? BuiltInTemplatesEnabled { get; init; }
 
+    /// <summary>
+    /// The policy for the <c>customTemplatesEnabled</c> user option.
+    /// </summary>
     public bool? CustomTemplatesEnabled { get; init; }
 
     /// <summary>
-    /// The folder of the templates of the organization, as the administrator wrote it.
+    /// The folder of the date templates of the organization, exactly as the administrator entered it. The host
+    /// does not expand environment variables in it.
     /// </summary>
     public string? CustomTemplatesOrganizationRepositoryPath { get; init; }
 

@@ -12,9 +12,9 @@ internal static class ContractServiceCollectionExtensions
     public const string DocumentName = "bravo";
 
     /// <summary>
-    /// Adds what produces the OpenAPI document of the API. It is here, among the tests, because the
-    /// application does not serve the document: a test produces it and compares it with the file of the
-    /// repository.
+    /// Registers the services that generate the OpenAPI document of the API. They are in the test project because
+    /// only a test generates the document: the application does not serve it, so <c>Bravo.Api</c> has no reference
+    /// to the <c>Microsoft.AspNetCore.OpenApi</c> package and the application does not ship it.
     /// </summary>
     public static IServiceCollection AddApiContract(this IServiceCollection services)
     {
@@ -27,7 +27,8 @@ internal static class ContractServiceCollectionExtensions
         });
     }
 
-    // Any JSON value has no schema of its own: the name of the .NET type that holds it stays out.
+    // A JsonElement property holds any JSON value. Without a schema reference ID its schema is written inline, so
+    // the document has no schema named after the .NET type JsonElement.
     private static string? CreateSchemaReferenceId(JsonTypeInfo typeInfo)
     {
         var type = Nullable.GetUnderlyingType(typeInfo.Type) ?? typeInfo.Type;

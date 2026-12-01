@@ -3,14 +3,16 @@
 namespace Bravo.Core.Errors;
 
 /// <summary>
-/// An error that a use case foresees, such as a model that changed while it was being updated. The code tells
-/// the user interface what happened; the message is for a person who reads it in English.
+/// An error that a use case expects, such as an update feed that cannot be downloaded. The API responds to it with
+/// status 409 and a problem details object. <see cref="Code"/> is its <c>code</c> member, by which the web UI
+/// selects the text that it shows. <see cref="Exception.Message"/>, a sentence in English, is its <c>detail</c>
+/// member. The API also logs the exception, so the code that throws it does not.
 /// </summary>
 public sealed class BravoException : Exception
 {
-    /// <param name="code">What happened: a member of the list, by which the user interface chooses its text.</param>
-    /// <param name="message">What happened, in a sentence.</param>
-    /// <exception cref="ArgumentOutOfRangeException">The code is not a member of the list.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="code"/> is not a member of <see cref="ErrorCode"/>.
+    /// </exception>
     public BravoException(ErrorCode code, string message)
         : base(message)
     {
@@ -26,8 +28,8 @@ public sealed class BravoException : Exception
 
     public ErrorCode Code { get; }
 
-    // A number that was cast to the type is no code. The list and this check are one assembly, so a member
-    // added later is known here.
+    // Rejects a number that was cast to ErrorCode and is not one of its members: the API writes the member name as
+    // the code of the response.
     private static ErrorCode RequireListed(ErrorCode code)
     {
         if (!Enum.IsDefined(code))

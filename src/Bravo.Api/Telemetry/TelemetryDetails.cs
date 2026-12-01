@@ -3,8 +3,8 @@ using Bravo.Core.Telemetry;
 
 namespace Bravo.Api.Telemetry;
 
-// Public, as every type that travels: the validation and the descriptions of the document are generated
-// for public types only.
+// Public, like every type that the API sends or receives: validation and the OpenAPI descriptions are generated
+// only for public types.
 /// <summary>
 /// What the web UI needs to send its own telemetry: the connection string, and the context values that its
 /// telemetry items share with the items of the host. The web UI sends telemetry only while a policy or the user

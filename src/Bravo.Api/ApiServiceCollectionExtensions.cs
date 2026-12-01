@@ -12,9 +12,10 @@ namespace Bravo.Api;
 public static class ApiServiceCollectionExtensions
 {
     /// <summary>
-    /// Adds the services of the API. The server is added apart, with
-    /// <see cref="LoopbackServerWebHostBuilderExtensions.UseLoopbackServer"/>, and the use cases that the
-    /// routes call, as the records of the log that its logger writes, are added by the application.
+    /// Registers the services of the API. It does not register Kestrel, which
+    /// <see cref="LoopbackServerWebHostBuilderExtensions.UseLoopbackServer"/> adds, or the services that the route
+    /// handlers take as parameters, such as <c>IUserSettingsStore</c>, <c>UpdateCheck</c> and <c>LogBuffer</c>:
+    /// the hosting application registers those.
     /// </summary>
     public static IServiceCollection AddApi(this IServiceCollection services)
     {
@@ -30,7 +31,9 @@ public static class ApiServiceCollectionExtensions
         services.AddApiSecurity();
         services.AddApiEvents();
 
-        // Called here because the validation is generated for the routes of the assembly that calls it.
+        // AddValidation must be called in this assembly: its source generator creates validation metadata only for
+        // the types of the assembly that calls it.
+        // https://learn.microsoft.com/aspnet/core/fundamentals/validation#register-validation-across-assemblies
         services.AddValidation();
 
         return services;

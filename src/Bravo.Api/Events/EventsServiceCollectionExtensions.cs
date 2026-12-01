@@ -5,9 +5,6 @@ namespace Bravo.Api.Events;
 
 internal static class EventsServiceCollectionExtensions
 {
-    /// <summary>
-    /// Adds the log of the events and what publishes to it.
-    /// </summary>
     public static IServiceCollection AddApiEvents(this IServiceCollection services)
     {
         services.TryAddSingleton(new EventLogOptions());

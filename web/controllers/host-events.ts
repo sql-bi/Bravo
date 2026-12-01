@@ -16,8 +16,10 @@ interface EventCursor {
 }
 
 /**
- * Reads the events of the host, one request after the other: a request waits in the host until an event
- * arrives, or is answered with none after a while, and the next one asks for what follows.
+ * Reads the host events by long polling GET /events, one request at a time. The host holds a request until it
+ * publishes an event, or responds with no events after its long-polling timeout. The next request asks for the
+ * events after the last number read. The web UI has no WebView2 message channel with the host: everything that
+ * the host tells it arrives as an event.
  */
 export class HostEvents {
 
@@ -31,14 +33,15 @@ export class HostEvents {
     started = false;
 
     /**
-     * @param address The address of the host. The numbers of the events begin again with every host, so the
-     * number to ask next is kept with the address it belongs to.
+     * @param address The base URL of the host API. Every host process numbers its events from 1, so the number
+     * to ask for next is stored together with the base URL that it belongs to.
      */
     constructor(address: string) {
         this.address = address;
         this.next = this.loadNext();
 
-        // A page that goes away leaves no request waiting in the host
+        // Abort the pending request when the page is unloaded, so that no long-polling request stays open in the
+        // host
         window.addEventListener("pagehide", () => this.stop());
     }
 
@@ -60,13 +63,14 @@ export class HostEvents {
 
         while (!signal.aborted) {
             try {
-                // Without a number the host answers with every event it still keeps: a page that starts
-                // reads what happened before it was ready
+                // Without "after" the host returns every event that it still holds, so a web UI that starts also
+                // reads the events published before it was ready
                 const batch = await getEvents(this.next ? { after: this.next } : {}, { signal: signal });
 
                 batch.events.forEach(event => this.dispatch(event));
 
-                // Kept only now: an event is never skipped, and a page loaded again does not read it again
+                // The next number is saved only after the events were dispatched: no event is skipped if the page
+                // is unloaded in between, and a reloaded page does not read the dispatched events again
                 this.next = batch.next;
                 this.saveNext();
                 retrySeconds = HostEvents.FirstRetrySeconds;
@@ -74,7 +78,8 @@ export class HostEvents {
             } catch (error) {
                 if (signal.aborted) return;
 
-                // The host may be busy or gone: the page asks again later, each time after a longer wait
+                // The host may be busy or may have exited. Retry with exponential backoff, from FirstRetrySeconds
+                // up to MaxRetrySeconds
                 await this.wait(retrySeconds, signal);
                 retrySeconds = Math.min(retrySeconds * 2, HostEvents.MaxRetrySeconds);
             }
@@ -88,14 +93,15 @@ export class HostEvents {
             else if (event.kind == "SettingsReadFailed")
                 this.settingsReadFailed();
         } catch (error) {
-            // An event that the page cannot handle does not stop the reading of the next ones
+            // An exception in the handler of one event must not stop the polling loop
             console.error(error);
         }
     }
 
     /**
-     * A start of the application, the first one included. One without a server asks for nothing; one with a
-     * server asks for a report, which the page cannot open until the host can find it.
+     * Handles an Activation event: one start of the application, the first one included. A start without a
+     * server name needs no action. A start with a server name asks to open a report of Power BI Desktop. It is
+     * only logged for now: the host API has no route yet to find the report.
      */
     activated(activation: ActivationEvent) {
 
@@ -126,8 +132,9 @@ export class HostEvents {
         });
     }
 
-    // The session storage lasts as long as the page is open, across its reloads: what a page needs to go on
-    // from where it was. A page of another host starts from the beginning.
+    // sessionStorage survives a reload of the page, so a reloaded page continues from the stored number. A number
+    // stored with another base URL belongs to another host process and is ignored: the page then reads every
+    // event that the host holds.
     loadNext(): number {
         try {
             const cursor = <EventCursor>JSON.parse(sessionStorage.getItem(HostEvents.StorageKey));

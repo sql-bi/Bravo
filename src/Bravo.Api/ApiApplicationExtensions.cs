@@ -17,20 +17,22 @@ namespace Bravo.Api;
 public static class ApiApplicationExtensions
 {
     /// <summary>
-    /// Adds the API to the application: what every request goes through, in its order, and the routes.
+    /// Adds the middleware pipeline and the routes of the API.
     /// </summary>
     public static WebApplication UseApi(this WebApplication app)
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        // First, so that an error of anything below is answered as a problem.
+        // First in the pipeline, so that an exception or an error response without a body from any later
+        // middleware becomes a problem details response.
         app.UseExceptionHandler();
         app.UseStatusCodePages();
 
         app.UseHostFiltering();
         app.UseRouting();
 
-        // Before the token is asked for: a browser sends its preflight request without one.
+        // CORS runs before authentication and authorization. A browser sends a CORS preflight request without the
+        // Authorization header, so the fallback authorization policy would reject it with status 401.
         app.UseCors();
         app.UseAuthentication();
         app.UseAuthorization();
@@ -40,7 +42,8 @@ public static class ApiApplicationExtensions
         return app;
     }
 
-    // A route goes into the group, which declares the answers that any route can give.
+    // Every route is mapped in this group, which adds to the OpenAPI document the two responses that any route can
+    // return: status 401 and status 500.
     private static void MapRoutes(this IEndpointRouteBuilder app)
     {
         var routes = app.MapGroup(string.Empty)

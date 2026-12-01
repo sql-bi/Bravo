@@ -8,8 +8,8 @@ using Microsoft.OpenApi;
 namespace Bravo.Api.Tests.Contract;
 
 /// <summary>
-/// Makes each schema of the document say what the JSON of the API does, where the generated schema says
-/// something else or nothing.
+/// The OpenAPI schema transformer of the API. It corrects each generated schema where it does not describe the
+/// JSON that the API reads and writes with the options of <c>JsonServiceCollectionExtensions.AddApiJson</c>.
 /// </summary>
 internal static class ContractSchema
 {
@@ -27,7 +27,7 @@ internal static class ContractSchema
         return Task.CompletedTask;
     }
 
-    // An enum travels as the name of its value. The generated schema lists the names and gives no type.
+    // The API serializes an enum as the name of its member. The generated schema lists the names without a type.
     private static void DescribeEnumAsString(OpenApiSchema schema, Type type)
     {
         var enumType = Nullable.GetUnderlyingType(type) ?? type;
@@ -37,8 +37,9 @@ internal static class ContractSchema
         }
     }
 
-    // A member without a value is absent, never null: what is optional is what the schema does not require.
-    // The schema of an optional enum is generated with null among its values.
+    // The API omits a property without a value and never writes null, so no schema allows null: a property is
+    // optional when the schema does not list it as required. ASP.NET Core generates the schema of a nullable enum
+    // with null among its values.
     private static void RemoveNull(OpenApiSchema schema)
     {
         if (schema.Type is { } type && type != JsonSchemaType.Null)
@@ -58,8 +59,9 @@ internal static class ContractSchema
     }
 
     /// <summary>
-    /// A description as the document has it. It comes from a comment of the code, with its line breaks and
-    /// its indentation.
+    /// Returns <paramref name="description"/> with every run of white space replaced by one space. A description
+    /// is the text of an XML documentation comment, which has the line breaks and the indentation of the source
+    /// file.
     /// </summary>
     public static string? OnOneLine(string? description)
     {

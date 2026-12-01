@@ -7,22 +7,25 @@ using Microsoft.AspNetCore.Mvc;
 namespace Bravo.Api.Problems;
 
 /// <summary>
-/// The member <c>code</c> of the problem details: a PascalCase name that never changes meaning. The codes are
-/// a closed list, which the document of the API gives to the user interface: no answer carries another one.
+/// The <c>code</c> extension member of every problem details response: a PascalCase name whose meaning never
+/// changes, by which the web UI selects the text that it shows. The codes are a closed set, the <c>ProblemCode</c>
+/// schema of the OpenAPI document, and <see cref="Apply"/> ensures that no response has a code outside the set.
 /// </summary>
 internal static class ProblemCodes
 {
     public const string MemberName = "code";
 
     /// <summary>
-    /// Every code that an error answer can carry: the ones of the API, then the ones of the use cases.
+    /// Every code that a response can have: the names of <see cref="ApiProblemCode"/>, then the names of
+    /// <see cref="ErrorCode"/>.
     /// </summary>
     public static ImmutableArray<string> All { get; } =
         [.. Enum.GetNames<ApiProblemCode>(), .. Enum.GetNames<ErrorCode>()];
 
     /// <summary>
-    /// Gives every problem a code of the list. A problem that has none, or one that the list does not have,
-    /// gets the code of its status.
+    /// Sets the <c>code</c> member of a problem details object, unless it already has a code of
+    /// <see cref="All"/>. The code is <c>ValidationFailed</c> for a validation problem, otherwise the code of the
+    /// response status.
     /// </summary>
     public static void Apply(ProblemDetailsContext context)
     {

@@ -1,13 +1,14 @@
 ﻿namespace Bravo.Core.Errors;
 
 /// <summary>
-/// What a use case can report with a <see cref="BravoException"/>, as the user interface is told. The list is
-/// closed and is part of the contract of the API: the user interface has a text for every member, and the
-/// name of a member never changes meaning.
+/// The errors that a use case can report with a <see cref="BravoException"/>. The API writes the member name as
+/// the <c>code</c> of a problem details response, and the member names are part of the <c>ProblemCode</c> schema
+/// of the OpenAPI document. The name of a member never changes meaning. A new member needs a text in
+/// <c>web/model/problem-texts.ts</c>: the type check of the web UI fails until it has one.
 /// </summary>
 public enum ErrorCode
 {
-    // The first member takes the value 1: zero, the value of a variable that nobody set, is no code.
+    // The members start at 1, so that default(ErrorCode), the value of an unassigned field, is not a valid code.
 
     /// <summary>
     /// The update feed could not be downloaded or is not a valid update feed, or the build has no update feed.
@@ -16,7 +17,7 @@ public enum ErrorCode
     UpdateCheckFailed = 1,
 
     /// <summary>
-    /// The settings of the user could not be written: the ones before the change are still in force.
+    /// The user settings could not be saved. The settings in effect are the ones before the change.
     /// </summary>
     SettingsSaveFailed = 2,
 
@@ -27,28 +28,31 @@ public enum ErrorCode
     UpdateCheckDisabled = 3,
 
     /// <summary>
-    /// The proxy server asks for credentials, and the ones it was given, if any, were not accepted.
+    /// The proxy server responded with status 407: it requires authentication, and it did not accept the
+    /// credentials that the host sent, if any.
     /// </summary>
     ProxyAuthenticationRequired = 4,
 
     /// <summary>
-    /// The proxy server answered, and refused the connection to the server.
+    /// The proxy server responded, and refused to connect to the destination server.
     /// </summary>
     ProxyConnectionRefused = 5,
 
     /// <summary>
-    /// The server did not answer: its name is not known, the connection was refused, or it took too long.
+    /// The destination server did not respond: its name could not be resolved, the connection failed, or the
+    /// request timed out. An unreachable proxy server is reported with this code too.
     /// </summary>
     ServerUnreachable = 6,
 
     /// <summary>
-    /// The secure connection to the server could not be established: its certificate is not trusted.
+    /// The TLS connection to the destination server could not be established, for example because Windows does
+    /// not trust its certificate.
     /// </summary>
     SecureConnectionFailed = 7,
 
     /// <summary>
-    /// The credentials of the proxy server could not be kept or forgotten: the Windows Credential Manager refused
-    /// them. The ones before stay as they were.
+    /// The Windows Credential Manager could not save or delete the proxy credentials. The stored credentials, if
+    /// any, are unchanged.
     /// </summary>
     ProxyCredentialsStoreFailed = 8,
 }

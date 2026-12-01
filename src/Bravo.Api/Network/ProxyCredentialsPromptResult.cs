@@ -1,16 +1,16 @@
 ﻿namespace Bravo.Api.Network;
 
-// Public, as every type that travels: the validation and the descriptions of the document are generated
-// for public types only.
+// Public, like every type that the API sends or receives: validation and the OpenAPI descriptions are generated
+// only for public types.
 /// <summary>
-/// What the user did in the dialog that asks for the credentials of the proxy server.
+/// The result of the Windows credential dialog that asks the user for the proxy credentials.
 /// </summary>
 public sealed record ProxyCredentialsPromptResult
 {
     /// <summary>
-    /// Whether the user entered credentials, which the application keeps and answers a proxy server with from
-    /// now on. False when the user cancelled the dialog, or the application has no window to show it in: the
-    /// credentials that were kept, if any, stay as they were.
+    /// <c>true</c> if the user entered credentials: the host stored them in the Windows Credential Manager and
+    /// uses them from the next authentication challenge of a proxy server. <c>false</c> if the user cancelled the
+    /// dialog or the application has no window to show it in: the stored credentials, if any, are unchanged.
     /// </summary>
     public required bool Entered { get; init; }
 }

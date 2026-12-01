@@ -5,8 +5,9 @@ using Microsoft.AspNetCore.Http;
 namespace Bravo.Api.Problems;
 
 /// <summary>
-/// The validation names a value as the code does, <c>Proxy.Address</c>. A client knows it as it travels,
-/// <c>proxy.address</c>: the member <c>errors</c> of a problem uses the names of the JSON.
+/// Renames the keys of the <c>errors</c> member of a validation problem to JSON property names. Validation names
+/// an invalid value by its .NET property path, such as <c>Proxy.Address</c>. A client knows the value by its JSON
+/// path, <c>proxy.address</c>.
 /// </summary>
 internal static class ValidationErrorNames
 {
@@ -25,7 +26,8 @@ internal static class ValidationErrorNames
         }
     }
 
-    // A name is a path: each part between dots is the name of a member, with the index of an item after it.
+    // The key is a property path: each segment between dots is a property name, which the index of a collection
+    // item can follow.
     private static string ToJsonName(string name, JsonNamingPolicy namingPolicy)
     {
         return string.Join('.', name.Split('.').Select(namingPolicy.ConvertName));

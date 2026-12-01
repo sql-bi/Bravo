@@ -8,8 +8,8 @@ using Microsoft.Extensions.Hosting;
 namespace Bravo.Api.Events;
 
 /// <summary>
-/// The events of the host, numbered in the order they happened. The last ones are kept, so that a page reads
-/// what happened before it asked; a page that has read them all waits here for the next one.
+/// Holds the most recent host events in memory, numbered from 1 in the order they were published, and implements
+/// the long polling of <c>GET /events</c>: a read with nothing new to return waits for the next event.
 /// </summary>
 internal sealed class EventLog
 {
@@ -35,10 +35,9 @@ internal sealed class EventLog
     }
 
     /// <summary>
-    /// Adds an event, which takes the place of the oldest one when the log is full, and wakes the requests
-    /// that wait.
+    /// Appends the event that <paramref name="create"/> builds from the next event number, and completes the reads
+    /// that are waiting. When the log is full, the oldest event is dropped.
     /// </summary>
-    /// <param name="create">Creates the event from the number it gets.</param>
     public void Append(Func<int, HostEvent> create)
     {
         TaskCompletionSource appended;
@@ -60,18 +59,19 @@ internal sealed class EventLog
     }
 
     /// <summary>
-    /// Reads the events after <paramref name="after"/>. When there is none, waits for the next one, and
-    /// answers with none at the limit and when the host stops: a request that waits must not hold the stop.
+    /// Returns the events with a number greater than <paramref name="after"/>, the number of the last event that
+    /// the caller has read. Pass 0 to get all the events still held. If there is no such event, waits for the next
+    /// one, and returns an empty batch when <see cref="EventLogOptions.WaitLimit"/> elapses or the host begins to
+    /// stop. Throws <see cref="OperationCanceledException"/> when <paramref name="cancellationToken"/> is
+    /// canceled.
     /// </summary>
-    /// <param name="after">The number of the last event the caller has read, or 0 for all that is kept.</param>
-    /// <param name="cancellationToken">Canceled when the caller no longer waits for the answer.</param>
     public async Task<EventBatch> ReadAsync(int after, CancellationToken cancellationToken)
     {
         Task appended;
         lock (_gate)
         {
-            // Only a caller that has read everything waits. A number beyond the last one comes from another
-            // process, and is answered at once: the answer brings the caller back.
+            // Only a caller that has read every event waits. A number greater than the last one was not issued
+            // by this process: the read returns at once, and Next gives the caller the number to continue from.
             if (after != _lastNumber || _hostStopping.IsCancellationRequested)
             {
                 return TakeAfter(after);
@@ -80,6 +80,8 @@ internal sealed class EventLog
             appended = _appended.Task;
         }
 
+        // The wait also ends when the host begins to stop. Kestrel waits for the requests in progress when it stops,
+        // so a waiting long-polling request would otherwise delay the stop.
         using var waitEnded = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _hostStopping);
         try
         {
@@ -107,7 +109,8 @@ internal sealed class EventLog
         };
     }
 
-    // The requests that wait resume on the thread pool, not inside Append.
+    // RunContinuationsAsynchronously: the waiting reads resume on the thread pool, not inside Append on the thread of
+    // the publisher.
     private static TaskCompletionSource CreateSignal()
     {
         return new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

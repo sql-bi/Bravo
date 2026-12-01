@@ -11,6 +11,9 @@ namespace Bravo.Api.Events;
 
 internal static class EventsEndpoints
 {
+    // The web UI receives the host events by long polling, not as server-sent events. OpenAPI 3.1, the version
+    // of the OpenAPI document, cannot describe the items of an event stream, so the event types would be missing
+    // from the document and from the generated TypeScript client.
     public static void MapEvents(this IEndpointRouteBuilder routes)
     {
         routes.MapGet("/events", GetEventsAsync)

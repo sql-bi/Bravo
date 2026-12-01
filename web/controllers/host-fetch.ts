@@ -6,13 +6,13 @@
 
 import type { ProblemDetails } from '../generated/bravo';
 
-/** Where the API of the host is, and the token that every request must carry. */
+/** The base URL of the host API, without a trailing slash, and the bearer token that every request must carry. */
 export interface HostConnection {
     address: string
     token: string
 }
 
-/** An error answer of the host: its status and, when the host wrote one, its problem details. */
+/** An error response of the host API: the HTTP status and the problem details of the body, if the body is JSON. */
 export class HostProblem extends Error {
 
     constructor(readonly status: number, readonly problem?: ProblemDetails) {
@@ -23,15 +23,16 @@ export class HostProblem extends Error {
 
 let connection: HostConnection = { address: "", token: "" };
 
-/** Tells the generated client which host to call. */
+/** Sets the connection that hostFetch uses for every request of the generated client. */
 export function connectHost(hostConnection: HostConnection) {
     connection = hostConnection;
 }
 
 /**
- * The one function that every call of the generated client goes through. It adds the address and the token
- * of the host, passes on what the caller set, such as the signal that aborts the request, and throws a
- * HostProblem for an error answer.
+ * The mutator of the generated client (orval.config.mjs): every generated function sends its request through
+ * this function. It prepends the base URL of the host API, adds the bearer token, and passes on the other
+ * options of the caller, such as the AbortSignal that cancels the request. It throws a HostProblem for a
+ * response whose status is not in the range 200-299.
  */
 export async function hostFetch<T>(url: string, options: RequestInit): Promise<T> {
 
@@ -42,7 +43,7 @@ export async function hostFetch<T>(url: string, options: RequestInit): Promise<T
     if (!response.ok)
         throw new HostProblem(response.status, await readProblem(response));
 
-    // An answer without a body, or with an empty one
+    // A response without a body, such as one with status 204, has no JSON to parse
     const text = await response.text();
     return <T>(text ? JSON.parse(text) : undefined);
 }

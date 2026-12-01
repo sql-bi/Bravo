@@ -20,8 +20,8 @@ internal sealed partial class BravoExceptionHandler(
     IProblemDetailsService problemDetails,
     ILogger<BravoExceptionHandler> logger) : IExceptionHandler
 {
-    // One status for every foreseen error: the request was right, and the application cannot carry it out
-    // as things stand. The client chooses what to do by the code.
+    // Every expected error has status 409: the request is valid, but the application cannot carry it out in its
+    // current state. The web UI tells the errors apart by the code member of the response, not by the status.
     public const int StatusCode = StatusCodes.Status409Conflict;
 
     private readonly IProblemDetailsService _problemDetails = problemDetails;
@@ -53,7 +53,8 @@ internal sealed partial class BravoExceptionHandler(
 
         httpContext.Response.StatusCode = StatusCode;
 
-        // False when the client accepts no JSON: the status alone is the answer then.
+        // TryWriteAsync returns false when the Accept header of the request allows neither JSON nor problem
+        // details. The response then has the status and no body.
         _ = await _problemDetails.TryWriteAsync(context).ConfigureAwait(false);
 
         return true;

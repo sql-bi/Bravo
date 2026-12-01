@@ -11,13 +11,15 @@ using Microsoft.OpenApi;
 namespace Bravo.Api.Tests.Contract;
 
 /// <summary>
-/// What is set on the document as a whole, after its routes and its schemas were generated.
+/// The OpenAPI document transformer of the API. It runs after ASP.NET Core has generated the paths and the schemas,
+/// and sets what belongs to the whole document: its <c>info</c>, the <c>ProblemCode</c> schema, and the rules that
+/// <see cref="ContractSchema"/> cannot apply to one schema alone.
 /// </summary>
 internal static class ContractDocument
 {
-    /// <summary>
-    /// The name of the schema with the codes of an error answer, which the schema of every problem refers to.
-    /// </summary>
+    // The name of the schema that lists the problem codes. The schema of every problem details response refers to
+    // it, and the generated TypeScript client has it as the type ProblemCode, which web/model/problem-texts.ts
+    // uses.
     public const string ProblemCodeSchemaId = "ProblemCode";
 
     private const string ProblemMediaType = "application/problem+json";
@@ -40,8 +42,10 @@ internal static class ContractDocument
         return Task.CompletedTask;
     }
 
-    // The description of a member whose type has a schema of its own stays beside the reference to that schema.
-    // Only the one written there: a reference with none answers with the one of its schema, which is not copied.
+    // A property whose type has a schema of its own is a reference to that schema, and its description is stored on
+    // the reference. Reference.Description is only the description written on the reference: the Description
+    // property of OpenApiSchemaReference falls back to the description of the target schema, which must not be
+    // copied here.
     private static void WriteMemberDescriptionsOnOneLine(OpenApiSchema schema)
     {
         var references = schema.Properties?.Values.OfType<OpenApiSchemaReference>() ?? [];
@@ -51,8 +55,9 @@ internal static class ContractDocument
         }
     }
 
-    // The same text wherever the document is produced: by default the title is the name of the process, and
-    // the servers are the addresses it listens on.
+    // Fixed values, so that the document does not depend on the process that produces it. By default ASP.NET Core
+    // takes the title from the application name of the host, and the servers from the addresses that the server
+    // listens on.
     private static void Describe(OpenApiDocument document)
     {
         document.Info = new OpenApiInfo
@@ -60,15 +65,16 @@ internal static class ContractDocument
             Title = "Bravo for Power BI",
             Description = "The API of the host, which the user interface calls on the loopback address.",
 
-            // The standard asks for a version. The routes have none: host and user interface ship together.
+            // OpenAPI requires info.version. The API has no version, in its routes or elsewhere: the host and the
+            // web UI ship together, so they are never of different versions.
             Version = "unversioned",
         };
         document.Servers = [];
     }
 
-    // Every problem has a code, and the identifier of its request, which the .NET type keeps among its
-    // extension members. The codes are a closed list, in a schema of its own: the client that is generated
-    // from the document knows every code that an answer can carry.
+    // Adds code and traceId to the schemas of the problem details responses. Both are extension members of
+    // ProblemDetails in a response, which the generated schema does not show. The codes are a closed set in a schema
+    // of their own, so the generated TypeScript client has a type with every code that a response can have.
     private static void AddProblemMembers(OpenApiDocument document)
     {
         var codes = new OpenApiSchema
@@ -95,7 +101,7 @@ internal static class ContractDocument
         }
     }
 
-    // A problem is what an error answer carries: the schemas are found through the answers of the routes.
+    // The problem schemas are the schemas of the application/problem+json responses of the routes.
     private static List<OpenApiSchema> FindProblemSchemas(OpenApiDocument document)
     {
         return document.Paths.Values
@@ -110,8 +116,9 @@ internal static class ContractDocument
             .ToList();
     }
 
-    // An optional member whose type has a schema of its own is generated as a choice between null and that
-    // schema. Null never travels: the member is that schema, and is optional because it is not required.
+    // ASP.NET Core generates a nullable property whose type has a schema of its own as oneOf [null, that schema].
+    // The API never writes null (JsonServiceCollectionExtensions), so the property becomes that schema alone. It
+    // is optional because the schema does not list it as required.
     private static void RemoveNullAlternatives(OpenApiSchema schema)
     {
         var properties = schema.Properties?.ToArray() ?? [];

@@ -6,22 +6,25 @@ namespace Bravo.Api.Json;
 internal static class JsonServiceCollectionExtensions
 {
     /// <summary>
-    /// Sets how every route reads and writes JSON. The OpenAPI document describes these same rules.
+    /// Configures the JSON serialization of every request and response body.
     /// </summary>
     public static IServiceCollection AddApiJson(this IServiceCollection services)
     {
+        // The options start from JsonSerializerDefaults.Web, which writes camelCase property names. An unknown
+        // property of a request is ignored, the default of System.Text.Json. ContractSchema and ContractDocument
+        // (tests/Bravo.Api.Tests/Contract/) make the OpenAPI document describe the rules below: change them together.
         return services.ConfigureHttpJsonOptions(options =>
         {
             var json = options.SerializerOptions;
 
-            // An enum is the name of its value, in both directions: a number is refused.
+            // An enum is serialized as the name of its member, such as "Custom". A number is rejected in a request.
             json.Converters.Add(new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false));
 
-            // A number is a JSON number: the default of the web also reads one from a string.
+            // JsonSerializerDefaults.Web also reads a number from a JSON string. Strict accepts only a JSON number.
             json.NumberHandling = JsonNumberHandling.Strict;
 
-            // A member without a value is absent. Null is never written, and is read as absent only where
-            // the member is optional: for a member that always has a value it is an error.
+            // A property without a value is omitted: the API never writes null. In a request, null is read as
+            // an omitted property for a nullable property, and is an error for a non-nullable one.
             json.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
             json.RespectNullableAnnotations = true;
         });

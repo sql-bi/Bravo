@@ -8,16 +8,18 @@ namespace Bravo.Api.Problems;
 internal static class ProblemsServiceCollectionExtensions
 {
     /// <summary>
-    /// Makes every error answer a problem details body with a code, whatever produced it: a route, the
-    /// validation, a middleware, an exception. An exception that is not a <c>BravoException</c> is also sent as
-    /// telemetry.
+    /// Registers the services that make every error response a problem details response (RFC 9457) with a
+    /// <c>code</c> member, whether a route handler, validation, a middleware or an exception produced the error.
+    /// An exception that is not a <c>BravoException</c> is also sent as telemetry.
     /// </summary>
     public static IServiceCollection AddApiProblems(this IServiceCollection services)
     {
         services.AddProblemDetails();
         services.AddOptions<ProblemDetailsOptions>().Configure<IOptions<JsonOptions>>(Customize);
 
-        // In this order: the handlers are asked one after the other until one answers.
+        // The exception handler middleware calls the handlers in registration order until one returns true.
+        // BravoExceptionHandler comes first, so that UnexpectedExceptionTelemetry receives only the exceptions
+        // that are not a BravoException.
         services.AddExceptionHandler<BravoExceptionHandler>();
         services.AddExceptionHandler<UnexpectedExceptionTelemetry>();
 

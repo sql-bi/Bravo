@@ -13,20 +13,21 @@ namespace Bravo.Api.Security;
 
 internal static class SecurityServiceCollectionExtensions
 {
-    /// <summary>
-    /// The only name a request may give to the host: the loopback address that the server listens on. A page
-    /// that reaches the port through another name, as after a DNS rebinding, is refused.
-    /// </summary>
+    // The only host name that host filtering accepts in the Host header of a request: the loopback address that
+    // Kestrel listens on. A request with any other host name gets status 400. The check stops a DNS rebinding
+    // attack, in which a web page calls the API through a domain name that resolves to 127.0.0.1.
     public const string AllowedHost = "127.0.0.1";
 
-    // How long a browser may keep the answer to a preflight request, which it sends before every request
-    // with the token. Without a value it keeps the answer 5 seconds; no Chromium browser keeps it longer
-    // than two hours, whatever the value.
+    // The Access-Control-Max-Age of a CORS preflight response. Every request of the web UI needs a preflight
+    // request, because it is cross-origin and has the Authorization header. Without this header a browser caches
+    // a preflight response for 5 seconds. 2 hours is the longest time that Chromium, on which WebView2 is based,
+    // caches one.
+    // https://developer.mozilla.org/docs/Web/HTTP/Reference/Headers/Access-Control-Max-Age
     private static readonly TimeSpan s_preflightMaxAge = TimeSpan.FromHours(2);
 
     /// <summary>
-    /// Adds what protects an API that any program and any page of this machine can reach: the token, the
-    /// check of the host name, and the origins a browser may call from.
+    /// Registers the protections of the API, which any program and any web page on this computer can connect to:
+    /// bearer token authentication, host filtering and the CORS policy.
     /// </summary>
     public static IServiceCollection AddApiSecurity(this IServiceCollection services)
     {
@@ -35,8 +36,10 @@ internal static class SecurityServiceCollectionExtensions
             ApiTokenAuthenticationDefaults.AuthenticationScheme,
             configureOptions: null);
 
-        // The fallback applies where nothing else was asked: to a route added later, and to a path that
-        // matches no route.
+        // The fallback authorization policy applies to every endpoint without authorization metadata and to a
+        // request that matches no endpoint. A route added later therefore requires the token with no code of its
+        // own, and a request without the token gets status 401 for any path.
+        // https://learn.microsoft.com/aspnet/core/security/authorization/policies#default-and-fallback-policies
         var tokenRequired = new AuthorizationPolicyBuilder(ApiTokenAuthenticationDefaults.AuthenticationScheme)
             .RequireAuthenticatedUser()
             .Build();
@@ -47,7 +50,8 @@ internal static class SecurityServiceCollectionExtensions
             options.AllowedHosts = [AllowedHost];
             options.AllowEmptyHosts = false;
 
-            // No page of the middleware: the answer gets the body of every other error.
+            // Without the default message of the host filtering middleware, its 400 response has no body, and
+            // UseStatusCodePages writes a problem details response like the one of every other error.
             options.IncludeFailureMessage = false;
         });
 
@@ -57,8 +61,9 @@ internal static class SecurityServiceCollectionExtensions
         return services;
     }
 
-    // Everything is named: no wildcard, and no credentials, because the token travels in a header that the
-    // page sets itself.
+    // The CORS policy lists the origins, the methods and the request headers explicitly, with no wildcard. It does
+    // not call AllowCredentials: the web UI sets the Authorization header in its own code, and the API uses no
+    // cookie that a browser would send by itself.
     private static void AddDefaultPolicy(CorsOptions cors, IOptions<ApiOptions> api)
     {
         var origins = api.Value.AllowedOrigins.ToArray();
