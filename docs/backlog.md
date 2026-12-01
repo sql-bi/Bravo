@@ -39,7 +39,7 @@ opens the options through the new API and the generated client.
   the permission of the announcement, which a prerelease SDK has: the page calls the host on the loopback
   address, and the application then grants that permission to the origin of the page. Until then a permission
   that the application does not know, from a later runtime or from a later SDK, is left to the prompt of the
-  engine. Measured with the checks turned on by feature flags ([specification](design/window-and-webview.md)):
+  engine. Measured with the checks turned on by feature flags:
   the request of the page waits, without reaching the host, for a prompt of the engine with Block and Allow;
   the application gets no permission request; the answer of the user is kept in the profile. In a probe outside
   the application, a grant through the DevTools protocol (`Browser.grantPermissions`) made the same request
@@ -74,10 +74,6 @@ the four guarantees of [the specification](spec.md#guarantees-for-users-of-10x).
 Exit: in the installed preview the settings are migrated, the policies are honored, the logs are visible, a
 crash produces a report, telemetry runs on a supported SDK.
 
-- [ ] B-54 Reduce the documentation of the main window and of WebView2 to what the code cannot hold, as B-48 to
-  B-53 did for other components. The reasons in `docs/design/window-and-webview.md` and ADR 0015 move to
-  comments next to the code they explain. Facts that span several files go to `docs/architecture.md`. The two
-  documents are removed. No behavior changes.
 - [ ] B-46 The telemetry of the host and of the reporter on a supported SDK, before 2027-03-31 whatever the date of
   1.1.0: Microsoft then ends the support of the classic SDK of Application Insights ([classic
   API](https://learn.microsoft.com/previous-versions/azure/azure-monitor/app/classic-api)). Hypothesis:
@@ -162,7 +158,7 @@ Exit, for each feature: the same results as `main` on the sample models; its row
     elsewhere.
 - [ ] B-36 The videos of the help dialog. The dialog of a feature shows its video in a frame of the Vimeo
   player (`player.vimeo.com`, `web/view/help-dialog.ts`), as 1.0.x does; the webview cancels a navigation of a
-  frame outside the origin of the page ([design](design/window-and-webview.md)), so the video does not start.
+  frame outside the origin of the page (`WebViewHost.OnFrameNavigationStarting`), so the video does not start.
   Hypothesis: the frame may navigate to the player alone, with the permissions that it asks for (autoplay,
   fullscreen); or the video opens in the default browser of the user. The maintainer expects the player to stay
   in the webview: an indication for the design, not yet a decision. Explore: what an embedded player needs from

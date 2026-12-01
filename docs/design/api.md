@@ -20,7 +20,7 @@ other request has the 5 seconds of the stop to end.
   its own gets nothing.
 - A browser lets a page read an answer only when the page comes from an origin that the application allows.
   The application allows the origin of its page, `https://bravo.invalid`
-  ([window and webview](window-and-webview.md)). An allowed origin may send `GET`, `POST`, `PUT` and `DELETE`
+  (`PageAddress`). An allowed origin may send `GET`, `POST`, `PUT` and `DELETE`
   with the `Authorization` and `Content-Type` headers, without credentials. The answer to the request that a
   browser sends first, to ask what is allowed, may be kept for two hours, the longest that Chromium keeps it:
   without a value it is kept for 5 seconds.
@@ -150,14 +150,14 @@ named in the document, and the types that travel. The build then checks the user
 
 **Start of the page.** The page is the same in the window and in a browser, with no branch for either: it
 reads the address and the token of the API from `window.bravoHost`
-([window and webview](window-and-webview.md)), whoever set it. A page that cannot start, because the object is
+([architecture](../architecture.md#choices)), whoever set it. A page that cannot start, because the object is
 missing, the host does not answer or one of its parts fails, says so in place of the user interface: in the
 language of the browser, in English where it has no text in that language, with what went wrong below and a
 button that loads the page again.
 
 - Before any of its parts exists, the page asks the API what the application is, for the options of the user,
   for the policies and for the settings of its telemetry. Until those answers arrive it follows the color scheme
-  that it is told: in the window the theme of the user ([window and webview](window-and-webview.md)), in a
+  that it is told: in the window the theme of the user (`WebViewHost.ApplyTheme`), in a
   browser the color mode of the system.
 - It saves no option when it starts: what it shows is what the options that it has just read say.
 - It locks the option of each policy. It sends its telemetry only when the host gave it a connection string,

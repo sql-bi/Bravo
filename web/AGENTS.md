@@ -45,7 +45,7 @@ repository, which git ignores.
 The page starts in `web/main.ts`, the same in the window and in a browser:
 
 - It reads the address and the token of the API from `window.bravoHost`, which whoever serves the page has
-  set before any script: the webview ([Window and webview](../docs/design/window-and-webview.md)) or the development server.
+  set before any script: the webview ([architecture](../docs/architecture.md#choices)) or the development server.
   It has no global configuration object and no branch for where it runs.
 - `start` asks the API for the application data, the options, the policies and the settings of the telemetry,
   then creates the controllers in their order. The modules import them from `main.ts`: a value that a module

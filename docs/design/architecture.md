@@ -93,6 +93,6 @@ The host is five projects, with Windows at the edge
   ([ADR 0012](../decisions/0012-http-on-loopback-between-user-interface-and-host.md)), which `Bravo.Api` holds
   ([API](api.md)).
 - `Bravo.Desktop` starts, keeps one instance, serves the API and shows the user interface in the webview of
-  its main window ([Window and webview](window-and-webview.md)).
+  its main window (`src/Bravo.Desktop/WebView/`).
 
 A project of `src/` gets its test project with its first test: a run in which no test ran fails.

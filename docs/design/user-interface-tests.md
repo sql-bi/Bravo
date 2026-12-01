@@ -14,7 +14,7 @@ drives its webview through the DevTools protocol. The test opens the protocol, o
 chooses: the application never opens the port by itself and has no option for it. Each test has an
 application of its own, with a new data folder, which holds its settings and the profile of its webview: the
 test names it with the argument `--dev-data-folder` of a development build
-([Window and webview](window-and-webview.md)), so that no test reads or writes the data of the developer. The
+(`DevelopmentOptions.DataFolderPath`), so that no test reads or writes the data of the developer. The
 test closes the application as a user closes it, and it must end with exit code 0; no process of the
 application or of its webview outlives the test, and neither does the data folder.
 

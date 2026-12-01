@@ -1,7 +1,7 @@
 # How to see the user interface in a browser
 
 To see the user interface in a browser, against a real host
-([the design](../design/window-and-webview.md)):
+([architecture](../architecture.md#choices)):
 
 1. In `web/`, `npm ci` once, then `npm run serve:host`. It builds `Bravo.Desktop` and starts it as
    `dotnet run --project ../src/Bravo.Desktop -c Release -- --dev-origin=http://127.0.0.1:8098
