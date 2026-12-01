@@ -4,8 +4,8 @@ Facts that hold across several files of the system and that no single file shows
 (the connections of the host and of WebView2, their proxy and its credentials), the user settings, the
 administrator policies, the diagnostics (the log, the crash reports and the crash reporter), telemetry, the
 update check, the startup sequence, the single instance, the main window with WebView2, the HTTP API between
-the web UI and the host, and the tests and the build of the web UI. The other parts of the system are in
-[`design/`](design/README.md).
+the web UI and the host, the tests and the build of the web UI, and the installer (the MSI packages and their
+custom action library). The other parts of the system are in [`design/`](design/README.md).
 
 ## Invariants
 
@@ -168,12 +168,26 @@ the web UI and the host, and the tests and the build of the web UI. The other pa
   `BuildIdentityTests` (the identifier), `InstanceNamesTests` (the names), `ActivationPayloadTests` (the
   payload) and `HandOverListenerTests.RunAsync_RequestOfAnotherProtocolVersion_RefusesIt`. No test pins the
   bytes of the header or the values of `HandOverReply`.
-- An MSI package upgrades a running application without a restart of Windows
-  ([installer](design/installer.md)), because the application closes when Restart Manager asks: it answers
-  `WM_QUERYENDSESSION` with `TRUE` and exits with code 0 after `WM_ENDSESSION`. No code handles the two
-  messages: Windows Forms does, and closes the main window. A `FormClosing` handler that cancels the close or
-  waits for the user would break a silent upgrade. Pinned by
-  `BravoProcessTests.EndSession_AskedAsRestartManagerAsks_IsAllowedAndEndsTheProcessWithSuccess`.
+- An MSI package upgrades a running application without a restart of Windows, because the application closes
+  when Restart Manager asks: it answers `WM_QUERYENDSESSION` with `TRUE` and exits with code 0 after
+  `WM_ENDSESSION`. No code handles the two messages: Windows Forms does, and closes the main window. A
+  `FormClosing` handler that cancels the close or waits for the user would break a silent upgrade. Pinned by
+  `BravoProcessTests.EndSession_AskedAsRestartManagerAsks_IsAllowedAndEndsTheProcessWithSuccess` and, with
+  real packages, by `Test-InstallUpgradeRemove` in `installer/tests/Test-Packages.ps1`, which installs another
+  build silently while the application runs.
+- An installed 1.0.x, and a deployment that an administrator wrote for the MSI packages of 1.0.x, work with
+  the packages of 1.1.0. 1.1.0 replaces an installed 1.0.x through a Windows Installer major upgrade, so it
+  ships as MSI packages with the UpgradeCode of 1.0.x. Besides the release file names of the entry on the
+  update feed, above, the packages keep from 1.0.x: the product names; the default installation folders; the
+  public properties and their command-line values (`INSTALLFOLDER`, `DESKTOPSHORTCUTENABLED`,
+  `PROGRAMMENUSHORTCUTENABLED`, `INSTALLERTELEMETRYENABLED`, `APPLICATIONTELEMETRYENABLED`,
+  `TELEMETRYUSERID`); the registry key `Software\SQLBI\Bravo` and its value names; the `name` and the
+  `arguments` of the Power BI Desktop external tool registration. The values are in `installer/Package.wxs`
+  and in `ExternalToolRegistration`. Pinned by `installer/tests/Test-Packages.ps1`, on a GitHub Actions
+  runner only: it upgrades an installed 1.0.14, per machine and per user (`Test-UpgradeFromPrevious`), passes
+  one command line to 1.0.14 and to 1.1.0 and compares the results (`Test-PublicProperties`, per machine
+  only), and checks every name after each installation (`Assert-Installed`). `ExternalToolRegistrationTests`
+  pins the registration. No test installs with `INSTALLERTELEMETRYENABLED=1`.
 
 ## Choices
 
@@ -251,7 +265,8 @@ No test covers these. A change of the network is checked by hand on the first th
 handling or of the crash reporter on the next three, a change of telemetry on the seventh, a change of the
 update check on the eighth, a change of the single instance on the ninth, a change of the theme of the main
 window on the tenth, a change of the CORS policy, of the API token or of `hostFetch` on the eleventh, a change
-of the build tools of the web UI on the last two:
+of the build tools of the web UI on the next two, a change of the MSI packages or of their custom actions on
+the last one:
 
 - A real proxy server of an enterprise, an auto-configuration script of an organization, and a network that
   inspects the connections with a certificate of its own.
@@ -285,3 +300,7 @@ of the build tools of the web UI on the last two:
 - The web UI of a release build. The window tests load the development bundle, and the package tests
   (`installer/tests/Test-Packages.ps1`) start the installed application but check only what the host does: no
   test proves that the release bundle starts.
+- The dialogs of the MSI packages (`installer/Dialogs.wxs`), and an installation outside the conditions of
+  the package tests, which install silently, as an administrator, on a current Windows Server: an
+  installation on a Remote Desktop Session Host, one in the system context of a deployment tool, and the
+  custom actions on .NET Framework 4.6.2.
