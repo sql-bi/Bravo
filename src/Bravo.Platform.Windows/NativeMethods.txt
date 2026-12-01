@@ -17,9 +17,6 @@ Process32NextW
 // Windows.Win32.System.Pipes
 GetNamedPipeServerProcessId
 
-// Windows.Win32.System.RemoteDesktop
-ProcessIdToSessionId
-
 // Windows.Win32.UI.WindowsAndMessaging
 AllowSetForegroundWindow
 EnumWindows

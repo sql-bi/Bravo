@@ -42,13 +42,4 @@ internal static class ProcessInterop
 
         return processes;
     }
-
-    /// <summary>
-    /// Returns the ID of the Windows session of a process, or <see langword="null"/> if Windows does not tell
-    /// it: the process has exited, or the caller has no right to query it.
-    /// </summary>
-    public static int? GetSessionId(int processId)
-    {
-        return PInvoke.ProcessIdToSessionId((uint)processId, out var sessionId) ? (int)sessionId : null;
-    }
 }

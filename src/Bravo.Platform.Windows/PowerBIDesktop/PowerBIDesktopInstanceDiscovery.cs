@@ -12,17 +12,14 @@ namespace Bravo.Platform.Windows.PowerBIDesktop;
 
 internal static class PowerBIDesktopInstanceDiscovery
 {
-    // The process names of Power BI Desktop, in the build of the installer and in the build of the Microsoft
-    // Store, and of the Analysis Services engine that it starts as a child process.
     private const string DesktopProcessName = "PBIDesktop";
     private const string EngineProcessName = "msmdsrv";
 
     public static ImmutableArray<PowerBIDesktopInstance> Discover()
     {
+        using var current = Process.GetCurrentProcess();
         var entries = ProcessInterop.GetProcesses();
-        var desktopIds = entries.Where(entry => HasName(entry, DesktopProcessName)).Select(entry => entry.ProcessId);
-        var sessions = ReadSessionIds(desktopIds);
-        var processes = SelectProcesses(entries, sessions, ReadCurrentSessionId())
+        var processes = SelectProcesses(entries, ReadDesktopSessions(), current.SessionId)
             .Select(Describe)
             .OfType<ProcessDetails>()
             .ToList();
@@ -144,59 +141,22 @@ internal static class PowerBIDesktopInstanceDiscovery
         }
     }
 
-    // ProcessIdToSessionId needs the right to query the process, which Windows can refuse, as for the process of
-    // another user on a Remote Desktop Session Host:
-    // https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-processidtosessionid
-    // The sessions of those processes are read from one list: Process.GetProcessesByName reads all the processes
-    // of the computer once, with their sessions, and opens none. Process.SessionId of a process from
-    // Process.GetProcessById would read that list again for each process. A process that has exited is left out.
-    private static Dictionary<int, int> ReadSessionIds(IEnumerable<int> processIds)
+    // Process.GetProcessesByName reads one NtQuerySystemInformation(SystemProcessInformation) snapshot, which has
+    // the session of every process and opens none, so it also covers the processes of other users.
+    // Process.SessionId then returns the cached value; on a Process from Process.GetProcessById it would read a new
+    // snapshot.
+    private static Dictionary<int, int> ReadDesktopSessions()
     {
         var sessions = new Dictionary<int, int>();
-        var refused = new HashSet<int>();
-        foreach (var processId in processIds)
-        {
-            if (ProcessInterop.GetSessionId(processId) is int sessionId)
-            {
-                sessions.Add(processId, sessionId);
-            }
-            else
-            {
-                refused.Add(processId);
-            }
-        }
-
-        if (refused.Count == 0)
-        {
-            return sessions;
-        }
-
         foreach (var process in Process.GetProcessesByName(DesktopProcessName))
         {
             using (process)
             {
-                if (refused.Contains(process.Id))
-                {
-                    sessions.Add(process.Id, process.SessionId);
-                }
+                sessions.Add(process.Id, process.SessionId);
             }
         }
 
         return sessions;
-    }
-
-    // Process.SessionId needs no right on the process, but reads all the processes of the computer: it is only
-    // the fallback.
-    private static int ReadCurrentSessionId()
-    {
-        if (ProcessInterop.GetSessionId(Environment.ProcessId) is int sessionId)
-        {
-            return sessionId;
-        }
-
-        using var current = Process.GetCurrentProcess();
-
-        return current.SessionId;
     }
 
     // Process.StartTime opens the process, which Windows can refuse, as for a process of another user. The time

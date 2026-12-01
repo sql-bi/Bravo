@@ -45,25 +45,6 @@ public sealed class ProcessInteropTests
         Assert.Equal(processes.Count, processes.Select(process => process.ProcessId).Distinct().Count());
     }
 
-    [Fact]
-    public void GetSessionId_ThisProcess_ReturnsItsSession()
-    {
-        using var current = Process.GetCurrentProcess();
-
-        var sessionId = ProcessInterop.GetSessionId(Environment.ProcessId);
-
-        Assert.Equal(current.SessionId, sessionId);
-    }
-
-    // No process has the ID 3: the IDs that Windows gives are multiples of 4.
-    [Fact]
-    public void GetSessionId_ProcessThatDoesNotExist_ReturnsNull()
-    {
-        var sessionId = ProcessInterop.GetSessionId(processId: 3);
-
-        Assert.Null(sessionId);
-    }
-
     // The command interpreter with "pause" waits for a key on its standard input, which is a pipe that the test
     // never writes to: the process stays until the test ends it. It shows no window.
     private static Process StartChildThatWaits()
