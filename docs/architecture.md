@@ -3,8 +3,9 @@
 Facts that hold across several files of the system and that no single file shows. This file covers the network
 (the connections of the host and of WebView2, their proxy and its credentials), the user settings, the
 administrator policies, the diagnostics (the log, the crash reports and the crash reporter), telemetry, the
-update check, the startup sequence, the single instance, the main window with WebView2, and the HTTP API
-between the web UI and the host. The other parts of the system are in [`design/`](design/README.md).
+update check, the startup sequence, the single instance, the main window with WebView2, the HTTP API between
+the web UI and the host, and the tests and the build of the web UI. The other parts of the system are in
+[`design/`](design/README.md).
 
 ## Invariants
 
@@ -34,7 +35,10 @@ between the web UI and the host. The other parts of the system are in [`design/`
   application, or in the variable `HTTP_PROXY` of the executable that it starts. On a runner of GitHub Actions
   alone, `BravoSystemProxyTests` names it in the Internet settings of Windows, and puts back what it found. The
   addresses that a test asks for end in `bravo.test`, which only that proxy answers. `BravoExecutable` removes
-  the proxy variables of the environment of the tests from every start.
+  the proxy variables of the environment of the tests from every start. The window tests under
+  `web/window-tests/` follow the same rule, with servers of their own on the loopback address
+  (`UpdateFeedServer`, `TestProxyServer`, `TestIngestion`), and `start.spec.ts` fails if the web UI sends a
+  request to an origin other than its own and the host API while it starts.
 - A policy is never written to the user settings, and `/options` never returns it. The settings file and
   `/options` hold only what the user chose, so the user's choice applies again when an administrator removes
   the policy. A policy is applied where its setting is used. In the host, a component whose behavior a policy
@@ -57,7 +61,9 @@ between the web UI and the host. The other parts of the system are in [`design/`
   only on a runner: they install the release packages, write the computer policy key and write to the real
   data folder. Likewise, only on a runner does a test write to the Windows Event Log (one test of
   `HostLogTests`) or crash a process (`BravoCrashTests`): each crash leaves a Windows Error Reporting report on
-  the computer. No test sends telemetry to an Application Insights resource: a development build has no
+  the computer. Only on a runner, whose processes are elevated, do the window tests write a WebView2 machine
+  policy, `AdditionalBrowserArguments` for `Bravo.exe` (`web/window-tests/webview-settings.ts`); elsewhere an
+  elevated run fails. No test sends telemetry to an Application Insights resource: a development build has no
   connection string unless `--dev-telemetry-endpoint` names an endpoint (`TelemetryOptions.For`), which in a
   test is on the loopback address (`TestIngestion`), and the package tests disable telemetry before they
   install a release build, with `INSTALLERTELEMETRYENABLED=0` and the `TelemetryEnabled` policy. No test reads
@@ -230,13 +236,22 @@ between the web UI and the host. The other parts of the system are in [`design/`
   `src/Bravo.Api/openapi.json`. Set aside: requests intercepted in WebView2 with `WebResourceRequested` and
   forwarded to Kestrel over a named pipe, which opens no TCP port but serves neither a browser nor the
   extension.
+- The web UI has two kinds of tests. The Vitest unit tests (`web/tests/`) run one module in jsdom, with mocks
+  in place of `main.ts` and of the host (`fetch` or the generated API client): they prove the logic of the
+  module, and nothing about rendering, CSS or a real request. The window tests
+  (`web/window-tests/`) run Playwright against the web UI in the WebView2 control of a real `Bravo.exe`, which
+  talks to its own host: they prove the startup, the requests with CORS and the API token, and what the user
+  sees. Set aside: reference screenshots in the repository, because browser rendering varies with the machine
+  ([Playwright](https://playwright.dev/docs/test-snapshots)); window tests against the page in a browser,
+  which is not the WebView2 control that ships.
 
 ## Checked by hand
 
 No test covers these. A change of the network is checked by hand on the first three, a change of the crash
 handling or of the crash reporter on the next three, a change of telemetry on the seventh, a change of the
 update check on the eighth, a change of the single instance on the ninth, a change of the theme of the main
-window on the tenth, a change of the CORS policy, of the API token or of `hostFetch` on the last one:
+window on the tenth, a change of the CORS policy, of the API token or of `hostFetch` on the eleventh, a change
+of the build tools of the web UI on the last two:
 
 - A real proxy server of an enterprise, an auto-configuration script of an organization, and a network that
   inspects the connections with a certificate of its own.
@@ -263,3 +278,10 @@ window on the tenth, a change of the CORS policy, of the API token or of `hostFe
 - The web UI in Chrome or Edge against a development build
   ([guide](guides/see-the-user-interface-in-a-browser.md)). The window tests load the web UI in WebView2 only,
   and no test loads it from the development server.
+- The rendering of the web UI after a change of webpack, of a loader or of Less: the screenshots of the bundle
+  before and after the change, compared with `npm run screens`
+  ([guide](guides/compare-the-screens-of-two-builds.md)). No test compares screenshots, and CI does not run the
+  command.
+- The web UI of a release build. The window tests load the development bundle, and the package tests
+  (`installer/tests/Test-Packages.ps1`) start the installed application but check only what the host does: no
+  test proves that the release bundle starts.
