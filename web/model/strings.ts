@@ -126,6 +126,7 @@ export enum strings {
     errorDatasetConnectionUnknown,
     errorDatasetsEmptyListing,
     errorDatasetsListing,
+    errorDesktopReportsListFailed,
     errorExportDataFileError,
     
     errorGetEnvironments,

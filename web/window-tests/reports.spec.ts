@@ -54,6 +54,18 @@ test('a report without an Analysis Services engine opens with the reason why it 
     await expect(page.locator('.error-scene .message')).toContainText('Analysis Services');
 });
 
+test('the Connect dialog shows why the reports of Power BI Desktop could not be listed', async ({ bravo }) => {
+    const { page } = bravo;
+    await bravo.answerReportRequestsWithProblem('DesktopReportsListFailed');
+
+    await page.locator('.quick-attach-pbi').click();
+
+    await expect(page.locator('#dialog-connect .tabulator-placeholder')).toHaveText(
+        'Windows did not tell which programs are running, so the reports open in Power BI Desktop cannot be listed. Bravo tries again every few seconds.');
+    await expect(page.locator(rows)).toHaveCount(0);
+    expect(bravo.pageErrors).toEqual([]);
+});
+
 // The host of this test reads the computer of the test: whatever Power BI Desktop has open there, the dialog
 // shows the list or the text of an empty one, and the request of the list does not fail
 test('the Connect dialog shows the reports that the host finds on this computer', async ({ bravo }) => {

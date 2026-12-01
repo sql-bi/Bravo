@@ -18,6 +18,10 @@ export class ConnectLocal extends ConnectMenuItem {
     table: Tabulator;
     tableBuilt = false;
     tableId: string;
+
+    // What the table shows when it has no row. Tabulator writes a placeholder given as a string with innerHTML,
+    // and keeps the one given as an element: the text of an element changes with the error of the last request.
+    placeholder: HTMLElement;
     waitForReportOpenTimeout: number;
 
     render(element: HTMLElement) {
@@ -69,13 +73,16 @@ export class ConnectLocal extends ConnectMenuItem {
 
     updateTable() {
 
-        let unopenedReports = pbiDesktop.reports.filter(report => (this.dialog.openDocIds.indexOf(Doc.getId(DocType.pbix, report)) == -1));
+        // After a failed request the table shows why, and no report: the list is the one of an earlier request
+        let unopenedReports = (pbiDesktop.error ? [] : pbiDesktop.reports.filter(report => (this.dialog.openDocIds.indexOf(Doc.getId(DocType.pbix, report)) == -1)));
 
         if (this.table) {
 
             // Tabulator builds a table in a task after its constructor, and until then it accepts no data: the
             // handler of tableBuilt calls this method again, and gives the table the list of that moment
             if (!this.tableBuilt) return;
+
+            this.placeholder.textContent = (pbiDesktop.error ? pbiDesktop.error.message : i18n(strings.errorReportsEmptyListing));
 
             if (!unopenedReports.length) {
                 this.table.clearData();
@@ -86,12 +93,16 @@ export class ConnectLocal extends ConnectMenuItem {
             this.dialog.okButton.toggleAttr("disabled", true);
             
         } else {
+            // The class that Tabulator gives to the element that it makes of a string, which its style sheet styles
+            this.placeholder = document.createElement("div");
+            this.placeholder.classList.add("tabulator-placeholder-contents");
+
             this.table = new Tabulator(`#${this.tableId}`, {
                 renderVertical: "basic",
                 height: "calc(100% - 28px)",
                 headerVisible: false,
                 layout: "fitColumns",
-                placeholder: i18n(strings.errorReportsEmptyListing),
+                placeholder: this.placeholder,
                 initialSort:[
                     {column: "reportName", dir: "asc"}, 
                 ],

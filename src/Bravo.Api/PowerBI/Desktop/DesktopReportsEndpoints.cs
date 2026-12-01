@@ -17,7 +17,9 @@ internal static class DesktopReportsEndpoints
             .WithSummary(
                 "Lists the reports that are open now in Power BI Desktop on this computer, one for each running "
                 + "instance of the Windows session of the application. The list is read again at every request, "
-                + "in no particular order. It is empty when Power BI Desktop is not running.");
+                + "in no particular order. It is empty when Power BI Desktop is not running. When Windows does not "
+                + "list the processes, the answer is the error DesktopReportsListFailed.")
+            .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
     private static Ok<DesktopReportDetails[]> ListDesktopReports(IDesktopReportSource source)

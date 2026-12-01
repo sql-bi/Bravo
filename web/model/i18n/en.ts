@@ -135,6 +135,7 @@ const locale: Locale = {
         [_.errorDatasetConnectionUnknown]: "Unspecified connection.",
         [_.errorDatasetsEmptyListing]: "No open reports available.",
         [_.errorDatasetsListing]: "Unable to retrieve the list of datasets of Power BI Service.",
+        [_.errorDesktopReportsListFailed]: "Windows did not tell which programs are running, so the reports open in Power BI Desktop cannot be listed. Bravo tries again every few seconds.",
         [_.errorExportDataFileError]: "Something wrong happened while exporting data. Please try again.",
         [_.errorGetEnvironments]: "Please enter a valid Power BI account.",
         [_.errorManageDateNoTemplates]: "There are no enough date templates in the system. Check whether the administrator has disabled them.",

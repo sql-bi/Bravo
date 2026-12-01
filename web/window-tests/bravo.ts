@@ -60,6 +60,7 @@ export interface ConsoleEntry {
 interface HostAnswer {
     status: number
     json?: unknown
+    contentType?: string
 }
 
 /**
@@ -136,6 +137,16 @@ export class Bravo {
         await this.answerInPlaceOfHost(reportsPath, () => ({ status: 200, json: reports }));
     }
 
+    /**
+     * Fulfills GET /power-bi/desktop/reports in place of the host with the answer of an error that the host
+     * foresaw: status 409 and a problem details object with `code`. A later call of answerReportRequests
+     * replaces it.
+     */
+    async answerReportRequestsWithProblem(code: string) {
+        const problem = { status: 409, code, detail: 'The answer of a window test.' };
+        await this.answerInPlaceOfHost(reportsPath, () => ({ status: 409, json: problem, contentType: 'application/problem+json' }));
+    }
+
     /** The requests of the web UI for the reports of Power BI Desktop, whoever answered them. */
     reportRequests(): string[] {
         return this.hostRequests().filter(request => request === `GET ${reportsPath}`);
@@ -154,8 +165,8 @@ export class Bravo {
         if (isRouted) return;
 
         await this.page.route(url => url.href.startsWith(`${this.address}${prefix}`), async route => {
-            const { status, json } = this.answers.get(prefix)(route.request());
-            await route.fulfill({ status, json, headers: { 'Access-Control-Allow-Origin': pageOrigin } });
+            const { status, json, contentType } = this.answers.get(prefix)(route.request());
+            await route.fulfill({ status, json, contentType, headers: { 'Access-Control-Allow-Origin': pageOrigin } });
         });
     }
 

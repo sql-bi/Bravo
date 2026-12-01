@@ -1,8 +1,10 @@
 ﻿using System.Net;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Bravo.Core.Errors;
 using Bravo.Core.PowerBI.Desktop;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using Xunit;
 
 namespace Bravo.Api.Tests.PowerBI.Desktop;
@@ -69,6 +71,19 @@ public sealed class DesktopReportsEndpointsTests
         var actual = await response.ReadJsonAsync();
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("[]", actual.GetRawText());
+    }
+
+    [Fact]
+    public async Task ListDesktopReports_ProcessesThatCannotBeListed_IsAnswered409WithItsCode()
+    {
+        await using var api = await TestApi.StartAsync();
+        var failure = new BravoException(ErrorCode.DesktopReportsListFailed, "Windows did not list the processes.");
+        api.DesktopReports.GetReports().Throws(failure);
+
+        using var response = await api.Client.GetAsync(Route, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(nameof(ErrorCode.DesktopReportsListFailed), await response.ReadProblemCodeAsync());
     }
 
     // Nothing is kept between two requests: a report that Power BI Desktop opened after the first one is in the

@@ -574,7 +574,7 @@
         "tags": [
           "Power BI Desktop"
         ],
-        "summary": "Lists the reports that are open now in Power BI Desktop on this computer, one for each running instance of the Windows session of the application. The list is read again at every request, in no particular order. It is empty when Power BI Desktop is not running.",
+        "summary": "Lists the reports that are open now in Power BI Desktop on this computer, one for each running instance of the Windows session of the application. The list is read again at every request, in no particular order. It is empty when Power BI Desktop is not running. When Windows does not list the processes, the answer is the error DesktopReportsListFailed.",
         "operationId": "ListDesktopReports",
         "responses": {
           "401": {
@@ -606,6 +606,16 @@
                   "items": {
                     "$ref": "#/components/schemas/DesktopReportDetails"
                   }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -996,7 +1006,8 @@
           "ProxyConnectionRefused",
           "ServerUnreachable",
           "SecureConnectionFailed",
-          "ProxyCredentialsStoreFailed"
+          "ProxyCredentialsStoreFailed",
+          "DesktopReportsListFailed"
         ],
         "type": "string",
         "description": "What went wrong, as a name that never changes meaning. No error answer has a code outside this list."

@@ -28,7 +28,8 @@ export const problemTexts: Record<ProblemCode, strings> = {
     ProxyConnectionRefused: strings.errorProxyConnectionRefused,
     ServerUnreachable: strings.errorServerUnreachable,
     SecureConnectionFailed: strings.errorSecureConnectionFailed,
-    ProxyCredentialsStoreFailed: strings.errorProxyCredentialsStoreFailed
+    ProxyCredentialsStoreFailed: strings.errorProxyCredentialsStoreFailed,
+    DesktopReportsListFailed: strings.errorDesktopReportsListFailed
 };
 
 /**

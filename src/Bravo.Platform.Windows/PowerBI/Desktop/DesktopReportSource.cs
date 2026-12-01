@@ -1,6 +1,8 @@
 ﻿using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
+using Bravo.Core.Errors;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Platform.Windows.PowerBIDesktop;
 
@@ -12,9 +14,20 @@ namespace Bravo.Platform.Windows.PowerBI.Desktop;
 /// </summary>
 public sealed class DesktopReportSource : IDesktopReportSource
 {
+    // The web UI asks again every few seconds while it shows the list. A BravoException is a warning in the log,
+    // and the web UI shows the text of its code in place of the list. Any other exception is an error, and is
+    // sent to the telemetry at every request.
     public IReadOnlyList<DesktopReport> GetReports()
     {
-        return [.. PowerBIDesktopInstance.GetInstances().Select(FromInstance)];
+        try
+        {
+            return [.. PowerBIDesktopInstance.GetInstances().Select(FromInstance)];
+        }
+        catch (Win32Exception exception)
+        {
+            throw new BravoException(
+                ErrorCode.DesktopReportsListFailed, "Windows did not list the processes or the TCP listeners.", exception);
+        }
     }
 
     internal static DesktopReport FromInstance(PowerBIDesktopInstance instance)

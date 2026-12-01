@@ -55,4 +55,10 @@ public enum ErrorCode
     /// any, are unchanged.
     /// </summary>
     ProxyCredentialsStoreFailed = 8,
+
+    /// <summary>
+    /// Windows could not list the processes or the TCP listeners of the computer, so the reports that are open in
+    /// Power BI Desktop are unknown.
+    /// </summary>
+    DesktopReportsListFailed = 9,
 }
