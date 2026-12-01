@@ -284,7 +284,7 @@ Dependency rules:
   the page served by the API at `http://127.0.0.1:<port>`, an origin that changes with the port, which Windows
   assigns at every start; WebView2 web messages and host objects, which a browser does not have.
 - The web UI reaches the host only through an HTTP API (`src/Bravo.Api`), which Kestrel serves on `127.0.0.1`
-  in the installed application as in development. Two [rules of the specification](spec.md#rules-for-every-component)
+  in the installed application as in development. Two requirements
   need a transport that works outside WebView2: the web UI runs in an ordinary browser against a real host, and
   the published Visual Studio Code extension calls the host over HTTP. The routes of the extension do not exist
   yet (backlog B-17), and no test pins them. No other program depends on the API: the host and the web UI ship

@@ -7,6 +7,10 @@ Operating instructions for agents working on this repository.
 Bravo for Power BI is being redesigned on this branch, `develop-vnext`, toward version 1.1.0. Take the next
 item from [docs/backlog.md](docs/backlog.md).
 
+Version 1.1.0 is a redesign, not a feature release: it keeps the features of 1.0.x and adds none. The host runs
+on .NET 10. The web UI stays in TypeScript and changes only where the new API requires it. Manage Calendars and a
+cross-platform shell are out of scope.
+
 The previous implementation, the .NET host with its tests and its installer, is not in the tree of this branch.
 It is the reference for today's behavior and stays on `main`: read it with `git show main:<path>`. Do not take
 its structure as a model.
@@ -16,7 +20,6 @@ its structure as a model.
 | Document | Content |
 | --- | --- |
 | [docs/backlog.md](docs/backlog.md) | The open work, in the order to take it; what comes after 1.1.0; the open decisions |
-| [docs/spec.md](docs/spec.md) | What 1.1.0 must be, the guarantees for users of 1.0.x, the rules for every component |
 | [docs/architecture.md](docs/architecture.md) | The components and their dependency rules, the invariants, the guarantees that 1.0.x users and other programs rely on, and the decisions that span several files. Read it before changing a boundary between components or anything it names |
 | [docs/guides/](docs/guides/) | How to do a task: add a route, see the user interface in a browser, compare the screens of two builds, make a release |
 | [web/AGENTS.md](web/AGENTS.md) | The user interface: its commands, its rules, its tests |
@@ -57,20 +60,32 @@ code it explains. `docs/architecture.md` holds only what no single file can show
 - One component is in progress at a time. The features do not change: an idea for a new one goes to `Later` in
   the backlog.
 - Nothing stays only on a local machine at the end of a session.
-- A change that makes a comment, or a statement in `docs/architecture.md`, `docs/spec.md` or `docs/backlog.md`,
-  false updates it in the same commit. Do not add to a document what the code already shows.
+- A change that makes a comment, or a statement in `docs/architecture.md` or `docs/backlog.md`, false updates
+  it in the same commit. Do not add to a document what the code already shows.
 - Do not add or change a rule in this file unless the maintainer asked for it.
 
 ## Code
 
 Which rule applies to new code, in order of precedence:
 
-1. The four guarantees for users of 1.0.x in [docs/spec.md](docs/spec.md#guarantees-for-users-of-10x).
+1. The four guarantees for users of 1.0.x. Whatever a component decides, these hold:
+   - a 1.0.x installation learns about 1.1.0 through the update feed it reads today;
+   - 1.1.0 installs over 1.0.14 without a manual uninstall;
+   - the user's settings survive the upgrade;
+   - the policies that administrators have already deployed keep their effect.
+
+   What each one depends on, and the test that pins it, is in
+   [docs/architecture.md](docs/architecture.md#guarantees-toward-the-outside).
 2. `.editorconfig` and the analyzers, for everything they cover. Editors apply `.editorconfig`, agent file tools
    do not: write `.cs` files as UTF-8 with BOM and with CRLF line endings. A different encoding or line ending
    shows the whole file as changed.
 3. The Microsoft [.NET design guidelines](https://learn.microsoft.com/dotnet/standard/design-guidelines/) for
    names and API design.
+
+Code that other tools also need, such as finding the local Power BI Desktop instances and their ports, or
+reading the report name from a window title, is written as an independent component: its own folder and
+namespace, its own tests, only the .NET base class library, everything else passed in as a parameter, and a
+public API designed as if it were already a package. It is not a separate project or package yet.
 
 The comments and documents of this repository were written in a compressed style that is not a model. Write new text in plain technical English, with the technical name of each concept: "PAC script", "UI thread", "WebView2".
 

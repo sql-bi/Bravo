@@ -86,7 +86,7 @@ opens the options through the new API and the generated client.
 ### T3 Distribution
 
 Exit: GitHub Actions produces a signed, installable preview with release notes; installed over 1.0.14 it keeps
-the four guarantees of [the specification](spec.md#guarantees-for-users-of-10x).
+the four guarantees for users of 1.0.x ([AGENTS.md](../AGENTS.md#code)).
 
 - [ ] B-47 The text of an error of `Bravo.Setup.exe` in the log of the installation, which today has its exit code
   alone (1, 2, 3): a program that a package runs has no handle to the installation
@@ -173,8 +173,8 @@ Exit, for each feature: the same results as `main` on the sample models; its row
   administrator wrote it; the page locks the option of the first. The folder has no template, as in 1.0.x: it
   enters `bravo.admx` with the feature, in a new revision of the templates.
   The Visual Studio Code extension as published
-  (`sql-bi/BravoTemplateEditor` 1.0.1, commit `31e4793`) must keep working unchanged
-  ([specification](spec.md#rules-for-every-component)). What it expects from the host:
+  (`sql-bi/BravoTemplateEditor` 1.0.1, commit `31e4793`) must keep working unchanged.
+  What it expects from the host:
   - It finds the host only through `bravo-config.json` at the root of the workspace folder: a JSON object with
     `address`, an absolute `http://` URL with no trailing slash, and `token`, both names in lower case. Bravo
     writes the two values when the user presses "Edit" on a template workspace.
