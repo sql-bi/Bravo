@@ -2,7 +2,7 @@
 
 Next ID: B-64
 
-The open work toward 1.1.0, in the order to take it ([ADR 0007](decisions/0007-redesign-on-a-development-branch.md)).
+The open work toward 1.1.0, in the order to take it.
 Status: `[ ]` to do, `[~]` in progress, `[-]` dropped (say why); a done item leaves the backlog.
 
 Every entry has a code, `B-` and a number from one counter. A new entry takes the `Next ID`, which then moves

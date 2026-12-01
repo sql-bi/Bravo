@@ -4,9 +4,8 @@ Operating instructions for agents working on this repository.
 
 ## Status
 
-Bravo for Power BI is being redesigned on this branch, `develop-vnext`, toward version 1.1.0
-([ADR 0007](docs/decisions/0007-redesign-on-a-development-branch.md)). Take the next item from
-[docs/backlog.md](docs/backlog.md).
+Bravo for Power BI is being redesigned on this branch, `develop-vnext`, toward version 1.1.0. Take the next
+item from [docs/backlog.md](docs/backlog.md).
 
 The previous implementation, the .NET host with its tests and its installer, is not in the tree of this branch.
 It is the reference for today's behavior and stays on `main`: read it with `git show main:<path>`. Do not take
@@ -18,15 +17,12 @@ its structure as a model.
 | --- | --- |
 | [docs/backlog.md](docs/backlog.md) | The open work, in the order to take it; what comes after 1.1.0; the open decisions |
 | [docs/spec.md](docs/spec.md) | What 1.1.0 must be, the guarantees for users of 1.0.x, the rules for every component |
-| [docs/architecture.md](docs/architecture.md) | What holds across files and no one file shows, today for the network, the user settings, the policies, the diagnostics, telemetry, the update check, the startup sequence, the single instance, the main window with WebView2, the HTTP API between the web UI and the host, the tests and the build of the web UI, the installer (the MSI packages and their custom action library), the projects and the repository layout, the build rules, CI and the release workflow: the components and their dependency rules, the invariants, the guarantees toward the outside, the choices that shape several files. Read it before adding a project or a project reference, changing a connection, the proxy or its credentials, the settings file, the policies and their templates, the log, the crash reports and the crash reporter, telemetry, the update check and the links opened in the browser, the single instance, the hand-over protocol and how the main window closes, the code that uses WebView2, the origin of the web UI and `window.bravoHost`, how the web UI reaches the host, the web UI tests and build tools, the MSI packages and their custom actions, a build rule, the CI workflow, or the release workflow and its functions |
-| [docs/decisions/](docs/decisions/) | One decision per file, with its reasons and rejected alternatives |
-| [docs/design/](docs/design/README.md) | How the redesigned system works, one document for each part: what was decided, where it lives in the code, the rules for changing it |
-| [docs/design/previous/](docs/design/previous/) | The behavior of the previous implementation: requirements and prior art for the component that replaces it |
+| [docs/architecture.md](docs/architecture.md) | The components and their dependency rules, the invariants, the guarantees that 1.0.x users and other programs rely on, and the decisions that span several files. Read it before changing a boundary between components or anything it names |
 | [docs/guides/](docs/guides/) | How to do a task: add a route, see the user interface in a browser, compare the screens of two builds, make a release |
 | [web/AGENTS.md](web/AGENTS.md) | The user interface: its commands, its rules, its tests |
 
-Before changing a part of the system, read its document in `docs/design/`: the rules for changing it are
-there, not here. Which kind of fact lives in which document: [docs/README.md](docs/README.md).
+The code is the documentation of what the system does. The reason for a choice is in a comment next to the
+code it explains. `docs/architecture.md` holds only what no single file can show.
 
 ## How the work is done on this branch
 
@@ -52,17 +48,18 @@ there, not here. Which kind of fact lives in which document: [docs/README.md](do
   1. requirements, from the behavior on `main` and the open issues;
   2. how well-known, well-engineered projects and the official documentation solve the problem;
   3. two or three options with a recommendation;
-  4. the maintainer's decision, as an ADR of at most 400 words, the first commit of the work branch;
+  4. the maintainer's decision, given in the session. Its reasons are recorded with the implementation: in
+     comments next to the code, in `docs/architecture.md` when they span several files, and in the commit
+     message for the options that were compared;
   5. the implementation with its tests;
   6. a report of what was proven and what must be checked by hand;
   7. the maintainer's review of the work branch, then its integration.
 - One component is in progress at a time. The features do not change: an idea for a new one goes to `Later` in
   the backlog.
 - Nothing stays only on a local machine at the end of a session.
-- Update `docs/backlog.md`, `docs/spec.md` and the documents of `docs/design/` in the commit that changes what
-  they describe, and delete statements that no longer hold.
-- Do not add or change a rule in this file, or a decision in `docs/decisions/`, unless the maintainer asked
-  for it.
+- A change that makes a comment, or a statement in `docs/architecture.md`, `docs/spec.md` or `docs/backlog.md`,
+  false updates it in the same commit. Do not add to a document what the code already shows.
+- Do not add or change a rule in this file unless the maintainer asked for it.
 
 ## Code
 

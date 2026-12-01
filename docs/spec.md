@@ -1,8 +1,7 @@
 # Bravo: specification
 
-What Bravo is and what version 1.1.0 must be. What has been decided so far is in
-[docs/design/](design/README.md), the reasons are in [docs/decisions/](decisions/), the open work is in
-[backlog.md](backlog.md).
+What Bravo is and what version 1.1.0 must be. What holds across the system is in
+[architecture.md](architecture.md), the open work is in [backlog.md](backlog.md).
 
 ## The product
 
@@ -22,7 +21,7 @@ version exists, and the registration as an external tool of Power BI Desktop.
 
 ## Version 1.1.0
 
-Version 1.1.0 is a redesign, not a feature release ([ADR 0007](decisions/0007-redesign-on-a-development-branch.md)).
+Version 1.1.0 is a redesign, not a feature release.
 
 | In scope | Out of scope |
 | --- | --- |
@@ -52,7 +51,8 @@ names of the files of a release, the packages and their public properties
 ## Rules for every component
 
 - **The cycle.** A component is designed before it is written: requirements, exploration, options, decision,
-  implementation, result. The decision is the maintainer's and becomes an ADR of at most 400 words.
+  implementation, result. The decision is the maintainer's; its reasons are recorded with the implementation,
+  as [`AGENTS.md`](../AGENTS.md) says.
 - **Requirements come from `main`.** The code on `main` is the specification of today's behavior, including
   what was learned in the field. Read it with `git show main:<path>`; run it from a worktree outside this folder
   to compare results.
