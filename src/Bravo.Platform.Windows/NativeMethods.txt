@@ -1,14 +1,28 @@
 // Windows.Win32.Foundation
 WIN32_ERROR
 
+// Windows.Win32.NetworkManagement.IpHelper
+GetExtendedTcpTable
+
 // Windows.Win32.Security.Credentials
 CredDeleteW
 CredReadW
 CredWriteW
+
+// Windows.Win32.System.Diagnostics.ToolHelp
+CreateToolhelp32Snapshot
+Process32FirstW
+Process32NextW
 
 // Windows.Win32.System.Pipes
 GetNamedPipeServerProcessId
 
 // Windows.Win32.UI.WindowsAndMessaging
 AllowSetForegroundWindow
+EnumWindows
+GetWindow
+GetWindowTextLengthW
+GetWindowTextW
+GetWindowThreadProcessId
+IsWindowVisible
 MessageBeep
