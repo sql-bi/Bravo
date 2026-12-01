@@ -7,8 +7,8 @@ using System.Reflection;
 namespace Bravo.Architecture.Tests.StaticState;
 
 /// <summary>
-/// Static state that can change is shared by every user of a type and outlives a test: a static field is a
-/// constant, or a read-only field whose value cannot be changed in place.
+/// Mutable static state is shared by every user of a type and outlives a test. The rule: a static field is a
+/// constant, or a read-only field whose value cannot be mutated in place.
 /// </summary>
 internal static class StaticMutableStateRule
 {
@@ -91,7 +91,8 @@ internal static class StaticMutableStateRule
             && !name.StartsWith("ReadOnly", StringComparison.Ordinal);
     }
 
-    // By name: a type read as metadata is not assignable to the IEnumerable of this process.
+    // Compared by name: a type loaded into a MetadataLoadContext is not assignable to the IEnumerable type of this
+    // process.
     private static bool IsEnumerable(Type type)
     {
         return type.GetInterfaces().Append(type).Any(candidate => candidate.FullName == typeof(IEnumerable).FullName);

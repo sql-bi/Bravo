@@ -34,7 +34,8 @@ internal static class RepositoryLayout
         return [.. FindProjectFiles(FindRoot(), "src").Select(ProjectFile.Load)];
     }
 
-    // The projects of src/ and tests/, each under its path from the root, written with '/'.
+    // The projects in src/ and tests/, keyed by their path relative to the repository root, with '/' as the
+    // directory separator.
     public static Dictionary<string, ProjectFile> LoadProjects()
     {
         var root = FindRoot();

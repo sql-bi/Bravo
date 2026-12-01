@@ -7,7 +7,7 @@ namespace Bravo.Architecture.Tests;
 
 internal static class RuleAssert
 {
-    // Assert.Empty cuts each item at fifty characters, and a violation of the repository must be read in full.
+    // Assert.Empty truncates each item to fifty characters, and the text of a violation must be readable in full.
     public static void NoViolations(IEnumerable<string> violations)
     {
         var lines = violations.ToList();

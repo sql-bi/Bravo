@@ -12,7 +12,8 @@ namespace Bravo.Architecture.Tests.ProjectReferences;
 /// </summary>
 internal sealed record ProjectFile(string Name, string TargetFramework, IReadOnlyList<string> References)
 {
-    // .NET Framework runs on Windows alone: its name is "net" and digits, such as net472.
+    // .NET Framework runs only on Windows. Its target framework moniker is "net" followed by digits, such as
+    // "net472".
     public bool TargetsWindows =>
         TargetFramework.Contains("-windows", StringComparison.Ordinal)
         || (TargetFramework.StartsWith("net", StringComparison.Ordinal)
@@ -42,7 +43,8 @@ internal sealed record ProjectFile(string Name, string TargetFramework, IReadOnl
 
     private static string GetProjectName(string path)
     {
-        // Project files use the Windows separator, which Path does not split on other systems.
+        // Project files use the backslash as the directory separator, which Path does not recognize on other
+        // operating systems.
         return Path.GetFileNameWithoutExtension(path.Trim().Replace('\\', '/'));
     }
 }

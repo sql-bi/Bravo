@@ -5,8 +5,8 @@ using Microsoft.Extensions.Logging;
 namespace Bravo.Architecture.Tests.StaticState.Fixtures;
 
 /// <summary>
-/// Ordinary code for which the compiler and the logging generator emit static fields: the lambda is cached in
-/// a static field that is assigned at its first use.
+/// Ordinary code for which the compiler and the <c>LoggerMessage</c> source generator emit static fields: the
+/// lambda is cached in a static field that is assigned at its first use.
 /// </summary>
 internal sealed partial class ModelCounter(ILogger<ModelCounter> logger)
 {

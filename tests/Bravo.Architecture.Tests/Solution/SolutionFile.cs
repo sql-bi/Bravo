@@ -6,8 +6,8 @@ using System.Xml.Linq;
 namespace Bravo.Architecture.Tests.Solution;
 
 /// <summary>
-/// The projects that a solution file or a solution filter lists, as paths from the root of the repository
-/// written with <c>/</c>.
+/// The projects that a solution file or a solution filter lists, as paths relative to the repository root, with
+/// <c>/</c> as the directory separator.
 /// </summary>
 internal static class SolutionFile
 {

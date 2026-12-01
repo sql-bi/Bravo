@@ -6,8 +6,8 @@ using System.Linq;
 namespace Bravo.Architecture.Tests;
 
 /// <summary>
-/// The assemblies of the projects of <c>src/</c>. The build of the tests writes their paths to a file, because
-/// the test project cannot reference the projects that target Windows.
+/// The assemblies built from the projects in <c>src/</c>. The build of the test project writes their paths to a
+/// file, because the test project cannot reference the projects that target Windows.
 /// </summary>
 internal static class ProductionAssemblies
 {

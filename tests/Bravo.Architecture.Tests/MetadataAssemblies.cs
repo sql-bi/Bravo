@@ -9,8 +9,8 @@ using System.Runtime.InteropServices;
 namespace Bravo.Architecture.Tests;
 
 /// <summary>
-/// Assemblies read as metadata. Nothing in them is loaded or run, so a portable test can inspect an assembly
-/// that was built for Windows.
+/// Assemblies loaded into a <see cref="MetadataLoadContext"/>, for inspection only. None of their code runs, so
+/// a test that runs on any operating system can inspect an assembly that was built for Windows.
 /// </summary>
 internal sealed class MetadataAssemblies : IDisposable
 {
@@ -43,9 +43,10 @@ internal sealed class MetadataAssemblies : IDisposable
         _context.Dispose();
     }
 
-    // What a type of the assemblies can name: the assemblies themselves, what this process can load, the files
-    // beside each assembly and the installed frameworks. One file for each name: two copies of an assembly
-    // cannot be read together.
+    // The files that resolve the assembly references of the inspected assemblies: the inspected assemblies
+    // themselves, the trusted platform assemblies of this process, the DLLs in the folder of each inspected
+    // assembly and the installed shared frameworks. Only one file is kept for each file name: two copies of an
+    // assembly cannot be loaded together.
     private static IEnumerable<string> FindResolvableFiles(IReadOnlyCollection<string> paths)
     {
         var trusted = (string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "";
@@ -58,8 +59,9 @@ internal sealed class MetadataAssemblies : IDisposable
         return paths.Concat(loadable).Concat(files).DistinctBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase);
     }
 
-    // The frameworks installed beside the runtime of this process, in its version: an application for Windows
-    // runs on the Windows Desktop one, which a portable process does not load.
+    // The shared frameworks installed next to the runtime of this process, in the same version. An application
+    // for Windows runs on the Microsoft.WindowsDesktop.App shared framework, which a process that does not target
+    // Windows does not load.
     private static IEnumerable<string> FindInstalledFrameworks()
     {
         var runtime = new DirectoryInfo(RuntimeEnvironment.GetRuntimeDirectory());
