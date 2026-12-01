@@ -39,7 +39,7 @@ namespace Bravo.Setup.Tests.ExternalTools
             Assert.Equal("Bravo for Power BI", JsonTree.ReadString(tool, "description"));
         }
 
-        // The image that 1.0.x registers, under the media type that it registers it with.
+        // The icon is the image that 1.0.x registers, with the media type prefix of the 1.0.x registration.
         [Fact]
         public void Register_WritesTheIconAsADataUriWithoutItsPrefix()
         {
@@ -50,8 +50,8 @@ namespace Bravo.Setup.Tests.ExternalTools
             Assert.Equal(51262, Convert.FromBase64String(iconData.Substring(IconDataPrefix.Length)).Length);
         }
 
-        // The file is read by people too: quotes and backslashes are escaped with a backslash, a letter of any
-        // alphabet is written as it is, and the file starts with no byte order mark.
+        // People read the file too: quotation marks and backslashes are escaped with a backslash, non-ASCII letters
+        // are written unescaped, and the file has no byte order mark.
         [Fact]
         public void Register_AnExecutableWithLettersOfAnotherAlphabet_WritesThemAsTheyAre()
         {

@@ -13,21 +13,21 @@ using Microsoft.ApplicationInsights.Extensibility.Implementation;
 namespace Bravo.Setup.Tests.Telemetry
 {
     /// <summary>
-    /// The ingestion endpoint of Application Insights, as a test stands for it on the loopback address: it accepts
-    /// every item, answers each request on a connection of its own and keeps the bodies as they arrived. No item of
-    /// a test reaches a real resource.
+    /// A test double of the Application Insights ingestion endpoint that listens on the loopback address. It
+    /// accepts every telemetry item, serves each request on its own connection and stores the request bodies as
+    /// received. No telemetry item of a test reaches a real Application Insights resource.
     /// </summary>
     internal sealed class TestIngestion : IDisposable
     {
         /// <summary>
-        /// The key of a resource of no one.
+        /// An instrumentation key that belongs to no Application Insights resource.
         /// </summary>
         public const string InstrumentationKey = "00000000-0000-0000-0000-000000000000";
 
         private static readonly string[] s_headerSeparator = { "\r\n" };
         private static readonly char[] s_lineSeparators = { '\r', '\n' };
 
-        // The SDK reads nothing of the answer but its status.
+        // The SDK reads only the status code of the response.
         private const string Answered = "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
 
         private const string Continuing = "HTTP/1.1 100 Continue\r\n\r\n";
@@ -45,12 +45,12 @@ namespace Bravo.Setup.Tests.Telemetry
         }
 
         /// <summary>
-        /// The connection string of a resource whose ingestion is this endpoint.
+        /// A connection string whose ingestion endpoint is this test double.
         /// </summary>
         public string ConnectionString { get; }
 
         /// <summary>
-        /// The bodies of the requests, in the order they arrived, as text: the SDK compresses them with gzip.
+        /// The request bodies in the order of arrival, decompressed to text: the SDK compresses them with gzip.
         /// </summary>
         public IReadOnlyList<string> Bodies
         {
@@ -64,7 +64,7 @@ namespace Bravo.Setup.Tests.Telemetry
         }
 
         /// <summary>
-        /// The items, in the order they arrived: a body holds one on each line.
+        /// The telemetry items in the order of arrival. A request body has one item per line.
         /// </summary>
         public IReadOnlyList<XElement> Items
         {
@@ -78,7 +78,8 @@ namespace Bravo.Setup.Tests.Telemetry
         }
 
         /// <summary>
-        /// The connection string of a resource of no one whose ingestion is the port of the loopback address.
+        /// A connection string with <see cref="InstrumentationKey"/> whose ingestion endpoint is
+        /// <paramref name="port"/> on the loopback address.
         /// </summary>
         public static string ConnectionStringFor(int port)
         {
@@ -107,7 +108,7 @@ namespace Bravo.Setup.Tests.Telemetry
             }
         }
 
-        // The body is kept before the answer, which the sender waits for.
+        // The body is stored before the response is sent: the sender waits for the response.
         private void Answer(TcpClient client)
         {
             try
@@ -127,7 +128,7 @@ namespace Bravo.Setup.Tests.Telemetry
             }
             catch (Exception exception) when (exception is IOException || exception is SocketException || exception is ObjectDisposedException)
             {
-                // The sender went away.
+                // The sender closed the connection.
             }
         }
 
@@ -150,7 +151,8 @@ namespace Bravo.Setup.Tests.Telemetry
             var lengthLine = lines.FirstOrDefault(line => line.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase));
             var length = lengthLine == null ? 0 : int.Parse(lengthLine.Substring(Prefix.Length).Trim(), CultureInfo.InvariantCulture);
 
-            // The process of a test has no CustomAction.config, and the sender waits for this before the body.
+            // The test process has no CustomAction.config, so the sender sends "Expect: 100-continue" and waits for
+            // this interim response before it sends the body.
             if (lines.Contains("Expect: 100-continue", StringComparer.OrdinalIgnoreCase))
             {
                 var continuing = Encoding.ASCII.GetBytes(Continuing);

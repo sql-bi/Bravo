@@ -5,8 +5,8 @@ using System.Linq;
 namespace Bravo.Setup.Tests
 {
     /// <summary>
-    /// A folder of one test, under the temporary folder of the user, removed with everything in it when the
-    /// test ends. The library under test never gets another place to write in.
+    /// A folder for one test, in the temporary folder of the user, deleted with its content when the test ends.
+    /// The library under test is never given any other location to write to.
     /// </summary>
     internal sealed class TemporaryFolder : IDisposable
     {

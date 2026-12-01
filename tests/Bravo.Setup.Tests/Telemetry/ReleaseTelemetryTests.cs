@@ -7,13 +7,15 @@ using Xunit;
 namespace Bravo.Setup.Tests.Telemetry
 {
     /// <summary>
-    /// The connection string of the releases, as the library gets it: from the file of the application that it
-    /// compiles, read by the SDK on .NET Framework.
+    /// Tests the Application Insights connection string of the release builds as the custom action library gets
+    /// it: from the source file of the application that the library also compiles, parsed by the Application
+    /// Insights SDK on .NET Framework.
     /// </summary>
     public sealed class ReleaseTelemetryTests
     {
-        // Every action that reports would fail on a connection string that the SDK cannot read. The values are not
-        // printed: the connection string of the releases goes into no output of a test.
+        // Every custom action that reports telemetry would fail with a connection string that the SDK cannot parse.
+        // The assertion messages do not contain the values, so that the connection string of the release builds
+        // never appears in the output of a test.
         [Fact]
         public void ConnectionString_IsAKeyAndAnEndpointOverHttps()
         {

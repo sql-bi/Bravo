@@ -14,7 +14,8 @@ using Xunit;
 namespace Bravo.Setup.Tests.Telemetry
 {
     /// <summary>
-    /// The data of an action is written as the package writes it. What is sent goes to the loopback address.
+    /// The custom action data has the format that the installer package writes. Everything that a test sends goes
+    /// to the loopback address.
     /// </summary>
     public sealed class InstallationTelemetryTests
     {
@@ -51,7 +52,8 @@ namespace Bravo.Setup.Tests.Telemetry
             Assert.Equal(properties, item.Properties);
         }
 
-        // The SDK sends the name of the computer in two tags that are left empty.
+        // The Application Insights SDK sends the computer name in two tags, RoleInstance and NodeName, when they
+        // are left empty.
         [Fact]
         public void CreateEvent_PutsTheHashOfTheMachineInPlaceOfItsName()
         {
@@ -96,7 +98,8 @@ namespace Bravo.Setup.Tests.Telemetry
             }
         }
 
-        // The property of the choice is empty when it was turned off in the dialog.
+        // The Windows Installer property that holds the choice of the user is empty when the user disabled the
+        // telemetry in the installer dialog.
         [Theory]
         [InlineData(PackageData + ";TelemetryEnabled=0")]
         [InlineData(PackageData + ";TelemetryEnabled=")]
@@ -112,8 +115,9 @@ namespace Bravo.Setup.Tests.Telemetry
             }
         }
 
-        // The packages that continuous integration installs send nothing: a key that the package and the library
-        // name differently fails their action all the same, and the test of the packages sees it.
+        // The packages that continuous integration installs send no telemetry. A custom action data key that the
+        // package and the library name differently still makes the custom action fail, so the package tests detect
+        // the mismatch.
         [Fact]
         public void Report_DataWithoutAKeyOfThePackage_ThrowsWhateverWasChosen()
         {
@@ -124,7 +128,7 @@ namespace Bravo.Setup.Tests.Telemetry
             }
         }
 
-        // The connection is accepted, and the request never answered.
+        // The endpoint accepts the connection and never responds to the request.
         [Fact]
         public async Task Send_EndpointThatNeverAnswers_ReturnsAfterTheTimeout()
         {
@@ -138,8 +142,8 @@ namespace Bravo.Setup.Tests.Telemetry
                 InstallationTelemetry.Send(CreateEvent("Install"), ConnectionString(listener), TimeSpan.FromSeconds(1));
                 var elapsed = watch.Elapsed;
 
-                // The first request of a process can take longer than the timeout to reach the endpoint: the send
-                // that goes on after it connects all the same.
+                // The first request of a process can take longer than the timeout to connect to the endpoint. The
+                // send continues after the timeout and still connects.
                 var waiting = Task.Delay(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
                 var completed = await Task.WhenAny(accepting, waiting);
 
@@ -153,9 +157,9 @@ namespace Bravo.Setup.Tests.Telemetry
             }
         }
 
-        // Each connection is reset as soon as it is accepted: the send fails long before the timeout, and an error
-        // that the SDK let out would reach the caller. A refused connection would take seconds, which Windows
-        // spends trying again.
+        // The endpoint resets each connection as soon as it accepts it, so the send fails long before the timeout,
+        // and an exception that the SDK did not catch would reach the caller. A refused connection would take
+        // seconds to fail, because Windows retries the connection.
         [Fact]
         public async Task Send_EndpointThatResetsTheConnection_ReturnsWithoutThrowing()
         {
@@ -196,7 +200,7 @@ namespace Bravo.Setup.Tests.Telemetry
             return TestIngestion.ConnectionStringFor(((IPEndPoint)listener.LocalEndpoint).Port);
         }
 
-        // Until the listener stops.
+        // Resets each accepted connection, until the listener is stopped.
         private static async Task ResetConnectionsAsync(TcpListener listener, Action onAccepted)
         {
             try

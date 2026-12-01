@@ -6,7 +6,7 @@ using Xunit;
 namespace Bravo.Setup.Tests.UserData
 {
     /// <summary>
-    /// The folder of the test stands for the local application data of a user.
+    /// The temporary folder of a test stands in for the local application data folder of a user.
     /// </summary>
     public sealed class UserDataFolderTests : IDisposable
     {
@@ -32,7 +32,7 @@ namespace Bravo.Setup.Tests.UserData
             Assert.Equal(left, Directory.GetFileSystemEntries(_folder.Path));
         }
 
-        // The folder of Windows Installer ends with a backslash.
+        // A folder path that Windows Installer passes ends with a backslash.
         [Fact]
         public void Remove_AFolderThatEndsWithABackslash_RemovesTheDataFolder()
         {
@@ -53,7 +53,7 @@ namespace Bravo.Setup.Tests.UserData
             Assert.Equal(new[] { _folder.Combine("another-application.txt") }, Directory.GetFileSystemEntries(_folder.Path));
         }
 
-        // A file that a program holds open cannot be removed: the caller is told, and the file stays.
+        // A file that a program holds open cannot be deleted: Remove throws, and the file stays.
         [Fact]
         public void Remove_ADataFolderWithAFileInUse_Throws()
         {
@@ -67,7 +67,8 @@ namespace Bravo.Setup.Tests.UserData
             Assert.True(File.Exists(lockedFile));
         }
 
-        // A property that has no value gives an action no path: the data folder would be one of the current folder.
+        // A Windows Installer property without a value passes no path to the custom action: the data folder would
+        // then be resolved against the current directory.
         [Theory]
         [InlineData("")]
         [InlineData("AppData")]
