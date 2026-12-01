@@ -1,20 +1,21 @@
 <#
 .SYNOPSIS
-    Checks the Authenticode signature of files, and returns the thumbprint of the certificate that signed them.
+    Verifies the Authenticode signature of files, and returns the thumbprint of the signing certificate.
 
 .DESCRIPTION
-    Each file is signed, all by one certificate, and none was changed after it was signed. The script fails
-    at the first file that is not. It changes nothing.
+    Every file must be signed, all by the same certificate, and unchanged since it was signed. The script
+    throws at the first file that fails. It changes nothing.
 
 .PARAMETER Path
-    The files to check.
+    The files to verify.
 
 .PARAMETER Thumbprint
-    The thumbprint of the certificate that the files must be signed by. Without it, the certificate of the
-    first file is the one of all.
+    The thumbprint of the certificate that must have signed the files. When it is omitted, the certificate of
+    the first file is the expected one.
 
 .PARAMETER Trusted
-    Asks for what the signature of a release must have: a chain that Windows trusts, and a timestamp.
+    Also requires what the signature of a release must have: a certificate chain that Windows trusts, and a
+    timestamp.
 #>
 [CmdletBinding()]
 param(

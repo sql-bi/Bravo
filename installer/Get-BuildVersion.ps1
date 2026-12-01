@@ -1,20 +1,21 @@
 <#
 .SYNOPSIS
-    Reads the version of the build, the one that the packages of this commit get.
+    Returns the version that a build of the current commit has, which is the version of its installer packages.
 
 .DESCRIPTION
-    Nerdbank.GitVersioning computes the version from version.json and from the history of git, in a target of
-    the build. The script runs that target and returns:
+    Nerdbank.GitVersioning computes the version from version.json and from the git history, in an MSBuild
+    target. The script runs the ReadBuildVersion target of Bravo.Installer.wixproj and returns:
 
-        Version       the semantic version, which names the files and is in the title of the window
-        FileVersion   the version of the files of the application, which is the version of the product
+        Version       the semantic version, used in the package file names and in the window title
+        FileVersion   the file version of the application files, which is the ProductVersion of the packages
 
-    It builds nothing. That target comes with a package, so the script restores the packages of the installer
-    project first: the project is not in the solution, and a restore or a build of the solution leaves it out.
+    Nothing is built. The target comes from a NuGet package, so the script restores the installer project
+    first (-restore): the project is not in Bravo.slnx, and a restore or a build of the solution skips it.
 
 .PARAMETER PublicRelease
-    Whether the build is a public release, which has the semantic version alone, or not, and then has the
-    commit after it. Without the parameter the branch decides, as version.json says.
+    $true for a public release, whose semantic version has no commit suffix; $false for any other build, whose
+    semantic version ends with the commit ID. When the parameter is omitted, the branch decides, as version.json
+    configures.
 #>
 [CmdletBinding()]
 param([bool] $PublicRelease)

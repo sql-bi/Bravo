@@ -1,15 +1,34 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    The custom action library that the installer packages run (ADR 0029), on the .NET Framework that the
-    oldest Windows of the packages has. The build packs it with the stub of DTF into Bravo.Setup.CA.dll, the
-    file that a package holds. C# is the version of .NET Framework, 7.3, which has no nullable reference types.
+    The custom action library of the MSI packages. It targets .NET Framework, which is part of Windows, so
+    that a custom action runs on a computer without the .NET runtime of the application: a framework-dependent
+    package does not install that runtime. .NET Framework 4.6.2 is the version included in the oldest Windows
+    that the packages install on, Windows 10 version 1607 and Windows Server 2016
+    (https://learn.microsoft.com/dotnet/framework/install/on-windows-and-server), so the compiler rejects
+    an API that a later version added.
+
+    The default C# version for .NET Framework is 7.3, which has no nullable reference types: Nullable is
+    disabled, and the project does not set LangVersion.
+
+    WixToolset.Dtf.CustomAction packs the build output with the native host of DTF (SfxCA) into
+    Bravo.Setup.CA.dll, the file that a package embeds.
   -->
   <PropertyGroup>
     <TargetFramework>net462</TargetFramework>
     <Nullable>disable</Nullable>
   </PropertyGroup>
 
+  <!--
+    A custom action has no binding redirects: nothing generates them into CustomAction.config, the only
+    configuration file that a custom action has. Check the assembly versions again after a change of these
+    packages or of the Application Insights API that the library calls. Today System.Memory.dll and
+    System.Diagnostics.DiagnosticSource.dll reference System.Runtime.CompilerServices.Unsafe 4.0.4.1, and
+    the library ships version 5.0.0.0 of it, which would need a redirect. Sending a telemetry event loads
+    only Microsoft.ApplicationInsights.dll and System.Diagnostics.DiagnosticSource.dll of these dependencies,
+    and never that assembly, so the mismatch has no effect today. For the same reason the library adds no
+    JSON package: it writes JSON with DataContractJsonSerializer, which is part of .NET Framework.
+  -->
   <ItemGroup>
     <PackageReference Include="Microsoft.ApplicationInsights" />
     <PackageReference Include="WixToolset.Dtf.CustomAction" PrivateAssets="all" />
@@ -26,12 +45,12 @@
     <Compile Include="..\Bravo.Desktop\Telemetry\TelemetryIdentity.cs" Link="Telemetry\TelemetryIdentity.cs" />
   </ItemGroup>
 
-  <!-- The runtime that the library asks of Windows Installer: DTF packs this file with it. -->
+  <!-- DTF packs every Content item with the library. CustomAction.config selects the CLR of the custom actions. -->
   <ItemGroup>
     <Content Include="CustomAction.config" />
   </ItemGroup>
 
-  <!-- The icon of the external tool registration, the image that 1.0.x registers. -->
+  <!-- The icon of the Power BI Desktop external tool registration: the image that 1.0.x registers. -->
   <ItemGroup>
     <EmbeddedResource Include="ExternalTools\ExternalToolIcon.ico" LogicalName="Bravo.Setup.ExternalToolIcon.ico" />
   </ItemGroup>

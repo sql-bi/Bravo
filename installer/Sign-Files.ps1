@@ -1,23 +1,26 @@
 <#
 .SYNOPSIS
-    Signs files of a release, as the build of the installer packages asks.
+    Signs files with Authenticode, then verifies each signature.
 
 .DESCRIPTION
-    The build calls this script on the files of the host before a package holds them, and on each package
-    after it is built. What it signs with is its first parameter.
+    The build of the installer packages calls this script when the MSBuild property BravoSigning is set:
+    Stage.targets for the host files and for the custom action library, before a package contains them, and
+    Bravo.Installer.wixproj for each package. -Signing selects the certificate.
 
-    KeyVault: the certificate of the publisher, which Azure Key Vault holds. AzureSignTool signs with it and
-    asks a timestamp for the signature, so that it stays valid after the certificate has expired. It reads:
-        BRAVO_SIGNING_VAULT_URL      the address of the vault
+    KeyVault: the code signing certificate of the publisher, stored in Azure Key Vault, for a release.
+    AzureSignTool signs with it and adds an RFC 3161 timestamp, so that the signature stays valid after the
+    certificate expires. Environment variables:
+        BRAVO_SIGNING_VAULT_URL      the URL of the vault
         BRAVO_SIGNING_CERTIFICATE    the name of the certificate in the vault
-        BRAVO_SIGNING_TOKEN          an access token for the vault, of an identity that may sign
+        BRAVO_SIGNING_TOKEN          an access token for the vault, of an identity that is allowed to sign
 
-    TestCertificate: a certificate of the current user, for a run that publishes nothing. No timestamp is
-    asked: the signature is looked at once, in the same run. It reads:
-        BRAVO_SIGNING_THUMBPRINT     the thumbprint of the certificate, in the store of the current user
+    TestCertificate: a certificate in the certificate store of the current user, for a run that publishes
+    nothing. The signature has no timestamp, because it is verified only during the same run. Environment
+    variable:
+        BRAVO_SIGNING_THUMBPRINT     the thumbprint of the certificate in Cert:\CurrentUser\My
 
 .PARAMETER Signing
-    KeyVault or TestCertificate.
+    The certificate to sign with: KeyVault or TestCertificate.
 
 .PARAMETER Path
     The files to sign.
@@ -46,7 +49,7 @@ foreach ($file in $Path) {
     }
 }
 
-# Every file is checked right after it is signed: a signature that is missing or wrong stops the build.
+# Each file is verified right after it is signed: a missing or invalid signature fails the build.
 $confirm = Join-Path $PSScriptRoot 'Confirm-Signature.ps1'
 
 switch ($Signing) {
@@ -55,7 +58,8 @@ switch ($Signing) {
         $certificate = Get-RequiredVariable 'BRAVO_SIGNING_CERTIFICATE'
         $token = Get-RequiredVariable 'BRAVO_SIGNING_TOKEN'
 
-        # The tool is the one of the manifest of the repository, restored with "dotnet tool restore".
+        # AzureSignTool is a local .NET tool of the repository (.config/dotnet-tools.json), which
+        # "dotnet tool restore" installs.
         dotnet tool run azuresigntool sign `
             --azure-key-vault-url $vault `
             --azure-key-vault-certificate $certificate `
@@ -68,8 +72,7 @@ switch ($Signing) {
             throw "AzureSignTool ended with the exit code $LASTEXITCODE."
         }
 
-        # What a release ships has a signature that Windows trusts, with its timestamp: the build stops here
-        # when a file has not.
+        # -Trusted: a release file must have a signature that Windows trusts, with a timestamp.
         & $confirm -Path $Path -Trusted | Out-Null
     }
 

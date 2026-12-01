@@ -1,9 +1,13 @@
 <Project Sdk="WixToolset.Sdk/5.0.2">
 
   <!--
-    One build makes one of the four packages. BravoScope is perMachine or perUser; BravoSelfContained says
-    whether the package carries the .NET runtime. The targets at the end of this file are what a build is
-    asked for: they give it its version.
+    The WiX project of the four MSI packages. One build of the project produces one package: BravoScope
+    selects a per-machine or a per-user installation, and BravoSelfContained a self-contained or a
+    framework-dependent deployment of the application. Do not run the Build target directly: run
+    BuildPackage, BuildPackages or BuildRelease, at the end of this file, which pass the version to the
+    build.
+
+    The project is not in Bravo.slnx: a restore or a build of the solution skips it.
   -->
   <PropertyGroup>
     <BravoScope Condition="'$(BravoScope)' == ''">perMachine</BravoScope>
@@ -11,8 +15,9 @@
   </PropertyGroup>
 
   <!--
-    The file names are the ones of 1.0.x, which an installed 1.0.x builds by itself to ask for its update.
-    BravoVersion is the semantic version of the build, which the targets at the end of this file give.
+    The package file names are those of 1.0.x and must not change: an installed copy, of 1.0.x or of this
+    version, derives the file name of its update from its own installation context and deployment
+    (UpdateFile in Bravo.Core). BravoVersion is the semantic version of the build.
   -->
   <PropertyGroup>
     <RuntimeName Condition="'$(BravoSelfContained)' == 'true'">selfcontained</RuntimeName>
@@ -23,6 +28,12 @@
     <OutputName>$(ReleaseFileName)$(ScopeSuffix)</OutputName>
   </PropertyGroup>
 
+  <!--
+    Each of the four packages has an intermediate folder of its own. WiX links and validates the package
+    there, at a path about 140 characters longer than the path of the repository. When the path of that
+    file is longer than about 250 characters, the ICE validation fails with WIX0301, "Failed to open the
+    database", which does not name the cause: clone the repository into a shorter path.
+  -->
   <PropertyGroup>
     <InstallerPlatform>x64</InstallerPlatform>
     <Cultures>en-US</Cultures>
@@ -32,31 +43,40 @@
     <IntermediateOutputPath>$(BaseIntermediateOutputPath)$(Configuration)\$(RuntimeName)-$(BravoScope)\</IntermediateOutputPath>
   </PropertyGroup>
 
-  <!-- Where the packages go, and the archive of the application beside them. -->
+  <!-- The output folder of the packages. BuildRelease writes the two portable archives there too. -->
   <PropertyGroup>
     <PackageOutputDir>$(OutputPath)$(Cultures)\</PackageOutputDir>
     <ArchivePath>$(PackageOutputDir)$(ReleaseFileName)-portable.zip</ArchivePath>
   </PropertyGroup>
 
   <!--
-    ICE60: the font of the user interface is a file with a version and no language. It is a file of the page,
-    which Windows never registers as a font.
-    ICE61: a package also replaces an installed one of its own version, so that a preview is replaced by its
-    release (AllowSameVersionUpgrades).
-    ICE80, per user only: the folder is the one of 1.0.x, which Windows Installer calls a 32-bit one. In an
-    installation per user it is the same folder for 32-bit and 64-bit components.
+    The build runs the ICE validation of Windows Installer on every package, on a developer's machine too,
+    and an ICE warning fails the build, because Directory.Build.props treats warnings as errors. Three ICEs
+    are suppressed:
+
+    - ICE60 warns about a file that has a version and no language and is not in the Font table
+      (https://learn.microsoft.com/windows/win32/msi/ice60). It reports wwwroot\fonts\bravo.ttf, a font
+      that the web UI loads from the application folder and Windows never registers.
+    - ICE61 warns that the major upgrade also removes a product of the same version. That is intended: see
+      AllowSameVersionUpgrades in Package.wxs.
+    - ICE80, per-user package only, reports the 64-bit components in ProgramFilesFolder, a 32-bit directory.
+      The directory is the one of 1.0.x. In a per-user installation it is %LOCALAPPDATA%\Programs, and so is
+      ProgramFiles64Folder (https://learn.microsoft.com/windows/win32/msi/installation-context).
   -->
   <PropertyGroup>
     <SuppressIces>ICE60;ICE61</SuppressIces>
     <SuppressIces Condition="'$(BravoScope)' == 'perUser'">$(SuppressIces);ICE80</SuppressIces>
   </PropertyGroup>
 
-  <!-- The dialogs of WiX, and no other extension. The custom action library is Bravo.Setup (Stage.targets). -->
+  <!--
+    The WixUI dialog sets, and no other WiX extension: the custom actions are in the Bravo.Setup library,
+    which Stage.targets builds.
+  -->
   <ItemGroup>
     <PackageReference Include="WixToolset.UI.wixext" />
   </ItemGroup>
 
-  <!-- Where the application is laid out as a package installs it, for each of the two runtimes. -->
+  <!-- The staging folders that Stage.targets writes: StageDir is the application folder of one deployment. -->
   <PropertyGroup>
     <RepositoryRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..'))</RepositoryRoot>
     <StageRoot>$(ArtifactsPath)\installer-stage\</StageRoot>
@@ -73,8 +93,9 @@
   <Import Project="Stage.targets" />
 
   <!--
-    A package is signed after it is built and validated, before it is copied beside the others. Its cabinets
-    are inside it, so the signature of the package covers them.
+    With BravoSigning set, the WiX SDK runs the SignMsi target on the package after the ICE validation and
+    before it copies the package to the output folder. The cabinet is embedded in the package (MediaTemplate
+    with EmbedCab="yes" in Package.wxs), so the one signature covers it.
   -->
   <PropertyGroup Condition="'$(BravoSigning)' != ''">
     <SignOutput>true</SignOutput>
@@ -84,17 +105,21 @@
   </Target>
 
   <!--
-    What a build is asked for. The version is computed in a target, after the names of the files are fixed:
-    each target below reads it, then builds this project again with it.
+    The entry points of the build:
 
-    - BuildPackage: one package, the one that BravoScope and BravoSelfContained name.
+    - BuildPackage: the one package that BravoScope and BravoSelfContained select.
     - BuildPackages: the four packages.
-    - BuildRelease: the six files of a release, which are the four packages and the two archives of the
-      application, one for each runtime.
+    - BuildRelease: the six files of a release, which are the four packages and the two portable archives,
+      one for each deployment.
 
-    ReadBuildVersion is the one place that says which version of Nerdbank.GitVersioning is which: the semantic
-    version, which names the files, and the file version, which is the version of the product.
-    Get-BuildVersion.ps1 reads both here.
+    Nerdbank.GitVersioning computes the version in a target, GetBuildVersion, which runs after MSBuild has
+    evaluated the properties of this file, OutputName included. Each entry point therefore runs
+    ReadBuildVersion, then builds this project again with BravoVersion as a global property. A build
+    without BravoVersion fails with an error (WriteStageInputLists in Stage.targets).
+
+    ReadBuildVersion is the only place that maps the properties of Nerdbank.GitVersioning:
+    NuGetPackageVersion is the semantic version, which is in the file names, and BuildVersion is the file
+    version, which is the ProductVersion of the packages. Get-BuildVersion.ps1 reads both from this target.
   -->
   <Target Name="ReadBuildVersion" DependsOnTargets="GetBuildVersion">
     <PropertyGroup>

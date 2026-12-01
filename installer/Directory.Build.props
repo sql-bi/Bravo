@@ -1,11 +1,15 @@
 <Project>
 
-  <!-- MSBuild stops at the first Directory.Build.props it finds: the rules of the root file are imported here. -->
+  <!--
+    MSBuild imports only the first Directory.Build.props that it finds above a project, so this file imports
+    the one at the root of the repository.
+  -->
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
 
   <!--
-    The WiX SDK does not know the artifacts layout of the .NET SDK: without this the installer project would
-    write obj beside its sources. The project says where its packages go.
+    The WiX SDK does not implement the artifacts output layout of the .NET SDK: without this property the
+    installer project would create its obj folder next to its sources. Bravo.Installer.wixproj sets the
+    output folder of the packages.
   -->
   <PropertyGroup>
     <BaseIntermediateOutputPath>$(ArtifactsPath)\obj\$(MSBuildProjectName)\</BaseIntermediateOutputPath>

@@ -7,24 +7,27 @@ using System.Text;
 namespace Bravo.Setup.ExternalTools
 {
     /// <summary>
-    /// The registration of the application as an external tool of Power BI Desktop: a file that names the
-    /// executable to start, in the folder that Power BI Desktop reads when it starts. It is written as Power BI
-    /// Desktop documents it, with the name, the arguments and the icon that 1.0.x registers. The caller says where
-    /// the file is.
+    /// The Power BI Desktop external tool registration of Bravo: a <c>*.pbitool.json</c> file, which Power BI
+    /// Desktop loads at startup to show a button for the tool in its External Tools ribbon
+    /// (https://learn.microsoft.com/power-bi/transform-model/desktop-external-tools-register). The caller passes
+    /// the path of the file.
     /// </summary>
     internal static class ExternalToolRegistration
     {
         private const string IconResourceName = "Bravo.Setup.ExternalToolIcon.ico";
 
-        // The media type that 1.0.x registers the same image with.
+        // The embedded image is an ICO file, the same that 1.0.x registers. The media type is "image/png"
+        // because the 1.0.x registration has this prefix.
         private const string IconDataPrefix = "image/png;base64,";
 
         /// <summary>
-        /// Writes the registration file, with its folder when it is missing. A file that is already there is
-        /// replaced.
+        /// Writes the registration file, and creates its folder if it does not exist. An existing file is
+        /// overwritten.
         /// </summary>
         public static void Register(string toolFile, string executable)
         {
+            // Name, Arguments and IconData have the values of the 1.0.x registration.
+            // ExternalToolRegistrationTests pins the name and the arguments.
             var tool = new ExternalTool
             {
                 Version = "1.0",
@@ -37,7 +40,8 @@ namespace Bravo.Setup.ExternalTools
 
             Directory.CreateDirectory(Path.GetDirectoryName(toolFile));
 
-            // Indented UTF-8 with no byte order mark: people read the file too.
+            // DataContractJsonSerializer is part of .NET Framework, so the library needs no JSON package. The
+            // file is indented, and UTF-8 without a byte order mark.
             using (var stream = new FileStream(toolFile, FileMode.Create, FileAccess.Write, FileShare.None))
             using (var writer = JsonReaderWriterFactory.CreateJsonWriter(stream, Encoding.UTF8, ownsStream: false, indent: true))
             {
@@ -46,8 +50,7 @@ namespace Bravo.Setup.ExternalTools
         }
 
         /// <summary>
-        /// Removes the registration file. A file that is not there is not an error. The folder stays: other tools
-        /// register in it.
+        /// Deletes the registration file, if it exists. The folder is kept, because other tools register in it.
         /// </summary>
         public static void Unregister(string toolFile)
         {
@@ -74,14 +77,14 @@ namespace Bravo.Setup.ExternalTools
             }
         }
 
-        // The members of the file, in the order of the documentation of Power BI Desktop.
+        // The JSON members, in the order of the example in the Power BI Desktop documentation.
         [DataContract]
         private sealed class ExternalTool
         {
             [DataMember(Name = "version", Order = 0)]
             public string Version { get; set; }
 
-            // In the ribbon of Power BI Desktop: the caption of the button, and its tooltip.
+            // Power BI Desktop shows "name" as the caption of the button, and "description" as its tooltip.
             [DataMember(Name = "name", Order = 1)]
             public string Name { get; set; }
 
@@ -91,7 +94,9 @@ namespace Bravo.Setup.ExternalTools
             [DataMember(Name = "path", Order = 3)]
             public string ExecutablePath { get; set; }
 
-            // What Power BI Desktop starts the executable with: the server and the database of the open report.
+            // The command-line arguments of the executable. Power BI Desktop replaces %server% with the server
+            // name and port of its local Analysis Services instance, and %database% with the database name of
+            // the model.
             [DataMember(Name = "arguments", Order = 4)]
             public string Arguments { get; set; }
 

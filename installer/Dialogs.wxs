@@ -3,13 +3,20 @@
   (src/ext/UI/wixlib), Copyright (c) .NET Foundation and contributors, licensed under the Microsoft Reciprocal
   License: https://github.com/wixtoolset/wix/blob/v5.0.2/LICENSE.TXT
 
-  The dialog set is WixUI_InstallDir with two dialogs replaced, as the documentation of WiX says to customize
-  a set: the dialog of the folder also asks for the shortcuts, and the dialog before the installation also
-  asks for the telemetry. Whatever differs from the files of WiX is marked "Bravo".
+  BravoUI_InstallDir is a copy of the WixUI_InstallDir dialog set with two dialogs changed, which is how the
+  WiX documentation says to customize a dialog set (https://docs.firegiant.com/wix/tools/wixext/wixui/):
+  BravoInstallDirDlg is InstallDirDlg with the two shortcut check boxes, and BravoVerifyReadyDlg is
+  VerifyReadyDlg with the two telemetry check boxes. Everything that differs from the WiX files has an Id or
+  a comment that starts with "Bravo".
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
 
-  <!-- The package is x64 only: the set has the one platform, whose actions validate the path and print the licence. -->
+  <!--
+    The WixUI element in Package.wxs references the dialog set by its Id with the platform as a suffix,
+    BravoUI_InstallDir_X64. WixUI_InstallDir has such a fragment for each platform, for the control events
+    that call the platform-specific custom actions of the WixUI extension. The packages are x64 only, so
+    this file has the x64 fragment alone.
+  -->
   <Fragment>
     <UI Id="BravoUI_InstallDir_X64">
       <Publish Dialog="LicenseAgreementDlg" Control="Print" Event="DoAction" Value="WixUIPrintEula_X64" />
@@ -89,7 +96,7 @@
         <Control Id="Folder" Type="PathEdit" X="20" Y="100" Width="320" Height="18" Property="WIXUI_INSTALLDIR" Indirect="yes" />
         <Control Id="ChangeFolder" Type="PushButton" X="20" Y="120" Width="56" Height="17" Text="!(loc.InstallDirDlgChange)" />
 
-        <!-- Bravo: the two shortcuts. -->
+        <!-- Bravo: the two shortcut check boxes. -->
         <Control Id="BravoDesktopShortcutCheckBox" Type="CheckBox" X="20" Y="160" Width="320" Height="18" Property="DESKTOPSHORTCUTENABLED" CheckBoxValue="1" TabSkip="no" Text="!(loc.DesktopShortcutCheckBoxText)" />
         <Control Id="BravoProgramMenuShortcutCheckBox" Type="CheckBox" X="20" Y="180" Width="320" Height="18" Property="PROGRAMMENUSHORTCUTENABLED" CheckBoxValue="1" TabSkip="no" Text="!(loc.ProgramMenuShortcutCheckBoxText)" />
       </Dialog>
@@ -170,7 +177,7 @@
         <Control Id="InstallTitle" Type="Text" X="15" Y="15" Width="300" Height="15" Transparent="yes" NoPrefix="yes" Hidden="yes" Text="!(loc.VerifyReadyDlgInstallTitle)" ShowCondition="NOT Installed" />
         <Control Id="InstallText" Type="Text" X="25" Y="70" Width="320" Height="80" Hidden="yes" Text="!(loc.VerifyReadyDlgInstallText)" ShowCondition="NOT Installed" />
 
-        <!-- Bravo: the two choices on telemetry, asked at an installation only. -->
+        <!-- Bravo: the telemetry text and the two telemetry check boxes, shown only when the product is not installed yet. -->
         <Control Id="BravoTelemetryTitle" Type="Text" X="25" Y="125" Width="320" Height="50" TabSkip="yes" Hidden="yes" Text="!(loc.TelemetryInstallTitleText)" ShowCondition="NOT Installed" />
         <Control Id="BravoTelemetryDescription" Type="Text" X="25" Y="140" Width="320" Height="40" TabSkip="yes" Hidden="yes" Text="!(loc.TelemetryInstallDescriptionText)" ShowCondition="NOT Installed" />
         <Control Id="BravoInstallerTelemetryCheckBox" Type="CheckBox" X="25" Y="180" Width="320" Height="18" Property="INSTALLERTELEMETRYENABLED" CheckBoxValue="1" TabSkip="no" Hidden="yes" Text="!(loc.InstallerTelemetryCheckBoxText)" ShowCondition="NOT Installed" />

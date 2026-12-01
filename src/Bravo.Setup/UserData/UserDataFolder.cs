@@ -4,24 +4,25 @@ using System.IO;
 namespace Bravo.Setup.UserData
 {
     /// <summary>
-    /// The folder where the application keeps the data of a user: settings, the profile of the webview, logs. Its
-    /// name is fixed, and the caller says which folder of local application data it is in.
+    /// The data folder of the installed application for one user: the <c>Bravo</c> folder in the local application
+    /// data folder, which holds the user settings file, the log files and the WebView2 user data folder.
     /// </summary>
     internal static class UserDataFolder
     {
-        /// <summary>
-        /// The name of the data folder of the installed application. It is here and not in the package, so that no
-        /// data of an action makes the library remove another folder.
-        /// </summary>
+        // The name that a release build of the application gives its data folder (BuildIdentity.DataFolderName in
+        // Bravo.Desktop). It is a constant here, and the package passes only the local application data folder:
+        // whatever CustomActionData contains, the library deletes no folder with another name.
         private const string Name = "Bravo";
 
         /// <summary>
-        /// Removes the data folder of the application with everything in it, and nothing else of the folder that it
-        /// is in. A folder that is not there is not an error.
+        /// Deletes the data folder in <paramref name="localApplicationData"/> with its content, and nothing else in
+        /// that folder. Does nothing if the data folder does not exist.
         /// </summary>
+        /// <exception cref="ArgumentException"><paramref name="localApplicationData"/> is not a rooted path.</exception>
         public static void Remove(string localApplicationData)
         {
-            // A property that has no value would name the data folder of the current folder.
+            // Path.Combine with an empty or relative path returns a relative path: with an empty CustomActionData
+            // this method would delete a "Bravo" folder in the current directory.
             if (!Path.IsPathRooted(localApplicationData))
             {
                 throw new ArgumentException($"'{localApplicationData}' is not the path of a folder of local application data.", nameof(localApplicationData));

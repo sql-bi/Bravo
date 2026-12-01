@@ -7,14 +7,30 @@ using WixToolset.Dtf.WindowsInstaller;
 
 namespace Bravo.Setup
 {
+    // An entry point reads its CustomActionData, calls the class that does the work and returns Success. It
+    // catches no exception, on purpose: DTF writes an unhandled exception with its stack trace to the Windows
+    // Installer log and fails the custom action, and the packages ignore that failure (Return="ignore"). The
+    // installation goes on, and its log says what went wrong. Windows Installer formats a log message: text in
+    // square brackets, such as "[name]" in a path, is taken for a property reference and is missing from the
+    // logged exception (https://learn.microsoft.com/windows/win32/msi/formatted).
+    //
+    // DTF runs a custom action in a rundll32.exe process that ends with the custom action: no code of this
+    // library is loaded into the Windows Installer process.
+    //
+    // The library finds no folder itself and reads no registry value: the package passes every path in
+    // CustomActionData, so a test passes a temporary folder. No test calls an entry point, which needs a Windows
+    // Installer session: the package tests (installer/tests/Test-Packages.ps1) run them.
+    //
+    // To add a custom action: add a method with [CustomAction] here. In installer/Package.wxs, add a CustomAction
+    // element whose DllEntry is the name of the method, a SetProperty element for its CustomActionData, and a
+    // Custom element in InstallExecuteSequence.
+
     /// <summary>
-    /// The entry points of the actions that the installer packages run, each in a process of its own. An action
-    /// reads the data that the package sets for it and does its work. It catches nothing: DTF writes an exception
-    /// in the log of the installation and fails the action, and the packages ignore how an action ends.
+    /// The custom action entry points that the MSI packages call.
     /// </summary>
     public static class CustomActions
     {
-        // How long an installation waits for an event to be sent.
+        // The longest time that an installation or an uninstall waits for a telemetry event to be sent.
         private static readonly TimeSpan s_sendTimeout = TimeSpan.FromSeconds(5);
 
         [CustomAction]
@@ -53,9 +69,9 @@ namespace Bravo.Setup
             return ActionResult.Success;
         }
 
-        // The data of an action that takes paths is the paths alone, with a vertical bar between two, which no
-        // path of Windows holds. The keys and values of DTF end a value at a semicolon, which the name of a folder
-        // can hold.
+        // Paths are passed as "path1|path2", not in the "Key=value;Key=value" format of Session.CustomActionData:
+        // a Windows path can contain a semicolon, which ends a value in that format, and cannot contain a
+        // vertical bar.
         private static string[] ReadPaths(Session session)
         {
             return session["CustomActionData"].Split(separator: '|');

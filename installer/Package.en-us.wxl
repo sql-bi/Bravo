@@ -1,6 +1,6 @@
 <WixLocalization Culture="en-US" Codepage="1252" xmlns="http://wixtoolset.org/schemas/v4/wxl">
 
-  <!-- The texts of 1.0.x. The package per user adds " (User)" to the name of the product. -->
+  <!-- The strings of 1.0.x. Package.wxs appends " (User)" to ProductName in the per-user package. -->
   <String Id="ProductName" Value="Bravo for Power BI" />
   <String Id="PackageDescription" Value="Bravo for Power BI" />
   <String Id="MajorUpgradeDowngradeErrorMessage" Value="A newer version of this application is already installed on this computer" />
@@ -12,9 +12,10 @@
   <String Id="ApplicationTelemetryCheckBoxText" Value="Enable Application Telemetry" />
   <String Id="LaunchApplicationCheckBoxText" Value="Launch" />
 
+  <!-- Not the string of 1.0.x: it names the Windows versions of the launch condition in Package.wxs. -->
   <String Id="SupportedWindowsVersionConditionMessage" Value="This application requires Windows 10 version 1607, Windows Server 2016, or a later version of Windows." />
 
-  <!-- A text of the dialogs of WiX, replaced. -->
+  <!-- Overrides a string of the WixUI dialogs, as in 1.0.x. -->
   <String Id="InstallDirDlgDescription" Value="Click next to install to the default location or change it below" />
 
 </WixLocalization>

@@ -67,9 +67,15 @@
   </ItemGroup>
 
   <!--
-    WiX, in the version of the SDK that installer/ names: the dialogs of the installer packages, and DTF, which
-    makes Bravo.Setup a custom action library (ADR 0029). The first package of DTF packs the library for
-    Windows Installer; the second is the API of an installation that the library calls.
+    The WiX packages, in the version of the WiX SDK that installer/Bravo.Installer.wixproj names in its Sdk
+    attribute: change them together. WixToolset.UI.wixext has the WixUI dialog sets of the MSI packages. The
+    two DTF (Deployment Tools Foundation) packages make Bravo.Setup a managed custom action library:
+    WixToolset.Dtf.CustomAction packs the library into the DLL that Windows Installer loads, and
+    WixToolset.Dtf.WindowsInstaller is the managed API of an installation session.
+
+    The version stays 5.0.2: from version 6, WiX requires the Open Source Maintenance Fee of an organization
+    that uses it to generate revenue (https://docs.firegiant.com/wix/osmf/). WiX 5 is out of community
+    support.
   -->
   <ItemGroup>
     <PackageVersion Include="WixToolset.UI.wixext" Version="5.0.2" />
