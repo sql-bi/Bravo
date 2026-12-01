@@ -332,12 +332,10 @@ the fourteenth, a change of the release workflow or of the signing scripts on th
   Windows accepts the attribute and which messages `RedrawFrame` sends, not what Windows draws. Windows 10 is
   checked separately: only there `MainWindow.ApplyFrame` calls `ColorModeInterop.RedrawFrame`, and
   `TryUseDarkFrame` can fall back to the attribute of the earlier Windows 10 versions.
-- The web UI in Chrome or Edge against a development build
-  ([guide](guides/see-the-user-interface-in-a-browser.md)). The window tests load the web UI in WebView2 only,
+- The web UI in Chrome or Edge against a development build (the steps are in `web/AGENTS.md`). The window tests load the web UI in WebView2 only,
   and no test loads it from the development server.
 - The rendering of the web UI after a change of webpack, of a loader or of Less: the screenshots of the bundle
-  before and after the change, compared with `npm run screens`
-  ([guide](guides/compare-the-screens-of-two-builds.md)). No test compares screenshots, and CI does not run the
+  before and after the change, compared with `npm run screens`. No test compares screenshots, and CI does not run the
   command.
 - The web UI of a release build. The window tests load the development bundle, and the package tests
   (`installer/tests/Test-Packages.ps1`) start the installed application but check only what the host does: no

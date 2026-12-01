@@ -21,7 +21,7 @@ its structure as a model.
 | --- | --- |
 | [docs/backlog.md](docs/backlog.md) | The open work, in the order to take it; what comes after 1.1.0; the open decisions |
 | [docs/architecture.md](docs/architecture.md) | The components and their dependency rules, the invariants, the guarantees that 1.0.x users and other programs rely on, and the decisions that span several files. Read it before changing a boundary between components or anything it names |
-| [docs/guides/](docs/guides/) | How to do a task: add a route, see the user interface in a browser, compare the screens of two builds, make a release |
+| [docs/guides/](docs/guides/) | How to do a task: add a route, make a release |
 | [web/AGENTS.md](web/AGENTS.md) | The user interface: its commands, its rules, its tests |
 
 The code is the documentation of what the system does. The reason for a choice is in a comment next to the

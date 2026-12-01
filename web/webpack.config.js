@@ -80,8 +80,8 @@ module.exports = (env, argv) => {
       // "background: #fff url(...)", in the rule of the select elements, it writes "background:#fffurl(...)",
       // without the space between the color and the image. That declaration is invalid CSS: the browser ignores
       // it, and the select elements lose their background image, which is their arrow. Before turning the
-      // minimizer on again, compare the screenshots of the two bundles:
-      // docs/guides/compare-the-screens-of-two-builds.md.
+      // minimizer on again, compare the screenshots of the two bundles with
+      // "npm run screens" (window-tests/screens.mts).
       //
       // An object here also sets optimization.minimize to true in every mode, so the JavaScript minimizer runs
       // on the development bundle as well as on the release bundle.

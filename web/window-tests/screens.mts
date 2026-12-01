@@ -12,6 +12,10 @@ import path from 'node:path';
 // A set is the folder artifacts/screens/<name>, which "take" replaces. "compare" lists the screenshots that
 // differ or that only one set has. It exits with code 1 if it lists any, and with code 2 if it cannot compare.
 //
+// "take" needs the development bundle next to Bravo.exe: "npm run build:UI" in web/, then
+// "dotnet build src/Bravo.Desktop -c Release" at the repository root. To take the screenshots of a release
+// bundle, copy its js and css folders over the ones in artifacts/bin/Bravo.Desktop/release/wwwroot first.
+//
 // Browser rendering varies with the machine (https://playwright.dev/docs/test-snapshots), so the repository
 // has no reference screenshots, and two sets are comparable only if one machine took both, one right after the
 // other.

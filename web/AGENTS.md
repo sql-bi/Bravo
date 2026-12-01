@@ -189,5 +189,9 @@ runs it.
 - Rendering changes with the machine: two sets are compared only when one machine took both, one after the
   other. No screen enters the repository.
 
-How to see the user interface in a browser, against a real host, and how to compare two builds of the bundle:
-[the guides](../docs/guides/).
+To see the web UI in a browser against a real host:
+
+1. In `web/`, run `npm run serve:host` and wait for the main window and the line "The host is ready". A
+   development build that is already running takes this start: close it first.
+2. In a second terminal, in `web/`, run `npm run serve:UI`.
+3. Open `http://127.0.0.1:8098` in Chrome or Edge. After restarting the host, reload the page.
