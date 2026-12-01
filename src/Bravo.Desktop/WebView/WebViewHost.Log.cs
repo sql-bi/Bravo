@@ -6,7 +6,7 @@ namespace Bravo.Desktop.WebView;
 
 internal sealed partial class WebViewHost
 {
-    // At the start, and at each recovery that creates the engine again.
+    // Logged at the start, and again each time a recovery recreates the control.
     [LoggerMessage(EventId = 1, Level = LogLevel.Information, Message = "The webview runs on the WebView2 runtime {Version}.")]
     private partial void LogEngineCreated(string version);
 
@@ -32,7 +32,7 @@ internal sealed partial class WebViewHost
         Message = "The webview cannot go on after {Failure}: the application ends with the exit code {ExitCode}.")]
     private partial void LogEnded(Exception? exception, WebViewFailure failure, int exitCode);
 
-    // The host only: the address may carry a path, a query or a user name.
+    // Only the host name of the server is logged: its URL can contain a path, a query string or a user name.
     [LoggerMessage(
         EventId = 5,
         Level = LogLevel.Warning,

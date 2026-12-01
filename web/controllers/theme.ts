@@ -53,7 +53,8 @@ export class ThemeController extends Dispatchable {
             this.deviceTheme = Theme.Light;
         }
 
-        // The window is not told: the host gives it the theme of the options that it keeps
+        // No message is sent to the main window: the host applies the theme to the window itself, when the options
+        // are saved through the API
         optionsController.on("theme.change", (changedOptions: any) => {
 
             this.apply(changedOptions.theme);

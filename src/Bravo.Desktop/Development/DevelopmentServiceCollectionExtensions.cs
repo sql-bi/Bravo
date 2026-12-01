@@ -7,8 +7,9 @@ namespace Bravo.Desktop.Development;
 internal static class DevelopmentServiceCollectionExtensions
 {
     /// <summary>
-    /// Adds what the command line of a development build asked for. With <see cref="DevelopmentOptions.None"/>,
-    /// as in a release build, it adds nothing.
+    /// Registers what the <c>--dev-*</c> options ask of the host: the additional allowed origin of the API,
+    /// <see cref="ConnectionFileWriter"/> and <see cref="DevelopmentCrashTrigger"/>. With
+    /// <see cref="DevelopmentOptions.None"/>, as in every release build, it registers nothing.
     /// </summary>
     public static IServiceCollection AddDevelopmentOptions(this IServiceCollection services, DevelopmentOptions options)
     {

@@ -3,20 +3,19 @@
 namespace Bravo.Desktop.WebView;
 
 /// <summary>
-/// What the application answers when a document asks the engine for a permission. The rule names every kind
-/// that it answers: what it allows and what it denies does not change with the version of the SDK.
+/// Answers the permission requests of WebView2. <see cref="Decide"/> names every
+/// <see cref="CoreWebView2PermissionKind"/> that it answers, so an update of the WebView2 SDK cannot change an
+/// answer. When an update adds a kind,
+/// <c>WebViewPermissionRuleTests.Decide_EveryKindThatTheSdkNames_HasAnAnswerOfTheRule</c> fails until the kind
+/// is added here.
 /// </summary>
 internal static class WebViewPermissionRule
 {
     /// <summary>
-    /// Decides the answer to a request.
+    /// Returns the answer to a request of <paramref name="kind"/> from the document at
+    /// <paramref name="address"/>, or <see langword="null"/> to leave the request unanswered: WebView2 then
+    /// applies its default behavior, which normally prompts the user.
     /// </summary>
-    /// <param name="kind">What is asked for, as the engine names it.</param>
-    /// <param name="address">The address of the document that asks.</param>
-    /// <returns>
-    /// The answer of the application, or <see langword="null"/> when the application does not decide: the
-    /// engine then asks the user, and keeps the answer.
-    /// </returns>
     public static CoreWebView2PermissionState? Decide(CoreWebView2PermissionKind kind, string? address)
     {
         if (!PageAddress.Contains(address))
@@ -26,10 +25,11 @@ internal static class WebViewPermissionRule
 
         return kind switch
         {
-            // The page reads the clipboard when the user pastes.
+            // The context menu of the web UI reads the clipboard for its Paste command
+            // (web/helpers/contextmenu.ts).
             CoreWebView2PermissionKind.ClipboardRead => CoreWebView2PermissionState.Allow,
 
-            // What the application knows, and the page does not use.
+            // The known kinds that the web UI does not use.
             CoreWebView2PermissionKind.UnknownPermission
                 or CoreWebView2PermissionKind.Microphone
                 or CoreWebView2PermissionKind.Camera
@@ -44,8 +44,9 @@ internal static class WebViewPermissionRule
                 or CoreWebView2PermissionKind.WindowManagement
                 or CoreWebView2PermissionKind.PersistentStorage => CoreWebView2PermissionState.Deny,
 
-            // A kind that the application does not know, from a later runtime or a later SDK. Denying it
-            // could stop the page after an update, with nothing that the user could do.
+            // A kind that a later WebView2 SDK or WebView2 Runtime adds. It is left unanswered, not denied: a
+            // later runtime could require a new permission for something that the web UI already does, and a
+            // denial would then break the web UI with no way for the user to allow it.
             _ => null,
         };
     }

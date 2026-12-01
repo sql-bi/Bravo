@@ -1,39 +1,40 @@
 ﻿namespace Bravo.Desktop.WebView;
 
 /// <summary>
-/// What can go wrong with the webview, as the rules of <see cref="WebViewFailurePolicy"/> tell it apart.
+/// The WebView2 failures that <see cref="WebViewFailurePolicy"/> distinguishes.
 /// </summary>
 internal enum WebViewFailure
 {
     /// <summary>
-    /// The files of the user interface are not in the content folder.
+    /// The start page of the web UI, <c>index.html</c>, is not in the content folder.
     /// </summary>
     ContentMissing,
 
     /// <summary>
-    /// The runtime of the engine is not installed.
+    /// The WebView2 Runtime is not installed.
     /// </summary>
     RuntimeMissing,
 
     /// <summary>
-    /// The engine or its control could not be created: a runtime that is damaged or too old, a data folder
-    /// that cannot be used.
+    /// The WebView2 environment or the control could not be created. Possible causes: a damaged runtime, a
+    /// runtime too old for a WebView2 API that the application calls, a user data folder that cannot be
+    /// accessed, or one that a browser process with other browser arguments still uses.
     /// </summary>
     StartFailed,
 
     /// <summary>
-    /// The process that renders the page ended.
+    /// The renderer process of the web UI exited.
     /// </summary>
     RenderProcessExited,
 
     /// <summary>
-    /// The browser process ended, and with it every process of the engine and the control.
+    /// The browser process exited unexpectedly. The control can no longer be used.
     /// </summary>
     BrowserProcessExited,
 
     /// <summary>
-    /// Something that the engine recovers from by itself, such as the end of its graphics process, or that
-    /// may pass, such as a page that does not answer.
+    /// A failure for which the host does nothing. For example, WebView2 restarts its GPU process by itself, and
+    /// an unresponsive renderer process is not fatal.
     /// </summary>
     Transient,
 }

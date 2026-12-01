@@ -5,7 +5,7 @@ using Bravo.Core.Browser;
 namespace Bravo.Desktop.WebView;
 
 /// <summary>
-/// Tells the user why the application ends because of its webview.
+/// Shows the error dialog for a WebView2 failure that ends the application.
 /// </summary>
 internal static class WebViewFailureDialog
 {

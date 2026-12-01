@@ -3,16 +3,16 @@
 namespace Bravo.Desktop.WebView;
 
 /// <summary>
-/// What the user reads when the application ends because of its webview.
+/// The text of the error dialog for a WebView2 failure that ends the application: a one-line
+/// <paramref name="Heading"/>, a <paramref name="Text"/> that says what the user can do, and
+/// <paramref name="LinkAddress"/>, a URL that the dialog shows as a link, or <see langword="null"/>.
 /// </summary>
-/// <param name="Heading">What happened, in one line.</param>
-/// <param name="Text">What it means and what to do.</param>
-/// <param name="LinkAddress">An address that the message offers to open, when there is one.</param>
 internal sealed record WebViewFailureMessage(string Heading, string Text, string? LinkAddress)
 {
     /// <summary>
-    /// The installer that Microsoft offers for the Evergreen runtime: it downloads the runtime for the
-    /// architecture of the machine.
+    /// The Microsoft download link of the Evergreen Bootstrapper, a small installer that downloads and installs
+    /// the WebView2 Runtime for the architecture of the computer. It is the link of the "Get the Link" button
+    /// at https://developer.microsoft.com/microsoft-edge/webview2.
     /// </summary>
     public const string RuntimeDownloadAddress = "https://go.microsoft.com/fwlink/p/?LinkId=2124703";
 

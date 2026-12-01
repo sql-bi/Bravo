@@ -3,25 +3,26 @@
 namespace Bravo.Desktop.Development;
 
 /// <summary>
-/// What a development build is asked for on its command line: that its user interface can run in a browser,
-/// the update feed that it checks, the folder of its data, the key of its policies, the endpoint of its
-/// telemetry, and a crash. A release build has none of these: its command line does not know them.
+/// The values of the <c>--dev-*</c> command-line options, which only a development build accepts
+/// (<c>ActivationCommandLine.Parse</c>). They let the web UI run in a browser, and let a test use an update
+/// feed, a data folder, a policy key and a telemetry endpoint of its own, or cause a crash.
 /// </summary>
 internal sealed record DevelopmentOptions
 {
     /// <summary>
-    /// A start that asks for nothing, as every start of a release build is.
+    /// No development option: the value in every release build.
     /// </summary>
     public static DevelopmentOptions None { get; } = new();
 
     /// <summary>
-    /// One more origin whose pages may call the API: the one of the development server.
+    /// From <c>--dev-origin</c>: one more origin that the CORS policy of the API allows. It is the origin of the
+    /// development server, such as <c>http://127.0.0.1:8098</c>.
     /// </summary>
     public string? AllowedOrigin { get; init; }
 
     /// <summary>
-    /// The file where the host writes the address and the token of the API once it has started. Whoever can
-    /// read the file can call the API.
+    /// From <c>--dev-connection-file</c>: the file to which <see cref="ConnectionFileWriter"/> writes the API
+    /// address and token. Any process that can read the file can call the API of this development build.
     /// </summary>
     public string? ConnectionFilePath { get; init; }
 
@@ -32,14 +33,15 @@ internal sealed record DevelopmentOptions
     public Uri? UpdateFeedAddress { get; init; }
 
     /// <summary>
-    /// The folder of the data of the build, in place of the one under the local application data of the user:
-    /// a test starts the application with settings and a profile of the webview of its own.
+    /// From <c>--dev-data-folder</c>: the data folder, instead of <c>%LOCALAPPDATA%\Bravo.Development</c>. A
+    /// test passes a temporary folder, so it has a settings file and a WebView2 user data folder of its own.
     /// </summary>
     public string? DataFolderPath { get; init; }
 
     /// <summary>
-    /// The key under <c>HKEY_CURRENT_USER</c> where the build reads its policies. A development build has no
-    /// other: without this one it reads none, and the policies of the machine do not reach a test.
+    /// From <c>--dev-policy-key</c>: the registry key under <c>HKEY_CURRENT_USER</c> from which the build reads
+    /// its policies. Without it a development build reads no policy, so the policies configured on the computer
+    /// do not change the result of a test.
     /// </summary>
     public string? PolicyKeyName { get; init; }
 
@@ -50,7 +52,8 @@ internal sealed record DevelopmentOptions
     public string? TelemetryEndpoint { get; init; }
 
     /// <summary>
-    /// Where the build throws an exception that nothing catches, or null for nowhere.
+    /// From <c>--dev-crash</c>: where the build throws an unhandled exception, or <see langword="null"/> for no
+    /// crash.
     /// </summary>
     public DevelopmentCrash? Crash { get; init; }
 }

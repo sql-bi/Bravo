@@ -2,10 +2,11 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { connectionFile, contentFolder, origin, port } from './dev.config.mjs';
 
-// What "webpack serve" is told, through webpack.config.js, to serve the user interface to a browser: the
-// development bundle, rebuilt at every change, with the static files of wwwroot, against a development build
-// of the host (dev-host.mjs). The page is the one that the window of Bravo shows, and it is given the same
-// object, window.bravoHost, before any of its scripts: the user interface has no branch for the browser.
+// The webpack-dev-server options, which webpack.config.js passes to "webpack serve". The server gives a browser
+// the web UI: the development bundle, rebuilt at every change, and the static files of wwwroot. The page calls
+// the API of a development build of the host, which dev-host.mjs starts. It is the same page that the main
+// window shows: this server defines window.bravoHost before any script of the page, as the host does in
+// WebView2, so the web UI has no code path of its own for a browser.
 
 const index = path.join(contentFolder, 'index.html');
 
@@ -18,8 +19,8 @@ function readConnection() {
     }
 }
 
-// The object as the webview of the application defines it. The file is read at every request: a host that
-// was started again is found by loading the page again.
+// Defines window.bravoHost as PageConnectionScript.cs does in WebView2. The connection file is read at every
+// request, so after the host was restarted it is enough to reload the page.
 function createPage(connection) {
     const value = JSON.stringify(connection).replace(/</g, '\\u003c');
     const script = `<script>Object.defineProperty(window, "bravoHost", { value: Object.freeze(${value}), writable: false, configurable: false, enumerable: false });</script>`;
@@ -39,7 +40,7 @@ function servePage(request, response, next) {
         return;
     }
 
-    // The page holds the token: nothing keeps it
+    // The page contains the API token: no cache may store it
     response.setHeader('Cache-Control', 'no-store');
 
     const connection = readConnection();
@@ -59,19 +60,20 @@ function servePage(request, response, next) {
 
 /** The options of webpack-dev-server. */
 export default {
-    // The loopback address only: the page that this server gives out carries the token of the host
+    // Listen on the loopback address only: the page that this server returns contains the API token of the host
     host: '127.0.0.1',
     port: port,
     allowedHosts: ['127.0.0.1'],
     static: { directory: contentFolder },
     hot: false,
     liveReload: true,
-    // Only what stops the build covers the page: an error of the page itself is in the console of the browser
+    // The overlay shows build errors only: a runtime error of the page stays in the console of the browser
     client: { overlay: { errors: true, warnings: false, runtimeErrors: false } },
     setupMiddlewares: middlewares => {
-        // After the checks of the server on the Host and Origin headers of a request, and before what serves
-        // files: the page with the token is given only to a request that passed those checks. Without them
-        // the server does not start, rather than give the page out unchecked.
+        // servePage goes after the webpack-dev-server middlewares that validate the Host and Origin headers of
+        // a request, and before the middlewares that serve files: only a request that passed both checks gets
+        // the page with the token. If webpack-dev-server no longer has middlewares with these names, the
+        // server fails at startup instead of serving the page unchecked.
         const checks = ['host-header-check', 'cross-origin-header-check'];
         const positions = checks.map(name => middlewares.findIndex(middleware => middleware.name === name));
         const missing = checks.filter(name => !middlewares.some(middleware => middleware.name === name));

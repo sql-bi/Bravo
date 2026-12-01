@@ -37,14 +37,17 @@ internal sealed class MainWindow : Form, IMainWindow
         Text = identity.GetWindowTitle(titleSettings.IsVersionHidden);
         Icon = ProductIcon.Load();
 
-        // The size that Windows gives a new window, in the middle of the screen. Nothing of the window is
-        // kept from one start to the next.
+        // Windows chooses the initial size, and OnLoad centers the window on the screen. The size and the
+        // position are not saved between runs.
         StartPosition = FormStartPosition.WindowsDefaultBounds;
 
-        // Before the window is shown: nothing is drawn in the colors of another theme first.
+        // Apply the theme before the window is shown, so that its first paint already has the theme colors.
         ApplyTheme();
 
         _webView.Ended += OnWebViewEnded;
+
+        // The web UI does not notify the window when the user changes the theme: it saves the user settings
+        // through the API, and the store raises Changed.
         _settings.Changed += OnSettingsChanged;
     }
 
@@ -89,7 +92,8 @@ internal sealed class MainWindow : Form, IMainWindow
     {
         base.OnHandleCreated(e);
 
-        // The frame belongs to the handle: a new handle gets the frame of the theme again.
+        // The dark title bar is an attribute of the window handle. Windows Forms can create the handle again:
+        // clear the cached theme, so that ApplyTheme sets the attribute on the new handle.
         _appliedTheme = null;
         ApplyTheme();
     }
@@ -114,34 +118,39 @@ internal sealed class MainWindow : Form, IMainWindow
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
-        // Before the window is destroyed: the control closes the engine while its window still exists.
+        // WebViewHost is disposed before base.OnFormClosed, so that the WebView2 control closes while the
+        // handle of the window still exists.
         _settings.Changed -= OnSettingsChanged;
         _webView.Ended -= OnWebViewEnded;
         _webView.Dispose();
         base.OnFormClosed(e);
     }
 
-    // Windows tells every window that a setting of the system changed. When it is the color mode, a theme
-    // that follows the system changes with it.
+    // Every top-level window receives WM_SETTINGCHANGE when a system setting changes, the app mode included.
+    // ApplyTheme reads the app mode again: with Theme.Auto the window follows it.
     protected override void WndProc(ref Message m)
     {
         base.WndProc(ref m);
 
         if (ColorModeInterop.IsSettingChange(m.Msg))
         {
-            // Posted: the engine cannot be called while a message that another process sent is handled.
+            // Posted, not called. Another thread or process sends this message, and COM does not allow an
+            // outgoing call while a thread handles a sent message (RPC_E_CANTCALLOUT_ININPUTSYNCCALL).
+            // ApplyTheme calls WebView2, which is a COM API.
             PostToWindow(ApplyTheme);
         }
     }
 
-    // Raised on the thread that replaced the settings, which is one of the API.
+    // IUserSettingsStore.Changed is raised on the thread that completed the save, a thread-pool thread of an API
+    // request: ApplyTheme is posted to the UI thread.
     private void OnSettingsChanged(object? sender, EventArgs e)
     {
         PostToWindow(ApplyTheme);
     }
 
-    // The theme of the user on everything of the window: its background, its frame and its webview. It runs
-    // on the thread of the window, and does nothing when what it would apply is already there.
+    // Applies the theme of the user settings to the background of the window, to its title bar and to
+    // WebView2. Must run on the UI thread. Does nothing if the theme and its colors are already applied: most
+    // of the notifications that call it are about another setting.
     private void ApplyTheme()
     {
         var theme = _settings.Current.Theme;
@@ -160,8 +169,9 @@ internal sealed class MainWindow : Form, IMainWindow
         }
     }
 
-    // Where Windows does not know the request, the frame stays as it is. A window that is not shown yet
-    // is drawn with its frame when it is shown; one that is shown is drawn again, where Windows does not.
+    // TryUseDarkFrame returns false on a Windows version that has no dark title bar: the title bar then keeps
+    // its color. A window that is not visible yet gets the new title bar when it is shown. A visible window
+    // needs RedrawFrame on Windows 10, which does not redraw the title bar by itself.
     private void ApplyFrame(WindowColors colors)
     {
         var isApplied = ColorModeInterop.TryUseDarkFrame(Handle, colors.IsDark);

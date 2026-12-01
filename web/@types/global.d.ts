@@ -4,8 +4,9 @@ import { HostConnection } from '../controllers/host-fetch';
 declare global {
     interface Window {
         /**
-         * Where the API of the host is and the token it asks for. Whoever serves the page sets it before any
-         * script of the page runs: the window of Bravo, or the development server for a browser.
+         * The base URL and the bearer token of the host API. It is defined before any script of the page runs:
+         * in the main window by the host, through WebView2 (`PageConnectionScript.cs`); in a browser by the
+         * development server (`dev-server.mjs`).
          */
         readonly bravoHost?: HostConnection
     }

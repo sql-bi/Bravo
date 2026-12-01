@@ -1,27 +1,27 @@
 ﻿namespace Bravo.Desktop.WebView;
 
 /// <summary>
-/// What is done after a failure of the webview.
+/// The action that <see cref="WebViewHost"/> takes after a WebView2 failure.
 /// </summary>
 internal enum WebViewRecovery
 {
     /// <summary>
-    /// Nothing: the engine recovers by itself.
+    /// No action.
     /// </summary>
     None,
 
     /// <summary>
-    /// The page is loaded again in the same control.
+    /// Reload the web UI in the same control.
     /// </summary>
     Reload,
 
     /// <summary>
-    /// The control is disposed and a new one is created.
+    /// Dispose the control, then create a new WebView2 environment and a new control.
     /// </summary>
     Recreate,
 
     /// <summary>
-    /// The user is told, and the application ends.
+    /// Show an error message and end the application.
     /// </summary>
     End,
 }

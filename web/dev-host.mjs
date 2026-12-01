@@ -2,11 +2,13 @@ import { spawn } from 'node:child_process';
 import { existsSync, rmSync } from 'node:fs';
 import { connectionFile, hostProject, origin } from './dev.config.mjs';
 
-// Starts a development build of the host for a page in a browser: it allows the origin of the development
-// server and writes the address and the token of its API where that server reads them. Its window opens as
-// at every start; closing the window ends the host.
+// Builds and starts a development build of the host for the web UI in a browser. --dev-origin makes the API
+// allow the origin of the development server, and --dev-connection-file makes the host write its API address
+// and token to the file that dev-server.mjs reads. The main window opens as at every start; closing it stops
+// the host.
 
-// A file left by a host that was ended abruptly would give the page a host that is no longer there.
+// Delete a connection file that a killed host left behind: it would point the page to a host that no longer
+// runs.
 rmSync(connectionFile, { force: true });
 
 const host = spawn(
@@ -26,7 +28,8 @@ const watch = setInterval(() => {
 host.on('exit', code => {
     clearInterval(watch);
     if (!ready && code === 0) {
-        // The start was handed over to the instance that was running, which knows nothing of the browser.
+        // Exit code 0 and no connection file: a development build was already running, and the single instance
+        // handed this start over to it. The --dev-* options of this start had no effect.
         console.error('A development build of Bravo is already running, and this start was handed over to it: close its window and start again.');
         process.exit(1);
     }

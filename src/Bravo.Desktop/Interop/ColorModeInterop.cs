@@ -7,31 +7,36 @@ namespace Bravo.Desktop.Interop;
 
 internal static class ColorModeInterop
 {
-    // The number that Windows 10 gave the request before its version 2004. No header names it.
+    // This class calls documented functions only. Do not add a function that Windows exports by ordinal alone:
+    // such a function has no documented contract.
+
+    // The value of the dark mode window attribute on Windows 10 before version 2004 (20H1). Microsoft does not
+    // document it.
     private const DWMWINDOWATTRIBUTE UseImmersiveDarkModeBefore2004 = (DWMWINDOWATTRIBUTE)19;
 
     /// <summary>
-    /// Whether Windows draws the frame of a window again by itself after <see cref="TryUseDarkFrame"/>.
-    /// Windows 11 does. Windows 10 goes on drawing the frame it had until the window gains or loses the
-    /// activation: there the caller asks for it with <see cref="RedrawFrame"/>.
+    /// Whether Windows redraws the title bar of a visible window by itself after <see cref="TryUseDarkFrame"/>.
+    /// Windows 11 does. Windows 10 keeps drawing the previous title bar until the activation of the window
+    /// changes: there the caller calls <see cref="RedrawFrame"/>.
     /// </summary>
     public static bool RedrawsFrameItself => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000);
 
     /// <summary>
-    /// Asks Windows to draw the frame of a window, with its title bar, in the colors of the dark mode or of
-    /// the light one.
+    /// Asks the Desktop Window Manager to draw the frame of a window, title bar included, in the dark mode
+    /// colors or in the light mode colors. Returns <see langword="false"/> if this Windows version supports
+    /// neither value of the attribute: the frame keeps its colors.
     /// </summary>
-    /// <returns>
-    /// <see langword="false"/> when Windows does not do it. The request is documented from Windows 11 on;
-    /// Windows 10 knows it from version 2004, and by another number from version 1809. An earlier version
-    /// keeps the frame as it is.
-    /// </returns>
     public static unsafe bool TryUseDarkFrame(nint windowHandle, bool isDark)
     {
         var window = (HWND)windowHandle;
         BOOL value = isDark;
         var size = (uint)sizeof(BOOL);
 
+        // Microsoft documents DWMWA_USE_IMMERSIVE_DARK_MODE from Windows 11 build 22000:
+        // https://learn.microsoft.com/windows/win32/api/dwmapi/ne-dwmapi-dwmwindowattribute
+        // Windows 10 is not documented. It accepts the same value from version 2004, and the value 19 before.
+        // Qt sets the attribute with the same two values, in the same order:
+        // https://github.com/qt/qtbase/blob/dev/src/plugins/platforms/windows/qwindowswindow.cpp
         var result = PInvoke.DwmSetWindowAttribute(window, DWMWINDOWATTRIBUTE.DWMWA_USE_IMMERSIVE_DARK_MODE, &value, size);
         if (result.Failed)
         {
@@ -42,22 +47,23 @@ internal static class ColorModeInterop
     }
 
     /// <summary>
-    /// Makes Windows draw the frame of a window again, with what was asked for it. Windows draws the frame
-    /// when it tells a window that the activation changed: the window is told the opposite of its state,
-    /// and then its state.
+    /// Makes Windows redraw the title bar of a window that belongs to the calling thread. Windows redraws the
+    /// title bar when the window processes <c>WM_NCACTIVATE</c>: the window is sent the message for the
+    /// opposite of <paramref name="isActive"/>, its activation state, and then for <paramref name="isActive"/>,
+    /// so its title bar ends up drawn for its real state.
     /// </summary>
-    /// <param name="windowHandle">The window, which belongs to the calling thread.</param>
-    /// <param name="isActive">Whether the window is the active one: its frame is left drawn as such.</param>
     public static void RedrawFrame(nint windowHandle, bool isActive)
     {
+        // Electron uses the same Windows 10 workaround: it toggles the non-client active state to force a redraw.
+        // https://github.com/electron/electron/blob/main/shell/browser/ui/win/electron_desktop_window_tree_host_win.cc
         var window = (HWND)windowHandle;
         _ = PInvoke.SendMessage(window, PInvoke.WM_NCACTIVATE, ToParameter(!isActive), default);
         _ = PInvoke.SendMessage(window, PInvoke.WM_NCACTIVATE, ToParameter(isActive), default);
     }
 
     /// <summary>
-    /// Whether a message of a window is the one that Windows sends to every window after a setting of the
-    /// system changed, the color mode among them.
+    /// Returns whether <paramref name="message"/> is <c>WM_SETTINGCHANGE</c>, which every top-level window
+    /// receives when a system setting changes, the app mode included.
     /// </summary>
     public static bool IsSettingChange(int message)
     {

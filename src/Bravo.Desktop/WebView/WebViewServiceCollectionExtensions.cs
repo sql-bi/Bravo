@@ -11,17 +11,18 @@ namespace Bravo.Desktop.WebView;
 
 internal static class WebViewServiceCollectionExtensions
 {
-    // Beside the executable: the installation puts the files of the user interface there.
+    // The folder of the web UI, next to the executable. The installer puts the static files and the release
+    // bundle there; a development build copies web/wwwroot (see Bravo.Desktop.csproj).
     private const string ContentFolderName = "wwwroot";
 
+    // The WebView2 user data folder, inside the data folder. It is not the folder that 1.0.x used, ".temp" in
+    // the same data folder, which this application neither reads nor deletes.
     private const string UserDataFolderName = "WebView2";
 
     /// <summary>
-    /// Adds the webview of the main window, and lets its page call the API.
+    /// Registers <see cref="WebViewHost"/> with its dependencies, and adds <see cref="PageAddress.Origin"/> to
+    /// the origins that the API allows.
     /// </summary>
-    /// <param name="services">The services of the host.</param>
-    /// <param name="identity">It tells whether the build is a development build.</param>
-    /// <param name="dataFolder">The folder of the data of the user, which holds the one of the webview.</param>
     public static IServiceCollection AddWebView(this IServiceCollection services, BuildIdentity identity, DataFolder dataFolder)
     {
         var options = new WebViewOptions
@@ -38,8 +39,9 @@ internal static class WebViewServiceCollectionExtensions
         services.AddSingleton<WebViewFailurePolicy>();
         services.AddSingleton<WebViewHost>();
 
-        // The page comes from another origin than the API: a browser engine lets it read the answers only
-        // when the API names that origin.
+        // The web UI (https://bravo.invalid) and the API (http://127.0.0.1:<port>) have different origins, so
+        // every request of the web UI to the API is cross-origin: WebView2 lets the web UI read a response
+        // only if the CORS policy of the API allows its origin.
         services.Configure<ApiOptions>(api => api.AllowedOrigins.Add(PageAddress.Origin));
 
         return services;

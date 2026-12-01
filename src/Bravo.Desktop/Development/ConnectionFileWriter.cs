@@ -10,9 +10,10 @@ using Microsoft.Extensions.Hosting;
 namespace Bravo.Desktop.Development;
 
 /// <summary>
-/// Writes the address and the token of the API to the file that the command line of a development build
-/// named, once the host has started, and deletes the file when the host stops. The development server reads
-/// it to give a page in a browser the object that the webview gives the page in the window.
+/// Writes the API address and token to the file that <c>--dev-connection-file</c> names, as the JSON object
+/// <c>{"address":"http://127.0.0.1:50000","token":"..."}</c>, once the host has started, and deletes the file
+/// when the host has stopped. The development server, <c>web/dev-server.mjs</c>, reads the file to define
+/// <c>window.bravoHost</c> for the web UI in a browser, as <c>PageConnectionScript</c> does in WebView2.
 /// </summary>
 internal sealed class ConnectionFileWriter(
     DevelopmentOptions options,
@@ -33,7 +34,8 @@ internal sealed class ConnectionFileWriter(
         return Task.CompletedTask;
     }
 
-    // After the start of every service: the server has its port only then.
+    // StartedAsync, not StartAsync: it runs after every hosted service has started, the API server included, so
+    // the port of the API is known.
     public async Task StartedAsync(CancellationToken cancellationToken)
     {
         if (_options.ConnectionFilePath is not { } path)
@@ -47,7 +49,7 @@ internal sealed class ConnectionFileWriter(
             token = _apiToken.Value,
         };
 
-        // Written beside the file and then moved: a reader finds the whole file or none.
+        // Write a temporary file and move it: a reader never finds a partially written file.
         var folder = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(folder))
         {
@@ -70,7 +72,8 @@ internal sealed class ConnectionFileWriter(
         return Task.CompletedTask;
     }
 
-    // The token ends with the process: the file would give a reader a host that is no longer there.
+    // The token is valid only while this process runs: a file left behind would point the development server to
+    // a host that has exited.
     public Task StoppedAsync(CancellationToken cancellationToken)
     {
         if (_options.ConnectionFilePath is { } path)
@@ -81,7 +84,7 @@ internal sealed class ConnectionFileWriter(
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                // The file is in use or gone: nothing depends on its deletion.
+                // Best effort: web/dev-host.mjs deletes a file left behind before it starts the host again.
             }
         }
 

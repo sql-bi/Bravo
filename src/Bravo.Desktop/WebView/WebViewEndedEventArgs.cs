@@ -3,19 +3,17 @@
 namespace Bravo.Desktop.WebView;
 
 /// <summary>
-/// A failure of the webview that the application does not recover from.
+/// The data of <see cref="WebViewHost.Ended"/>: the failure that ends the application.
 /// </summary>
 internal sealed class WebViewEndedEventArgs(WebViewFailure failure, int exitCode, Exception? error) : EventArgs
 {
     public WebViewFailure Failure { get; } = failure;
 
-    /// <summary>
-    /// The exit code that the process ends with.
-    /// </summary>
     public int ExitCode { get; } = exitCode;
 
     /// <summary>
-    /// What the engine reported, when the failure came as an exception.
+    /// The exception that WebView2 threw, or <see langword="null"/> if the failure was not reported by an
+    /// exception.
     /// </summary>
     public Exception? Error { get; } = error;
 }

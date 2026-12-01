@@ -1,22 +1,25 @@
 ﻿namespace Bravo.Desktop.WebView;
 
 /// <summary>
-/// What the application decides about its webview. The webview computes none of these.
+/// The settings of <see cref="WebViewHost"/> that depend on the installation and on the build. <c>AddWebView</c>
+/// computes them for the application; a test passes folders of its own.
 /// </summary>
 internal sealed record WebViewOptions
 {
     /// <summary>
-    /// The folder where the engine keeps its own files and what the page stores. The engine creates it.
+    /// The WebView2 user data folder: the browser profile, which holds what the web UI stores, such as
+    /// <c>localStorage</c>, and the files of WebView2 itself. WebView2 creates the folder.
     /// </summary>
     public required string UserDataFolder { get; init; }
 
     /// <summary>
-    /// The folder with the files of the user interface, which the page is served from.
+    /// The folder with <c>index.html</c> and the other files of the web UI, which WebView2 serves under
+    /// <see cref="PageAddress.Origin"/>.
     /// </summary>
     public required string ContentFolder { get; init; }
 
     /// <summary>
-    /// Whether the developer tools of the engine, and the keys of a browser that open them, are available.
+    /// Whether DevTools and the browser accelerator keys are enabled.
     /// </summary>
     public required bool AreDeveloperToolsEnabled { get; init; }
 }

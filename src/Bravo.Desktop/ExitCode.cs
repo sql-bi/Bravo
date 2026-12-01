@@ -17,17 +17,17 @@ internal static class ExitCode
     public const int ActivationNotDelivered = 1;
 
     /// <summary>
-    /// The files of the user interface are not beside the executable.
+    /// The start page of the web UI, <c>wwwroot\index.html</c>, is not next to the executable.
     /// </summary>
     public const int UserInterfaceMissing = 2;
 
     /// <summary>
-    /// The WebView2 runtime is installed, and the webview could not be created with it.
+    /// The WebView2 Runtime is installed, but the WebView2 environment or the control could not be created.
     /// </summary>
     public const int WebViewUnavailable = 3;
 
     /// <summary>
-    /// The processes of the webview ended more times in a row than the application recovers from.
+    /// WebView2 processes failed more often than <c>WebViewFailurePolicy</c> recovers from.
     /// </summary>
     public const int WebViewFailed = 4;
 
@@ -38,7 +38,7 @@ internal static class ExitCode
     public const int PoliciesUnreadable = 5;
 
     /// <summary>
-    /// The WebView2 runtime is not installed.
+    /// The WebView2 Runtime is not installed.
     /// </summary>
     public const int WebViewRuntimeMissing = 1223;
 }

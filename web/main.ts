@@ -23,9 +23,10 @@ import { Tabulator, ColumnCalcsModule, DataTreeModule, FilterModule, FormatModul
 
 Tabulator.registerModule([ColumnCalcsModule, DataTreeModule, FilterModule, FormatModule, InteractionModule, ResizeColumnsModule, ResizeTableModule, SelectRowModule, SortModule, TooltipModule]);
 
-// Until the options are known the page follows the color scheme that it is told: in the window of Bravo the
-// theme of the user, which the host knows already, in a browser the color mode of the system. Nothing flashes
-// in the other mode while the host answers.
+// Until the user options arrive from the API, the page follows `prefers-color-scheme`. In the main window the
+// host has already set it to the theme of the user, with the preferred color scheme of the WebView2 profile; in
+// a browser it is the color scheme of the system. The page therefore does not flash in the other theme while it
+// waits for the options.
 if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches)
     document.body.classList.add("dark");
 
@@ -44,9 +45,10 @@ let hostEvents: HostEvents;
 let app: App;
 
 /**
- * Starts the app. The page is the same in the window of Bravo and in a browser: whoever serves it has set
- * window.bravoHost, the address and the token of the API of the host, before this script. What the app needs
- * before its first part exists comes from the API.
+ * Starts the app. The page has no code path of its own for the main window or for a browser: in both,
+ * `window.bravoHost` holds the base URL and the token of the host API before this script runs (see
+ * `@types/global.d.ts`). Everything else that the app needs before it creates its controllers comes from the
+ * API.
  */
 async function start() {
 

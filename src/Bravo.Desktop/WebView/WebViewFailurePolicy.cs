@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace Bravo.Desktop.WebView;
 
 /// <summary>
-/// The rules for the failures of the webview: what is done for each one, and how many times the application
-/// recovers before it gives up. It knows nothing of the engine.
+/// Decides what <see cref="WebViewHost"/> does after a WebView2 failure, and limits how many times it recovers
+/// before the application ends. It references no WebView2 type, so its tests need no WebView2 Runtime.
 /// </summary>
 internal sealed class WebViewFailurePolicy(WebViewFailurePolicyOptions options, TimeProvider timeProvider)
 {
@@ -14,7 +14,9 @@ internal sealed class WebViewFailurePolicy(WebViewFailurePolicyOptions options, 
     private readonly Queue<long> _recoveries = new();
 
     /// <summary>
-    /// Decides what to do for a failure that has just happened. A decision to recover counts toward the limit.
+    /// Returns the action for a failure that has just occurred. The call changes state: each
+    /// <see cref="WebViewRecovery.Reload"/> or <see cref="WebViewRecovery.Recreate"/> that it returns counts toward
+    /// <see cref="WebViewFailurePolicyOptions.MaxRecoveries"/>.
     /// </summary>
     public WebViewDecision Decide(WebViewFailure failure)
     {
@@ -30,8 +32,8 @@ internal sealed class WebViewFailurePolicy(WebViewFailurePolicyOptions options, 
         };
     }
 
-    // A page that fails as soon as it is loaded would be loaded again without end: the recoveries of the
-    // last period are counted, of either kind, and one too many ends the application.
+    // Without a limit, a web UI that crashes at every load would be reloaded forever. Reloads and recreations
+    // count together: the failure that follows MaxRecoveries recoveries within Period ends the application.
     private WebViewDecision Recover(WebViewRecovery recovery)
     {
         var now = _timeProvider.GetTimestamp();

@@ -52,9 +52,10 @@
   </Target>
 
   <!--
-    The user interface beside the executable. The build never runs npm: a development build copies web/wwwroot
-    as it is, with the development bundle when "npm run build:UI" has written it there. A release build copies
-    nothing: the release assembles the folder from the release bundle (backlog D-01).
+    The web UI, in the wwwroot folder next to the executable. The .NET build never runs npm. A development
+    build copies web/wwwroot as it is, so the folder has the bundle (js/main.js and css/main.css) only after
+    "npm run build:UI" in web/: without the bundle the main window shows an empty page. A release build copies
+    nothing: installer/Stage.targets builds the folder from the static files and the release bundle.
   -->
   <ItemGroup Condition="'$(BravoReleaseBuild)' != 'true'">
     <None Include="..\..\web\wwwroot\**" LinkBase="wwwroot" CopyToOutputDirectory="PreserveNewest" Visible="false" />
