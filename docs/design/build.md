@@ -22,11 +22,10 @@ A package with a known vulnerability is a warning and not an error, so that an a
 not break the build of an unchanged commit; it is an error only in the `audit` job of continuous integration.
 No project sets the C# version: it follows the target framework. Each project sets its own target framework.
 `Bravo.Desktop` also declares the runtime that it is published for, `win-x64`, so that its lock file holds
-the packages of the application that a release ships ([Installer](installer.md)).
+the packages of the application that a release ships (`installer/Stage.targets`).
 
 `Bravo.Setup` is on .NET Framework 4.6.2, the one of the oldest Windows that a package installs on, and its
-tests on 4.7.2, the oldest that xUnit v3 runs on
-([ADR 0029](../decisions/0029-the-packages-run-a-custom-action-library-on-net-framework-which-writes-its-errors-in-the-log.md)):
+tests on 4.7.2, the oldest that xUnit v3 runs on:
 their C# is 7.3, which has no nullable reference types, so the two projects turn them off. Their build takes
 the reference assemblies from the targeting packs of the two versions, which Visual Studio installs and the
 runners of GitHub have: where a pack is missing, the .NET SDK adds a package for them, which no lock file

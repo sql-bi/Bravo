@@ -103,19 +103,14 @@ the four guarantees of [the specification](spec.md#guarantees-for-users-of-10x).
   ([build](design/build.md)). Rejected: a native DLL compiled with Native AOT, which Windows Installer may
   unload while .NET does not support that
   ([native libraries](https://learn.microsoft.com/dotnet/core/deploying/native-aot/libraries)); WixQuietExec (an
-  extension, and the program on disk at the removal too). The maintainer asks for the amendment of
-  [ADR 0020](decisions/0020-windows-installer-packages-built-with-wix-which-run-a-program-of-the-host.md), which
-  rejected this library, at the start of the branch of this component.
+  extension, and the program on disk at the removal too). The maintainer asks for the amendment of the decision
+  record of the installer, which rejected this library, at the start of the branch of this component.
 
 ### T4 Cross-cutting services
 
 Exit: in the installed preview the settings are migrated, the policies are honored, the logs are visible, a
 crash produces a report, telemetry runs on a supported SDK.
 
-- [ ] B-62 Reduce the documentation of the installer to what the code cannot hold, as B-48 to B-56 did for
-  other components. The reasons in `docs/design/installer.md`, ADR 0020 and ADR 0029 move to comments next to
-  the code they explain. Facts that span several files, and the guarantees for 1.0.x users, go to
-  `docs/architecture.md`. The three documents are removed. No behavior changes.
 - [ ] B-46 The telemetry of the host and of the reporter on a supported SDK, before 2027-03-31 whatever the date of
   1.1.0: Microsoft then ends the support of the classic SDK of Application Insights ([classic
   API](https://learn.microsoft.com/previous-versions/azure/azure-monitor/app/classic-api)). Hypothesis:

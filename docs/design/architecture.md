@@ -32,7 +32,7 @@ not exist yet: the table names the backlog item that creates them.
 | `src/Bravo.Api/openapi.json` | The OpenAPI document of the API: a test compares it with the routes | Exists |
 | `tests/` | One test project per project of `src/`, at the mirrored path, created with the first test of that project, and the architecture tests | Exists |
 | `web/` | The TypeScript user interface, with its own `package.json` and lockfile | Exists |
-| `installer/` | The WiX project of the installer packages and of the archives of a release, what signs them, and the tests that install them ([Installer](installer.md)) | Exists |
+| `installer/` | The WiX project of the installer packages and of the archives of a release, what signs them, and the tests that install them | Exists |
 | `release/` | The functions that the workflow of a release calls, and their tests ([Release](release.md)) | Exists |
 | `policies/` | The group policy templates: `bravo.admx`, `sqlbi.admx`, `en-US/` | Exists |
 | `docs/` | Specification, backlog, ADRs, and the design of the previous implementation | Exists |
@@ -47,9 +47,7 @@ not exist yet: the table names the backlog item that creates them.
 ## Projects of the host
 
 The host is five projects, with Windows at the edge
-([ADR 0011](../decisions/0011-host-in-four-projects-with-windows-at-the-edge.md),
-[ADR 0020](../decisions/0020-windows-installer-packages-built-with-wix-which-run-a-program-of-the-host.md),
-[ADR 0029](../decisions/0029-the-packages-run-a-custom-action-library-on-net-framework-which-writes-its-errors-in-the-log.md)):
+([ADR 0011](../decisions/0011-host-in-four-projects-with-windows-at-the-edge.md)):
 
 | Project | Target | Content |
 | --- | --- | --- |
@@ -63,7 +61,7 @@ The host is five projects, with Windows at the edge
 is the only composition root, on the .NET Generic Host. `Bravo.Core` and `Bravo.Api` use no Windows API:
 dialogs, the window and the UI thread are interfaces of `Bravo.Core` that the shell implements. No state is
 static or ambient: every service is injected. `Bravo.Setup` references no project and none references it: it
-is a library of its own, on .NET Framework, which the [installer](installer.md) carries. It compiles two
+is a library of its own, on .NET Framework, which the installer packages carry. It compiles two
 source files of `Bravo.Desktop`: where the telemetry of a release goes, and the identifiers that it sends in
 place of the names of the computer and of the user.
 
@@ -72,9 +70,7 @@ The entry point, the host, the API and the main window with its webview exist.
 ### In the code
 
 The host is five projects, with Windows at the edge
-([ADR 0011](../decisions/0011-host-in-four-projects-with-windows-at-the-edge.md),
-[ADR 0020](../decisions/0020-windows-installer-packages-built-with-wix-which-run-a-program-of-the-host.md),
-[ADR 0029](../decisions/0029-the-packages-run-a-custom-action-library-on-net-framework-which-writes-its-errors-in-the-log.md)):
+([ADR 0011](../decisions/0011-host-in-four-projects-with-windows-at-the-edge.md)):
 
 | Project | Target | What goes there | May reference |
 | --- | --- | --- | --- |
@@ -82,7 +78,7 @@ The host is five projects, with Windows at the edge
 | `Bravo.Api` | `net10.0` | The contract exposed to the user interface and to the Visual Studio Code extension | `Bravo.Core` |
 | `Bravo.Platform.Windows` | `net10.0-windows` | Adapters with no window: policies, credentials, the local Power BI Desktop | `Bravo.Core` |
 | `Bravo.Desktop` | `net10.0-windows` | Window, webview, dialogs, composition; its executable is `Bravo.exe` | The first three |
-| `Bravo.Setup` | `net462` | What the installer packages run ([Installer](installer.md)): a custom action library, packed as `Bravo.Setup.CA.dll` | Nothing |
+| `Bravo.Setup` | `net462` | What the installer packages run: a custom action library, packed as `Bravo.Setup.CA.dll` | Nothing |
 
 - `Bravo.Core` and `Bravo.Api` use no Windows API: the build reports one as CA1416. Code that needs Windows gets
   an interface in `Bravo.Core` and its implementation in `Bravo.Platform.Windows`, or in `Bravo.Desktop` when it

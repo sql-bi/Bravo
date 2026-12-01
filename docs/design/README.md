@@ -9,7 +9,6 @@ the part lives and the rules for changing it.
 | [`architecture.md`](architecture.md) | The layout of the repository and the projects of the host |
 | [`build.md`](build.md) | The rules that the build and the tests enforce, and where each one lives |
 | [`continuous-integration.md`](continuous-integration.md) | The workflow of GitHub Actions: its jobs and what fails each one |
-| [`installer.md`](installer.md) | The Windows Installer packages and the program that they run |
 | [`release.md`](release.md) | The version of a build, the workflow that makes a release, its six files, their signature, the update feed |
 
 ## The previous implementation

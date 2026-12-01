@@ -1,7 +1,6 @@
 # 0011. The host is four projects, with Windows at the edge
 
-> [ADR 0020](0020-windows-installer-packages-built-with-wix-which-run-a-program-of-the-host.md) adds a fifth
-> project, `Bravo.Setup`.
+> A fifth project, `Bravo.Setup`, was added later: the custom action library of the installer packages.
 
 - Status: Accepted
 - Date: 2026-11-12

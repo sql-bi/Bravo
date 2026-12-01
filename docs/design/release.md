@@ -24,7 +24,7 @@ the history of git.
   `-p:PublicRelease=true`, as the build of a release is.
 - A build needs the whole history of git, and fails on a shallow clone.
 - Windows Installer compares three numbers: a preview and its release are one version to it, and a package
-  replaces an installed one of its own version ([Installer](installer.md)).
+  replaces an installed one of its own version (`MajorUpgrade` in `installer/Package.wxs`).
 
 **Files.** A release has six files, with the names of 1.0.x: an installed 1.0.x asks for its update by a
 name that it builds itself, from how it was published and installed.
@@ -131,7 +131,7 @@ to Azure, Key Vault and AzureSignTool, the trust of the signature, or the creati
 | The version of the build, read without building | `installer/Get-BuildVersion.ps1` |
 | What signs a file, with which certificate, and what checks a signature | `installer/Sign-Files.ps1`, `installer/Confirm-Signature.ps1` |
 | AzureSignTool, in one version | `.config/dotnet-tools.json` |
-| The six files: the target `BuildRelease` | `installer/Bravo.Installer.wixproj`, `installer/Stage.targets` ([Installer](installer.md)) |
+| The six files: the target `BuildRelease` | `installer/Bravo.Installer.wixproj`, `installer/Stage.targets` |
 | The headings of the generated notes | `.github/release.yml` |
 
 - No project sets `Version`, `FileVersion` or `InformationalVersion`, and a build is not given them: the
