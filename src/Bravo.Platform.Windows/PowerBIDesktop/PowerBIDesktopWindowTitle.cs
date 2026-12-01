@@ -11,14 +11,15 @@ public static class PowerBIDesktopWindowTitle
     // The title is the report name alone when saving to OneDrive and SharePoint is on, else the PowerBIWindowTitle
     // resource: "{0} - {1}" in English, another separator in some languages
     // (https://github.com/sql-bi/Bravo/issues/476, https://github.com/sql-bi/Bravo/issues/510).
-    // PowerBIDesktopWindowTitleTests checks this list against the resources of an installed Power BI Desktop.
+    // PowerBIDesktopWindowTitleTests checks this list against the resources of the Power BI Desktop installed from
+    // the Microsoft Store.
     private static readonly ImmutableArray<string> s_suffixes =
     [
-        " - Power BI Desktop",
-        " – Power BI Desktop", // en dash
-        " — Power BI Desktop", // em dash
-        "–Power BI Desktop", // en dash without spaces
-        " — Power BI Desktop", // no-break space and em dash
+        " \u002D Power BI Desktop", // hyphen-minus
+        " \u2013 Power BI Desktop", // en dash
+        " \u2014 Power BI Desktop", // em dash
+        "\u2013Power BI Desktop", // en dash without spaces
+        "\u00A0\u2014 Power BI Desktop", // no-break space and em dash
     ];
 
     // Only the last suffix in the title is removed, so a report name that contains a suffix keeps it. A title that

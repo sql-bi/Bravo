@@ -22,10 +22,10 @@ public sealed class PowerBIDesktopWindowTitleTests
     // without spaces, no-break space and em dash.
     [Theory]
     [InlineData("Sales - Power BI Desktop")]
-    [InlineData("Sales – Power BI Desktop")]
-    [InlineData("Sales — Power BI Desktop")]
-    [InlineData("Sales–Power BI Desktop")]
-    [InlineData("Sales — Power BI Desktop")]
+    [InlineData("Sales \u2013 Power BI Desktop")]
+    [InlineData("Sales \u2014 Power BI Desktop")]
+    [InlineData("Sales\u2013Power BI Desktop")]
+    [InlineData("Sales\u00A0\u2014 Power BI Desktop")]
     public void GetReportName_TitleThatEndsWithTheProductName_ReturnsTheNameBeforeTheSeparator(string title)
     {
         var name = PowerBIDesktopWindowTitle.GetReportName(title);
@@ -35,7 +35,7 @@ public sealed class PowerBIDesktopWindowTitleTests
 
     [Theory]
     [InlineData("Sales - Power BI Desktop (September 2025)", "Sales")]
-    [InlineData("Sales – Power BI Desktop (septembre 2025)", "Sales")]
+    [InlineData("Sales \u2013 Power BI Desktop (septembre 2025)", "Sales")]
     [InlineData("Model - Dev - Power BI Desktop (January 2026)", "Model - Dev")]
     public void GetReportName_TitleOfTheEditionForReportServer_ReturnsTheNameBeforeTheSeparator(string title, string expected)
     {
@@ -50,7 +50,7 @@ public sealed class PowerBIDesktopWindowTitleTests
     [InlineData("Sales - Power BI Desktop - draft")]
     [InlineData("Sales - Power BI Desktop 2025")]
     [InlineData("Sales - Power BI Desktop (draft) notes")]
-    [InlineData("Sales − Power BI Desktop")]
+    [InlineData("Sales \u2212 Power BI Desktop")]
     [InlineData("Notes on Power BI Desktop")]
     [InlineData("Power BI Desktop")]
     [InlineData("Power BI Desktop (September 2025)")]
