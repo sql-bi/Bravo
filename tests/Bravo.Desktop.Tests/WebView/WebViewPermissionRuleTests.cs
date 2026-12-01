@@ -84,7 +84,6 @@ public sealed class WebViewPermissionRuleTests
         Assert.True(
             state is not null,
             $"The WebView2 SDK names the permission {kind}, and WebViewPermissionRule has no answer for it. "
-            + "Decide the answer for the page, write the kind in the rule, and the decision in docs/spec.md, "
-            + "section \"Window and webview\".");
+            + "Decide the answer for the page, and write the kind in the rule with a comment that says why.");
     }
 }
