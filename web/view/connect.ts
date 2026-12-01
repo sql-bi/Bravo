@@ -31,8 +31,8 @@ export class Connect extends Dialog {
     data: ConnectResponseData;
 
     /**
-     * @param selectedId The tab that the dialog opens on; the first one when absent. The menu selects it when
-     * it is built: a tab is rendered and told that it appears once, when it is selected.
+     * @param selectedId The tab to open on; the first one when absent. Menu selects it in its constructor, so
+     * the tab gets onRender and onChange once.
      */
     constructor(openDocIds: string[], selectedId?: string) {
 
@@ -75,7 +75,7 @@ export class Connect extends Dialog {
             }
         }, true, selectedId);
 
-        // The menu selected its tab before anything listened to its changes
+        // Menu selected the tab in its constructor, before listen() subscribed to its changes
         this.data.lastOpenedMenu = this.menu.currentItems[0];
 
         this.listen();

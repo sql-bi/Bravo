@@ -9,8 +9,8 @@ namespace Bravo.Platform.Windows.PowerBIDesktop.Interop;
 
 internal static class ProcessInterop
 {
-    // A Toolhelp snapshot gives the parent of every process in one call and opens no process, so it also lists
-    // the processes that the caller has no right to open, such as an elevated one.
+    // CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS) returns every process with th32ParentProcessID in one call and
+    // opens none, so it also lists the processes that the caller cannot open, such as elevated ones.
     // https://learn.microsoft.com/windows/win32/toolhelp/taking-a-snapshot-and-viewing-processes
     /// <summary>
     /// Lists the processes that are running on the computer, in every session.

@@ -27,8 +27,8 @@ export class HostEvents {
     static FirstRetrySeconds = 1;
     static MaxRetrySeconds = 30;
 
-    // The schemes of a server of the Power BI service or of Azure Analysis Services, as Power BI Desktop passes
-    // it for a report with a live connection
+    // Server name prefixes of the Power BI service and of Azure Analysis Services, which Power BI Desktop passes
+    // in --server for a report with a live connection
     static ServiceSchemes = ["powerbi://", "pbiazure://", "asazure://"];
 
     address: string;
@@ -103,10 +103,10 @@ export class HostEvents {
     }
 
     /**
-     * Handles an Activation event: one start of the application, the first one included. A start without a
-     * server name needs no action. A start with a server name is the one of Power BI Desktop, which starts the
-     * application as an external tool: it is logged, and its report is opened. A server of the Power BI service
-     * is only logged for now: the host API has no route yet for a dataset.
+     * Handles an Activation event, one per start of the application, the first included. Without serverName:
+     * no action. With serverName, Power BI Desktop started the application as an external tool: the activation
+     * is logged and its report opened. A server of the Power BI service is only logged: the host API has no
+     * route for a semantic model yet.
      */
     activated(activation: ActivationEvent) {
 
@@ -122,10 +122,9 @@ export class HostEvents {
     }
 
     /**
-     * Opens the report of Power BI Desktop whose Analysis Services engine is `serverName`, such as
-     * localhost:51000. The list of the host gives its name and its process. A report that the list does not
-     * have, or a list that cannot be read, opens all the same, under the name of the server: Power BI Desktop
-     * passed the server and the database, which is all that a connection needs.
+     * Opens the report whose Analysis Services engine is `serverName`, such as localhost:51000, with the name
+     * and the process ID from host.listReports(). When the list fails or does not contain it, the report opens
+     * under the server name: --server and --database are enough for a connection.
      */
     async openReport(serverName: string, databaseName?: string) {
 

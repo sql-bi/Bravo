@@ -12,11 +12,11 @@ namespace Bravo.Platform.Windows.PowerBIDesktop.Interop;
 
 internal static class TcpListenerInterop
 {
-    // The table can grow between the call that returns its size and the call that fills the buffer, which then
-    // fails with ERROR_INSUFFICIENT_BUFFER and returns the new size.
+    // GetExtendedTcpTable returns ERROR_INSUFFICIENT_BUFFER and the new size when the table grows between the size
+    // query and the read.
     private const int MaxAttempts = 5;
 
-    // The table starts with the number of its rows, a DWORD. The rows follow, each a whole number of DWORDs.
+    // MIB_TCPTABLE_OWNER_PID and MIB_TCP6TABLE_OWNER_PID: DWORD dwNumEntries, then the rows, without padding.
     private const int HeaderSize = 4;
 
     // MIB_TCPROW_OWNER_PID: dwState, dwLocalAddr, dwLocalPort, dwRemoteAddr, dwRemotePort, dwOwningPid.
@@ -28,9 +28,9 @@ internal static class TcpListenerInterop
     // https://learn.microsoft.com/windows/win32/api/tcpmib/ns-tcpmib-mib_tcp6row_owner_pid
     private const int IPv6RowSize = 56;
 
-    // The table of the listeners (TCP_TABLE_OWNER_PID_LISTENER) is read, and the state of a row is ignored. A
-    // reader of the table of all the endpoints must keep the rows in the LISTEN state, and some Windows builds
-    // report another state for a socket that listens: https://github.com/dotnet/runtime/issues/136672
+    // TCP_TABLE_OWNER_PID_LISTENER returns only listening sockets, so dwState is not read. TCP_TABLE_OWNER_PID_ALL
+    // would need a filter on MIB_TCP_STATE_LISTEN, and some Windows builds report another state for a listening
+    // socket: https://github.com/dotnet/runtime/issues/136672
     /// <summary>
     /// Lists the TCP endpoints, IPv4 and IPv6, on which the processes of the computer listen for connections.
     /// </summary>
@@ -73,7 +73,7 @@ internal static class TcpListenerInterop
         return listeners;
     }
 
-    // The number of rows that the table says it has, limited to the rows that the buffer holds.
+    // dwNumEntries, capped at the rows that fit in the buffer.
     private static int CountRows(ReadOnlySpan<byte> table, int rowSize)
     {
         if (table.Length < HeaderSize)
@@ -87,7 +87,7 @@ internal static class TcpListenerInterop
         return (int)Math.Min(declared, (uint)available);
     }
 
-    // A port is the first two bytes of its DWORD, in network byte order.
+    // dwLocalPort holds the port in its first two bytes, in network byte order.
     private static int ReadPort(ReadOnlySpan<byte> field)
     {
         return BinaryPrimitives.ReadUInt16BigEndian(field);

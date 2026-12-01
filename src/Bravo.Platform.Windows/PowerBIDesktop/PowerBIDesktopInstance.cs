@@ -3,9 +3,8 @@ using System.ComponentModel;
 
 namespace Bravo.Platform.Windows.PowerBIDesktop;
 
-// This folder is an independent component: it uses only the .NET base class library and the Win32 declarations
-// that CsWin32 generates from NativeMethods.txt, and no type of the application. Another tool can take the
-// folder as it is, with those declarations.
+// Independent component (AGENTS.md, Code): this folder depends on the .NET base class library and on the CsWin32
+// declarations of NativeMethods.txt, and on no type of the application.
 /// <summary>
 /// A running instance of Power BI Desktop: a <c>PBIDesktop</c> process of the Windows session of the caller,
 /// with the report that it has open and the local Analysis Services engine that holds its model.

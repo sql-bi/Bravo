@@ -19,8 +19,8 @@ export class ConnectLocal extends ConnectMenuItem {
     tableBuilt = false;
     tableId: string;
 
-    // What the table shows when it has no row. Tabulator writes a placeholder given as a string with innerHTML,
-    // and keeps the one given as an element: the text of an element changes with the error of the last request.
+    // The Tabulator placeholder, an element: a string placeholder is fixed in the options and written with
+    // innerHTML, while the text of this element follows pbiDesktop.error.
     placeholder: HTMLElement;
     waitForReportOpenTimeout: number;
 
@@ -73,13 +73,12 @@ export class ConnectLocal extends ConnectMenuItem {
 
     updateTable() {
 
-        // After a failed request the table shows why, and no report: the list is the one of an earlier request
+        // After a failed request, no rows and the error text: pbiDesktop.reports is from an earlier request
         let unopenedReports = (pbiDesktop.error ? [] : pbiDesktop.reports.filter(report => (this.dialog.openDocIds.indexOf(Doc.getId(DocType.pbix, report)) == -1)));
 
         if (this.table) {
 
-            // Tabulator builds a table in a task after its constructor, and until then it accepts no data: the
-            // handler of tableBuilt calls this method again, and gives the table the list of that moment
+            // Tabulator accepts data only after its tableBuilt event, whose handler calls this method again
             if (!this.tableBuilt) return;
 
             this.placeholder.textContent = (pbiDesktop.error ? pbiDesktop.error.message : i18n(strings.errorReportsEmptyListing));
@@ -93,7 +92,7 @@ export class ConnectLocal extends ConnectMenuItem {
             this.dialog.okButton.toggleAttr("disabled", true);
             
         } else {
-            // The class that Tabulator gives to the element that it makes of a string, which its style sheet styles
+            // The class that Tabulator gives a string placeholder, styled by tabulator.css
             this.placeholder = document.createElement("div");
             this.placeholder.classList.add("tabulator-placeholder-contents");
 
@@ -110,7 +109,7 @@ export class ConnectLocal extends ConnectMenuItem {
                     { 
                         field: "reportName", 
                         formatter: (cell) => {
-                            // The name is the one of a file: it is text, never markup
+                            // A file name: textContent, never markup
                             let report = <PBIDesktopReport>cell.getData();
                             let name = document.createElement("span");
                             name.classList.add("icon-pbix");

@@ -14,9 +14,9 @@ namespace Bravo.Platform.Windows.PowerBI.Desktop;
 /// </summary>
 public sealed class DesktopReportSource : IDesktopReportSource
 {
-    // The web UI asks again every few seconds while it shows the list. A BravoException is a warning in the log,
-    // and the web UI shows the text of its code in place of the list. Any other exception is an error, and is
-    // sent to the telemetry at every request.
+    // The web UI polls every 10 s while the list is shown (PBIDesktop.CheckSeconds). A BravoException is a 409
+    // with a warning log record and no telemetry; the web UI shows the text of its code. An unhandled
+    // Win32Exception would be a 500, an error log record and a telemetry exception at every poll.
     public IReadOnlyList<DesktopReport> GetReports()
     {
         try
@@ -44,8 +44,7 @@ public sealed class DesktopReportSource : IDesktopReportSource
         };
     }
 
-    // The first thing that is missing, in the order in which an instance gets them while it starts: the title of
-    // its window, its engine, the port of its engine.
+    // The first missing item, in the order in which a starting instance gets them: window title, engine, port.
     private static DesktopReportConnectionMode GetConnectionMode(PowerBIDesktopInstance instance)
     {
         if (instance.ReportName is null)
@@ -66,8 +65,8 @@ public sealed class DesktopReportSource : IDesktopReportSource
         return DesktopReportConnectionMode.Supported;
     }
 
-    // The engine listens on the IPv4 and on the IPv6 loopback address, and "localhost" names both. It is also
-    // the server name that Power BI Desktop passes to an external tool, in the same form.
+    // "localhost" resolves to 127.0.0.1 and ::1, on which the engine listens. Power BI Desktop passes the same form
+    // to an external tool.
     private static string GetServerName(int port)
     {
         return string.Create(CultureInfo.InvariantCulture, $"localhost:{port}");

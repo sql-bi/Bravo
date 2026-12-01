@@ -6,13 +6,11 @@ namespace Bravo.Platform.Windows.PowerBIDesktop.Interop;
 
 internal static class WindowTitleInterop
 {
-    // Process.MainWindowTitle takes the first visible window without an owner, even when it has no title. This
-    // method skips a window without a title, so that such a window above the main window of Power BI Desktop
-    // does not leave the report without a name.
+    // Process.MainWindowTitle takes the first visible unowned window even when its title is empty: an untitled
+    // window above the main window of Power BI Desktop would leave the report without a name.
     //
-    // The titles are read with GetWindowText, which for a window of another process returns the title that
-    // Windows keeps and sends no message: the call returns at once even when the UI thread of that process does
-    // not respond. Sending WM_GETTEXT would wait for that thread.
+    // GetWindowText on a window of another process returns the caption that Windows stores and sends no
+    // WM_GETTEXT, so it does not block on a UI thread that does not respond:
     // https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getwindowtextw#remarks
     /// <summary>
     /// Returns the title of the main window of a process: its first top-level window, from the top of the
@@ -23,7 +21,7 @@ internal static class WindowTitleInterop
     {
         string? title = null;
 
-        // EnumWindows also returns false when the callback ends the enumeration, so its result says nothing.
+        // EnumWindows also returns false when the callback stops the enumeration.
         _ = PInvoke.EnumWindows(
             (window, parameter) =>
             {
@@ -39,7 +37,7 @@ internal static class WindowTitleInterop
                     return true;
                 }
 
-                // Returning false ends the enumeration.
+                // false stops the enumeration.
                 title = text;
                 return false;
             },
@@ -61,7 +59,7 @@ internal static class WindowTitleInterop
             return string.Empty;
         }
 
-        // One more character for the null terminator that GetWindowText writes.
+        // + 1 for the terminating null that GetWindowText writes.
         var buffer = new char[length + 1];
         var copied = PInvoke.GetWindowText(window, buffer);
 

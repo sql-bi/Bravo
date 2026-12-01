@@ -303,7 +303,7 @@ export class Host extends Dispatchable {
     validateReportConnection(report: PBIDesktopReport): Promise<PBIDesktopReport> {
         const logSettings: ApiLogSettings = {};
 
-        // The texts of the connection modes have the names that the host gives them
+        // The string keys are errorReportConnection + the DesktopReportConnectionMode name of the host
         const connectionError = (connectionMode: hostApi.DesktopReportConnectionMode) => {
             let errorKey = `errorReportConnection${connectionMode}`;
             let message = i18n(errorKey in strings ? (<any>strings)[errorKey] : strings.errorConnectionUnsupported);

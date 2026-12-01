@@ -17,7 +17,7 @@ export class PBIDesktop extends Dispatchable {
 
     reports: DesktopReportDetails[] = [];
 
-    /** Why the last request failed, or null if it listed the reports. */
+    /** The error of the last request; null after a request that succeeded. */
     error: AppError = null;
     request: Promise<void>;
 
@@ -31,9 +31,8 @@ export class PBIDesktop extends Dispatchable {
     }
 
     /**
-     * Asks the host for the reports of Power BI Desktop and tells the listeners of "poll" whether the list, or
-     * the error of the request, changed. It asks nothing while nothing listens: the listeners are the tab of the Connect dialog that
-     * lists the reports, and the sheet of a report. While a request is pending it sends no other one.
+     * Calls host.listReports() and triggers "poll" with `changed`: true when the list or the error changed. No
+     * request without listeners (the Connect tab of the reports, a report sheet), and at most one pending.
      */
     poll() {
 
@@ -47,7 +46,7 @@ export class PBIDesktop extends Dispatchable {
             this.request = host.listReports()
                 .then(listed => {
 
-                    // The host returns the reports in no particular order
+                    // The host returns the reports unordered
                     const reports = listed.filter(report => report.connectionMode != DesktopReportConnectionMode.UnsupportedProcessNotReady);
                     reports.sort((a, b) => a.id - b.id);
                     const changed = (this.error !== null || !deepEqual(reports, this.reports));
@@ -59,9 +58,8 @@ export class PBIDesktop extends Dispatchable {
 
                 }, (error: AppError) => {
 
-                    // A request that failed says nothing about the reports: the list stays as it was, so that
-                    // the sheet of a report that is still open in Power BI Desktop is not marked as closed. A new
-                    // error counts as a change, so that the tab of the Connect dialog shows it in place of the list
+                    // The list is kept: a failure would otherwise mark the sheets of open reports as orphan.
+                    // A new error is a change, so that the Connect tab shows it in place of the list
                     const changed = (this.error?.message !== error.message);
 
                     this.request = null;

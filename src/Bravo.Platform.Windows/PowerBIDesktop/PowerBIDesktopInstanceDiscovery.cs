@@ -77,8 +77,8 @@ internal static class PowerBIDesktopInstanceDiscovery
         return instances;
     }
 
-    // An instance has one engine. With none or with several, no process is taken as the engine: a client could
-    // not know which one holds the model of the report.
+    // The engine is the only msmdsrv child. With two or more, the one that holds the model is unknown: none is
+    // returned.
     private static ProcessDetails? FindEngine(IReadOnlyList<ProcessDetails> processes, ProcessDetails desktop)
     {
         var engines = processes
@@ -89,9 +89,8 @@ internal static class PowerBIDesktopInstanceDiscovery
         return engines.Count == 1 ? engines[0] : null;
     }
 
-    // Windows reuses the ID of a process that exited, so the parent ID of a process can name an unrelated process
-    // that started later. A parent that started after the child is such a process. When a start time cannot be
-    // read, the parent ID alone decides.
+    // th32ParentProcessID is not updated when the parent exits, and Windows reuses process IDs: a parent that
+    // started after the child is an unrelated process. Without both start times, the parent ID alone decides.
     private static bool IsChildOf(ProcessDetails process, ProcessDetails parent)
     {
         if (process.ParentProcessId != parent.ProcessId)
@@ -102,8 +101,8 @@ internal static class PowerBIDesktopInstanceDiscovery
         return process.StartTime is null || parent.StartTime is null || parent.StartTime <= process.StartTime;
     }
 
-    // The engine of Power BI Desktop listens on the loopback addresses only, 127.0.0.1 and ::1, on one port. If
-    // it ever had two ports, the lowest is taken, so that every call gives the same answer.
+    // The engine listens on 127.0.0.1 and ::1, on one port. With several ports the lowest is taken, so that the
+    // result is the same at every call.
     private static int? FindPort(IReadOnlyList<TcpListenerEntry> listeners, int engineProcessId)
     {
         return listeners
@@ -126,7 +125,7 @@ internal static class PowerBIDesktopInstanceDiscovery
         return Path.GetFileNameWithoutExtension(entry.ImageName);
     }
 
-    // Returns null for a process that has exited since the snapshot.
+    // null when the process exited after the Toolhelp snapshot: Process.GetProcessById throws ArgumentException.
     private static ProcessDetails? Describe(ProcessEntry entry)
     {
         try
@@ -141,10 +140,9 @@ internal static class PowerBIDesktopInstanceDiscovery
         }
     }
 
-    // Process.GetProcessesByName reads one NtQuerySystemInformation(SystemProcessInformation) snapshot, which has
-    // the session of every process and opens none, so it also covers the processes of other users.
-    // Process.SessionId then returns the cached value; on a Process from Process.GetProcessById it would read a new
-    // snapshot.
+    // Process.GetProcessesByName reads one NtQuerySystemInformation(SystemProcessInformation) snapshot: the session
+    // of every process, other users' included, without opening any. Process.SessionId returns the cached value; on
+    // a Process from Process.GetProcessById it reads a new snapshot.
     private static Dictionary<int, int> ReadDesktopSessions()
     {
         var sessions = new Dictionary<int, int>();
@@ -159,8 +157,8 @@ internal static class PowerBIDesktopInstanceDiscovery
         return sessions;
     }
 
-    // Process.StartTime opens the process, which Windows can refuse, as for a process of another user. The time
-    // is compared in UTC: a local time repeats one hour when daylight saving time ends.
+    // Process.StartTime throws Win32Exception when OpenProcess is denied, for example for a process of another
+    // user. The value is local time, which is ambiguous for one hour when daylight saving time ends; UTC is not.
     private static DateTime? ReadStartTime(Process process)
     {
         try
