@@ -19,8 +19,10 @@ internal static class PowerBIDesktopInstanceDiscovery
 
     public static ImmutableArray<PowerBIDesktopInstance> Discover()
     {
-        using var current = Process.GetCurrentProcess();
-        var processes = ProcessInterop.GetProcesses()
+        var entries = ProcessInterop.GetProcesses();
+        var desktopIds = entries.Where(entry => HasName(entry, DesktopProcessName)).Select(entry => entry.ProcessId);
+        var sessions = ReadSessionIds(desktopIds);
+        var processes = SelectProcesses(entries, sessions, ReadCurrentSessionId())
             .Select(Describe)
             .OfType<ProcessDetails>()
             .ToList();
@@ -28,22 +30,42 @@ internal static class PowerBIDesktopInstanceDiscovery
 
         return
         [
-            .. Match(processes, listeners, ReadSessionId(current))
+            .. Match(processes, listeners)
                 .Select(instance => instance with { ReportName = ReadReportName(instance.ProcessId) }),
         ];
     }
 
     /// <summary>
-    /// Finds the instances among <paramref name="processes"/>: each <c>PBIDesktop</c> process of the session
-    /// <paramref name="sessionId"/>, with its engine and the port of the engine. The report name is not set.
+    /// Returns the <c>PBIDesktop</c> processes of the session <paramref name="sessionId"/> among
+    /// <paramref name="entries"/>, followed by the <c>msmdsrv</c> processes whose parent is one of them.
+    /// <paramref name="sessions"/> maps the ID of a <c>PBIDesktop</c> process to its session; a process that it
+    /// does not contain is left out.
+    /// </summary>
+    internal static List<ProcessEntry> SelectProcesses(
+        IReadOnlyList<ProcessEntry> entries,
+        Dictionary<int, int> sessions,
+        int sessionId)
+    {
+        var desktops = entries
+            .Where(entry => HasName(entry, DesktopProcessName))
+            .Where(entry => sessions.TryGetValue(entry.ProcessId, out var session) && session == sessionId)
+            .ToList();
+        var desktopIds = desktops.Select(desktop => desktop.ProcessId).ToHashSet();
+        var engines = entries.Where(entry => HasName(entry, EngineProcessName) && desktopIds.Contains(entry.ParentProcessId));
+
+        return [.. desktops, .. engines];
+    }
+
+    /// <summary>
+    /// Finds the instances among <paramref name="processes"/>: each <c>PBIDesktop</c> process, with its engine
+    /// and the port of the engine. The report name is not set.
     /// </summary>
     internal static List<PowerBIDesktopInstance> Match(
         IReadOnlyList<ProcessDetails> processes,
-        IReadOnlyList<TcpListenerEntry> listeners,
-        int sessionId)
+        IReadOnlyList<TcpListenerEntry> listeners)
     {
         var instances = new List<PowerBIDesktopInstance>();
-        foreach (var desktop in processes.Where(process => IsNamed(process.Name, DesktopProcessName) && process.SessionId == sessionId))
+        foreach (var desktop in processes.Where(process => IsNamed(process.Name, DesktopProcessName)))
         {
             var engine = FindEngine(processes, desktop);
             var instance = new PowerBIDesktopInstance
@@ -92,28 +114,29 @@ internal static class PowerBIDesktopInstanceDiscovery
             .Min(listener => (int?)listener.Port);
     }
 
+    private static bool HasName(ProcessEntry entry, string expected)
+    {
+        return IsNamed(NameOf(entry), expected);
+    }
+
     private static bool IsNamed(string name, string expected)
     {
         return string.Equals(name, expected, StringComparison.OrdinalIgnoreCase);
     }
 
-    // Returns null for a process that is neither Power BI Desktop nor an engine, and for one that has exited
-    // since the snapshot.
+    private static string NameOf(ProcessEntry entry)
+    {
+        return Path.GetFileNameWithoutExtension(entry.ImageName);
+    }
+
+    // Returns null for a process that has exited since the snapshot.
     private static ProcessDetails? Describe(ProcessEntry entry)
     {
-        var name = Path.GetFileNameWithoutExtension(entry.ImageName);
-        var isDesktop = IsNamed(name, DesktopProcessName);
-        if (!isDesktop && !IsNamed(name, EngineProcessName))
-        {
-            return null;
-        }
-
         try
         {
             using var process = Process.GetProcessById(entry.ProcessId);
-            int? sessionId = isDesktop ? ReadSessionId(process) : null;
 
-            return new ProcessDetails(entry.ProcessId, entry.ParentProcessId, name, sessionId, ReadStartTime(process));
+            return new ProcessDetails(entry.ProcessId, entry.ParentProcessId, NameOf(entry), ReadStartTime(process));
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
         {
@@ -121,12 +144,59 @@ internal static class PowerBIDesktopInstanceDiscovery
         }
     }
 
-    // ProcessIdToSessionId answers for one process alone, and Windows refuses it for some processes that the
-    // caller has no right to query. Process.SessionId answers for every process, and to do so it reads all the
-    // processes and threads of the computer at each call: it is the fallback.
-    private static int ReadSessionId(Process process)
+    // ProcessIdToSessionId needs the right to query the process, which Windows can refuse, as for the process of
+    // another user on a Remote Desktop Session Host:
+    // https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-processidtosessionid
+    // The sessions of those processes are read from one list: Process.GetProcessesByName reads all the processes
+    // of the computer once, with their sessions, and opens none. Process.SessionId of a process from
+    // Process.GetProcessById would read that list again for each process. A process that has exited is left out.
+    private static Dictionary<int, int> ReadSessionIds(IEnumerable<int> processIds)
     {
-        return ProcessInterop.GetSessionId(process.Id) ?? process.SessionId;
+        var sessions = new Dictionary<int, int>();
+        var refused = new HashSet<int>();
+        foreach (var processId in processIds)
+        {
+            if (ProcessInterop.GetSessionId(processId) is int sessionId)
+            {
+                sessions.Add(processId, sessionId);
+            }
+            else
+            {
+                refused.Add(processId);
+            }
+        }
+
+        if (refused.Count == 0)
+        {
+            return sessions;
+        }
+
+        foreach (var process in Process.GetProcessesByName(DesktopProcessName))
+        {
+            using (process)
+            {
+                if (refused.Contains(process.Id))
+                {
+                    sessions.Add(process.Id, process.SessionId);
+                }
+            }
+        }
+
+        return sessions;
+    }
+
+    // Process.SessionId needs no right on the process, but reads all the processes of the computer: it is only
+    // the fallback.
+    private static int ReadCurrentSessionId()
+    {
+        if (ProcessInterop.GetSessionId(Environment.ProcessId) is int sessionId)
+        {
+            return sessionId;
+        }
+
+        using var current = Process.GetCurrentProcess();
+
+        return current.SessionId;
     }
 
     // Process.StartTime opens the process, which Windows can refuse, as for a process of another user. The time

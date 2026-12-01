@@ -361,10 +361,11 @@ workflow or of the signing scripts on the last one:
   custom actions on .NET Framework 4.6.2.
 - The reports of a real Power BI Desktop, in the Connect dialog and when Power BI Desktop starts the
   application from its External Tools ribbon: the build of the installer, the build of the Microsoft Store and
-  the edition for Power BI Report Server, several instances at once, an instance that runs elevated, a report with a live connection, a report that
-  was never saved, and Power BI Desktop in a language other than English. The tests give
-  `PowerBIDesktopInstanceDiscovery.Match` processes and TCP listeners as data, and read the real ones only as
-  the computer of the test has them: no test starts Power BI Desktop.
+  the edition for Power BI Report Server, several instances at once, an instance that runs elevated, a report
+  with a live connection, a report that was never saved, Power BI Desktop in a language other than English, and
+  a Remote Desktop Session Host where another user runs Power BI Desktop. The tests give
+  `PowerBIDesktopInstanceDiscovery.SelectProcesses` and `Match` processes, sessions and TCP listeners as data,
+  and read the real ones only as the computer of the test has them: no test starts Power BI Desktop.
 - A real release. A dry run of `.github/workflows/release.yml` skips the Azure sign-in with the federated
   credential, signing with the publisher's certificate in Azure Key Vault, and the creation of the draft
   release. After a release, check by hand that the draft has the six files, that the

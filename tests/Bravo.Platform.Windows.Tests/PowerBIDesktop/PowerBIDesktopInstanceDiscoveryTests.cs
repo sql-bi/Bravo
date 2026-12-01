@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using Bravo.Platform.Windows.PowerBIDesktop;
 using Bravo.Platform.Windows.PowerBIDesktop.Interop;
@@ -18,7 +20,7 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
         ProcessDetails[] processes = [Desktop(100), Engine(200, parent: 100)];
         TcpListenerEntry[] listeners = [new(200, IPAddress.Loopback, 51000), new(200, IPAddress.IPv6Loopback, 51000)];
 
-        var instances = PowerBIDesktopInstanceDiscovery.Match(processes, listeners, Session);
+        var instances = PowerBIDesktopInstanceDiscovery.Match(processes, listeners);
 
         var instance = Assert.Single(instances);
         Assert.Equal(new PowerBIDesktopInstance { ProcessId = 100, EngineProcessId = 200, Port = 51000 }, instance);
@@ -30,7 +32,7 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
         ProcessDetails[] processes = [Desktop(100), Desktop(101), Engine(200, parent: 100), Engine(201, parent: 101)];
         TcpListenerEntry[] listeners = [new(200, IPAddress.Loopback, 51000), new(201, IPAddress.Loopback, 52000)];
 
-        var instances = PowerBIDesktopInstanceDiscovery.Match(processes, listeners, Session);
+        var instances = PowerBIDesktopInstanceDiscovery.Match(processes, listeners);
 
         PowerBIDesktopInstance[] expected =
         [
@@ -40,16 +42,6 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
         Assert.Equal(expected, instances);
     }
 
-    [Fact]
-    public void Match_DesktopOfAnotherSession_IsLeftOut()
-    {
-        ProcessDetails[] processes = [Desktop(100) with { SessionId = Session + 1 }, Engine(200, parent: 100)];
-
-        var instances = PowerBIDesktopInstanceDiscovery.Match(processes, [], Session);
-
-        Assert.Empty(instances);
-    }
-
     // A report with a live connection has no local model, and Power BI Desktop starts no engine for it.
     [Fact]
     public void Match_DesktopWithoutAnEngine_ReturnsItWithoutEngineAndPort()
@@ -57,7 +49,7 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
         ProcessDetails[] processes = [Desktop(100), Engine(200, parent: 999)];
         TcpListenerEntry[] listeners = [new(200, IPAddress.Loopback, 51000)];
 
-        var instances = PowerBIDesktopInstanceDiscovery.Match(processes, listeners, Session);
+        var instances = PowerBIDesktopInstanceDiscovery.Match(processes, listeners);
 
         Assert.Equal(new PowerBIDesktopInstance { ProcessId = 100 }, Assert.Single(instances));
     }
@@ -68,7 +60,7 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
         ProcessDetails[] processes = [Desktop(100), Engine(200, parent: 100), Engine(201, parent: 100)];
         TcpListenerEntry[] listeners = [new(200, IPAddress.Loopback, 51000), new(201, IPAddress.Loopback, 52000)];
 
-        var instances = PowerBIDesktopInstanceDiscovery.Match(processes, listeners, Session);
+        var instances = PowerBIDesktopInstanceDiscovery.Match(processes, listeners);
 
         Assert.Equal(new PowerBIDesktopInstance { ProcessId = 100 }, Assert.Single(instances));
     }
@@ -84,7 +76,7 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
             Engine(200, parent: 100) with { StartTime = s_start },
         ];
 
-        var instances = PowerBIDesktopInstanceDiscovery.Match(processes, [], Session);
+        var instances = PowerBIDesktopInstanceDiscovery.Match(processes, []);
 
         Assert.Null(Assert.Single(instances).EngineProcessId);
     }
@@ -94,7 +86,7 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
     {
         ProcessDetails[] processes = [Desktop(100) with { StartTime = null }, Engine(200, parent: 100)];
 
-        var instances = PowerBIDesktopInstanceDiscovery.Match(processes, [], Session);
+        var instances = PowerBIDesktopInstanceDiscovery.Match(processes, []);
 
         Assert.Equal(200, Assert.Single(instances).EngineProcessId);
     }
@@ -105,7 +97,7 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
         ProcessDetails[] processes = [Desktop(100), Engine(200, parent: 100)];
         TcpListenerEntry[] listeners = [new(300, IPAddress.Loopback, 51000)];
 
-        var instances = PowerBIDesktopInstanceDiscovery.Match(processes, listeners, Session);
+        var instances = PowerBIDesktopInstanceDiscovery.Match(processes, listeners);
 
         Assert.Equal(new PowerBIDesktopInstance { ProcessId = 100, EngineProcessId = 200 }, Assert.Single(instances));
     }
@@ -121,7 +113,7 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
             new(200, IPAddress.IPv6Loopback, 51000),
         ];
 
-        var instances = PowerBIDesktopInstanceDiscovery.Match(processes, listeners, Session);
+        var instances = PowerBIDesktopInstanceDiscovery.Match(processes, listeners);
 
         Assert.Equal(51000, Assert.Single(instances).Port);
     }
@@ -137,7 +129,7 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
             new(200, IPAddress.Loopback, 51000),
         ];
 
-        var instances = PowerBIDesktopInstanceDiscovery.Match(processes, listeners, Session);
+        var instances = PowerBIDesktopInstanceDiscovery.Match(processes, listeners);
 
         Assert.Equal(50000, Assert.Single(instances).Port);
     }
@@ -151,18 +143,66 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
             Engine(200, parent: 100) with { Name = "MSMDSRV" },
         ];
 
-        var instances = PowerBIDesktopInstanceDiscovery.Match(processes, [], Session);
+        var instances = PowerBIDesktopInstanceDiscovery.Match(processes, []);
 
         Assert.Equal(200, Assert.Single(instances).EngineProcessId);
     }
 
+    [Fact]
+    public void SelectProcesses_DesktopsOfTheSession_ReturnsThemAndTheirEngines()
+    {
+        ProcessEntry[] entries =
+        [
+            new(4, ParentProcessId: 0, "System"),
+            new(100, ParentProcessId: 1, "PBIDesktop.exe"),
+            new(101, ParentProcessId: 1, "pbidesktop.EXE"),
+            new(200, ParentProcessId: 100, "msmdsrv.exe"),
+            new(201, ParentProcessId: 101, "MSMDSRV.exe"),
+            new(300, ParentProcessId: 100, "CefSharp.BrowserSubprocess.exe"),
+        ];
+        var sessions = new Dictionary<int, int> { [100] = Session, [101] = Session };
+
+        var selected = PowerBIDesktopInstanceDiscovery.SelectProcesses(entries, sessions, Session);
+
+        Assert.Equal([100, 101, 200, 201], selected.Select(entry => entry.ProcessId));
+    }
+
+    // On a Remote Desktop Session Host, each user runs Power BI Desktop in a session of their own.
+    [Fact]
+    public void SelectProcesses_DesktopOfAnotherSession_IsLeftOutWithItsEngine()
+    {
+        ProcessEntry[] entries =
+        [
+            new(100, ParentProcessId: 1, "PBIDesktop.exe"),
+            new(101, ParentProcessId: 2, "PBIDesktop.exe"),
+            new(200, ParentProcessId: 100, "msmdsrv.exe"),
+            new(201, ParentProcessId: 101, "msmdsrv.exe"),
+        ];
+        var sessions = new Dictionary<int, int> { [100] = Session, [101] = Session + 1 };
+
+        var selected = PowerBIDesktopInstanceDiscovery.SelectProcesses(entries, sessions, Session);
+
+        Assert.Equal([100, 200], selected.Select(entry => entry.ProcessId));
+    }
+
+    // A process whose session is unknown has exited since the snapshot.
+    [Fact]
+    public void SelectProcesses_DesktopWithoutASession_IsLeftOutWithItsEngine()
+    {
+        ProcessEntry[] entries = [new(100, ParentProcessId: 1, "PBIDesktop.exe"), new(200, ParentProcessId: 100, "msmdsrv.exe")];
+
+        var selected = PowerBIDesktopInstanceDiscovery.SelectProcesses(entries, new Dictionary<int, int>(), Session);
+
+        Assert.Empty(selected);
+    }
+
     private static ProcessDetails Desktop(int processId)
     {
-        return new ProcessDetails(processId, ParentProcessId: 1, "PBIDesktop", Session, s_start);
+        return new ProcessDetails(processId, ParentProcessId: 1, "PBIDesktop", s_start);
     }
 
     private static ProcessDetails Engine(int processId, int parent)
     {
-        return new ProcessDetails(processId, parent, "msmdsrv", SessionId: null, s_start.AddSeconds(5));
+        return new ProcessDetails(processId, parent, "msmdsrv", s_start.AddSeconds(5));
     }
 }
