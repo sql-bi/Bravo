@@ -19,7 +19,7 @@ import { reg, whoami } from './windows-tools';
 
 /**
  * The browser argument of every test. With port 0 the browser process chooses a free port and writes it to the
- * DevToolsActivePort file (readDevToolsPort in bravo.ts).
+ * DevToolsActivePort file (readDevToolsPort in bravo.ts). A test can add arguments after it.
  */
 const browserArguments = '--remote-debugging-port=0';
 
@@ -37,10 +37,10 @@ export interface WebViewSettings {
     readonly source: string
 
     /**
-     * Makes the argument available to the next Bravo.exe process, and returns the environment variables to
-     * start that process with.
+     * Makes the argument, followed by `added`, available to the next Bravo.exe process, and returns the
+     * environment variables to start that process with.
      */
-    give(): Promise<NodeJS.ProcessEnv>
+    give(added?: string[]): Promise<NodeJS.ProcessEnv>
 
     /** Deletes what `give` wrote, also after a `give` that failed partway. */
     takeBack(): Promise<void>
@@ -50,8 +50,8 @@ class EnvironmentVariables implements WebViewSettings {
 
     readonly source = 'the environment variable WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS';
 
-    async give() {
-        return { WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: browserArguments };
+    async give(added: string[] = []) {
+        return { WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: allArguments(added) };
     }
 
     async takeBack() { }
@@ -64,12 +64,12 @@ class MachinePolicies implements WebViewSettings {
     /** True from `give` to `takeBack`: `give` found no value for Bravo.exe and may have written its own. */
     private given = false;
 
-    async give() {
+    async give(added: string[] = []) {
         if (await readPolicy() !== undefined)
             throw new Error(`The policy ${argumentsKey} already has a value ${valueName}: the tests do not replace it.`);
 
         this.given = true;
-        await writePolicy();
+        await writePolicy(allArguments(added));
         return {};
     }
 
@@ -132,12 +132,20 @@ async function readPolicy(): Promise<string | undefined> {
     return /^\s+Bravo\.exe\s+REG_\w+\s+(.*?)\s*$/im.exec(stdout)?.[1] ?? '';
 }
 
-async function writePolicy() {
-    await reg(['add', argumentsKey, '/v', valueName, '/t', 'REG_SZ', '/d', browserArguments, '/f']);
+function allArguments(added: string[]) {
+    return [browserArguments, ...added].join(' ');
 }
 
-/** Deletes the Bravo.exe value only if its data are the argument that the tests write. */
+async function writePolicy(data: string) {
+    await reg(['add', argumentsKey, '/v', valueName, '/t', 'REG_SZ', '/d', data, '/f']);
+}
+
+/**
+ * Deletes the Bravo.exe value only if its data are the argument that the tests write, alone or followed by the
+ * arguments that a test added.
+ */
 async function deleteWrittenPolicy() {
-    if (await readPolicy() === browserArguments)
+    const data = await readPolicy();
+    if (data === browserArguments || data?.startsWith(`${browserArguments} `))
         await reg(['delete', argumentsKey, '/v', valueName, '/f']);
 }

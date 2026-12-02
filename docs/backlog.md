@@ -36,11 +36,6 @@ opens the options through the new API and the generated client.
   a development build no longer runs the minimizer and the release bundle is byte for byte the same. Also: the
   rules with `extractSourceMap: true` for `.js` files and with `fullySpecified: false` for `.mjs` files have no
   stated purpose. Find what needs each one, then state it in a comment or remove the rule.
-- [ ] B-58 The trace and the screenshot of a window test that fails while the fixture starts the application.
-  Today `web/window-tests/bravo.ts` saves both only after `await use(bravo)`: a failure before that line, such
-  as "The page did not start", leaves only `error-context.md`, and the report of a failed CI run has no trace
-  of it. Done when a start failure attaches the trace and a screenshot to the test, as a failure in the test
-  body does.
 - [ ] B-59 The intermittent start failure of the web UI in the window tests. Three tests have failed with "The
   page did not start" and passed in the next run: one test of `telemetry.spec.ts`, more than once, the test
   of `proxy.spec.ts` with a proxy server that asks for credentials, once, and the first test of
@@ -48,8 +43,10 @@ opens the options through the new API and the generated client.
   showed the start failure page with "Failed to fetch": a request of the web UI to the host API failed during
   startup. The application kept running, and closed with exit code 0 when the fixture closed its window. Not
   known: which request failed, and whether the cause is in the fixture or in the application, where a user
-  would see the same page. Explore after B-58, whose trace shows the failed request. Done when the cause is
-  found and removed: a retry is not a fix.
+  would see the same page. The next start failure in CI attaches `page-start` to the test result: it names
+  each request of the page that failed, with its network error, even when the request came before the trace
+  started. The trace has the requests of the first start only when they come after the trace starts. Done
+  when the cause is found and removed: a retry is not a fix.
 - [ ] B-60 The assumptions about Playwright in the window test fixture, checked on the installed version.
   `web/window-tests/bravo.ts` has code for three behaviors that the documentation of Playwright does not
   state, listed below; the source of Playwright 1.65.1 puts the first two in doubt. Hypothesis: a probe for

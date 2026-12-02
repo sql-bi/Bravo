@@ -168,10 +168,12 @@ The tests of the window are in `web/window-tests`, one file `*.spec.ts` for each
   seconds after which the page sends what it tracked. The first start of the page is over before the test of
   the start can attach, so that test loads the page again and watches that start.
 - A test that reads a text of the page reads the English one, which the page shows on an English Windows.
-- No retry: a test that fails only sometimes is a defect. A test that fails keeps its trace and a
-  screenshot in `artifacts/window-tests/results`. The fixture traces the page itself: Playwright Test traces
-  only the contexts that it creates, and not one that it attached to. A trace holds the headers of the
-  requests, and so the token of the host of that test, whose process has ended.
+- No retry: a test that fails only sometimes is a defect. A test that fails keeps its trace and a screenshot
+  in `artifacts/window-tests/results`, also during the start once Playwright has attached to the page. A failed
+  start also keeps `page-start`, the console messages and the requests of the page since its navigation
+  started, and the log files of the host. The fixture traces the page itself: Playwright Test traces only the
+  contexts that it creates, and not one that it attached to. A trace holds the headers of the requests, and so
+  the token of the host of that test, whose process has ended.
 - `playwright.config.ts` takes the files `*.spec.ts` of `window-tests` only, and Vitest the files `*.test.ts`
   of `tests` only. The tests of the window run in Node.js: they and the configuration are a program of their
   own, `window-tests/tsconfig.json`, with the types of Node.js, which the sources do not get.

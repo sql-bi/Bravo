@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
-import { type Browser, chromium, expect, type Page, type Request, test as base } from '@playwright/test';
+import { type Browser, type BrowserContext, chromium, expect, type Page, type Request, test as base, type TestInfo } from '@playwright/test';
 import { PolicyKey, type PolicyValues } from './policy-key';
 import { TestIngestion } from './test-ingestion';
 import { type TestProxyKind, TestProxyServer } from './test-proxy';
@@ -33,6 +33,9 @@ const bundle = path.join(path.dirname(executable), 'wwwroot', 'js', 'main.js');
 const pageOrigin = 'https://bravo.invalid';
 const settingsFileName = 'usersettings.json';
 const reportsPath = '/power-bi/desktop/reports';
+
+/** The prefix of the name of the data folder that the fixture creates for each test in the temporary folder. */
+export const dataFolderPrefix = 'bravo-window-test-';
 
 /** The text of the error page of a feature whose calls have no route in the host API yet. */
 export const featureNotAvailable = 'This feature is not available yet.';
@@ -357,10 +360,10 @@ async function waitForWebViewEnd(dataFolder: string) {
 }
 
 /**
- * Closes the application, waits until its WebView2 processes have exited and deletes the data folder. Returns
- * the exit code of Bravo.exe.
+ * Closes the application, waits until its WebView2 processes have exited, runs `beforeDelete`, and deletes the
+ * data folder. Returns the exit code of Bravo.exe.
  */
-async function end(application: BravoProcess | undefined, browser: Browser | undefined, dataFolder: string): Promise<number | undefined> {
+async function end(application: BravoProcess | undefined, browser: Browser | undefined, dataFolder: string, beforeDelete: () => Promise<void>): Promise<number | undefined> {
     try {
         return await application?.close();
     } finally {
@@ -369,9 +372,89 @@ async function end(application: BravoProcess | undefined, browser: Browser | und
         try {
             await waitForWebViewEnd(dataFolder);
         } finally {
-            await rm(dataFolder, { recursive: true, force: true, maxRetries: 10 });
+            try {
+                await beforeDelete();
+            } finally {
+                await rm(dataFolder, { recursive: true, force: true, maxRetries: 10 });
+            }
         }
     }
+}
+
+/**
+ * Waits until the page shows the web UI. Throws as soon as the page shows the start failure page of the web UI
+ * (view/start-failure.ts) instead, with the message of that page, or after startSeconds.
+ */
+async function waitForStart(page: Page) {
+    const startFailure = page.locator('.start-failure');
+    await expect(page.locator('#ctrl-theme').or(startFailure).first(), 'The page did not start').toBeVisible({ timeout: startSeconds * 1000 });
+    if (await startFailure.isVisible())
+        throw new Error(`The page did not start: it shows the start failure page, with the message "${await startFailure.locator('.detail').textContent()}".`);
+}
+
+/**
+ * Saves the trace of the browser context and, if there is a page, a screenshot of it, and attaches both to the
+ * result of the test.
+ */
+async function keepScreenshotAndTrace(testInfo: TestInfo, context: BrowserContext, page: Page | undefined) {
+    if (page) {
+        const screenshot = testInfo.outputPath('screenshot.png');
+        await page.screenshot({ path: screenshot, timeout: closeSeconds * 1000 });
+        testInfo.attachments.push({ name: 'screenshot', path: screenshot, contentType: 'image/png' });
+    }
+
+    const trace = testInfo.outputPath('trace.zip');
+    await context.tracing.stop({ path: trace });
+    testInfo.attachments.push({ name: 'trace', path: trace, contentType: 'application/zip' });
+}
+
+/**
+ * Attaches to the result of the test a text file with the console messages and the requests of the page since
+ * its navigation started. The first start of the page can send its requests before Playwright attaches and the
+ * trace starts, and then the trace does not have them. A new DevTools protocol session gets the earlier messages
+ * again: Log.enable sends again the messages that Chromium logged, such as a request that failed with its
+ * network error, and Runtime.enable the messages of the console API, such as the error that the web UI logs when
+ * its start fails. The Resource Timing API lists every request since the navigation started, with its response
+ * status. The file holds no request header, and so not the API token.
+ */
+async function keepPageStart(testInfo: TestInfo, context: BrowserContext, page: Page) {
+    const session = await context.newCDPSession(page);
+    const messages: { time: number, text: string }[] = [];
+    session.on('Log.entryAdded', ({ entry }) =>
+        messages.push({ time: entry.timestamp, text: `${entry.level} ${entry.source} ${entry.url ?? ''} ${entry.text}` }));
+    session.on('Runtime.consoleAPICalled', ({ type, args, timestamp }) =>
+        messages.push({ time: timestamp, text: `${type} console ${args.map(arg => arg.value ?? arg.description).join(' ')}` }));
+    session.on('Runtime.exceptionThrown', ({ exceptionDetails, timestamp }) =>
+        messages.push({ time: timestamp, text: `error exception ${exceptionDetails.exception?.description ?? exceptionDetails.text}` }));
+
+    // Chromium sends the earlier messages before it answers the enable command
+    await session.send('Log.enable');
+    await session.send('Runtime.enable');
+
+    const { result } = await session.send('Runtime.evaluate', {
+        returnByValue: true,
+        expression: `performance.getEntriesByType('resource').map(entry => \`+\${Math.round(entry.startTime)} ms \${entry.responseStatus} \${entry.name}\`)`
+    });
+    await session.detach();
+
+    const text = [
+        'The messages of the page since its navigation started, from the Log and Runtime domains of the DevTools protocol:',
+        ...messages.sort((first, second) => first.time - second.time).map(message => `${new Date(message.time).toISOString()} ${message.text}`),
+        '',
+        'The requests of the page since its navigation started, from the Resource Timing API. Response status 0 is a request without a response, such as one that failed with a network error:',
+        ...<string[]>result.value
+    ].join('\n');
+    await testInfo.attach('page-start', { body: text, contentType: 'text/plain' });
+}
+
+/**
+ * Attaches to the result of the test the files of the log folder of the host (HostLog.FolderName in
+ * src/Bravo.Desktop/Diagnostics/HostLog.cs): the log files and the crash reports of the application.
+ */
+async function keepHostLog(testInfo: TestInfo, dataFolder: string) {
+    const folder = path.join(dataFolder, 'Logs');
+    for (const name of await readdir(folder).catch((): string[] => []))
+        await testInfo.attach(`Logs/${name}`, { path: path.join(folder, name), contentType: 'text/plain' });
 }
 
 /**
@@ -384,6 +467,166 @@ function proxySettings(address: string) {
 
 interface PageWithHost {
     bravoHost: { address: string }
+}
+
+/** The options of one run of the application. The bravo fixture takes them from the fixture options of the test. */
+export interface RunOptions {
+    webView: WebViewSettings
+    updateFeed: string | null
+    settingsFile: string | null
+    policies: PolicyValues | null
+    proxyServer: TestProxyKind | null
+    telemetry: boolean
+    /** Browser arguments that the WebView2 control gets after the one that opens the DevTools protocol port. */
+    browserArguments?: string[]
+}
+
+/** The time that runApplication needs at most to start and to close the application. */
+export const runTimeout = (2 * startSeconds + 3 * closeSeconds) * 1000;
+
+/**
+ * Starts the application, runs `body` with it, and closes it: this is the bravo fixture. A test calls it
+ * directly only to observe a start that fails, which the fixture reports as a failure of the test.
+ *
+ * When the test fails, the fixture attaches the trace and a screenshot to the result of the test. When the start
+ * fails, it attaches what it can still read of that start: the trace and a screenshot if Playwright attached to
+ * a page, the console messages and the requests of that page (keepPageStart), and the log of the host
+ * (keepHostLog).
+ */
+export async function runApplication(options: RunOptions, testInfo: TestInfo, body: (bravo: Bravo) => Promise<void>) {
+    const { webView, updateFeed, settingsFile, policies, proxyServer, telemetry, browserArguments } = options;
+    checkBuild();
+
+    // os.tmpdir() can return a short 8.3 path, as it does on a GitHub Actions runner. realpathSync.native
+    // converts it to the long path.
+    const dataFolder = await mkdtemp(path.join(realpathSync.native(os.tmpdir()), dataFolderPrefix));
+
+    let feed: UpdateFeedServer | undefined;
+    let testProxy: TestProxyServer | undefined;
+    let ingestion: TestIngestion | undefined;
+    let policyKey: PolicyKey | undefined;
+    let application: BravoProcess | undefined;
+    let browser: Browser | undefined;
+    let context: BrowserContext | undefined;
+    let page: Page | undefined;
+    let pageStarted = false;
+    let failure: unknown;
+    try {
+        if (proxyServer !== null && settingsFile !== null)
+            throw new Error('A test gives the option proxyServer or the file of the settings, not both.');
+
+        testProxy = (proxyServer === null ? undefined : await TestProxyServer.start(proxyServer, updateFeed ?? releasedFeed));
+        const settings = (testProxy ? proxySettings(testProxy.address) : settingsFile);
+        if (settings !== null)
+            await writeFile(path.join(dataFolder, settingsFileName), settings, 'utf8');
+
+        feed = (updateFeed === null ? undefined : await UpdateFeedServer.start(updateFeed));
+        policyKey = (policies === null ? undefined : await PolicyKey.write(policies));
+        ingestion = (telemetry ? await TestIngestion.start(pageOrigin) : undefined);
+        const args = [
+            `--dev-data-folder=${dataFolder}`,
+            ...(feed ? [`--dev-update-feed=${feed.address}`] : []),
+            ...(policyKey ? [`--dev-policy-key=${policyKey.name}`] : []),
+            ...(ingestion ? [`--dev-telemetry-endpoint=${ingestion.origin}`] : [])
+        ];
+        const started = new BravoProcess(args, await webView.give(browserArguments));
+        application = started;
+
+        const port = await waitFor('the DevTools protocol', started, () => readDevToolsPort(dataFolder), () => describeStart(started, dataFolder));
+        await waitFor('its page', started, () => hasPage(port));
+
+        // connectOverCDP has lower fidelity than a connection over the Playwright protocol, so a Playwright
+        // feature may not work on this page:
+        // https://playwright.dev/docs/api/class-browsertype#browser-type-connect-over-cdp
+        browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+        const attached = browser.contexts()[0];
+        context = attached;
+
+        // The fixture records the trace itself (the trace option of playwright.config.ts is off) and keeps it
+        // only when the test fails. The trace starts as soon as Playwright is attached, so that it also records
+        // the rest of the start. A trace contains the request headers, and therefore the API token. The token is
+        // valid only for this Bravo.exe process, which exits at the end of the test.
+        await attached.tracing.start({ title: testInfo.title, screenshots: true, snapshots: true });
+
+        // /json/list reports the URL that the first navigation is loading, and page.url() the URL of the last
+        // committed navigation. On a slow first start the two differ for a while, so wait until Playwright
+        // reports the page at the origin of the web UI.
+        const found = await waitFor('its page to Playwright', started,
+            async () => attached.pages().find(candidate => candidate.url().startsWith(pageOrigin)),
+            async () => `Playwright tells the pages ${attached.pages().map(candidate => candidate.url()).join(', ') || 'none'}.`);
+        page = found;
+
+        await found.setViewportSize(pageSize);
+
+        // Playwright emulates the light color scheme by default. Without the emulation, the page has the
+        // prefers-color-scheme that the host sets on the WebView2 profile from the theme of the user.
+        await found.emulateMedia({ colorScheme: null });
+
+        // Read the base URL only: no test reads the API token
+        const address = await found.evaluate(() => (<PageWithHost><unknown>window).bravoHost.address);
+        const bravo = new Bravo(found, address, dataFolder, testProxy, ingestion);
+
+        await waitForStart(found);
+        pageStarted = true;
+
+        await body(bravo);
+
+        if (testInfo.status !== testInfo.expectedStatus)
+            await keepScreenshotAndTrace(testInfo, attached, found);
+        else
+            await attached.tracing.stop();
+
+    } catch (error) {
+        failure = error;
+    }
+
+    // What the fixture could not keep of a start that failed is added to the error of the test, and does not
+    // replace it
+    const notKept: string[] = [];
+    const keep = async (what: string, action: () => Promise<void>) => {
+        try {
+            await action();
+        } catch (error) {
+            notKept.push(`The fixture could not keep ${what}: ${error instanceof Error ? error.message : String(error)}`);
+        }
+    };
+
+    const startFailed = (failure !== undefined && !pageStarted);
+    const attached = context;
+    if (startFailed && attached) {
+        // Before Playwright reports the page at the origin of the web UI, the browser context can have another
+        // page
+        const shown = page ?? attached.pages()[0];
+        if (shown)
+            await keep('the console messages and the requests of the page', () => keepPageStart(testInfo, attached, shown));
+        await keep('the screenshot and the trace', () => keepScreenshotAndTrace(testInfo, attached, shown));
+    }
+
+    let code: number | undefined;
+    try {
+        code = await end(application, browser, dataFolder, async () => {
+            if (startFailed)
+                await keep('the log of the host', () => keepHostLog(testInfo, dataFolder));
+        });
+    } finally {
+        await feed?.close();
+        await testProxy?.close();
+        await ingestion?.close();
+        await policyKey?.remove();
+        await webView.takeBack();
+    }
+
+    if (failure instanceof Error) {
+        // The exit code of Bravo.exe tells how the application ended: add it to the error of the test
+        if (code !== undefined)
+            failure.message += `\nBravo.exe ended with code ${code}.`;
+        for (const message of notKept)
+            failure.message += `\n${message}`;
+    }
+    if (failure)
+        throw failure;
+
+    expect(code, 'The exit code of Bravo.exe, closed as a user closes it').toBe(0);
 }
 
 export const test = base.extend<{ bravo: Bravo, updateFeed: string | null, settingsFile: string | null, policies: PolicyValues | null, proxyServer: TestProxyKind | null, telemetry: boolean }, { webView: WebViewSettings }>({
@@ -421,111 +664,8 @@ export const test = base.extend<{ bravo: Bravo, updateFeed: string | null, setti
     // The fixture has a timeout of its own for starting and closing the application, separate from the test
     // timeout
     bravo: [async ({ webView, updateFeed, settingsFile, policies, proxyServer, telemetry }, use, testInfo) => {
-        checkBuild();
-
-        // os.tmpdir() can return a short 8.3 path, as it does on a GitHub Actions runner. realpathSync.native
-        // converts it to the long path.
-        const dataFolder = await mkdtemp(path.join(realpathSync.native(os.tmpdir()), 'bravo-window-test-'));
-
-        let feed: UpdateFeedServer | undefined;
-        let testProxy: TestProxyServer | undefined;
-        let ingestion: TestIngestion | undefined;
-        let policyKey: PolicyKey | undefined;
-        let application: BravoProcess | undefined;
-        let browser: Browser | undefined;
-        let failure: unknown;
-        try {
-            if (proxyServer !== null && settingsFile !== null)
-                throw new Error('A test gives the option proxyServer or the file of the settings, not both.');
-
-            testProxy = (proxyServer === null ? undefined : await TestProxyServer.start(proxyServer, updateFeed ?? releasedFeed));
-            const settings = (testProxy ? proxySettings(testProxy.address) : settingsFile);
-            if (settings !== null)
-                await writeFile(path.join(dataFolder, settingsFileName), settings, 'utf8');
-
-            feed = (updateFeed === null ? undefined : await UpdateFeedServer.start(updateFeed));
-            policyKey = (policies === null ? undefined : await PolicyKey.write(policies));
-            ingestion = (telemetry ? await TestIngestion.start(pageOrigin) : undefined);
-            const args = [
-                `--dev-data-folder=${dataFolder}`,
-                ...(feed ? [`--dev-update-feed=${feed.address}`] : []),
-                ...(policyKey ? [`--dev-policy-key=${policyKey.name}`] : []),
-                ...(ingestion ? [`--dev-telemetry-endpoint=${ingestion.origin}`] : [])
-            ];
-            const started = new BravoProcess(args, await webView.give());
-            application = started;
-
-            const port = await waitFor('the DevTools protocol', started, () => readDevToolsPort(dataFolder), () => describeStart(started, dataFolder));
-            await waitFor('its page', started, () => hasPage(port));
-
-            // connectOverCDP has lower fidelity than a connection over the Playwright protocol, so a Playwright
-            // feature may not work on this page:
-            // https://playwright.dev/docs/api/class-browsertype#browser-type-connect-over-cdp
-            browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
-            const context = browser.contexts()[0];
-
-            // /json/list reports the URL that the first navigation is loading, and page.url() the URL of the
-            // last committed navigation. On a slow first start the two differ for a while, so wait until
-            // Playwright reports the page at the origin of the web UI.
-            const page = await waitFor('its page to Playwright', started,
-                async () => context.pages().find(candidate => candidate.url().startsWith(pageOrigin)),
-                async () => `Playwright tells the pages ${context.pages().map(candidate => candidate.url()).join(', ') || 'none'}.`);
-
-            // The fixture records the trace itself (the trace option of playwright.config.ts is off) and keeps
-            // it only when the test fails. A trace contains the request headers, and therefore the API token.
-            // The token is valid only for this Bravo.exe process, which exits at the end of the test.
-            await context.tracing.start({ title: testInfo.title, screenshots: true, snapshots: true });
-
-            await page.setViewportSize(pageSize);
-
-            // Playwright emulates the light color scheme by default. Without the emulation, the page has the
-            // prefers-color-scheme that the host sets on the WebView2 profile from the theme of the user.
-            await page.emulateMedia({ colorScheme: null });
-
-            // Read the base URL only: no test reads the API token
-            const address = await page.evaluate(() => (<PageWithHost><unknown>window).bravoHost.address);
-            const bravo = new Bravo(page, address, dataFolder, testProxy, ingestion);
-
-            await expect(page.locator('#ctrl-theme'), 'The page did not start').toBeVisible({ timeout: startSeconds * 1000 });
-
-            await use(bravo);
-
-            if (testInfo.status !== testInfo.expectedStatus) {
-                const screenshot = testInfo.outputPath('screenshot.png');
-                await page.screenshot({ path: screenshot });
-                const trace = testInfo.outputPath('trace.zip');
-                await context.tracing.stop({ path: trace });
-                testInfo.attachments.push(
-                    { name: 'screenshot', path: screenshot, contentType: 'image/png' },
-                    { name: 'trace', path: trace, contentType: 'application/zip' });
-            } else {
-                await context.tracing.stop();
-            }
-
-        } catch (error) {
-            failure = error;
-        }
-
-        let code: number | undefined;
-        try {
-            code = await end(application, browser, dataFolder);
-        } finally {
-            await feed?.close();
-            await testProxy?.close();
-            await ingestion?.close();
-            await policyKey?.remove();
-            await webView.takeBack();
-        }
-
-        if (failure instanceof Error && code !== undefined) {
-            // The exit code of Bravo.exe tells how the application ended: add it to the error of the test
-            failure.message += `\nBravo.exe ended with code ${code}.`;
-        }
-        if (failure)
-            throw failure;
-
-        expect(code, 'The exit code of Bravo.exe, closed as a user closes it').toBe(0);
-    }, { timeout: (2 * startSeconds + 3 * closeSeconds) * 1000 }]
+        await runApplication({ webView, updateFeed, settingsFile, policies, proxyServer, telemetry }, testInfo, use);
+    }, { timeout: runTimeout }]
 });
 
 export { expect };
