@@ -120,7 +120,8 @@ internal static class PowerBIDesktopInstanceDiscovery
         return [.. entries.Select(Describe).OfType<ProcessDetails>()];
     }
 
-    // null when the process exited after the Toolhelp snapshot: Process.GetProcessById throws ArgumentException.
+    // null when the process exited after the Toolhelp snapshot: Process.GetProcessById throws ArgumentException,
+    // and Process.StartTime throws InvalidOperationException.
     private static ProcessDetails? Describe(ProcessEntry entry)
     {
         try
@@ -160,7 +161,7 @@ internal static class PowerBIDesktopInstanceDiscovery
         {
             return process.StartTime.ToUniversalTime();
         }
-        catch (Exception exception) when (exception is Win32Exception or InvalidOperationException)
+        catch (Win32Exception)
         {
             return null;
         }
