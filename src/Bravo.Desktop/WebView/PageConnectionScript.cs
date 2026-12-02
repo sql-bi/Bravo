@@ -6,9 +6,11 @@ namespace Bravo.Desktop.WebView;
 /// <summary>
 /// The script that gives the web UI the base URL and the token of the API, as the object
 /// <c>window.bravoHost</c> with the members <c>address</c> and <c>token</c>.
+/// </summary>
+/// <remarks>
 /// <see cref="WebViewHost"/> registers it to run in every document before the scripts of the document, so the
 /// object exists when the first script of the web UI runs.
-/// </summary>
+/// </remarks>
 internal static class PageConnectionScript
 {
     // The web UI reads the object by this name (start in web/main.ts), and the development server defines the
@@ -17,10 +19,13 @@ internal static class PageConnectionScript
     public const string ObjectName = "bravoHost";
 
     /// <summary>
-    /// Creates the script. It defines the object only in a document whose origin is
-    /// <see cref="PageAddress.Origin"/>. The object is frozen and the property is neither writable nor
-    /// configurable, so no script can replace the connection or change it.
+    /// Creates the script.
     /// </summary>
+    /// <remarks>
+    /// It defines the object only in a document whose origin is <see cref="PageAddress.Origin"/>. The object is
+    /// frozen and the property is neither writable nor configurable, so no script can replace the connection or
+    /// change it.
+    /// </remarks>
     public static string Create(Uri apiAddress, string token)
     {
         ArgumentNullException.ThrowIfNull(apiAddress);

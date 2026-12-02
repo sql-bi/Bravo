@@ -5,9 +5,12 @@ using Microsoft.Extensions.Hosting;
 namespace Bravo.Desktop.Hosting;
 
 /// <summary>
-/// An <see cref="IHostLifetime"/> that does nothing. It replaces <c>ConsoleLifetime</c>, which stops the host on
-/// Ctrl+C or SIGTERM: this process has no console, and <c>MainWindowRunner</c> ties the host to the main window.
+/// An <see cref="IHostLifetime"/> that does nothing.
 /// </summary>
+/// <remarks>
+/// It replaces <c>ConsoleLifetime</c>, which stops the host on Ctrl+C or SIGTERM: this process has no console, and
+/// <c>MainWindowRunner</c> ties the host to the main window.
+/// </remarks>
 internal sealed class DesktopHostLifetime : IHostLifetime
 {
     public Task WaitForStartAsync(CancellationToken cancellationToken)

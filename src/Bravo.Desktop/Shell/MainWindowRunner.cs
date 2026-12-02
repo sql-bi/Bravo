@@ -6,10 +6,12 @@ using Microsoft.Extensions.Hosting;
 namespace Bravo.Desktop.Shell;
 
 /// <summary>
-/// Runs the main window and ties it to the lifetime of the host. If the host stops first, the window closes.
-/// If the window closes first, <see cref="Run"/> returns and the caller stops the host. Activation requests are
-/// processed from the moment the window is shown until it closes.
+/// Runs the main window and ties it to the lifetime of the host.
 /// </summary>
+/// <remarks>
+/// If the host stops first, the window closes. If the window closes first, <see cref="Run"/> returns and the
+/// caller stops the host. Activation requests are processed from the moment the window is shown until it closes.
+/// </remarks>
 internal sealed class MainWindowRunner(
     IHostApplicationLifetime lifetime,
     IActivationChannel activations,
@@ -23,8 +25,11 @@ internal sealed class MainWindowRunner(
 
     /// <summary>
     /// Runs the message loop of <paramref name="window"/> on the calling thread and returns when the window has
-    /// closed. Returns immediately, without showing the window, when the host is already stopping.
+    /// closed.
     /// </summary>
+    /// <remarks>
+    /// Returns immediately, without showing the window, when the host is already stopping.
+    /// </remarks>
     public void Run(IMainWindow window)
     {
         using var closed = new CancellationTokenSource();

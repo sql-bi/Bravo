@@ -7,10 +7,12 @@ using Microsoft.Extensions.Hosting;
 namespace Bravo.Desktop.Telemetry;
 
 /// <summary>
-/// Sends unobserved task exceptions as telemetry while the host runs. <see cref="UnobservedTaskExceptionLog"/>
-/// logs them from before the host starts until after it stops: an exception that the runtime raises before the
-/// host starts or after it stops is logged but not sent.
+/// Sends unobserved task exceptions as telemetry while the host runs.
 /// </summary>
+/// <remarks>
+/// <see cref="UnobservedTaskExceptionLog"/> logs them from before the host starts until after it stops: an
+/// exception that the runtime raises before the host starts or after it stops is logged but not sent.
+/// </remarks>
 internal sealed class UnobservedTaskExceptionTelemetry(IExceptionTelemetry telemetry) : IHostedService
 {
     private readonly IExceptionTelemetry _telemetry = telemetry;

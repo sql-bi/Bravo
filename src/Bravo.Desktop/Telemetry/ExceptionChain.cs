@@ -19,10 +19,12 @@ internal static class ExceptionChain
 
     /// <summary>
     /// Returns <paramref name="exception"/> followed by its inner exceptions, depth first, at most
-    /// <see cref="MaxExceptions"/> in total. In each message, the text inside a sensitive tag is redacted
-    /// (<see cref="SensitiveTags"/>) and the personal names are replaced. In each source file path, the personal
-    /// names are replaced.
+    /// <see cref="MaxExceptions"/> in total.
     /// </summary>
+    /// <remarks>
+    /// In each message, the text inside a sensitive tag is redacted (<see cref="SensitiveTags"/>) and the personal
+    /// names are replaced. In each source file path, the personal names are replaced.
+    /// </remarks>
     public static IReadOnlyList<ExceptionLink> Create(Exception exception, PersonalNames personalNames)
     {
         ArgumentNullException.ThrowIfNull(exception);
@@ -66,8 +68,14 @@ internal static class ExceptionChain
         }
     }
 
-    // When the frames exceed MaxStackLength, keeps frames from both ends of the stack trace and drops the middle,
-    // as the SDK does: the frames where the exception was thrown, and the frames where the call chain started.
+    /// <summary>
+    /// Returns the stack frames of <paramref name="exception"/>.
+    /// </summary>
+    /// <remarks>
+    /// When the frames exceed <see cref="MaxStackLength"/>, keeps frames from both ends of the stack trace and drops
+    /// the middle, as the SDK does: the frames where the exception was thrown, and the frames where the call chain
+    /// started.
+    /// </remarks>
     private static (IReadOnlyList<ExceptionFrame> Frames, bool HasFullStack) GetFrames(
         Exception exception,
         PersonalNames personalNames)

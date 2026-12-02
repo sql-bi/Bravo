@@ -8,9 +8,11 @@ internal static class DevelopmentServiceCollectionExtensions
 {
     /// <summary>
     /// Registers what the <c>--dev-*</c> options ask of the host: the additional allowed origin of the API,
-    /// <see cref="ConnectionFileWriter"/> and <see cref="DevelopmentCrashTrigger"/>. With
-    /// <see cref="DevelopmentOptions.None"/>, as in every release build, it registers nothing.
+    /// <see cref="ConnectionFileWriter"/> and <see cref="DevelopmentCrashTrigger"/>.
     /// </summary>
+    /// <remarks>
+    /// With <see cref="DevelopmentOptions.None"/>, as in every release build, it registers nothing.
+    /// </remarks>
     public static IServiceCollection AddDevelopmentOptions(this IServiceCollection services, DevelopmentOptions options)
     {
         if (options.AllowedOrigin is { } origin)

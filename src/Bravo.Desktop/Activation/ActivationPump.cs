@@ -8,9 +8,12 @@ using Bravo.Desktop.Shell;
 namespace Bravo.Desktop.Activation;
 
 /// <summary>
-/// The single consumer of <see cref="IActivationChannel"/>. For each activation request, including the request
-/// of this process, it publishes an activation event for the web UI and brings the main window to the foreground.
+/// The single consumer of <see cref="IActivationChannel"/>.
 /// </summary>
+/// <remarks>
+/// For each activation request, including the request of this process, it publishes an activation event for the web
+/// UI and brings the main window to the foreground.
+/// </remarks>
 internal sealed class ActivationPump(IActivationChannel channel, IHostEventPublisher events)
 {
     private readonly IActivationChannel _channel = channel;

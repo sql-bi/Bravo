@@ -10,10 +10,12 @@ namespace Bravo.Desktop.Hosting;
 
 internal static class HostingServiceCollectionExtensions
 {
-    // The time that the hosted services have to stop after the main window closes. 5 seconds is also the time
-    // that Windows gives an application to respond to WM_ENDSESSION
+    // 5 seconds is also the time that Windows gives an application to respond to WM_ENDSESSION
     // (https://learn.microsoft.com/windows/win32/shutdown/shutdown-changes-for-windows-vista). A process that
     // starts during the stop retries for longer than this: see SingleInstanceOptions.ArbitrationTimeout.
+    /// <summary>
+    /// The time that the hosted services have to stop after the main window closes.
+    /// </summary>
     private static readonly TimeSpan s_shutdownTimeout = TimeSpan.FromSeconds(5);
 
     public static IServiceCollection AddDesktopLifetime(this IServiceCollection services)
@@ -45,10 +47,12 @@ internal static class HostingServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Registers the reader of the installation record that an MSI package writes to the registry. The update
-    /// check uses the record to select the release file for this copy, and the user settings take their initial
-    /// telemetry choice from it.
+    /// Registers the reader of the installation record that an MSI package writes to the registry.
     /// </summary>
+    /// <remarks>
+    /// The update check uses the record to select the release file for this copy, and the user settings take their
+    /// initial telemetry choice from it.
+    /// </remarks>
     public static IServiceCollection AddInstallation(this IServiceCollection services)
     {
         services.AddSingleton<IInstallationReader>(new RegistryInstallationReader(AppContext.BaseDirectory));

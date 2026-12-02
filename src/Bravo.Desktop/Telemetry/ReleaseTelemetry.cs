@@ -5,8 +5,11 @@ namespace Bravo.Desktop.Telemetry
 {
     /// <summary>
     /// The Application Insights connection string of the release builds, for the application and for the
-    /// installer. It names the resource that 1.0.x sends to, so the telemetry of all versions is in one resource.
+    /// installer.
     /// </summary>
+    /// <remarks>
+    /// It names the resource that 1.0.x sends to, so the telemetry of all versions is in one resource.
+    /// </remarks>
     internal static class ReleaseTelemetry
     {
         // The connection string has the regional ingestion endpoint of the resource, which removes the dependency

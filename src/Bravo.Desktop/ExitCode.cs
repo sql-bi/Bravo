@@ -1,9 +1,12 @@
 ﻿namespace Bravo.Desktop;
 
 /// <summary>
-/// The exit codes that <c>Program.Main</c> returns. An unhandled exception ends the process with the exit code
-/// of the .NET runtime instead, and the crash reporter always returns <see cref="Success"/>.
+/// The exit codes that <c>Program.Main</c> returns.
 /// </summary>
+/// <remarks>
+/// An unhandled exception ends the process with the exit code of the .NET runtime instead, and the crash reporter
+/// always returns <see cref="Success"/>.
+/// </remarks>
 internal static class ExitCode
 {
     /// <summary>

@@ -6,9 +6,12 @@ using Microsoft.ApplicationInsights.DataContracts;
 namespace Bravo.Desktop.Telemetry;
 
 /// <summary>
-/// Sends the telemetry items of the host. <see cref="IDisposable.Dispose"/> discards the items that are not sent
-/// yet: call <see cref="FlushAsync"/> first to send them or to save them in the telemetry store.
+/// Sends the telemetry items of the host.
 /// </summary>
+/// <remarks>
+/// <see cref="IDisposable.Dispose"/> discards the items that are not sent yet: call <see cref="FlushAsync"/> first
+/// to send them or to save them in the telemetry store.
+/// </remarks>
 internal interface ITelemetryPipeline : IDisposable
 {
     /// <summary>
@@ -18,8 +21,11 @@ internal interface ITelemetryPipeline : IDisposable
 
     /// <summary>
     /// Waits, for at most <paramref name="timeout"/>, until the items that the channel holds are sent or saved in
-    /// the telemetry store. Returns <see langword="false"/> if an item was neither sent nor saved in that time,
-    /// or if <paramref name="cancellationToken"/> was canceled.
+    /// the telemetry store.
     /// </summary>
+    /// <returns>
+    /// <see langword="false"/> if an item was neither sent nor saved in that time, or if
+    /// <paramref name="cancellationToken"/> was canceled.
+    /// </returns>
     Task<bool> FlushAsync(TimeSpan timeout, CancellationToken cancellationToken);
 }

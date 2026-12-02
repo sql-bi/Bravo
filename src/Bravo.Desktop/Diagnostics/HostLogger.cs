@@ -7,10 +7,13 @@ using Microsoft.Extensions.Logging;
 namespace Bravo.Desktop.Diagnostics;
 
 /// <summary>
-/// The logger of one category. Each record gets the W3C trace ID of the <see cref="Activity"/> that is current
-/// when the record is written. While a request is handled, that is the trace ID inside the <c>traceId</c> of the
-/// request's problem details response.
+/// The logger of one category.
 /// </summary>
+/// <remarks>
+/// Each record gets the W3C trace ID of the <see cref="Activity"/> that is current when the record is written.
+/// While a request is handled, that is the trace ID inside the <c>traceId</c> of the request's problem details
+/// response.
+/// </remarks>
 internal sealed class HostLogger(string category, LogBuffer buffer, LogFile? file, TimeProvider timeProvider) : ILogger
 {
     private readonly string _category = category;
@@ -24,9 +27,9 @@ internal sealed class HostLogger(string category, LogBuffer buffer, LogFile? fil
         return null;
     }
 
-    // The level filters are not applied here: the logger factory applies the ones that HostLog.Configure sets.
     public bool IsEnabled(LogLevel logLevel)
     {
+        // The level filters are not applied here: the logger factory applies the ones that HostLog.Configure sets.
         return logLevel != LogLevel.None;
     }
 
@@ -65,9 +68,9 @@ internal sealed class HostLogger(string category, LogBuffer buffer, LogFile? fil
         _file?.Write(LogFileLine.Format(record));
     }
 
-    // An Activity in the hierarchical ID format, which a process can select instead of W3C, has no trace ID.
     internal static string? GetTraceId(Activity? activity)
     {
+        // An Activity in the hierarchical ID format, which a process can select instead of W3C, has no trace ID.
         if (activity is null || activity.IdFormat != ActivityIdFormat.W3C)
         {
             return null;

@@ -6,9 +6,12 @@ namespace Bravo.Desktop.Diagnostics;
 
 /// <summary>
 /// Passes the first unhandled exception of the process, on any thread, to one
-/// <see cref="IFatalExceptionHandler"/>. When the handler returns, the runtime terminates the process as it does
-/// for any unhandled exception: the application never continues after an exception that no code handled.
+/// <see cref="IFatalExceptionHandler"/>.
 /// </summary>
+/// <remarks>
+/// When the handler returns, the runtime terminates the process as it does for any unhandled exception: the
+/// application never continues after an exception that no code handled.
+/// </remarks>
 internal sealed class LastChanceExceptionHandling
 {
     private const int NoThread = 0;
@@ -19,9 +22,11 @@ internal sealed class LastChanceExceptionHandling
 
     /// <summary>
     /// <paramref name="waitForTheEnd"/> is called on any other thread that has an unhandled exception while the
-    /// handler runs. It must never return: the runtime would otherwise terminate the process before the handler
-    /// has finished.
+    /// handler runs.
     /// </summary>
+    /// <remarks>
+    /// It must never return: the runtime would otherwise terminate the process before the handler has finished.
+    /// </remarks>
     internal LastChanceExceptionHandling(IFatalExceptionHandler handler, Action waitForTheEnd)
     {
         _handler = handler;
@@ -29,9 +34,12 @@ internal sealed class LastChanceExceptionHandling
     }
 
     /// <summary>
-    /// Installs <paramref name="handler"/> for the unhandled exceptions of the process. Call it before the first
-    /// window is created: Windows Forms does not allow changing its unhandled exception mode after that.
+    /// Installs <paramref name="handler"/> for the unhandled exceptions of the process.
     /// </summary>
+    /// <remarks>
+    /// Call it before the first window is created: Windows Forms does not allow changing its unhandled exception
+    /// mode after that.
+    /// </remarks>
     public static void Install(IFatalExceptionHandler handler)
     {
         var handling = new LastChanceExceptionHandling(handler, static () => Thread.Sleep(Timeout.Infinite));

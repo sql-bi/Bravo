@@ -15,24 +15,20 @@ namespace Bravo.Desktop.Activation;
 /// </summary>
 internal static class ActivationCommandLine
 {
-    // Public contract: --server (alias -s), --database (alias -d) and --ppid keep their names. Power BI Desktop
-    // starts the application with the arguments of its external tool registration,
-    // --server="%server%" --database="%database%" (ExternalToolRegistration in Bravo.Setup), and 1.0.x accepts
-    // the same three options. ActivationCommandLineTests.Parse_ValuesAfterAnEqualsSign_ReturnsThem parses the
-    // arguments in that form.
-
     // The development options that CrashReporter.CreateArguments also passes to the crash reporter.
     internal const string DataFolderOptionName = "--dev-data-folder";
     internal const string PolicyKeyOptionName = "--dev-policy-key";
     internal const string TelemetryEndpointOptionName = "--dev-telemetry-endpoint";
 
     /// <summary>
-    /// Parses <paramref name="args"/>, the command-line arguments without the program name. An invalid argument
-    /// never stops the start: each parse error is added to <see cref="ActivationRequest.CommandLineErrors"/>,
-    /// and the request keeps the values that are valid. An empty command line is valid. The <c>--dev-*</c>
-    /// options exist only when <paramref name="identity"/> is a development build: a release build reports them
-    /// as unknown arguments.
+    /// Parses <paramref name="args"/>, the command-line arguments without the program name.
     /// </summary>
+    /// <remarks>
+    /// An invalid argument never stops the start: each parse error is added to
+    /// <see cref="ActivationRequest.CommandLineErrors"/>, and the request keeps the values that are valid. An empty
+    /// command line is valid. The <c>--dev-*</c> options exist only when <paramref name="identity"/> is a
+    /// development build: a release build reports them as unknown arguments.
+    /// </remarks>
     public static StartArguments Parse(string[] args, BuildIdentity identity)
     {
         ArgumentNullException.ThrowIfNull(args);
@@ -86,6 +82,11 @@ internal static class ActivationCommandLine
             return new ActivationRequest { CommandLineErrors = [.. developmentErrors] };
         }
 
+        // Public contract: --server (alias -s), --database (alias -d) and --ppid keep their names. Power BI Desktop
+        // starts the application with the arguments of its external tool registration,
+        // --server="%server%" --database="%database%" (ExternalToolRegistration in Bravo.Setup), and 1.0.x accepts
+        // the same three options. ActivationCommandLineTests.Parse_ValuesAfterAnEqualsSign_ReturnsThem parses the
+        // arguments in that form.
         var server = new Option<string>("--server", "-s") { Required = true };
         var database = new Option<string>("--database", "-d") { Required = true };
         var parentProcessId = new Option<int>("--ppid");
@@ -104,11 +105,11 @@ internal static class ActivationCommandLine
         };
     }
 
-    // Response files are disabled: by default System.CommandLine replaces an argument that starts with @ with the
-    // content of the file that it names. Parsing must not read the disk, because it runs before the
-    // single-instance arbitration.
     private static ParserConfiguration CreateConfiguration()
     {
+        // Response files are disabled: by default System.CommandLine replaces an argument that starts with @ with
+        // the content of the file that it names. Parsing must not read the disk, because it runs before the
+        // single-instance arbitration.
         return new ParserConfiguration { ResponseFileTokenReplacer = null };
     }
 
@@ -119,8 +120,6 @@ internal static class ActivationCommandLine
         return optionResult is not null && !optionResult.Implicit && !optionResult.Errors.Any();
     }
 
-    // An origin is a scheme, a host and a port, as a browser writes it in the Origin header: the API
-    // compares the two as text.
     private static string? ReadOrigin(ParseResult result, Option<string> option, List<string> errors)
     {
         if (!HasValue(result, option))
@@ -128,6 +127,8 @@ internal static class ActivationCommandLine
             return null;
         }
 
+        // An origin is a scheme, a host and a port, as a browser writes it in the Origin header: the API compares
+        // the two as text.
         var value = result.GetValue(option);
         var isOrigin = IsWebAddress(value, out var uri)
             && string.Equals(uri.GetLeftPart(UriPartial.Authority), value, StringComparison.OrdinalIgnoreCase);
@@ -163,8 +164,6 @@ internal static class ActivationCommandLine
             && (address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeHttps);
     }
 
-    // A path under a root, as Software\Bravo.Tests\Policies: not empty, and without a root before it, whether
-    // \, HKEY_CURRENT_USER\ or HKCU\.
     private static string? ReadKeyName(ParseResult result, Option<string> option, List<string> errors)
     {
         if (!HasValue(result, option))
@@ -172,6 +171,8 @@ internal static class ActivationCommandLine
             return null;
         }
 
+        // A key name is a path relative to a registry hive, such as Software\Bravo.Tests\Policies: it is not empty,
+        // and it starts neither with a backslash nor with the name of a hive, such as HKEY_CURRENT_USER or HKCU.
         var value = result.GetValue(option);
         var first = value?.Split('\\')[0];
         var isKeyName = !string.IsNullOrWhiteSpace(value)

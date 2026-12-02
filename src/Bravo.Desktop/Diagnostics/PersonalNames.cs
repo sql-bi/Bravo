@@ -8,9 +8,12 @@ namespace Bravo.Desktop.Diagnostics;
 
 /// <summary>
 /// Replaces the names that identify the user and the computer in a text: the user profile folder, the user name
-/// and the computer names. Each is replaced by the Windows environment variable that holds it:
-/// <c>%USERPROFILE%</c>, <c>%USERNAME%</c> or <c>%COMPUTERNAME%</c>.
+/// and the computer names.
 /// </summary>
+/// <remarks>
+/// Each is replaced by the Windows environment variable that holds it: <c>%USERPROFILE%</c>, <c>%USERNAME%</c> or
+/// <c>%COMPUTERNAME%</c>.
+/// </remarks>
 internal sealed class PersonalNames
 {
     private readonly string _userProfile;
@@ -60,7 +63,9 @@ internal sealed class PersonalNames
         return text;
     }
 
-    // The DNS host name of the computer, which can be longer than its NetBIOS name.
+    /// <summary>
+    /// Returns the DNS host name of the computer, which can be longer than its NetBIOS name.
+    /// </summary>
     private static string GetHostName()
     {
         try
@@ -73,8 +78,6 @@ internal sealed class PersonalNames
         }
     }
 
-    // Match whole words only: a user name can also occur inside another word, and the profile folder can be the
-    // prefix of another folder, as C:\Users\anna is of C:\Users\annabel.
     private static string ReplaceWord(string text, string word, string replacement)
     {
         if (word.Length == 0)
@@ -82,6 +85,8 @@ internal sealed class PersonalNames
             return text;
         }
 
+        // Match whole words only: a user name can also occur inside another word, and the profile folder can be the
+        // prefix of another folder, as C:\Users\anna is of C:\Users\annabel.
         var pattern = $@"(?<!\w){Regex.Escape(word)}(?!\w)";
         return Regex.Replace(text, pattern, replacement, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }

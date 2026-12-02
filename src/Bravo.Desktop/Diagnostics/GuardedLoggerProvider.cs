@@ -4,9 +4,12 @@ namespace Bravo.Desktop.Diagnostics;
 
 /// <summary>
 /// Wraps a logger provider and swallows the exceptions that its loggers throw, so that a log record that cannot
-/// be written never fails the code that logs. It forwards the scope provider of the logger factory to the wrapped
-/// provider, if that provider supports external scopes: the scopes carry the trace ID.
+/// be written never fails the code that logs.
 /// </summary>
+/// <remarks>
+/// It forwards the scope provider of the logger factory to the wrapped provider, if that provider supports external
+/// scopes: the scopes carry the trace ID.
+/// </remarks>
 internal sealed class GuardedLoggerProvider(ILoggerProvider inner) : ILoggerProvider, ISupportExternalScope
 {
     private readonly ILoggerProvider _inner = inner;

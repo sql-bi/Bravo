@@ -16,10 +16,12 @@ internal enum WebViewFailure
     RuntimeMissing,
 
     /// <summary>
-    /// The WebView2 environment or the control could not be created. Possible causes: a damaged runtime, a
-    /// runtime too old for a WebView2 API that the application calls, a user data folder that cannot be
-    /// accessed, or one that a browser process with other browser arguments still uses.
+    /// The WebView2 environment or the control could not be created.
     /// </summary>
+    /// <remarks>
+    /// Possible causes: a damaged runtime, a runtime too old for a WebView2 API that the application calls, a user
+    /// data folder that cannot be accessed, or one that a browser process with other browser arguments still uses.
+    /// </remarks>
     StartFailed,
 
     /// <summary>
@@ -28,13 +30,18 @@ internal enum WebViewFailure
     RenderProcessExited,
 
     /// <summary>
-    /// The browser process exited unexpectedly. The control can no longer be used.
+    /// The browser process exited unexpectedly.
     /// </summary>
+    /// <remarks>
+    /// The control can no longer be used.
+    /// </remarks>
     BrowserProcessExited,
 
     /// <summary>
-    /// A failure for which the host does nothing. For example, WebView2 restarts its GPU process by itself, and
-    /// an unresponsive renderer process is not fatal.
+    /// A failure for which the host does nothing.
     /// </summary>
+    /// <remarks>
+    /// For example, WebView2 restarts its GPU process by itself, and an unresponsive renderer process is not fatal.
+    /// </remarks>
     Transient,
 }

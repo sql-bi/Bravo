@@ -12,9 +12,12 @@ namespace Bravo.Desktop.Development;
 /// <summary>
 /// Writes the API address and token to the file that <c>--dev-connection-file</c> names, as the JSON object
 /// <c>{"address":"http://127.0.0.1:50000","token":"..."}</c>, once the host has started, and deletes the file
-/// when the host has stopped. The development server, <c>web/dev-server.mjs</c>, reads the file to define
-/// <c>window.bravoHost</c> for the web UI in a browser, as <c>PageConnectionScript</c> does in WebView2.
+/// when the host has stopped.
 /// </summary>
+/// <remarks>
+/// The development server, <c>web/dev-server.mjs</c>, reads the file to define <c>window.bravoHost</c> for the web
+/// UI in a browser, as <c>PageConnectionScript</c> does in WebView2.
+/// </remarks>
 internal sealed class ConnectionFileWriter(
     DevelopmentOptions options,
     IApiAddressProvider apiAddress,
@@ -49,13 +52,13 @@ internal sealed class ConnectionFileWriter(
             token = _apiToken.Value,
         };
 
-        // Write a temporary file and move it: a reader never finds a partially written file.
         var folder = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(folder))
         {
             Directory.CreateDirectory(folder);
         }
 
+        // Write a temporary file and move it: a reader never finds a partially written file.
         var temporaryPath = path + ".tmp";
         await File.WriteAllTextAsync(temporaryPath, JsonSerializer.Serialize(connection), cancellationToken)
             .ConfigureAwait(false);
@@ -72,14 +75,14 @@ internal sealed class ConnectionFileWriter(
         return Task.CompletedTask;
     }
 
-    // The token is valid only while this process runs: a file left behind would point the development server to
-    // a host that has exited.
     public Task StoppedAsync(CancellationToken cancellationToken)
     {
         if (_options.ConnectionFilePath is { } path)
         {
             try
             {
+                // The token is valid only while this process runs: a file left behind would point the development
+                // server to a host that has exited.
                 File.Delete(path);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

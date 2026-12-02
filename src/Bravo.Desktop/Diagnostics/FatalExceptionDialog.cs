@@ -10,9 +10,12 @@ namespace Bravo.Desktop.Diagnostics;
 internal static class FatalExceptionDialog
 {
     /// <summary>
-    /// Shows the message box for <paramref name="exception"/>. <paramref name="reportPath"/> is the path of the
-    /// crash report, or <see langword="null"/> if none was written.
+    /// Shows the message box for <paramref name="exception"/>.
     /// </summary>
+    /// <remarks>
+    /// <paramref name="reportPath"/> is the path of the crash report, or <see langword="null"/> if none was
+    /// written.
+    /// </remarks>
     public static void Show(Exception exception, string? reportPath)
     {
         _ = MessageBox.Show(

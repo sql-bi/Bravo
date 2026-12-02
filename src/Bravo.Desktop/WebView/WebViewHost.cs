@@ -17,11 +17,13 @@ using Microsoft.Web.WebView2.WinForms;
 namespace Bravo.Desktop.WebView;
 
 /// <summary>
-/// Hosts the WebView2 control of the main window. It serves the web UI from the content folder under
-/// <see cref="PageAddress.Origin"/>, gives the web UI the base URL and the token of the API, cancels every
-/// navigation to another origin, and handles a WebView2 failure as <see cref="WebViewFailurePolicy"/> decides.
-/// Every member must be called on the UI thread.
+/// Hosts the WebView2 control of the main window.
 /// </summary>
+/// <remarks>
+/// It serves the web UI from the content folder under <see cref="PageAddress.Origin"/>, gives the web UI the base
+/// URL and the token of the API, cancels every navigation to another origin, and handles a WebView2 failure as
+/// <see cref="WebViewFailurePolicy"/> decides. Every member must be called on the UI thread.
+/// </remarks>
 internal sealed partial class WebViewHost(
     WebViewOptions options,
     IApiAddressProvider apiAddress,
@@ -37,9 +39,14 @@ internal sealed partial class WebViewHost(
     // https://learn.microsoft.com/dotnet/api/microsoft.web.webview2.winforms.webview2.ensurecorewebview2async
     private const int DataFolderInUse = unchecked((int)0x8007139F);
 
-    // How long CreateEngineAsync keeps retrying while the browser process of the previous run exits and releases
-    // the user data folder, and the delay between two attempts.
+    /// <summary>
+    /// How long <c>CreateEngineAsync</c> keeps retrying while the browser process of the previous run exits and
+    /// releases the user data folder.
+    /// </summary>
     private static readonly TimeSpan s_dataFolderWait = TimeSpan.FromSeconds(5);
+    /// <summary>
+    /// The delay between two attempts of <c>CreateEngineAsync</c>.
+    /// </summary>
     private static readonly TimeSpan s_dataFolderRetryDelay = TimeSpan.FromMilliseconds(250);
 
     private readonly WebViewOptions _options = options;
@@ -67,8 +74,10 @@ internal sealed partial class WebViewHost(
 
     /// <summary>
     /// Raised at most once, when <see cref="WebViewFailurePolicy"/> decides that a failure ends the application.
-    /// The handler runs on the UI thread and outside any WebView2 event handler, so it can show a dialog.
     /// </summary>
+    /// <remarks>
+    /// The handler runs on the UI thread and outside any WebView2 event handler, so it can show a dialog.
+    /// </remarks>
     public event EventHandler<WebViewEndedEventArgs>? Ended;
 
     /// <summary>
@@ -79,9 +88,12 @@ internal sealed partial class WebViewHost(
 
     /// <summary>
     /// Creates the WebView2 control as a child of <paramref name="parent"/>, whose handle must exist, and
-    /// navigates to the web UI. The control stays hidden until the first navigation completes: until then the
-    /// user sees the background color of <paramref name="parent"/>.
+    /// navigates to the web UI.
     /// </summary>
+    /// <remarks>
+    /// The control stays hidden until the first navigation completes: until then the user sees the background color
+    /// of <paramref name="parent"/>.
+    /// </remarks>
     public void Start(Control parent)
     {
         ObjectDisposedException.ThrowIf(_isDisposed, this);
@@ -92,9 +104,12 @@ internal sealed partial class WebViewHost(
 
     /// <summary>
     /// Sets the color scheme that the web UI reads as <c>prefers-color-scheme</c>, from
-    /// <paramref name="theme"/>, and the background color of the control. If the control does not exist yet,
-    /// both values are stored and applied when it is created; otherwise they apply at once.
+    /// <paramref name="theme"/>, and the background color of the control.
     /// </summary>
+    /// <remarks>
+    /// If the control does not exist yet, both values are stored and applied when it is created; otherwise they
+    /// apply at once.
+    /// </remarks>
     public void ApplyTheme(Theme theme, Color backgroundColor)
     {
         _theme = theme;
@@ -130,9 +145,14 @@ internal sealed partial class WebViewHost(
         DisposeView();
     }
 
-    // Awaits a task that no caller awaits. A WebView2 failure becomes a decision of WebViewFailurePolicy. Any
-    // other exception is a defect: this async void method rethrows it on the UI thread, where it is unhandled
-    // and ends the process like every other unhandled exception.
+    /// <summary>
+    /// Awaits a task that no caller awaits.
+    /// </summary>
+    /// <remarks>
+    /// A WebView2 failure becomes a decision of <see cref="WebViewFailurePolicy"/>. Any other exception is a defect:
+    /// this <c>async void</c> method rethrows it on the UI thread, where it is unhandled and ends the process like
+    /// every other unhandled exception.
+    /// </remarks>
     private async void Observe(Task step)
     {
         try
@@ -149,9 +169,11 @@ internal sealed partial class WebViewHost(
         }
     }
 
-    // The exception types that the WebView2 SDK throws for its own failures: a COM error, a user data folder
-    // that cannot be accessed, a WebView2 Runtime that lacks an interface that the SDK calls, a control that
-    // is unusable because the browser process exited.
+    /// <summary>
+    /// Returns whether <paramref name="exception"/> has one of the types that the WebView2 SDK throws for its own
+    /// failures: a COM error, a user data folder that cannot be accessed, a WebView2 Runtime that lacks an interface
+    /// that the SDK calls, a control that is unusable because the browser process exited.
+    /// </summary>
     private static bool IsEngineFailure(Exception exception)
     {
         return exception is COMException
@@ -213,14 +235,10 @@ internal sealed partial class WebViewHost(
         engine.Navigate(PageAddress.Start);
     }
 
-    // Returns the CoreWebView2 of a new control, or null if this object was disposed in the meantime.
-    //
-    // The creation fails with DataFolderInUse while the browser process of the previous run is still exiting, if
-    // that run had other browser arguments: for example, after a restart that changed the proxy settings.
-    // Microsoft's guidance is not to retry after this error. The retry is deliberate here: the conflict ends
-    // when that process exits, so the environment and the control are created again until s_dataFolderWait has
-    // elapsed.
-    // https://learn.microsoft.com/microsoft-edge/webview2/reference/win32/icorewebview2environment
+    /// <summary>
+    /// Returns the <see cref="CoreWebView2"/> of a new control, or <see langword="null"/> if this object was
+    /// disposed in the meantime.
+    /// </summary>
     private async Task<CoreWebView2?> CreateEngineAsync()
     {
         var options = new CoreWebView2EnvironmentOptions { AdditionalBrowserArguments = _proxy.BrowserArguments };
@@ -260,6 +278,12 @@ internal sealed partial class WebViewHost(
             }
             catch (COMException exception) when (exception.HResult == DataFolderInUse && _timeProvider.GetElapsedTime(started) < s_dataFolderWait)
             {
+                // The creation fails with DataFolderInUse while the browser process of the previous run is still
+                // exiting, if that run had other browser arguments: for example, after a restart that changed the
+                // proxy settings. Microsoft's guidance is not to retry after this error. The retry is deliberate
+                // here: the conflict ends when that process exits, so the environment and the control are created
+                // again until s_dataFolderWait has elapsed.
+                // https://learn.microsoft.com/microsoft-edge/webview2/reference/win32/icorewebview2environment
                 LogDataFolderInUse();
                 DisposeView();
                 await Task.Delay(s_dataFolderRetryDelay, _timeProvider).ConfigureAwait(true);
@@ -282,8 +306,11 @@ internal sealed partial class WebViewHost(
         };
     }
 
-    // Turns off every WebView2 feature that the web UI does not use. Turn a setting on only when the web UI
-    // needs it, and update WebViewHostTests.Start_Settings_TurnOffWhatThePageDoesNotUse with it.
+    // Turn a setting on only when the web UI needs it, and update
+    // WebViewHostTests.Start_Settings_TurnOffWhatThePageDoesNotUse with it.
+    /// <summary>
+    /// Turns off every WebView2 feature that the web UI does not use.
+    /// </summary>
     private void Restrict(CoreWebView2Settings settings)
     {
         // The web UI talks to the host over the HTTP API only, as it does in a browser, which has neither host
@@ -308,34 +335,34 @@ internal sealed partial class WebViewHost(
         settings.AreBrowserAcceleratorKeysEnabled = _options.AreDeveloperToolsEnabled;
     }
 
-    // Top-level navigation stays inside the origin of the web UI. The web UI opens an external link in the
-    // default browser, through the API (POST /browser/open).
     private void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
+        // Top-level navigation stays inside the origin of the web UI. The web UI opens an external link in the
+        // default browser, through the API (POST /browser/open).
         e.Cancel = !PageAddress.Contains(e.Uri);
     }
 
-    // A frame can also load an "about:" URL, such as about:blank or about:srcdoc. No server provides such a
-    // document: its content comes from the document that created the frame.
     private void OnFrameNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
+        // A frame can also load an "about:" URL, such as about:blank or about:srcdoc. No server provides such a
+        // document: its content comes from the document that created the frame.
         var isBlank = e.Uri.StartsWith("about:", StringComparison.OrdinalIgnoreCase);
         e.Cancel = !isBlank && !PageAddress.Contains(e.Uri);
     }
 
-    // Handled, and NewWindow is not set: WebView2 opens no window.
     private void OnNewWindowRequested(object? sender, CoreWebView2NewWindowRequestedEventArgs e)
     {
+        // Handled, and NewWindow is not set: WebView2 opens no window.
         e.Handled = true;
     }
 
-    // SavesInProfile = false: WebView2 does not store the answer in the profile, so a later version of the
-    // application can answer the same request differently. When WebViewPermissionRule returns null, the event
-    // arguments stay unchanged: State is Default, and WebView2 applies its default behavior, which normally
-    // prompts the user.
-    // https://learn.microsoft.com/dotnet/api/microsoft.web.webview2.core.corewebview2permissionstate
     private void OnPermissionRequested(object? sender, CoreWebView2PermissionRequestedEventArgs e)
     {
+        // SavesInProfile = false: WebView2 does not store the answer in the profile, so a later version of the
+        // application can answer the same request differently. When WebViewPermissionRule returns null, the event
+        // arguments stay unchanged: State is Default, and WebView2 applies its default behavior, which normally
+        // prompts the user.
+        // https://learn.microsoft.com/dotnet/api/microsoft.web.webview2.core.corewebview2permissionstate
         if (WebViewPermissionRule.Decide(e.PermissionKind, e.Uri) is { } state)
         {
             e.State = state;
@@ -349,11 +376,14 @@ internal sealed partial class WebViewHost(
         e.Handled = true;
     }
 
-    // Raised when a server or a proxy requests authentication that WebView2 does not handle by itself. Only the
-    // proxy used to reach the remote server of the web UI gets credentials, the ones that the user stored (see
-    // WebViewProxy.GetCredential). Every other request is cancelled: if a request is neither cancelled nor
-    // answered, WebView2 shows its own authentication dialog and asks the user for a password.
-    // https://learn.microsoft.com/dotnet/api/microsoft.web.webview2.core.corewebview2.basicauthenticationrequested
+    /// <summary>
+    /// Handles the event that WebView2 raises when a server or a proxy requests authentication that WebView2 does
+    /// not handle by itself.
+    /// </summary>
+    /// <remarks>
+    /// Only the proxy used to reach the remote server of the web UI gets credentials, the ones that the user stored
+    /// (see <see cref="WebViewProxy.GetCredential"/>). Every other request is cancelled.
+    /// </remarks>
     private async void OnBasicAuthenticationRequested(object? sender, CoreWebView2BasicAuthenticationRequestedEventArgs e)
     {
         // No "using" on the deferral: Complete is called below, and disposing a completed deferral fails outside
@@ -367,6 +397,9 @@ internal sealed partial class WebViewHost(
                 : null;
             if (credential is null)
             {
+                // If a request is neither cancelled nor answered, WebView2 shows its own authentication dialog and
+                // asks the user for a password.
+                // https://learn.microsoft.com/dotnet/api/microsoft.web.webview2.core.corewebview2.basicauthenticationrequested
                 e.Cancel = true;
                 LogCredentialsNotGiven(server?.Host ?? "an address that is not valid");
             }
@@ -467,11 +500,13 @@ internal sealed partial class WebViewHost(
         }
     }
 
-    // Runs the action on the UI thread after the current WebView2 event handler has returned. The handler of
-    // Ended shows a modal dialog, and WebView2 does not support a modal dialog or a nested message loop inside
-    // one of its event handlers. A recovery is posted too, so that the control is not reloaded or disposed while
-    // one of its event handlers runs.
+    // The handler of Ended shows a modal dialog, and WebView2 does not support a modal dialog or a nested message
+    // loop inside one of its event handlers. A recovery is posted too, so that the control is not reloaded or
+    // disposed while one of its event handlers runs.
     // https://learn.microsoft.com/microsoft-edge/webview2/concepts/threading-model
+    /// <summary>
+    /// Runs the action on the UI thread after the current WebView2 event handler has returned.
+    /// </summary>
     private void Post(Action action)
     {
         if (_parent is { IsHandleCreated: true, IsDisposed: false } parent)
@@ -486,9 +521,9 @@ internal sealed partial class WebViewHost(
         }
     }
 
-    // Post runs this method later: skip the recovery if another failure has ended the application meanwhile.
     private void ReloadPage()
     {
+        // Post runs this method later: skip the recovery if another failure has ended the application meanwhile.
         if (!_hasEnded)
         {
             Observe(ReloadPageAsync());
@@ -510,8 +545,6 @@ internal sealed partial class WebViewHost(
         }
     }
 
-    // Disposing the control closes its CoreWebView2. The browser process then exits, because no other control
-    // uses it, and BrowserProcessExited reports a normal exit.
     private void DisposeView()
     {
         if (_view is not { } view)
@@ -522,6 +555,8 @@ internal sealed partial class WebViewHost(
         _view = null;
         _environment = null;
         view.Parent?.Controls.Remove(view);
+        // Disposing the control closes its CoreWebView2. The browser process then exits, because no other control
+        // uses it, and BrowserProcessExited reports a normal exit.
         view.Dispose();
     }
 }

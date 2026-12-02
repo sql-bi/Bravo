@@ -22,9 +22,12 @@ internal sealed record WindowColors
     public required Color Background { get; init; }
 
     /// <summary>
-    /// Returns the colors for <paramref name="theme"/>. <see cref="Theme.Auto"/> follows
-    /// <paramref name="isSystemDark"/>, the app mode of Windows (<see cref="ISystemAppMode"/>).
+    /// Returns the colors for <paramref name="theme"/>.
     /// </summary>
+    /// <remarks>
+    /// <see cref="Theme.Auto"/> follows <paramref name="isSystemDark"/>, the app mode of Windows
+    /// (<see cref="ISystemAppMode"/>).
+    /// </remarks>
     public static WindowColors For(Theme theme, bool isSystemDark)
     {
         return theme switch

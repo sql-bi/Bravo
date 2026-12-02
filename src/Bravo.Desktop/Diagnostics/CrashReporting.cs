@@ -8,11 +8,14 @@ using Microsoft.Extensions.Logging;
 namespace Bravo.Desktop.Diagnostics;
 
 /// <summary>
-/// Handles an unhandled exception in the process that crashes. It writes a crash report file to the log folder,
-/// logs a critical record with the same trace ID, and starts the crash reporter: a second process of the same
-/// executable, which shows the report. If the data folder is not known yet, the report cannot be written, or the
-/// reporter does not start, it shows a message box in this process instead.
+/// Handles an unhandled exception in the process that crashes.
 /// </summary>
+/// <remarks>
+/// It writes a crash report file to the log folder, logs a critical record with the same trace ID, and starts the
+/// crash reporter: a second process of the same executable, which shows the report. If the data folder is not
+/// known yet, the report cannot be written, or the reporter does not start, it shows a message box in this process
+/// instead.
+/// </remarks>
 internal sealed partial class CrashReporting : IFatalExceptionHandler
 {
     private readonly TimeProvider _timeProvider;
@@ -26,10 +29,12 @@ internal sealed partial class CrashReporting : IFatalExceptionHandler
 
     /// <summary>
     /// <paramref name="tellUser"/> shows the exception to the user in this process; its second argument is the
-    /// path of the crash report, or <see langword="null"/> if none was written. <paramref name="personalNames"/>
-    /// is called only when a crash occurs, so that a normal start does not ask Windows for the names of the user
-    /// and of the computer.
+    /// path of the crash report, or <see langword="null"/> if none was written.
     /// </summary>
+    /// <remarks>
+    /// <paramref name="personalNames"/> is called only when a crash occurs, so that a normal start does not ask
+    /// Windows for the names of the user and of the computer.
+    /// </remarks>
     public CrashReporting(
         TimeProvider timeProvider,
         ICrashReporterLauncher reporter,
@@ -44,10 +49,13 @@ internal sealed partial class CrashReporting : IFatalExceptionHandler
 
     /// <summary>
     /// Enables crash reports: from this call on, a crash writes a report to the log folder of
-    /// <paramref name="dataFolder"/>. The report gets <paramref name="version"/> and the ID of
-    /// <paramref name="session"/>, the telemetry session of the run. <paramref name="development"/> holds the
-    /// development options that are passed on to the crash reporter.
+    /// <paramref name="dataFolder"/>.
     /// </summary>
+    /// <remarks>
+    /// The report gets <paramref name="version"/> and the ID of <paramref name="session"/>, the telemetry session
+    /// of the run. <paramref name="development"/> holds the development options that are passed on to the crash
+    /// reporter.
+    /// </remarks>
     public void WriteReportsIn(
         DataFolder dataFolder,
         string version,
@@ -63,8 +71,11 @@ internal sealed partial class CrashReporting : IFatalExceptionHandler
 
     /// <summary>
     /// Attaches the log: from this call on, a crash is logged as a critical record, and its report contains the
-    /// name of the log file. Dispose the returned object to detach the log, before the log itself is disposed.
+    /// name of the log file.
     /// </summary>
+    /// <remarks>
+    /// Dispose the returned object to detach the log, before the log itself is disposed.
+    /// </remarks>
     public IDisposable AttachLog(HostLog log)
     {
         ArgumentNullException.ThrowIfNull(log);

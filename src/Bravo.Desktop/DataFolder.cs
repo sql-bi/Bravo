@@ -5,9 +5,12 @@ namespace Bravo.Desktop;
 
 /// <summary>
 /// The folder where the application stores the data of the user, such as the user settings file, the log files
-/// and the WebView2 user data folder. <c>Program.Main</c> creates one instance and passes it to every component
-/// that needs the path. <c>DesktopHost.Build</c> has no default for it, so a test passes a folder of its own.
+/// and the WebView2 user data folder.
 /// </summary>
+/// <remarks>
+/// <c>Program.Main</c> creates one instance and passes it to every component that needs the path.
+/// <c>DesktopHost.Build</c> has no default for it, so a test passes a folder of its own.
+/// </remarks>
 internal sealed record DataFolder
 {
     public DataFolder(string path)

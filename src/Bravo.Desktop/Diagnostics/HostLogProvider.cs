@@ -22,9 +22,9 @@ internal sealed class HostLogProvider(LogBuffer buffer, LogFile? file, TimeProvi
         return new HostLogger(categoryName, _buffer, _file, _timeProvider);
     }
 
-    // Nothing to dispose: HostLog owns the buffer and the file, and closes the file after it has disposed the
-    // logger factory.
     public void Dispose()
     {
+        // Nothing to dispose: HostLog owns the buffer and the file, and closes the file after it has disposed the
+        // logger factory.
     }
 }

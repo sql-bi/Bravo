@@ -16,11 +16,13 @@ internal static class UpdatesServiceCollectionExtensions
         new("https://bravorelease.blob.core.windows.net/bravo-public/currentversion.json");
 
     /// <summary>
-    /// Registers the update check. A release build reads the update feed of the releases. A development build
-    /// reads only <paramref name="developmentFeedAddress"/>, the URL that <c>--dev-update-feed</c> names on its
-    /// command line: without it the build has no update feed, and every check fails with
-    /// <c>UpdateCheckFailed</c>.
+    /// Registers the update check.
     /// </summary>
+    /// <remarks>
+    /// A release build reads the update feed of the releases. A development build reads only
+    /// <paramref name="developmentFeedAddress"/>, the URL that <c>--dev-update-feed</c> names on its command line:
+    /// without it the build has no update feed, and every check fails with <c>UpdateCheckFailed</c>.
+    /// </remarks>
     public static IServiceCollection AddUpdates(
         this IServiceCollection services,
         BuildIdentity identity,

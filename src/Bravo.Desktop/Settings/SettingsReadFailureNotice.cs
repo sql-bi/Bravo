@@ -7,10 +7,12 @@ using Microsoft.Extensions.Hosting;
 namespace Bravo.Desktop.Settings;
 
 /// <summary>
-/// Forces the settings file to be read at host startup. If the file could not be read, publishes the
-/// <c>SettingsReadFailed</c> host event, so that the web UI tells the user why the settings are back to their
-/// defaults.
+/// Forces the settings file to be read at host startup.
 /// </summary>
+/// <remarks>
+/// If the file could not be read, publishes the <c>SettingsReadFailed</c> host event, so that the web UI tells the
+/// user why the settings are back to their defaults.
+/// </remarks>
 internal sealed class SettingsReadFailureNotice(FileUserSettingsStore store, IHostEventPublisher events) : IHostedService
 {
     private readonly FileUserSettingsStore _store = store;

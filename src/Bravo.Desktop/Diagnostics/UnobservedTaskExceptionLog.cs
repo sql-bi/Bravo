@@ -6,10 +6,12 @@ namespace Bravo.Desktop.Diagnostics;
 
 /// <summary>
 /// Logs unobserved task exceptions: the exceptions of faulted tasks that no code awaited or otherwise observed.
+/// </summary>
+/// <remarks>
 /// Unlike an unhandled exception, an unobserved task exception does not end the process. The runtime raises
 /// <see cref="TaskScheduler.UnobservedTaskException"/> only when the garbage collector finalizes the task, which
 /// can be long after the failure, and on the finalizer thread, which must not block.
-/// </summary>
+/// </remarks>
 internal sealed partial class UnobservedTaskExceptionLog : IDisposable
 {
     private readonly ILogger _logger;
@@ -20,9 +22,11 @@ internal sealed partial class UnobservedTaskExceptionLog : IDisposable
     }
 
     /// <summary>
-    /// Starts logging unobserved task exceptions to a logger of <paramref name="loggerFactory"/>. Dispose the
-    /// returned object to stop, before the log itself is disposed.
+    /// Starts logging unobserved task exceptions to a logger of <paramref name="loggerFactory"/>.
     /// </summary>
+    /// <remarks>
+    /// Dispose the returned object to stop, before the log itself is disposed.
+    /// </remarks>
     public static UnobservedTaskExceptionLog Attach(ILoggerFactory loggerFactory)
     {
         ArgumentNullException.ThrowIfNull(loggerFactory);

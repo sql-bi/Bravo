@@ -17,8 +17,11 @@ internal enum CrashReportSubmissionMode
     EarlierFormat,
 
     /// <summary>
-    /// The policies cannot be read. Nothing is sent: the application itself does not start in that state.
+    /// The policies cannot be read.
     /// </summary>
+    /// <remarks>
+    /// Nothing is sent: the application itself does not start in that state.
+    /// </remarks>
     PoliciesUnreadable,
 
     /// <summary>

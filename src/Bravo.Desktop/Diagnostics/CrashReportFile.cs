@@ -7,8 +7,10 @@ namespace Bravo.Desktop.Diagnostics;
 
 /// <summary>
 /// Reads and writes crash report files: JSON files in the log folder, each named after the log file of its run.
-/// The folder keeps the reports of the most recent crashes.
 /// </summary>
+/// <remarks>
+/// The folder keeps the reports of the most recent crashes.
+/// </remarks>
 internal static class CrashReportFile
 {
     /// <summary>
@@ -29,9 +31,12 @@ internal static class CrashReportFile
 
     /// <summary>
     /// Returns the file name of the crash report of a run: the name of its log file, <paramref name="logFilePath"/>,
-    /// with the extension <c>.crash.json</c>. A run without a log file gets a name built from
-    /// <paramref name="time"/>, the time of the crash, and <paramref name="processId"/>.
+    /// with the extension <c>.crash.json</c>.
     /// </summary>
+    /// <remarks>
+    /// A run without a log file gets a name built from <paramref name="time"/>, the time of the crash, and
+    /// <paramref name="processId"/>.
+    /// </remarks>
     public static string GetName(string? logFilePath, DateTimeOffset time, int processId)
     {
         return logFilePath is null
@@ -41,9 +46,11 @@ internal static class CrashReportFile
 
     /// <summary>
     /// Writes <paramref name="report"/> to the file <paramref name="name"/> in <paramref name="folder"/> and
-    /// returns its path. Deletes the oldest crash reports in the folder, so that at most <see cref="MaxFiles"/>
-    /// remain.
+    /// returns its path.
     /// </summary>
+    /// <remarks>
+    /// Deletes the oldest crash reports in the folder, so that at most <see cref="MaxFiles"/> remain.
+    /// </remarks>
     /// <exception cref="IOException">The folder or the file cannot be written.</exception>
     /// <exception cref="UnauthorizedAccessException">The user is not allowed to write to the folder.</exception>
     public static string Write(string folder, string name, CrashReport report)

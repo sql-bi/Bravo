@@ -8,8 +8,10 @@ namespace Bravo.Desktop.Diagnostics;
 internal interface IFatalExceptionHandler
 {
     /// <summary>
-    /// Called at most once, on the thread where the exception was unhandled. The runtime terminates the process
-    /// when it returns.
+    /// Called at most once, on the thread where the exception was unhandled.
     /// </summary>
+    /// <remarks>
+    /// The runtime terminates the process when it returns.
+    /// </remarks>
     void Handle(Exception exception);
 }

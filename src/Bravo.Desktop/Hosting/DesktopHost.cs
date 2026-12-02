@@ -34,9 +34,12 @@ namespace Bravo.Desktop.Hosting;
 internal static class DesktopHost
 {
     /// <summary>
-    /// Builds the host from the objects that <c>Program.Main</c> created before it. The host does not dispose
-    /// <paramref name="ownership"/> or <paramref name="log"/>: the caller disposes both after the host.
+    /// Builds the host from the objects that <c>Program.Main</c> created before it.
     /// </summary>
+    /// <remarks>
+    /// The host does not dispose <paramref name="ownership"/> or <paramref name="log"/>: the caller disposes both
+    /// after the host.
+    /// </remarks>
     public static WebApplication Build(
         BuildIdentity identity,
         DataFolder dataFolder,
@@ -92,9 +95,12 @@ internal static class DesktopHost
 
     /// <summary>
     /// Starts the host, runs the message loop of the main window on the calling thread until the window closes,
-    /// and stops the host. Call it on the STA thread. Returns the exit code of the process. The caller disposes
-    /// <paramref name="host"/>.
+    /// and stops the host.
     /// </summary>
+    /// <remarks>
+    /// Call it on the STA thread. The caller disposes <paramref name="host"/>.
+    /// </remarks>
+    /// <returns>The exit code of the process.</returns>
     public static int Run(WebApplication host, ActivationRequest firstRequest)
     {
         // The request of this process goes through the same channel as the requests of later processes. It is
@@ -125,10 +131,13 @@ internal static class DesktopHost
     }
 
     /// <summary>
-    /// Starts the host. If a <see cref="BackgroundService"/> fails while the host starts, the host stops and
-    /// cancels the start of the hosted services that have not started yet. This method then throws the exception of the failed
-    /// service, not the <see cref="OperationCanceledException"/> of that cancellation.
+    /// Starts the host.
     /// </summary>
+    /// <remarks>
+    /// If a <see cref="BackgroundService"/> fails while the host starts, the host stops and cancels the start of
+    /// the hosted services that have not started yet. This method then throws the exception of the failed service,
+    /// not the <see cref="OperationCanceledException"/> of that cancellation.
+    /// </remarks>
     internal static void Start(WebApplication host)
     {
         try
@@ -150,10 +159,12 @@ internal static class DesktopHost
     // the service there too.
     /// <summary>
     /// Throws the exception of a <see cref="BackgroundService"/> that failed or, if several failed, an
-    /// <see cref="AggregateException"/> of their exceptions, as .NET 11 does. Does nothing if none failed. The
-    /// host stopped when the first service failed, and the main window closed: the thrown exception is unhandled,
-    /// so the process ends with a crash report.
+    /// <see cref="AggregateException"/> of their exceptions, as .NET 11 does.
     /// </summary>
+    /// <remarks>
+    /// Does nothing if none failed. The host stopped when the first service failed, and the main window closed: the
+    /// thrown exception is unhandled, so the process ends with a crash report.
+    /// </remarks>
     internal static void ThrowIfAServiceFailed(IServiceProvider services)
     {
         var failures = services.GetServices<IHostedService>()

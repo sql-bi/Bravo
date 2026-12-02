@@ -14,9 +14,9 @@ namespace Bravo.Desktop.Diagnostics;
 /// </summary>
 internal sealed record CrashReport
 {
+    // Increase the value for a change that would make a reader of the earlier format misread a report.
     /// <summary>
-    /// The format version of the reports that this build writes. Increase it for a change that would make a
-    /// reader of the earlier format misread a report.
+    /// The format version of the reports that this build writes.
     /// </summary>
     public const int CurrentFormat = 2;
 
@@ -48,10 +48,12 @@ internal sealed record CrashReport
     public required CrashReportError Exception { get; init; }
 
     /// <summary>
-    /// Creates the report of <paramref name="exception"/>. <paramref name="personalNames"/> removes the names of
-    /// the user and of the computer from the texts of the exception: an exception message can contain a path or a
-    /// user name.
+    /// Creates the report of <paramref name="exception"/>.
     /// </summary>
+    /// <remarks>
+    /// <paramref name="personalNames"/> removes the names of the user and of the computer from the texts of the
+    /// exception: an exception message can contain a path or a user name.
+    /// </remarks>
     public static CrashReport Create(
         Exception exception,
         string version,

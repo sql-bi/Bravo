@@ -14,28 +14,37 @@ using Bravo.Desktop.Telemetry;
 namespace Bravo.Desktop.Diagnostics;
 
 /// <summary>
-/// The task dialog of the crash reporter. It tells the user that the application closed because of an error, and
-/// shows what support needs first without expanding anything, because users send a screenshot of the dialog. Its
-/// buttons open a GitHub bug report, copy the details and open the folder of the crash report.
+/// The task dialog of the crash reporter.
 /// </summary>
+/// <remarks>
+/// It tells the user that the application closed because of an error, and shows what support needs first without
+/// expanding anything, because users send a screenshot of the dialog. Its buttons open a GitHub bug report, copy
+/// the details and open the folder of the crash report.
+/// </remarks>
 internal static class CrashReportDialog
 {
     /// <summary>
-    /// The number of lines of the exception text that the expanded details show. A task dialog does not scroll;
-    /// Copy details copies all the lines.
+    /// The number of lines of the exception text that the expanded details show.
     /// </summary>
+    /// <remarks>
+    /// A task dialog does not scroll; Copy details copies all the lines.
+    /// </remarks>
     public const int MaxDetailLines = 20;
 
     /// <summary>
-    /// The number of lines of the exception message that the dialog text shows. A message can be long: it can
-    /// contain a whole query.
+    /// The number of lines of the exception message that the dialog text shows.
     /// </summary>
+    /// <remarks>
+    /// A message can be long: it can contain a whole query.
+    /// </remarks>
     public const int MaxMessageLines = 3;
 
     /// <summary>
-    /// The maximum length of a line in the dialog. A longer line is truncated with an ellipsis; Copy details
-    /// copies it whole.
+    /// The maximum length of a line in the dialog.
     /// </summary>
+    /// <remarks>
+    /// A longer line is truncated with an ellipsis; Copy details copies it whole.
+    /// </remarks>
     public const int MaxLineLength = 300;
 
     // The bug report form of the repository, .github/ISSUE_TEMPLATE/bug_report.yml, with the labels of that
@@ -164,10 +173,13 @@ internal static class CrashReportDialog
     }
 
     /// <summary>
-    /// Sends the crash and shows the outcome in the footnote. The Send button stays disabled whatever the outcome,
-    /// because <see cref="CrashReportSubmission.SendAsync"/> sends only once. <paramref name="sendCrash"/> must
-    /// return a task that never faults. The method resumes on the UI thread of the dialog.
+    /// Sends the crash and shows the outcome in the footnote.
     /// </summary>
+    /// <remarks>
+    /// The Send button stays disabled whatever the outcome, because <see cref="CrashReportSubmission.SendAsync"/>
+    /// sends only once. <paramref name="sendCrash"/> must return a task that never faults. The method resumes on
+    /// the UI thread of the dialog.
+    /// </remarks>
     internal static async Task SendAsync(
         TaskDialogButton send,
         Func<Task<TelemetryDelivery>> sendCrash,
@@ -259,9 +271,12 @@ internal static class CrashReportDialog
 
     /// <summary>
     /// Creates the URL of the GitHub bug report form, the form that the web UI also opens, with the version and
-    /// the trace ID filled in. The exception message and the stack trace are deliberately left out of the URL:
-    /// the user pastes them or attaches the crash report.
+    /// the trace ID filled in.
     /// </summary>
+    /// <remarks>
+    /// The exception message and the stack trace are deliberately left out of the URL: the user pastes them or
+    /// attaches the crash report.
+    /// </remarks>
     internal static Uri CreateIssueAddress(CrashReport report)
     {
         var address = $"{IssueFormAddress}&application-version={Uri.EscapeDataString(report.Version)}";
@@ -278,7 +293,10 @@ internal static class CrashReportDialog
         return string.Create(CultureInfo.InvariantCulture, $"Time: {report.Time.UtcDateTime:yyyy-MM-dd HH:mm:ss} UTC");
     }
 
-    // Returns the first MaxMessageLines lines of the message, with an ellipsis if the message has more lines.
+    /// <summary>
+    /// Returns the first <see cref="MaxMessageLines"/> lines of the message, with an ellipsis if the message has
+    /// more lines.
+    /// </summary>
     private static string Shorten(string message)
     {
         var lines = message.ReplaceLineEndings("\n").Split('\n');
@@ -298,9 +316,10 @@ internal static class CrashReportDialog
         return line[..length] + Ellipsis;
     }
 
-    // Shows a page with the icon and the heading that are the same for a crash report and for a crash report that
-    // cannot be read. SizeToContent makes the dialog wide enough for a whole path, which Windows would otherwise
-    // shorten.
+    /// <summary>
+    /// Shows a page with the icon and the heading that are the same for a crash report and for a crash report that
+    /// cannot be read.
+    /// </summary>
     private static void ShowPage(TaskDialogPage page)
     {
         using var icon = CreateIcon();
@@ -308,14 +327,18 @@ internal static class CrashReportDialog
         page.Heading = $"{Product.ShortName} encountered an error and closed unexpectedly";
         page.Icon = icon;
         page.AllowCancel = true;
+        // SizeToContent makes the dialog wide enough for a whole path, which Windows would otherwise shorten.
         page.SizeToContent = true;
         _ = TaskDialog.ShowDialog(page);
     }
 
-    // The application icon with an error overlay. The Windows guidelines for error messages allow it in place of
-    // the standard error icon when the problem is for a feature that has an icon of its own
-    // (https://learn.microsoft.com/windows/win32/uxguide/mess-error). The same guidelines put the technical
-    // details behind a Show details button, as the expander of the dialog does.
+    // The Windows guidelines for error messages allow this icon in place of the standard error icon when the
+    // problem is for a feature that has an icon of its own
+    // (https://learn.microsoft.com/windows/win32/uxguide/mess-error). The same guidelines put the technical details
+    // behind a Show details button, as the expander of the dialog does.
+    /// <summary>
+    /// Creates the application icon with an error overlay.
+    /// </summary>
     private static TaskDialogIcon CreateIcon()
     {
         var size = SystemInformation.IconSize;
@@ -332,15 +355,22 @@ internal static class CrashReportDialog
         return new TaskDialogIcon(bitmap);
     }
 
-    // Opens File Explorer with the crash report selected.
+    /// <summary>
+    /// Opens File Explorer with the crash report selected.
+    /// </summary>
     private static void ShowInFolder(string reportPath)
     {
         var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
         Process.Start(explorer, $"/select,\"{reportPath}\"")?.Dispose();
     }
 
-    // Runs an action that can fail for a reason outside the application: another program holds the clipboard, or
-    // the browser or File Explorer does not start. The dialog stays open, so the user can try again.
+    /// <summary>
+    /// Runs an action that can fail for a reason outside the application: another program holds the clipboard, or
+    /// the browser or File Explorer does not start.
+    /// </summary>
+    /// <remarks>
+    /// The dialog stays open, so the user can try again.
+    /// </remarks>
     private static bool Try(Action action)
     {
         try

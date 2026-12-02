@@ -11,9 +11,11 @@ internal sealed record WebViewFailureMessage(string Heading, string Text, string
 {
     /// <summary>
     /// The Microsoft download link of the Evergreen Bootstrapper, a small installer that downloads and installs
-    /// the WebView2 Runtime for the architecture of the computer. It is the link of the "Get the Link" button
-    /// at https://developer.microsoft.com/microsoft-edge/webview2.
+    /// the WebView2 Runtime for the architecture of the computer.
     /// </summary>
+    /// <remarks>
+    /// It is the link of the "Get the Link" button at https://developer.microsoft.com/microsoft-edge/webview2.
+    /// </remarks>
     public const string RuntimeDownloadAddress = "https://go.microsoft.com/fwlink/p/?LinkId=2124703";
 
     private const string Runtime = "Microsoft Edge WebView2 Runtime";

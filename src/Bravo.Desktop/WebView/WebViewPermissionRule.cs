@@ -2,12 +2,12 @@
 
 namespace Bravo.Desktop.WebView;
 
+// Decide names every CoreWebView2PermissionKind that it answers, so an update of the WebView2 SDK cannot change an
+// answer. When an update adds a kind,
+// WebViewPermissionRuleTests.Decide_EveryKindThatTheSdkNames_HasAnAnswerOfTheRule fails until the kind is added
+// here.
 /// <summary>
-/// Answers the permission requests of WebView2. <see cref="Decide"/> names every
-/// <see cref="CoreWebView2PermissionKind"/> that it answers, so an update of the WebView2 SDK cannot change an
-/// answer. When an update adds a kind,
-/// <c>WebViewPermissionRuleTests.Decide_EveryKindThatTheSdkNames_HasAnAnswerOfTheRule</c> fails until the kind
-/// is added here.
+/// Answers the permission requests of WebView2.
 /// </summary>
 internal static class WebViewPermissionRule
 {

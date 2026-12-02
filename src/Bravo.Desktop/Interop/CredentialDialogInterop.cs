@@ -25,9 +25,12 @@ internal static class CredentialDialogInterop
 
     /// <summary>
     /// Shows the dialog as a modal dialog of the window <paramref name="ownerHandle"/> and returns when the user
-    /// closes it. Call it on the UI thread of that window. The dialog is pre-filled with
-    /// <paramref name="userName"/>, or has an empty user name when it is <see langword="null"/>.
+    /// closes it.
     /// </summary>
+    /// <remarks>
+    /// Call it on the UI thread of that window. The dialog is pre-filled with <paramref name="userName"/>, or has
+    /// an empty user name when it is <see langword="null"/>.
+    /// </remarks>
     /// <returns>The credentials that the user entered, or <see langword="null"/> if the user cancelled.</returns>
     /// <exception cref="Win32Exception">Windows could not show the dialog or unpack what the user entered.</exception>
     public static unsafe (string UserName, string Password)? Prompt(nint ownerHandle, string caption, string message, string? userName)
@@ -97,9 +100,11 @@ internal static class CredentialDialogInterop
     }
 
     /// <summary>
-    /// Unpacks the user name and the password from a buffer that the dialog or <see cref="Pack"/> produced. The
-    /// user name is a single string in the format of <see cref="CredentialUserName"/>.
+    /// Unpacks the user name and the password from a buffer that the dialog or <see cref="Pack"/> produced.
     /// </summary>
+    /// <remarks>
+    /// The user name is a single string in the format of <see cref="CredentialUserName"/>.
+    /// </remarks>
     /// <exception cref="Win32Exception">Windows could not unpack the buffer.</exception>
     internal static (string UserName, string Password) Unpack(ReadOnlySpan<byte> block)
     {

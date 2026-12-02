@@ -5,20 +5,26 @@ using System.Reflection;
 
 namespace Bravo.Desktop;
 
+// Program.Main reads the identity once and passes it on: no other code detects the kind of build in another way,
+// such as #if DEBUG.
 /// <summary>
-/// Identifies the running build: a release build or a development build, and its versions. A release build is
-/// built with <c>-p:BravoReleaseBuild=true</c>, which only the build of the installer packages passes
-/// (<c>installer/Stage.targets</c>). Every other build is a development build, including a Release configuration
-/// built on a developer's machine. A development build has single-instance names and a data folder of its own,
-/// so it runs next to the installed application. <c>Program.Main</c> reads the identity once and passes it on:
-/// no other code detects the kind of build in another way, such as <c>#if DEBUG</c>.
+/// Identifies the running build: a release build or a development build, and its versions.
 /// </summary>
+/// <remarks>
+/// A release build is built with <c>-p:BravoReleaseBuild=true</c>, which only the build of the installer packages
+/// passes (<c>installer/Stage.targets</c>). Every other build is a development build, including a Release
+/// configuration built on a developer's machine. A development build has single-instance names and a data folder
+/// of its own, so it runs next to the installed application.
+/// </remarks>
 internal sealed record BuildIdentity
 {
     /// <summary>
-    /// The name of the assembly metadata that marks a release build. The project writes it with the value
-    /// <c>true</c> when the <c>BravoReleaseBuild</c> build property is <c>true</c>.
+    /// The name of the assembly metadata that marks a release build.
     /// </summary>
+    /// <remarks>
+    /// The project writes it with the value <c>true</c> when the <c>BravoReleaseBuild</c> build property is
+    /// <c>true</c>.
+    /// </remarks>
     public const string ReleaseBuildMetadataName = "BravoReleaseBuild";
 
     /// <summary>
@@ -29,9 +35,11 @@ internal sealed record BuildIdentity
 
     /// <summary>
     /// The name of the assembly metadata that marks a self-contained build, one that includes the .NET runtime.
+    /// </summary>
+    /// <remarks>
     /// The project writes it with the value <c>true</c> when the <c>SelfContained</c> build property is
     /// <c>true</c>.
-    /// </summary>
+    /// </remarks>
     public const string SelfContainedMetadataName = "BravoSelfContained";
 
     private const string UnknownVersion = "0.0.0";
@@ -60,15 +68,20 @@ internal sealed record BuildIdentity
     public string Version { get; }
 
     /// <summary>
-    /// The four-part file version of the build, from <see cref="AssemblyFileVersionAttribute"/>. The update
-    /// check compares it with the version in the update feed, and it is the version of the MSI package.
+    /// The four-part file version of the build, from <see cref="AssemblyFileVersionAttribute"/>.
     /// </summary>
+    /// <remarks>
+    /// The update check compares it with the version in the update feed, and it is the version of the MSI package.
+    /// </remarks>
     public Version FileVersion { get; init; } = s_unknownFileVersion;
 
     /// <summary>
     /// Whether the build is self-contained: it includes the .NET runtime and does not use the one installed on
-    /// the computer. The update check then offers a release file that includes the runtime too.
+    /// the computer.
     /// </summary>
+    /// <remarks>
+    /// The update check then offers a release file that includes the runtime too.
+    /// </remarks>
     public bool IncludesRuntime { get; init; }
 
     /// <summary>
@@ -82,10 +95,13 @@ internal sealed record BuildIdentity
     public string DataFolderName => IsDevelopmentBuild ? "Bravo.Development" : "Bravo";
 
     /// <summary>
-    /// Returns the title of the main window. It ends with <c>[development build]</c> in a development build, so
-    /// that a user can tell its window from the window of the installed application.
-    /// <paramref name="versionHidden"/> is the choice of the user that <c>IWindowTitleSettings</c> reads.
+    /// Returns the title of the main window.
     /// </summary>
+    /// <remarks>
+    /// It ends with <c>[development build]</c> in a development build, so that a user can tell its window from the
+    /// window of the installed application. <paramref name="versionHidden"/> is the choice of the user that
+    /// <c>IWindowTitleSettings</c> reads.
+    /// </remarks>
     public string GetWindowTitle(bool versionHidden)
     {
         var title = versionHidden ? Product.Name : $"{Product.Name} - v{Version}";
@@ -107,9 +123,11 @@ internal sealed record BuildIdentity
     }
 
     /// <summary>
-    /// Reads the identity from the assembly metadata that <c>Bravo.Desktop.csproj</c> writes. An assembly without
-    /// the <see cref="ReleaseBuildMetadataName"/> metadata is a development build.
+    /// Reads the identity from the assembly metadata that <c>Bravo.Desktop.csproj</c> writes.
     /// </summary>
+    /// <remarks>
+    /// An assembly without the <see cref="ReleaseBuildMetadataName"/> metadata is a development build.
+    /// </remarks>
     public static BuildIdentity FromAssembly(Assembly assembly)
     {
         ArgumentNullException.ThrowIfNull(assembly);

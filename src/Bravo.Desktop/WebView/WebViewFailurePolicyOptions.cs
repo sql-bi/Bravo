@@ -13,8 +13,11 @@ internal sealed record WebViewFailurePolicyOptions
     public int MaxRecoveries { get; init; } = 3;
 
     /// <summary>
-    /// The sliding window in which recoveries are counted. It is long enough for a web UI that crashes at every
-    /// load to reach <see cref="MaxRecoveries"/> on a slow computer.
+    /// The sliding window in which recoveries are counted.
     /// </summary>
+    /// <remarks>
+    /// It is long enough for a web UI that crashes at every load to reach <see cref="MaxRecoveries"/> on a slow
+    /// computer.
+    /// </remarks>
     public TimeSpan Period { get; init; } = TimeSpan.FromMinutes(5);
 }

@@ -23,10 +23,13 @@ namespace Bravo.Desktop.Diagnostics;
 
 /// <summary>
 /// Sends the crash of a crash report as telemetry: one exception item, rebuilt from the report and attributed to
-/// the telemetry session of the run that crashed. The crash is sent automatically if a policy or the user setting
-/// enables telemetry, only when the user clicks Send if the user setting disables it, and never if a policy
-/// disables it. The class reads the policies and the user settings and never writes them.
+/// the telemetry session of the run that crashed.
 /// </summary>
+/// <remarks>
+/// The crash is sent automatically if a policy or the user setting enables telemetry, only when the user clicks
+/// Send if the user setting disables it, and never if a policy disables it. The class reads the policies and the
+/// user settings and never writes them.
+/// </remarks>
 internal sealed class CrashReportSubmission
 {
     /// <summary>
@@ -37,7 +40,9 @@ internal sealed class CrashReportSubmission
 
     internal const string UnhandledKind = "Unhandled";
 
-    // The time that a send waits for the telemetry SDK to transmit the item or to save it in the telemetry store.
+    /// <summary>
+    /// The time that a send waits for the telemetry SDK to transmit the item or to save it in the telemetry store.
+    /// </summary>
     private static readonly TimeSpan s_sendTimeout = TimeSpan.FromSeconds(5);
 
     private readonly Destination? _destination;
@@ -137,7 +142,10 @@ internal sealed class CrashReportSubmission
             destination);
     }
 
-    // Builds the telemetry item from the exception chain of the report, with the time and the trace ID of the crash.
+    /// <summary>
+    /// Builds the telemetry item from the exception chain of the report, with the time and the trace ID of the
+    /// crash.
+    /// </summary>
     private static ExceptionTelemetry CreateItem(
         CrashReport report,
         IReadOnlyList<ExceptionLink> chain,
@@ -151,11 +159,13 @@ internal sealed class CrashReportSubmission
     }
 
     /// <summary>
-    /// Sends the crash once, on a thread pool thread, and waits at most 5 seconds for it to be transmitted. A
-    /// later call returns the task of the first send, whatever its outcome: a second send would also find the item
-    /// that the first one left in the telemetry store, and the crash would be sent twice. The returned task never
-    /// faults.
+    /// Sends the crash once, on a thread pool thread, and waits at most 5 seconds for it to be transmitted.
     /// </summary>
+    /// <remarks>
+    /// A later call returns the task of the first send, whatever its outcome: a second send would also find the
+    /// item that the first one left in the telemetry store, and the crash would be sent twice. The returned task
+    /// never faults.
+    /// </remarks>
     /// <exception cref="InvalidOperationException"><see cref="Mode"/> is a mode that sends nothing.</exception>
     public Task<TelemetryDelivery> SendAsync()
     {
@@ -173,9 +183,11 @@ internal sealed class CrashReportSubmission
     }
 
     /// <summary>
-    /// Blocks until a send in progress completes, for at most <paramref name="timeout"/>. Returns at once if no
-    /// send was started.
+    /// Blocks until a send in progress completes, for at most <paramref name="timeout"/>.
     /// </summary>
+    /// <remarks>
+    /// Returns at once if no send was started.
+    /// </remarks>
     public void WaitForSending(TimeSpan timeout)
     {
         Task? sending;
@@ -211,9 +223,12 @@ internal sealed class CrashReportSubmission
     }
 
     /// <summary>
-    /// What a send needs. <paramref name="StorageFolder"/> is the telemetry store, the folder where the items
-    /// that could not be transmitted wait.
+    /// What a send needs.
     /// </summary>
+    /// <remarks>
+    /// <paramref name="StorageFolder"/> is the telemetry store, the folder where the items that could not be
+    /// transmitted wait.
+    /// </remarks>
     private sealed record Destination(
         string ConnectionString,
         string StorageFolder,

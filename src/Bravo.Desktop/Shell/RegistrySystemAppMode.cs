@@ -37,8 +37,11 @@ internal sealed class RegistrySystemAppMode : ISystemAppMode
 
     /// <summary>
     /// Returns whether <paramref name="value"/>, the registry value, means the dark mode: only a DWORD of 0
-    /// does. A missing value, as on a Windows version without the setting, means the light mode.
+    /// does.
     /// </summary>
+    /// <remarks>
+    /// A missing value, as on a Windows version without the setting, means the light mode.
+    /// </remarks>
     internal static bool IsDarkValue(object? value)
     {
         return value is int usesLightTheme && usesLightTheme == 0;

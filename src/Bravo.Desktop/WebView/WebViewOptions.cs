@@ -1,15 +1,20 @@
 ﻿namespace Bravo.Desktop.WebView;
 
 /// <summary>
-/// The settings of <see cref="WebViewHost"/> that depend on the installation and on the build. <c>AddWebView</c>
-/// computes them for the application; a test passes folders of its own.
+/// The settings of <see cref="WebViewHost"/> that depend on the installation and on the build.
 /// </summary>
+/// <remarks>
+/// <c>AddWebView</c> computes them for the application; a test passes folders of its own.
+/// </remarks>
 internal sealed record WebViewOptions
 {
     /// <summary>
     /// The WebView2 user data folder: the browser profile, which holds what the web UI stores, such as
-    /// <c>localStorage</c>, and the files of WebView2 itself. WebView2 creates the folder.
+    /// <c>localStorage</c>, and the files of WebView2 itself.
     /// </summary>
+    /// <remarks>
+    /// WebView2 creates the folder.
+    /// </remarks>
     public required string UserDataFolder { get; init; }
 
     /// <summary>

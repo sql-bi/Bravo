@@ -8,11 +8,14 @@ using Microsoft.Extensions.Logging.EventLog;
 namespace Bravo.Desktop.Diagnostics;
 
 /// <summary>
-/// The log of the process. <c>Program.Main</c> opens it after the single-instance arbitration, before any other
-/// code of the application logs, and disposes it after the host. Every record goes to the in-memory buffer that
-/// the diagnostics pane reads and to the log file of the run. Warnings and errors also go to the Windows Event
-/// Log, if the log was opened with <c>writeToEventLog</c>.
+/// The log of the process.
 /// </summary>
+/// <remarks>
+/// <c>Program.Main</c> opens it after the single-instance arbitration, before any other code of the application
+/// logs, and disposes it after the host. Every record goes to the in-memory buffer that the diagnostics pane reads
+/// and to the log file of the run. Warnings and errors also go to the Windows Event Log, if the log was opened
+/// with <c>writeToEventLog</c>.
+/// </remarks>
 internal sealed partial class HostLog : IDisposable
 {
     /// <summary>
@@ -21,8 +24,11 @@ internal sealed partial class HostLog : IDisposable
     public const string FolderName = "Logs";
 
     /// <summary>
-    /// Returns the log folder of <paramref name="dataFolder"/>. The crash reports are written to the same folder.
+    /// Returns the log folder of <paramref name="dataFolder"/>.
     /// </summary>
+    /// <remarks>
+    /// The crash reports are written to the same folder.
+    /// </remarks>
     public static string GetFolder(DataFolder dataFolder)
     {
         ArgumentNullException.ThrowIfNull(dataFolder);
@@ -30,8 +36,11 @@ internal sealed partial class HostLog : IDisposable
         return Path.Combine(dataFolder.Path, FolderName);
     }
 
-    // The prefix of the log categories of the application, which are logged from Information. The categories of
-    // libraries are logged from Warning: at Information, ASP.NET Core and HttpClient log every request with its URL.
+    // The categories of libraries are logged from Warning: at Information, ASP.NET Core and HttpClient log every
+    // request with its URL.
+    /// <summary>
+    /// The prefix of the log categories of the application, which are logged from Information.
+    /// </summary>
     private const string ApplicationCategories = "Bravo";
 
     private readonly LogFile? _file;
@@ -61,11 +70,13 @@ internal sealed partial class HostLog : IDisposable
     public string? FilePath => _file?.Path;
 
     /// <summary>
-    /// Opens the log, with its file in the log folder of <paramref name="dataFolder"/>. If the file cannot be
-    /// created, the failure is logged as a warning and the log works without a file. With
+    /// Opens the log, with its file in the log folder of <paramref name="dataFolder"/>.
+    /// </summary>
+    /// <remarks>
+    /// If the file cannot be created, the failure is logged as a warning and the log works without a file. With
     /// <paramref name="writeToEventLog"/>, warnings and errors also go to the Windows Event Log. A development
     /// build passes <see langword="false"/>, so that tests on the machine of a developer write nothing there.
-    /// </summary>
+    /// </remarks>
     public static HostLog Open(DataFolder dataFolder, bool writeToEventLog, TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(dataFolder);

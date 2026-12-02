@@ -7,11 +7,13 @@ using System.Text;
 #pragma warning disable IDE0161
 namespace Bravo.Desktop.Telemetry
 {
+    // The user ID is computed as in 1.0.x, so a user on a computer has the same user ID in every version.
     /// <summary>
-    /// The hashes that telemetry sends in place of the computer name and the user name. The application and the
-    /// installer both compute them with this class. The user ID is computed as in 1.0.x, so a user on a computer
-    /// has the same user ID in every version.
+    /// The hashes that telemetry sends in place of the computer name and the user name.
     /// </summary>
+    /// <remarks>
+    /// The application and the installer both compute them with this class.
+    /// </remarks>
     internal static class TelemetryIdentity
     {
         /// <summary>
@@ -31,7 +33,9 @@ namespace Bravo.Desktop.Telemetry
             return Hash(machineName);
         }
 
-        // The SHA-256 hash of the UTF-8 bytes of the text, as lowercase hexadecimal digits.
+        /// <summary>
+        /// Returns the SHA-256 hash of the UTF-8 bytes of the text, as lowercase hexadecimal digits.
+        /// </summary>
         private static string Hash(string text)
         {
             var bytes = Encoding.UTF8.GetBytes(text);

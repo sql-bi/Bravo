@@ -11,9 +11,11 @@ internal enum TelemetryDelivery
     Sent,
 
     /// <summary>
-    /// The item was saved in the telemetry store. The next start of the application sends it if telemetry is
-    /// enabled, and deletes it otherwise.
+    /// The item was saved in the telemetry store.
     /// </summary>
+    /// <remarks>
+    /// The next start of the application sends it if telemetry is enabled, and deletes it otherwise.
+    /// </remarks>
     Kept,
 
     /// <summary>

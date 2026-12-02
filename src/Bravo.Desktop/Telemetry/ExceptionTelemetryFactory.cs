@@ -13,10 +13,12 @@ internal static class ExceptionTelemetryFactory
 {
     /// <summary>
     /// Creates the item from <paramref name="chain"/>, whose texts <see cref="ExceptionChain"/> already redacted,
-    /// with the context values of <paramref name="context"/>. <paramref name="traceId"/> becomes the operation ID
-    /// of the item: it is the trace ID of the log records of the operation that failed, so the item can be matched
-    /// to those log records. It can be <see langword="null"/>.
+    /// with the context values of <paramref name="context"/>.
     /// </summary>
+    /// <remarks>
+    /// <paramref name="traceId"/> becomes the operation ID of the item: it is the trace ID of the log records of the
+    /// operation that failed, so the item can be matched to those log records. It can be <see langword="null"/>.
+    /// </remarks>
     public static ExceptionTelemetry Create(
         IReadOnlyList<ExceptionLink> chain,
         TelemetryContext context,

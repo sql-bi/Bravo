@@ -64,7 +64,9 @@ internal sealed class DevelopmentCrashTrigger(DevelopmentCrash crash, MainWindow
         return new InvalidOperationException($"A crash that the command line asked for: {_crash}.");
     }
 
-    // Runs the action on the UI thread, once the main window is shown.
+    /// <summary>
+    /// Runs the action on the UI thread, once the main window is shown.
+    /// </summary>
     private async Task RunOnWindowAsync(Func<nint, string> action, CancellationToken cancellationToken)
     {
         while (await _dispatcher.RunAsync(action, cancellationToken).ConfigureAwait(false) is null)
@@ -73,8 +75,10 @@ internal sealed class DevelopmentCrashTrigger(DevelopmentCrash crash, MainWindow
         }
     }
 
-    // Posts a delegate that throws to the message loop of the UI thread, where the event handlers of the window
-    // run too.
+    /// <summary>
+    /// Posts a delegate that throws to the message loop of the UI thread, where the event handlers of the window
+    /// run too.
+    /// </summary>
     private string Post(nint handle)
     {
         Control.FromHandle(handle)!.BeginInvoke(() => throw CreateException());

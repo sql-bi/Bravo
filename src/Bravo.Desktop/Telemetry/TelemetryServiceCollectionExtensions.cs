@@ -10,12 +10,14 @@ namespace Bravo.Desktop.Telemetry;
 internal static class TelemetryServiceCollectionExtensions
 {
     /// <summary>
-    /// Adds the telemetry of the host. Call it before any other method that registers a hosted service: hosted
-    /// services start in registration order and stop in reverse order, so <see cref="HostExceptionTelemetry"/>
-    /// stops last and can still send the exceptions of the other services while they stop.
-    /// <paramref name="developmentEndpoint"/> is the telemetry endpoint of a development build
-    /// (<see cref="TelemetryOptions.For"/>).
+    /// Adds the telemetry of the host.
     /// </summary>
+    /// <remarks>
+    /// Call it before any other method that registers a hosted service: hosted services start in registration order
+    /// and stop in reverse order, so <see cref="HostExceptionTelemetry"/> stops last and can still send the
+    /// exceptions of the other services while they stop. <paramref name="developmentEndpoint"/> is the telemetry
+    /// endpoint of a development build (<see cref="TelemetryOptions.For"/>).
+    /// </remarks>
     public static IServiceCollection AddTelemetry(
         this IServiceCollection services,
         BuildIdentity identity,

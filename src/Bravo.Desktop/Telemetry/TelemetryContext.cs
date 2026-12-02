@@ -5,11 +5,11 @@ using Bravo.Core.Updates;
 
 namespace Bravo.Desktop.Telemetry;
 
+// The names and the values are those of 1.0.x, because the queries on the Application Insights resource read the
+// items of all versions together: do not rename a property or change the format of a value, and give a new
+// property the name that 1.0.x uses if 1.0.x has it.
 /// <summary>
-/// The context values and the custom properties that every telemetry item of a run carries. Their names and
-/// values are those of 1.0.x, because the queries on the Application Insights resource read the items of all
-/// versions together: do not rename a property or change the format of a value, and give a new property the name
-/// that 1.0.x uses if 1.0.x has it.
+/// The context values and the custom properties that every telemetry item of a run carries.
 /// </summary>
 internal sealed record TelemetryContext
 {
@@ -40,9 +40,12 @@ internal sealed record TelemetryContext
     public required IReadOnlyDictionary<string, string> Properties { get; init; }
 
     /// <summary>
-    /// Creates the context of the current user on this computer. <paramref name="webViewVersion"/> is the version
-    /// of the WebView2 runtime, or <see langword="null"/> when no runtime is installed.
+    /// Creates the context of the current user on this computer.
     /// </summary>
+    /// <remarks>
+    /// <paramref name="webViewVersion"/> is the version of the WebView2 runtime, or <see langword="null"/> when no
+    /// runtime is installed.
+    /// </remarks>
     public static TelemetryContext Create(
         BuildIdentity identity,
         TelemetrySession session,
@@ -88,8 +91,12 @@ internal sealed record TelemetryContext
         };
     }
 
-    // The values that 1.0.x sends. A development build sends "None", the 1.0.x value for a build published in
-    // neither mode.
+    /// <summary>
+    /// Returns the publish mode of the build, with the values that 1.0.x sends.
+    /// </summary>
+    /// <remarks>
+    /// A development build sends <c>None</c>, the 1.0.x value for a build published in neither mode.
+    /// </remarks>
     private static string GetPublishMode(BuildIdentity identity)
     {
         if (identity.IsDevelopmentBuild)
@@ -100,7 +107,12 @@ internal sealed record TelemetryContext
         return identity.IncludesRuntime ? "SelfContained" : "FrameworkDependent";
     }
 
-    // The values that 1.0.x sends. "Portable" is a copy that no installer package installed.
+    /// <summary>
+    /// Returns the installation scope of the copy, with the values that 1.0.x sends.
+    /// </summary>
+    /// <remarks>
+    /// <c>Portable</c> is a copy that no installer package installed.
+    /// </remarks>
     private static string GetInstallScope(Installation installation)
     {
         return installation switch

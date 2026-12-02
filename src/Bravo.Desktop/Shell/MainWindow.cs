@@ -126,12 +126,12 @@ internal sealed class MainWindow : Form, IMainWindow
         base.OnFormClosed(e);
     }
 
-    // Every top-level window receives WM_SETTINGCHANGE when a system setting changes, the app mode included.
-    // ApplyTheme reads the app mode again: with Theme.Auto the window follows it.
     protected override void WndProc(ref Message m)
     {
         base.WndProc(ref m);
 
+        // Every top-level window receives WM_SETTINGCHANGE when a system setting changes, the app mode included.
+        // ApplyTheme reads the app mode again: with Theme.Auto the window follows it.
         if (ColorModeInterop.IsSettingChange(m.Msg))
         {
             // Posted, not called. Another thread or process sends this message, and COM does not allow an
@@ -141,20 +141,24 @@ internal sealed class MainWindow : Form, IMainWindow
         }
     }
 
-    // IUserSettingsStore.Changed is raised on the thread that completed the save, a thread-pool thread of an API
-    // request: ApplyTheme is posted to the UI thread.
     private void OnSettingsChanged(object? sender, EventArgs e)
     {
+        // IUserSettingsStore.Changed is raised on the thread that completed the save, a thread-pool thread of an API
+        // request: ApplyTheme is posted to the UI thread.
         PostToWindow(ApplyTheme);
     }
 
-    // Applies the theme of the user settings to the background of the window, to its title bar and to
-    // WebView2. Must run on the UI thread. Does nothing if the theme and its colors are already applied: most
-    // of the notifications that call it are about another setting.
+    /// <summary>
+    /// Applies the theme of the user settings to the background of the window, to its title bar and to WebView2.
+    /// </summary>
+    /// <remarks>
+    /// Must run on the UI thread. Does nothing if the theme and its colors are already applied.
+    /// </remarks>
     private void ApplyTheme()
     {
         var theme = _settings.Current.Theme;
         var colors = WindowColors.For(theme, _systemAppMode.IsDark);
+        // Most of the notifications that call this method are about another setting.
         if (_appliedTheme == (theme, colors))
         {
             return;
@@ -169,11 +173,11 @@ internal sealed class MainWindow : Form, IMainWindow
         }
     }
 
-    // TryUseDarkFrame returns false on a Windows version that has no dark title bar: the title bar then keeps
-    // its color. A window that is not visible yet gets the new title bar when it is shown. A visible window
-    // needs RedrawFrame on Windows 10, which does not redraw the title bar by itself.
     private void ApplyFrame(WindowColors colors)
     {
+        // TryUseDarkFrame returns false on a Windows version that has no dark title bar: the title bar then keeps
+        // its color. A window that is not visible yet gets the new title bar when it is shown. A visible window
+        // needs RedrawFrame on Windows 10, which does not redraw the title bar by itself.
         var isApplied = ColorModeInterop.TryUseDarkFrame(Handle, colors.IsDark);
         if (isApplied && Visible && !ColorModeInterop.RedrawsFrameItself)
         {
@@ -188,8 +192,13 @@ internal sealed class MainWindow : Form, IMainWindow
         Close();
     }
 
-    // Queues an action to the UI thread. Can be called from any thread. Does nothing when the window has no
-    // handle: it is not shown yet, or it has closed.
+    /// <summary>
+    /// Queues an action to the UI thread.
+    /// </summary>
+    /// <remarks>
+    /// Can be called from any thread. Does nothing when the window has no handle: it is not shown yet, or it has
+    /// closed.
+    /// </remarks>
     private void PostToWindow(Action action)
     {
         if (!IsHandleCreated)

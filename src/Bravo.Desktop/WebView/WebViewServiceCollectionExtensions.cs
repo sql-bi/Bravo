@@ -11,12 +11,22 @@ namespace Bravo.Desktop.WebView;
 
 internal static class WebViewServiceCollectionExtensions
 {
-    // The folder of the web UI, next to the executable. The installer puts the static files and the release
-    // bundle there; a development build copies web/wwwroot (see Bravo.Desktop.csproj).
+    /// <summary>
+    /// The folder of the web UI, next to the executable.
+    /// </summary>
+    /// <remarks>
+    /// The installer puts the static files and the release bundle there; a development build copies
+    /// <c>web/wwwroot</c> (see <c>Bravo.Desktop.csproj</c>).
+    /// </remarks>
     private const string ContentFolderName = "wwwroot";
 
-    // The WebView2 user data folder, inside the data folder. It is not the folder that 1.0.x used, ".temp" in
-    // the same data folder, which this application neither reads nor deletes.
+    /// <summary>
+    /// The WebView2 user data folder, inside the data folder.
+    /// </summary>
+    /// <remarks>
+    /// It is not the folder that 1.0.x used, <c>.temp</c> in the same data folder, which this application neither
+    /// reads nor deletes.
+    /// </remarks>
     private const string UserDataFolderName = "WebView2";
 
     /// <summary>
@@ -47,9 +57,9 @@ internal static class WebViewServiceCollectionExtensions
         return services;
     }
 
-    // The telemetry ingestion endpoint is the only server outside the computer that the web UI calls.
     private static WebViewProxy CreateProxy(IServiceProvider provider)
     {
+        // The telemetry ingestion endpoint is the only server outside the computer that the web UI calls.
         return new WebViewProxy(
             provider.GetRequiredService<ProxySelection>(),
             provider.GetRequiredService<ProxyCredentials>(),

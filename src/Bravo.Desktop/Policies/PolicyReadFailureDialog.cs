@@ -7,10 +7,12 @@ namespace Bravo.Desktop.Policies;
 internal static class PolicyReadFailureDialog
 {
     /// <summary>
-    /// Shows an error message box: the application cannot start because its policies cannot be read. The
-    /// message names the registry key. Returns the exit code for the process,
-    /// <see cref="ExitCode.PoliciesUnreadable"/>.
+    /// Shows an error message box: the application cannot start because its policies cannot be read.
     /// </summary>
+    /// <remarks>
+    /// The message names the registry key.
+    /// </remarks>
+    /// <returns>The exit code for the process, <see cref="ExitCode.PoliciesUnreadable"/>.</returns>
     public static int End(PolicyReadException exception)
     {
         ArgumentNullException.ThrowIfNull(exception);

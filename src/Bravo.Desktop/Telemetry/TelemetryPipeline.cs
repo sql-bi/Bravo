@@ -11,9 +11,11 @@ using Microsoft.ApplicationInsights.WindowsServer.TelemetryChannel;
 namespace Bravo.Desktop.Telemetry;
 
 /// <summary>
-/// The Application Insights SDK, configured to send only the items that it is given. An item that it cannot send
-/// is saved in the telemetry store, and a later pipeline on the same folder sends it.
+/// The Application Insights SDK, configured to send only the items that it is given.
 /// </summary>
+/// <remarks>
+/// An item that it cannot send is saved in the telemetry store, and a later pipeline on the same folder sends it.
+/// </remarks>
 internal sealed class TelemetryPipeline : ITelemetryPipeline
 {
     private readonly TelemetryConfiguration _configuration;
@@ -63,9 +65,11 @@ internal sealed class TelemetryPipeline : ITelemetryPipeline
     }
 
     /// <summary>
-    /// Deletes the <paramref name="storageFolder"/> folder and the unsent items in it. Does nothing if the folder
-    /// does not exist.
+    /// Deletes the <paramref name="storageFolder"/> folder and the unsent items in it.
     /// </summary>
+    /// <remarks>
+    /// Does nothing if the folder does not exist.
+    /// </remarks>
     /// <exception cref="IOException">A file in the folder is in use.</exception>
     /// <exception cref="UnauthorizedAccessException">The folder cannot be deleted.</exception>
     public static void DeleteStore(string storageFolder)
@@ -125,11 +129,11 @@ internal sealed class TelemetryPipeline : ITelemetryPipeline
         _channel.Dispose();
     }
 
-    // Only status 200 counts as sent: the endpoint accepted every item of the transmission. After any other
-    // status, including 206 for a partially accepted transmission, SendAsync returns Kept or NotSent, from the
-    // result of the flush.
     private void OnTransmissionStatus(object? sender, TransmissionStatusEventArgs e)
     {
+        // Only status 200 counts as sent: the endpoint accepted every item of the transmission. After any other
+        // status, including 206 for a partially accepted transmission, SendAsync returns Kept or NotSent, from the
+        // result of the flush.
         if (e.Response?.StatusCode == 200)
         {
             _hasSent = true;

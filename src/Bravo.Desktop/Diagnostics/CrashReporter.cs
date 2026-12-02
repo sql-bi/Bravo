@@ -12,24 +12,34 @@ namespace Bravo.Desktop.Diagnostics;
 
 /// <summary>
 /// The crash reporter mode of the application: a process started by a process of the application that crashed, to
-/// show its crash report and to send the crash as telemetry. It skips the single-instance arbitration, opens no
-/// log and builds no host: it shows the report and exits.
+/// show its crash report and to send the crash as telemetry.
 /// </summary>
+/// <remarks>
+/// It skips the single-instance arbitration, opens no log and builds no host: it shows the report and exits.
+/// </remarks>
 internal static class CrashReporter
 {
     /// <summary>
-    /// The command-line switch that starts the crash reporter. The path of the crash report file follows it.
+    /// The command-line switch that starts the crash reporter.
     /// </summary>
+    /// <remarks>
+    /// The path of the crash report file follows it.
+    /// </remarks>
     public const string SwitchName = "--crash-report";
 
-    // The time that the reporter waits, after the user closed its dialog, for a send that is still in progress.
+    /// <summary>
+    /// The time that the reporter waits, after the user closed its dialog, for a send that is still in progress.
+    /// </summary>
     private static readonly TimeSpan s_sendingWait = TimeSpan.FromSeconds(5);
 
     /// <summary>
     /// Returns <see langword="true"/> if <paramref name="args"/> is a command line of the crash reporter:
     /// <see cref="SwitchName"/>, the path of the report and, in a development build only, the development options
-    /// of the process that crashed. <paramref name="start"/> then holds the path and those options.
+    /// of the process that crashed.
     /// </summary>
+    /// <remarks>
+    /// <paramref name="start"/> then holds the path and those options.
+    /// </remarks>
     public static bool IsRequested(
         string[] args,
         BuildIdentity identity,
@@ -61,10 +71,12 @@ internal static class CrashReporter
 
     /// <summary>
     /// Creates the command-line arguments that start the crash reporter for the report at
-    /// <paramref name="reportPath"/>. The development options that the reporter needs to send the crash are passed
-    /// on, each only if it is set: the data folder, the policy key and the telemetry endpoint of the process that
-    /// crashed.
+    /// <paramref name="reportPath"/>.
     /// </summary>
+    /// <remarks>
+    /// The development options that the reporter needs to send the crash are passed on, each only if it is set: the
+    /// data folder, the policy key and the telemetry endpoint of the process that crashed.
+    /// </remarks>
     public static List<string> CreateArguments(string reportPath, DevelopmentOptions development)
     {
         ArgumentNullException.ThrowIfNull(development);
@@ -78,9 +90,9 @@ internal static class CrashReporter
 
     /// <summary>
     /// Shows the crash report in a dialog until the user closes it, and sends the crash as telemetry if
-    /// <see cref="CrashReportSubmission"/> allows it. Returns the exit code of the process, which is always
-    /// <see cref="ExitCode.Success"/>.
+    /// <see cref="CrashReportSubmission"/> allows it.
     /// </summary>
+    /// <returns>The exit code of the process, which is always <see cref="ExitCode.Success"/>.</returns>
     public static int Run(CrashReporterStart start, BuildIdentity identity, IBrowserLauncher browserLauncher)
     {
         ArgumentNullException.ThrowIfNull(start);

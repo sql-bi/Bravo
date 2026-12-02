@@ -5,7 +5,7 @@ internal static class Product
     public const string Name = "Bravo for Power BI";
 
     /// <summary>
-    /// The name in a sentence, as Windows asks of a message.
+    /// The product name to use in the sentence of a message, as the Windows guidelines for messages ask.
     /// </summary>
     public const string ShortName = "Bravo";
 }
