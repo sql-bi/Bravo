@@ -9,9 +9,11 @@ namespace Bravo.Setup.ExternalTools
     /// <summary>
     /// The Power BI Desktop external tool registration of Bravo: a <c>*.pbitool.json</c> file, which Power BI
     /// Desktop loads at startup to show a button for the tool in its External Tools ribbon
-    /// (https://learn.microsoft.com/power-bi/transform-model/desktop-external-tools-register). The caller passes
-    /// the path of the file.
+    /// (https://learn.microsoft.com/power-bi/transform-model/desktop-external-tools-register).
     /// </summary>
+    /// <remarks>
+    /// The caller passes the path of the file.
+    /// </remarks>
     internal static class ExternalToolRegistration
     {
         private const string IconResourceName = "Bravo.Setup.ExternalToolIcon.ico";
@@ -21,9 +23,11 @@ namespace Bravo.Setup.ExternalTools
         private const string IconDataPrefix = "image/png;base64,";
 
         /// <summary>
-        /// Writes the registration file, and creates its folder if it does not exist. An existing file is
-        /// overwritten.
+        /// Writes the registration file, and creates its folder if it does not exist.
         /// </summary>
+        /// <remarks>
+        /// An existing file is overwritten.
+        /// </remarks>
         public static void Register(string toolFile, string executable)
         {
             // Name, Arguments and IconData have the values of the 1.0.x registration.
@@ -50,8 +54,11 @@ namespace Bravo.Setup.ExternalTools
         }
 
         /// <summary>
-        /// Deletes the registration file, if it exists. The folder is kept, because other tools register in it.
+        /// Deletes the registration file, if it exists.
         /// </summary>
+        /// <remarks>
+        /// The folder is kept, because other tools register in it.
+        /// </remarks>
         public static void Unregister(string toolFile)
         {
             if (File.Exists(toolFile))
@@ -77,26 +84,38 @@ namespace Bravo.Setup.ExternalTools
             }
         }
 
-        // The JSON members, in the order of the example in the Power BI Desktop documentation.
+        /// <summary>
+        /// The JSON members of the registration file, in the order of the example in the Power BI Desktop
+        /// documentation.
+        /// </summary>
         [DataContract]
         private sealed class ExternalTool
         {
             [DataMember(Name = "version", Order = 0)]
             public string Version { get; set; }
 
-            // Power BI Desktop shows "name" as the caption of the button, and "description" as its tooltip.
+            /// <summary>
+            /// The caption of the button that Power BI Desktop shows.
+            /// </summary>
             [DataMember(Name = "name", Order = 1)]
             public string Name { get; set; }
 
+            /// <summary>
+            /// The tooltip of the button that Power BI Desktop shows.
+            /// </summary>
             [DataMember(Name = "description", Order = 2)]
             public string Description { get; set; }
 
             [DataMember(Name = "path", Order = 3)]
             public string ExecutablePath { get; set; }
 
-            // The command-line arguments of the executable. Power BI Desktop replaces %server% with the server
-            // name and port of its local Analysis Services instance, and %database% with the database name of
-            // the model.
+            /// <summary>
+            /// The command-line arguments of the executable.
+            /// </summary>
+            /// <remarks>
+            /// Power BI Desktop replaces <c>%server%</c> with the server name and port of its local Analysis
+            /// Services instance, and <c>%database%</c> with the database name of the model.
+            /// </remarks>
             [DataMember(Name = "arguments", Order = 4)]
             public string Arguments { get; set; }
 

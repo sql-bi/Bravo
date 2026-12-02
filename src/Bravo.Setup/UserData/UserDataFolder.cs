@@ -16,8 +16,11 @@ namespace Bravo.Setup.UserData
 
         /// <summary>
         /// Deletes the data folder in <paramref name="localApplicationData"/> with its content, and nothing else in
-        /// that folder. Does nothing if the data folder does not exist.
+        /// that folder.
         /// </summary>
+        /// <remarks>
+        /// Does nothing if the data folder does not exist.
+        /// </remarks>
         /// <exception cref="ArgumentException"><paramref name="localApplicationData"/> is not a rooted path.</exception>
         public static void Remove(string localApplicationData)
         {

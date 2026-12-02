@@ -11,27 +11,37 @@ using WixToolset.Dtf.WindowsInstaller;
 
 namespace Bravo.Setup.Telemetry
 {
+    // The names, context values and properties of the events are those of 1.0.x, so that queries can count the
+    // installations of all versions together.
     /// <summary>
-    /// The telemetry events of the installer, <c>Install</c> and <c>Uninstall</c>. Their names, context values and
-    /// properties are those of 1.0.x, so that queries can count the installations of all versions together. An
-    /// event is sent with the Application Insights SDK through the system proxy, with the Windows credentials of
-    /// the installing user (<c>CustomAction.config</c>).
+    /// The telemetry events of the installer, <c>Install</c> and <c>Uninstall</c>.
     /// </summary>
+    /// <remarks>
+    /// An event is sent with the Application Insights SDK through the system proxy, with the Windows credentials of
+    /// the installing user (<c>CustomAction.config</c>).
+    /// </remarks>
     internal static class InstallationTelemetry
     {
         // The ProductName property of the 1.0.x events. It stays "Bravo" whatever product name a package displays.
         private const string ProductName = "Bravo";
 
-        // The value of TelemetryEnabled in the custom action data when the installing user enabled the telemetry
-        // of the installer. Any other value disables it.
+        /// <summary>
+        /// The value of <c>TelemetryEnabled</c> in the custom action data when the installing user enabled the
+        /// telemetry of the installer.
+        /// </summary>
+        /// <remarks>
+        /// Any other value disables it.
+        /// </remarks>
         private const string Enabled = "1";
 
         /// <summary>
         /// Sends the event if <paramref name="data"/> has <c>TelemetryEnabled=1</c>, which the package sets from
-        /// its <c>INSTALLERTELEMETRYENABLED</c> property: the choice of the installing user. As in 1.0.x, only
-        /// that choice decides: the <c>TelemetryEnabled</c> policy applies to the application, not to the
-        /// installer.
+        /// its <c>INSTALLERTELEMETRYENABLED</c> property: the choice of the installing user.
         /// </summary>
+        /// <remarks>
+        /// As in 1.0.x, only that choice decides: the <c>TelemetryEnabled</c> policy applies to the application,
+        /// not to the installer.
+        /// </remarks>
         public static void Report(string eventName, CustomActionData data, string connectionString, TimeSpan timeout)
         {
             // The event is created before the check, so that every installation reads the custom action data and
@@ -47,7 +57,7 @@ namespace Bravo.Setup.Telemetry
         }
 
         /// <summary>
-        /// Creates the event. Hashes replace the computer name and the user name
+        /// Creates the event, with hashes in place of the computer name and the user name
         /// (<see cref="TelemetryIdentity"/>).
         /// </summary>
         public static EventTelemetry CreateEvent(string eventName, CustomActionData data, string machineName, string userName, string operatingSystem)
@@ -74,9 +84,11 @@ namespace Bravo.Setup.Telemetry
 
         /// <summary>
         /// Sends <paramref name="item"/> once and returns after at most <paramref name="timeout"/>, so that a slow
-        /// network does not delay the installation. An event that is not sent by then is lost. A network error
-        /// is not thrown.
+        /// network does not delay the installation.
         /// </summary>
+        /// <remarks>
+        /// An event that is not sent by then is lost. A network error is not thrown.
+        /// </remarks>
         public static void Send(EventTelemetry item, string connectionString, TimeSpan timeout)
         {
             // A custom action runs with the default security protocols of .NET Framework 4.0, which do not include

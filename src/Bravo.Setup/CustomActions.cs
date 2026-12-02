@@ -24,13 +24,14 @@ namespace Bravo.Setup
     // To add a custom action: add a method with [CustomAction] here. In installer/Package.wxs, add a CustomAction
     // element whose DllEntry is the name of the method, a SetProperty element for its CustomActionData, and a
     // Custom element in InstallExecuteSequence.
-
     /// <summary>
     /// The custom action entry points that the MSI packages call.
     /// </summary>
     public static class CustomActions
     {
-        // The longest time that an installation or an uninstall waits for a telemetry event to be sent.
+        /// <summary>
+        /// The longest time that an installation or an uninstall waits for a telemetry event to be sent.
+        /// </summary>
         private static readonly TimeSpan s_sendTimeout = TimeSpan.FromSeconds(5);
 
         [CustomAction]
@@ -69,11 +70,11 @@ namespace Bravo.Setup
             return ActionResult.Success;
         }
 
-        // Paths are passed as "path1|path2", not in the "Key=value;Key=value" format of Session.CustomActionData:
-        // a Windows path can contain a semicolon, which ends a value in that format, and cannot contain a
-        // vertical bar.
         private static string[] ReadPaths(Session session)
         {
+            // Paths are passed as "path1|path2", not in the "Key=value;Key=value" format of
+            // Session.CustomActionData: a Windows path can contain a semicolon, which ends a value in that format,
+            // and cannot contain a vertical bar.
             return session["CustomActionData"].Split(separator: '|');
         }
 
