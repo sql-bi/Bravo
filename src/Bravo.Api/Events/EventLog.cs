@@ -36,8 +36,11 @@ internal sealed class EventLog
 
     /// <summary>
     /// Appends the event that <paramref name="create"/> builds from the next event number, and completes the reads
-    /// that are waiting. When the log is full, the oldest event is dropped.
+    /// that are waiting.
     /// </summary>
+    /// <remarks>
+    /// When the log is full, the oldest event is dropped.
+    /// </remarks>
     public void Append(Func<int, HostEvent> create)
     {
         TaskCompletionSource appended;
@@ -60,11 +63,15 @@ internal sealed class EventLog
 
     /// <summary>
     /// Returns the events with a number greater than <paramref name="after"/>, the number of the last event that
-    /// the caller has read. Pass 0 to get all the events still held. If there is no such event, waits for the next
-    /// one, and returns an empty batch when <see cref="EventLogOptions.WaitLimit"/> elapses or the host begins to
-    /// stop. Throws <see cref="OperationCanceledException"/> when <paramref name="cancellationToken"/> is
-    /// canceled.
+    /// the caller has read.
     /// </summary>
+    /// <remarks>
+    /// Pass 0 to get all the events still held. If there is no such event, waits for the next one, and returns an
+    /// empty batch when <see cref="EventLogOptions.WaitLimit"/> elapses or the host begins to stop.
+    /// </remarks>
+    /// <exception cref="OperationCanceledException">
+    /// <paramref name="cancellationToken"/> was canceled.
+    /// </exception>
     public async Task<EventBatch> ReadAsync(int after, CancellationToken cancellationToken)
     {
         Task appended;
@@ -109,10 +116,10 @@ internal sealed class EventLog
         };
     }
 
-    // RunContinuationsAsynchronously: the waiting reads resume on the thread pool, not inside Append on the thread of
-    // the publisher.
     private static TaskCompletionSource CreateSignal()
     {
+        // RunContinuationsAsynchronously: the waiting reads resume on the thread pool, not inside Append on the
+        // thread of the publisher.
         return new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 }

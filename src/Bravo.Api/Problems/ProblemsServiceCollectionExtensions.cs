@@ -10,8 +10,10 @@ internal static class ProblemsServiceCollectionExtensions
     /// <summary>
     /// Registers the services that make every error response a problem details response (RFC 9457) with a
     /// <c>code</c> member, whether a route handler, validation, a middleware or an exception produced the error.
-    /// An exception that is not a <c>BravoException</c> is also sent as telemetry.
     /// </summary>
+    /// <remarks>
+    /// An exception that is not a <c>BravoException</c> is also sent as telemetry.
+    /// </remarks>
     public static IServiceCollection AddApiProblems(this IServiceCollection services)
     {
         services.AddProblemDetails();

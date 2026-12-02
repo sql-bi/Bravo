@@ -43,10 +43,10 @@ public static class ApiApplicationExtensions
         return app;
     }
 
-    // Every route is mapped in this group, which adds to the OpenAPI document the two responses that any route can
-    // return: status 401 and status 500.
     private static void MapRoutes(this IEndpointRouteBuilder app)
     {
+        // Every route is mapped in this group, which adds to the OpenAPI document the two responses that any route
+        // can return: status 401 and status 500.
         var routes = app.MapGroup(string.Empty)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status500InternalServerError);

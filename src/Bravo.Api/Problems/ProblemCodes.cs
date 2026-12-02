@@ -8,9 +8,12 @@ namespace Bravo.Api.Problems;
 
 /// <summary>
 /// The <c>code</c> extension member of every problem details response: a PascalCase name whose meaning never
-/// changes, by which the web UI selects the text that it shows. The codes are a closed set, the <c>ProblemCode</c>
-/// schema of the OpenAPI document, and <see cref="Apply"/> ensures that no response has a code outside the set.
+/// changes, by which the web UI selects the text that it shows.
 /// </summary>
+/// <remarks>
+/// The codes are a closed set, the <c>ProblemCode</c> schema of the OpenAPI document, and <see cref="Apply"/>
+/// ensures that no response has a code outside the set.
+/// </remarks>
 internal static class ProblemCodes
 {
     public const string MemberName = "code";
@@ -24,9 +27,11 @@ internal static class ProblemCodes
 
     /// <summary>
     /// Sets the <c>code</c> member of a problem details object, unless it already has a code of
-    /// <see cref="All"/>. The code is <c>ValidationFailed</c> for a validation problem, otherwise the code of the
-    /// response status.
+    /// <see cref="All"/>.
     /// </summary>
+    /// <remarks>
+    /// The code is <c>ValidationFailed</c> for a validation problem, otherwise the code of the response status.
+    /// </remarks>
     public static void Apply(ProblemDetailsContext context)
     {
         var problem = context.ProblemDetails;

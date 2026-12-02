@@ -22,7 +22,7 @@ public sealed record ApplicationDetails
     public required ApplicationCulture Culture { get; init; }
 
     /// <summary>
-    /// <c>true</c> for a development build, <c>false</c> for a build that the release pipeline produced.
+    /// <see langword="true"/> for a development build, <see langword="false"/> for a build that the release pipeline produced.
     /// </summary>
     public required bool IsDevelopmentBuild { get; init; }
 

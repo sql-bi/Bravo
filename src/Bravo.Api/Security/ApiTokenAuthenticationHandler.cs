@@ -12,8 +12,11 @@ namespace Bravo.Api.Security;
 
 /// <summary>
 /// Authenticates a request whose <c>Authorization</c> header is <c>Bearer</c> followed by the
-/// <see cref="ApiToken"/> of this process. The scheme name <c>Bearer</c> is matched without regard to case.
+/// <see cref="ApiToken"/> of this process.
 /// </summary>
+/// <remarks>
+/// The scheme name <c>Bearer</c> is matched without regard to case.
+/// </remarks>
 internal sealed class ApiTokenAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,

@@ -9,9 +9,12 @@ namespace Bravo.Api.Problems;
 
 /// <summary>
 /// Sends the unexpected exception of a request as telemetry: an exception that
-/// <see cref="BravoExceptionHandler"/> did not handle. It returns <see langword="false"/>, so the exception
-/// handler middleware of ASP.NET Core still logs the exception and responds with status 500.
+/// <see cref="BravoExceptionHandler"/> did not handle.
 /// </summary>
+/// <remarks>
+/// It returns <see langword="false"/>, so the exception handler middleware of ASP.NET Core still logs the
+/// exception and responds with status 500.
+/// </remarks>
 internal sealed class UnexpectedExceptionTelemetry(IExceptionTelemetry telemetry) : IExceptionHandler
 {
     private readonly IExceptionTelemetry _telemetry = telemetry;

@@ -21,8 +21,8 @@ public sealed record PolicyDetails
     public bool? TelemetryEnabled { get; init; }
 
     /// <summary>
-    /// The policy for the <c>updateCheckEnabled</c> user option. With <c>false</c> the host sends no request to the
-    /// update feed: <c>GET /releases/latest</c> responds with the error <c>UpdateCheckDisabled</c>.
+    /// The policy for the <c>updateCheckEnabled</c> user option. With <see langword="false"/> the host sends no
+    /// request to the update feed: <c>GET /releases/latest</c> responds with the error <c>UpdateCheckDisabled</c>.
     /// </summary>
     public bool? UpdateCheckEnabled { get; init; }
 

@@ -924,7 +924,7 @@
           },
           "traceId": {
             "type": "string",
-            "description": "The W3C trace ID of the operation that the record belongs to, as 32 hexadecimal digits. For a record written while a request is handled, it is the trace ID inside the traceId of that request's problem details response, which has the form 00-{trace ID}-{span ID}-{flags}."
+            "description": "The W3C trace ID of the operation that the record belongs to, as 32 hexadecimal digits. For a record written while a request is handled, it is the trace ID inside the `traceId` of that request's problem details response, which has the form `00-{trace ID}-{span ID}-{flags}`."
           },
           "exception": {
             "type": "string",

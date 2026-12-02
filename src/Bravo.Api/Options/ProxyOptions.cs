@@ -16,9 +16,9 @@ public sealed record ProxyOptions : IValidatableObject
     public required ProxyType Type { get; init; }
 
     /// <summary>
-    /// <c>true</c> to authenticate to the proxy server as the current Windows user. <c>false</c> to use the proxy
-    /// credentials that the user stored with <c>POST /network/proxy-credentials/prompt</c>; if none are stored,
-    /// the current Windows user is still used.
+    /// <see langword="true"/> to authenticate to the proxy server as the current Windows user.
+    /// <see langword="false"/> to use the proxy credentials that the user stored with
+    /// <c>POST /network/proxy-credentials/prompt</c>; if none are stored, the current Windows user is still used.
     /// </summary>
     public required bool UseDefaultCredentials { get; init; }
 
@@ -30,8 +30,8 @@ public sealed record ProxyOptions : IValidatableObject
     public string? Address { get; init; }
 
     /// <summary>
-    /// <c>true</c> to send the requests to local addresses directly, without the proxy server. Used only when
-    /// <c>type</c> is <c>Custom</c>.
+    /// <see langword="true"/> to send the requests to local addresses directly, without the proxy server. Used
+    /// only when <c>type</c> is <c>Custom</c>.
     /// </summary>
     public required bool BypassOnLocal { get; init; }
 

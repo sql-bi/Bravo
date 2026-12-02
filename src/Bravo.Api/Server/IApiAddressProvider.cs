@@ -3,9 +3,11 @@
 namespace Bravo.Api.Server;
 
 /// <summary>
-/// Provides the base URL of the API. Windows assigns the port when Kestrel starts, so the URL is available only
-/// after the host has started.
+/// Provides the base URL of the API.
 /// </summary>
+/// <remarks>
+/// Windows assigns the port when Kestrel starts, so the URL is available only after the host has started.
+/// </remarks>
 public interface IApiAddressProvider
 {
     /// <summary>

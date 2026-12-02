@@ -13,16 +13,23 @@ namespace Bravo.Api.Security;
 
 internal static class SecurityServiceCollectionExtensions
 {
-    // The only host name that host filtering accepts in the Host header of a request: the loopback address that
-    // Kestrel listens on. A request with any other host name gets status 400. The check stops a DNS rebinding
-    // attack, in which a web page calls the API through a domain name that resolves to 127.0.0.1.
+    /// <summary>
+    /// The only host name that host filtering accepts in the <c>Host</c> header of a request: the loopback address
+    /// that Kestrel listens on.
+    /// </summary>
+    /// <remarks>
+    /// A request with any other host name gets status 400. The check stops a DNS rebinding attack, in which a web
+    /// page calls the API through a domain name that resolves to <c>127.0.0.1</c>.
+    /// </remarks>
     public const string AllowedHost = "127.0.0.1";
 
-    // The Access-Control-Max-Age of a CORS preflight response. Every request of the web UI needs a preflight
-    // request, because it is cross-origin and has the Authorization header. Without this header a browser caches
-    // a preflight response for 5 seconds. 2 hours is the longest time that Chromium, on which WebView2 is based,
-    // caches one.
+    // Every request of the web UI needs a preflight request, because it is cross-origin and has the Authorization
+    // header. Without the Access-Control-Max-Age header a browser caches a preflight response for 5 seconds. 2 hours
+    // is the longest time that Chromium, on which WebView2 is based, caches one.
     // https://developer.mozilla.org/docs/Web/HTTP/Reference/Headers/Access-Control-Max-Age
+    /// <summary>
+    /// The <c>Access-Control-Max-Age</c> of a CORS preflight response.
+    /// </summary>
     private static readonly TimeSpan s_preflightMaxAge = TimeSpan.FromHours(2);
 
     /// <summary>
@@ -61,11 +68,11 @@ internal static class SecurityServiceCollectionExtensions
         return services;
     }
 
-    // The CORS policy lists the origins, the methods and the request headers explicitly, with no wildcard. It does
-    // not call AllowCredentials: the web UI sets the Authorization header in its own code, and the API uses no
-    // cookie that a browser would send by itself.
     private static void AddDefaultPolicy(CorsOptions cors, IOptions<ApiOptions> api)
     {
+        // The CORS policy lists the origins, the methods and the request headers explicitly, with no wildcard. It
+        // does not call AllowCredentials: the web UI sets the Authorization header in its own code, and the API
+        // uses no cookie that a browser would send by itself.
         var origins = api.Value.AllowedOrigins.ToArray();
         cors.AddDefaultPolicy(policy => policy
             .WithOrigins(origins)

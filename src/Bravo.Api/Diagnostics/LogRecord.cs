@@ -46,8 +46,8 @@ public sealed record LogRecord
 
     /// <summary>
     /// The W3C trace ID of the operation that the record belongs to, as 32 hexadecimal digits. For a record written
-    /// while a request is handled, it is the trace ID inside the traceId of that request's problem details response,
-    /// which has the form 00-{trace ID}-{span ID}-{flags}.
+    /// while a request is handled, it is the trace ID inside the <c>traceId</c> of that request's problem details
+    /// response, which has the form <c>00-{trace ID}-{span ID}-{flags}</c>.
     /// </summary>
     public string? TraceId { get; init; }
 

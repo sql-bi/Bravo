@@ -7,10 +7,12 @@ namespace Bravo.Api.Server;
 public static class LoopbackServerWebHostBuilderExtensions
 {
     /// <summary>
-    /// Adds Kestrel as the server of the API. It listens for HTTP without TLS on the IPv4 loopback address
-    /// <c>127.0.0.1</c>, which only programs on this computer can connect to, and on a port that Windows assigns
-    /// when the host starts.
+    /// Adds Kestrel as the server of the API.
     /// </summary>
+    /// <remarks>
+    /// It listens for HTTP without TLS on the IPv4 loopback address <c>127.0.0.1</c>, which only programs on this
+    /// computer can connect to, and on a port that Windows assigns when the host starts.
+    /// </remarks>
     public static IWebHostBuilder UseLoopbackServer(this IWebHostBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);

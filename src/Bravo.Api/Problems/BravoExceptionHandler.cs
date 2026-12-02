@@ -12,10 +12,13 @@ namespace Bravo.Api.Problems;
 /// <summary>
 /// Handles a <see cref="BravoException"/>, an error that a use case expected: responds with a problem details
 /// object that carries its error code and its message, and logs it as a warning with the exception and its inner
-/// exceptions. A use case therefore does not log the <see cref="BravoException"/> that it throws. Any other
-/// exception is left to the exception handler middleware of ASP.NET Core, which logs it as an error and responds
-/// with status 500 and no detail of the exception.
+/// exceptions.
 /// </summary>
+/// <remarks>
+/// A use case therefore does not log the <see cref="BravoException"/> that it throws. Any other exception is left
+/// to the exception handler middleware of ASP.NET Core, which logs it as an error and responds with status 500
+/// and no detail of the exception.
+/// </remarks>
 internal sealed partial class BravoExceptionHandler(
     IProblemDetailsService problemDetails,
     ILogger<BravoExceptionHandler> logger) : IExceptionHandler

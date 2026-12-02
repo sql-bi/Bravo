@@ -12,11 +12,13 @@ namespace Bravo.Api;
 public static class ApiServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers the services of the API. It does not register Kestrel, which
-    /// <see cref="LoopbackServerWebHostBuilderExtensions.UseLoopbackServer"/> adds, or the services that the route
-    /// handlers take as parameters, such as <c>IUserSettingsStore</c>, <c>UpdateCheck</c> and <c>LogBuffer</c>:
-    /// the hosting application registers those.
+    /// Registers the services of the API.
     /// </summary>
+    /// <remarks>
+    /// It does not register Kestrel, which <see cref="LoopbackServerWebHostBuilderExtensions.UseLoopbackServer"/>
+    /// adds, or the services that the route handlers take as parameters, such as <c>IUserSettingsStore</c>,
+    /// <c>UpdateCheck</c> and <c>LogBuffer</c>: the hosting application registers those.
+    /// </remarks>
     public static IServiceCollection AddApi(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);

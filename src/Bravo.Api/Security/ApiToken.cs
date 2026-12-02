@@ -6,11 +6,13 @@ using System.Text;
 namespace Bravo.Api.Security;
 
 /// <summary>
-/// The bearer token that every request to the API must carry. Each process creates its own token from 32 random
-/// bytes and holds it in memory only. A client sends it only in the <c>Authorization</c> header, never in a URL
-/// or a cookie. No code may log it. Only a development build started with <c>--dev-connection-file</c> writes it
-/// to a file.
+/// The bearer token that every request to the API must carry.
 /// </summary>
+/// <remarks>
+/// Each process creates its own token from 32 random bytes and holds it in memory only. A client sends it only in
+/// the <c>Authorization</c> header, never in a URL or a cookie. No code may log it. Only a development build
+/// started with <c>--dev-connection-file</c> writes it to a file.
+/// </remarks>
 public sealed class ApiToken
 {
     private const int RandomByteCount = 32;
@@ -30,9 +32,12 @@ public sealed class ApiToken
     public string Value { get; }
 
     /// <summary>
-    /// Returns whether <paramref name="candidate"/> is the token. The comparison takes the same time for any
-    /// candidate of the right length, so its duration does not reveal how many characters match.
+    /// Returns whether <paramref name="candidate"/> is the token.
     /// </summary>
+    /// <remarks>
+    /// The comparison takes the same time for any candidate of the right length, so its duration does not reveal
+    /// how many characters match.
+    /// </remarks>
     public bool Matches(ReadOnlySpan<char> candidate)
     {
         // This early return reveals only the length of the token, which is not secret.
