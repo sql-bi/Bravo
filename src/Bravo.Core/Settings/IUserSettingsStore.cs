@@ -12,10 +12,13 @@ public interface IUserSettingsStore
 {
     /// <summary>
     /// Raised after <see cref="ReplaceAsync"/> has replaced the settings, on the thread that completed the
-    /// replacement. The event carries no data: a handler must read <see cref="Current"/> when it runs. The
-    /// events of concurrent replacements can arrive in any order, and a handler that reads
-    /// <see cref="Current"/> still ends up with the latest settings.
+    /// replacement.
     /// </summary>
+    /// <remarks>
+    /// The event carries no data: a handler must read <see cref="Current"/> when it runs. The events of
+    /// concurrent replacements can arrive in any order, and a handler that reads <see cref="Current"/> still ends
+    /// up with the latest settings.
+    /// </remarks>
     event EventHandler? Changed;
 
     UserSettings Current { get; }

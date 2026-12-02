@@ -3,9 +3,11 @@
 namespace Bravo.Core.Network;
 
 /// <summary>
-/// Stores the single set of proxy credentials that the user entered. The same credentials are used for any
-/// proxy that requests authentication.
+/// Stores the single set of proxy credentials that the user entered.
 /// </summary>
+/// <remarks>
+/// The same credentials are used for any proxy that requests authentication.
+/// </remarks>
 public interface IProxyCredentialStore
 {
     /// <summary>

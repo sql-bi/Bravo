@@ -20,12 +20,14 @@ public static class UpdateFile
 
     /// <summary>
     /// Returns the URL of the release file for the copy that <paramref name="installation"/> and
-    /// <paramref name="includesRuntime"/> describe. It is <paramref name="download"/>, the URL from the update
-    /// feed, with another file name. For example, <c>Bravo.1.1.0.x64.msi</c> becomes
-    /// <c>Bravo.1.1.0.x64-frameworkdependent-userinstaller.msi</c> for a per-user installation without the .NET
-    /// runtime, and <c>Bravo.1.1.0.x64-portable.zip</c> for a copy with the runtime that no MSI package
-    /// installed.
+    /// <paramref name="includesRuntime"/> describe.
     /// </summary>
+    /// <remarks>
+    /// It is <paramref name="download"/>, the URL from the update feed, with another file name. For example,
+    /// <c>Bravo.1.1.0.x64.msi</c> becomes <c>Bravo.1.1.0.x64-frameworkdependent-userinstaller.msi</c> for a
+    /// per-user installation without the .NET runtime, and <c>Bravo.1.1.0.x64-portable.zip</c> for a copy with
+    /// the runtime that no MSI package installed.
+    /// </remarks>
     public static Uri GetAddress(Uri download, Installation installation, bool includesRuntime)
     {
         ArgumentNullException.ThrowIfNull(download);

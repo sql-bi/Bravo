@@ -3,9 +3,12 @@
 namespace Bravo.Core.Settings;
 
 /// <summary>
-/// The user settings. An instance is immutable: a change creates a new instance, which replaces the
-/// current one through <see cref="IUserSettingsStore.ReplaceAsync"/>.
+/// The user settings.
 /// </summary>
+/// <remarks>
+/// An instance is immutable: a change creates a new instance, which replaces the current one through
+/// <see cref="IUserSettingsStore.ReplaceAsync"/>.
+/// </remarks>
 public sealed record UserSettings
 {
     /// <summary>
@@ -28,7 +31,10 @@ public sealed record UserSettings
     public ProxySettings Proxy { get; init; } = new();
 
     /// <summary>
-    /// Options that only the web UI reads. The host stores and returns this JSON value unchanged.
+    /// Options that only the web UI reads.
     /// </summary>
+    /// <remarks>
+    /// The host stores and returns this JSON value unchanged.
+    /// </remarks>
     public JsonElement? CustomOptions { get; init; }
 }

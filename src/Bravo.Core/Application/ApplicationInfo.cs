@@ -3,9 +3,11 @@
 namespace Bravo.Core.Application;
 
 /// <summary>
-/// What the running application is: its version, the culture of its user and the kind of its build. The
-/// values do not change while the application runs.
+/// What the running application is: its version, the culture of its user and the kind of its build.
 /// </summary>
+/// <remarks>
+/// The values do not change while the application runs.
+/// </remarks>
 public sealed record ApplicationInfo
 {
     /// <summary>

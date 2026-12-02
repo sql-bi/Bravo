@@ -11,14 +11,16 @@ public sealed record ProxySettings
     public ProxyType Type { get; init; } = ProxyType.System;
 
     /// <summary>
-    /// <see langword="true"/> to authenticate to the proxy as the current Windows user.
-    /// <see langword="false"/> to use the proxy credentials that the user stored. If none are stored, the
-    /// current Windows user is still used.
+    /// <see langword="true"/> to authenticate to the proxy as the current Windows user; <see langword="false"/>
+    /// to use the proxy credentials that the user stored.
     /// </summary>
+    /// <remarks>
+    /// If none are stored, the current Windows user is still used.
+    /// </remarks>
     public bool UseDefaultCredentials { get; init; } = true;
 
     /// <summary>
-    /// The address of the proxy server. Used only when <see cref="Type"/> is <see cref="ProxyType.Custom"/>.
+    /// The address of the proxy server, used only when <see cref="Type"/> is <see cref="ProxyType.Custom"/>.
     /// </summary>
     public string? Address { get; init; }
 
@@ -31,9 +33,12 @@ public sealed record ProxySettings
     public string? BypassList { get; init; }
 
     /// <summary>
-    /// Returns <see langword="true"/> if <paramref name="address"/> is a valid proxy address. An address
-    /// without a scheme, such as <c>proxy.contoso.com:8080</c>, is treated as the address of an HTTP proxy.
+    /// Returns <see langword="true"/> if <paramref name="address"/> is a valid proxy address.
     /// </summary>
+    /// <remarks>
+    /// An address without a scheme, such as <c>proxy.contoso.com:8080</c>, is treated as the address of an HTTP
+    /// proxy.
+    /// </remarks>
     public static bool IsServerAddress(string address)
     {
         ArgumentNullException.ThrowIfNull(address);
@@ -42,9 +47,11 @@ public sealed record ProxySettings
     }
 
     /// <summary>
-    /// Returns the entries of <paramref name="bypassList"/> that are not valid regular expressions. Entries
-    /// are separated by semicolons, and empty entries are ignored.
+    /// Returns the entries of <paramref name="bypassList"/> that are not valid regular expressions.
     /// </summary>
+    /// <remarks>
+    /// Entries are separated by semicolons, and empty entries are ignored.
+    /// </remarks>
     public static IReadOnlyList<string> FindInvalidBypassPatterns(string? bypassList)
     {
         return [.. SplitPatterns(bypassList).Where(pattern => !IsRegularExpression(pattern))];
@@ -52,8 +59,11 @@ public sealed record ProxySettings
 
     /// <summary>
     /// Returns <see cref="Address"/> as an absolute URI, or <see langword="null"/> if it is empty or not a
-    /// valid address. An address without a scheme gets the <c>http</c> scheme.
+    /// valid address.
     /// </summary>
+    /// <remarks>
+    /// An address without a scheme gets the <c>http</c> scheme.
+    /// </remarks>
     public Uri? GetServerAddress()
     {
         if (string.IsNullOrWhiteSpace(Address) || !TryCreateServerAddress(Address, out var address))
@@ -65,7 +75,7 @@ public sealed record ProxySettings
     }
 
     /// <summary>
-    /// Returns the non-empty entries of <see cref="BypassList"/>. Each entry is a regular expression pattern.
+    /// Returns the non-empty entries of <see cref="BypassList"/>, each a regular expression pattern.
     /// </summary>
     public IReadOnlyList<string> GetBypassPatterns()
     {

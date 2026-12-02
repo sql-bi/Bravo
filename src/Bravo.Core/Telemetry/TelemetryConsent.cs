@@ -10,8 +10,8 @@ namespace Bravo.Core.Telemetry;
 public readonly record struct TelemetryConsent(bool IsGiven, TelemetryConsentSource Source)
 {
     /// <summary>
-    /// The <c>TelemetryEnabled</c> policy decides when an administrator configured it, whatever the user chose.
-    /// Otherwise the user setting decides.
+    /// The <c>TelemetryEnabled</c> policy decides when an administrator configured it, whatever the user chose;
+    /// otherwise the user setting decides.
     /// </summary>
     public static TelemetryConsent Of(ApplicationPolicies policies, UserSettings settings)
     {

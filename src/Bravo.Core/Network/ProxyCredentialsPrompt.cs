@@ -4,9 +4,11 @@ using System.Threading.Tasks;
 namespace Bravo.Core.Network;
 
 /// <summary>
-/// Prompts the user for proxy credentials and stores them. They are used from the next authentication
-/// challenge of a proxy.
+/// Prompts the user for proxy credentials and stores them.
 /// </summary>
+/// <remarks>
+/// They are used from the next authentication challenge of a proxy.
+/// </remarks>
 public sealed class ProxyCredentialsPrompt(IProxyCredentialDialog dialog, IProxyCredentialStore store)
 {
     private readonly IProxyCredentialDialog _dialog = dialog;

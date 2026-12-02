@@ -16,7 +16,7 @@ public sealed record DesktopReport
     public string? Name { get; init; }
 
     /// <summary>
-    /// The server name of the local Analysis Services engine of the report, such as <c>localhost:51000</c>.
+    /// The server name of the local Analysis Services engine of the report, such as <c>localhost:51000</c>, or
     /// <see langword="null"/> unless <see cref="ConnectionMode"/> is
     /// <see cref="DesktopReportConnectionMode.Supported"/>.
     /// </summary>

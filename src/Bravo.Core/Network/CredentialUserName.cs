@@ -5,9 +5,12 @@ namespace Bravo.Core.Network;
 
 /// <summary>
 /// Converts between a <see cref="NetworkCredential"/> and the single user name string that users type and
-/// Windows stores. <c>domain\user</c> is split into a domain and a user name. Any other string, such as
-/// <c>user@domain</c>, is the user name as it is.
+/// Windows stores.
 /// </summary>
+/// <remarks>
+/// <c>domain\user</c> is split into a domain and a user name. Any other string, such as <c>user@domain</c>, is
+/// the user name as it is.
+/// </remarks>
 public static class CredentialUserName
 {
     private const char DomainSeparator = '\\';

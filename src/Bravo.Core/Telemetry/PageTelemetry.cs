@@ -4,8 +4,11 @@ namespace Bravo.Core.Telemetry;
 
 /// <summary>
 /// What the web UI needs to send its own telemetry: the connection string, and the context values that its
-/// telemetry items share with the items of the host. The values do not change while the application runs.
+/// telemetry items share with the items of the host.
 /// </summary>
+/// <remarks>
+/// The values do not change while the application runs.
+/// </remarks>
 public sealed record PageTelemetry
 {
     /// <summary>

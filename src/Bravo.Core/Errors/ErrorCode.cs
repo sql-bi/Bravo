@@ -1,24 +1,32 @@
 ﻿namespace Bravo.Core.Errors;
 
+// The name of a member never changes meaning. A new member needs a text in web/model/problem-texts.ts: the type
+// check of the web UI fails until it has one.
 /// <summary>
-/// The errors that a use case can report with a <see cref="BravoException"/>. The API writes the member name as
-/// the <c>code</c> of a problem details response, and the member names are part of the <c>ProblemCode</c> schema
-/// of the OpenAPI document. The name of a member never changes meaning. A new member needs a text in
-/// <c>web/model/problem-texts.ts</c>: the type check of the web UI fails until it has one.
+/// The errors that a use case can report with a <see cref="BravoException"/>.
 /// </summary>
+/// <remarks>
+/// The API writes the member name as the <c>code</c> of a problem details response, and the member names are part
+/// of the <c>ProblemCode</c> schema of the OpenAPI document.
+/// </remarks>
 public enum ErrorCode
 {
     // The members start at 1, so that default(ErrorCode), the value of an unassigned field, is not a valid code.
 
     /// <summary>
     /// The update feed could not be downloaded or is not a valid update feed, or the build has no update feed.
-    /// Whether a newer release exists is unknown.
     /// </summary>
+    /// <remarks>
+    /// Whether a newer release exists is unknown.
+    /// </remarks>
     UpdateCheckFailed = 1,
 
     /// <summary>
-    /// The user settings could not be saved. The settings in effect are the ones before the change.
+    /// The user settings could not be saved.
     /// </summary>
+    /// <remarks>
+    /// The settings in effect are the ones before the change.
+    /// </remarks>
     SettingsSaveFailed = 2,
 
     /// <summary>
@@ -40,8 +48,11 @@ public enum ErrorCode
 
     /// <summary>
     /// The destination server did not respond: its name could not be resolved, the connection failed, or the
-    /// request timed out. An unreachable proxy server is reported with this code too.
+    /// request timed out.
     /// </summary>
+    /// <remarks>
+    /// An unreachable proxy server is reported with this code too.
+    /// </remarks>
     ServerUnreachable = 6,
 
     /// <summary>
@@ -51,9 +62,11 @@ public enum ErrorCode
     SecureConnectionFailed = 7,
 
     /// <summary>
-    /// The Windows Credential Manager could not save or delete the proxy credentials. The stored credentials, if
-    /// any, are unchanged.
+    /// The Windows Credential Manager could not save or delete the proxy credentials.
     /// </summary>
+    /// <remarks>
+    /// The stored credentials, if any, are unchanged.
+    /// </remarks>
     ProxyCredentialsStoreFailed = 8,
 
     /// <summary>

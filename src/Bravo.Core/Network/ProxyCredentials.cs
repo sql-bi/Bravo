@@ -6,10 +6,12 @@ namespace Bravo.Core.Network;
 
 /// <summary>
 /// Supplies the credentials for a proxy that requests authentication: the credentials that the user stored, if
-/// the user chose to use them, otherwise those of the current Windows user. .NET calls it for every
-/// authentication challenge, so a change of that choice or of the stored credentials takes effect on the next
-/// challenge, without a restart.
+/// the user chose to use them, otherwise those of the current Windows user.
 /// </summary>
+/// <remarks>
+/// .NET calls it for every authentication challenge, so a change of that choice or of the stored credentials
+/// takes effect on the next challenge, without a restart.
+/// </remarks>
 public sealed class ProxyCredentials(IUserSettingsStore settings, IProxyCredentialStore store) : ICredentials
 {
     private readonly IUserSettingsStore _settings = settings;

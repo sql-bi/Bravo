@@ -14,14 +14,16 @@ public sealed record UpdateCheckOptions
     public Uri? FeedAddress { get; init; }
 
     /// <summary>
-    /// The four-part file version of the running build. The check compares it with the version in the update
+    /// The four-part file version of the running build, which the check compares with the version in the update
     /// feed.
     /// </summary>
     public required Version FileVersion { get; init; }
 
     /// <summary>
-    /// Whether the running build is self-contained: it includes the .NET runtime. The check then selects a
-    /// release file that includes the runtime too.
+    /// Whether the running build is self-contained: it includes the .NET runtime.
     /// </summary>
+    /// <remarks>
+    /// The check then selects a release file that includes the runtime too.
+    /// </remarks>
     public required bool IncludesRuntime { get; init; }
 }
