@@ -166,7 +166,7 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
         Assert.Equal([200], engines.Select(entry => entry.ProcessId));
     }
 
-    // A process whose session is unknown has exited since the snapshot.
+    // Discover reads the sessions before the Toolhelp snapshot: a Power BI Desktop that started in between has none.
     [Fact]
     public void SelectProcesses_DesktopWithoutASession_IsLeftOutWithItsEngine()
     {

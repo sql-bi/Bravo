@@ -17,9 +17,16 @@ internal static class PowerBIDesktopInstanceDiscovery
 
     public static ImmutableArray<PowerBIDesktopInstance> Discover()
     {
+        // Without a PBIDesktop process, the process list, the start times and the TCP table are not read.
+        var sessions = ReadDesktopSessions();
+        if (sessions.Count == 0)
+        {
+            return [];
+        }
+
         using var current = Process.GetCurrentProcess();
         var entries = ProcessInterop.GetProcesses();
-        var (desktops, engines) = SelectProcesses(entries, ReadDesktopSessions(), current.SessionId);
+        var (desktops, engines) = SelectProcesses(entries, sessions, current.SessionId);
         var listeners = TcpListenerInterop.GetListeners();
         var instances = Match(DescribeAll(desktops), DescribeAll(engines), listeners);
 
