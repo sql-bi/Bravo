@@ -16,8 +16,8 @@
   </ItemGroup>
 
   <!--
-    The tests of the identifiers of telemetry, which the library compiles from a file of the application: the
-    same tests run here on .NET Framework, where the library computes them in its own way.
+    The tests of TelemetryIdentity, which the library compiles from a source file of the application. The same
+    tests run here on .NET Framework, where the class computes the hashes with other code (SHA256Cng).
   -->
   <ItemGroup>
     <Compile Include="..\Bravo.Desktop.Tests\Telemetry\TelemetryIdentityTests.cs" Link="Telemetry\TelemetryIdentityTests.cs" />

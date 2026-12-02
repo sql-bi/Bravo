@@ -18,8 +18,9 @@
   </ItemGroup>
 
   <!--
-    The projects of src/ that target Windows. A portable project cannot reference them: on Windows they are only
-    built before this one. They are not dependencies for NuGet, so the lock file is the same on every system.
+    The projects of src/ that target Windows. This project is portable and cannot reference their assemblies:
+    on Windows, these references only build the projects before this one. NuGet does not treat them as
+    dependencies, so the lock file is the same on every operating system.
   -->
   <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
     <WindowsProject Include="..\..\src\Bravo.Desktop\Bravo.Desktop.csproj" />

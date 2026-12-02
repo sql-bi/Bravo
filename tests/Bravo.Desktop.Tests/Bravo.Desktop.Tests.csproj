@@ -7,8 +7,9 @@
   </PropertyGroup>
 
   <!--
-    CsWin32 declares the functions of Windows that only a test calls: the ones that write the Internet settings
-    of the user, on a runner. The functions that the application calls are the ones of its own assembly.
+    CsWin32 generates the P/Invoke declarations of the Windows functions that only a test calls: the functions
+    that write the Internet settings of the user, which a test calls only on a GitHub Actions runner. The
+    application calls the declarations of its own assembly.
   -->
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
@@ -23,10 +24,11 @@
   </ItemGroup>
 
   <!--
-    What these tests share with the tests of another project, which owns it: one source for both. The proxy of
-    a test, the program of Windows that keeps credentials, the gate of the tests that write on the machine,
-    how the body of an answer of the API is read, how a file that a log still writes is read, the settings of a
-    test and a logger that records.
+    Source files that these tests share with the tests of another project, which owns them: each file is
+    compiled into both test assemblies. They are the test proxy server, the wrapper of cmdkey, which writes to
+    the Windows Credential Manager, the check that lets a test change the machine only on a GitHub Actions
+    runner, the reader of the body of an API response, the reader of a file that a log still has open, the
+    in-memory user settings store and a logger that records.
   -->
   <ItemGroup>
     <Compile Include="..\Bravo.Api.Tests\HttpResponseMessageExtensions.cs" Link="HttpResponseMessageExtensions.cs" />
@@ -40,8 +42,9 @@
   </ItemGroup>
 
   <!--
-    The process tests start the executable in the output folder of its own project, where all that it loads is
-    beside it: the folder of the tests holds only what the tests reference. They find it through this file.
+    The process tests start Bravo.exe from the output folder of its own project, where the files that it loads
+    are next to it: the output folder of the tests has only the assemblies that the tests reference. This target
+    writes the path of the executable to BravoExecutable.txt, where the tests read it.
   -->
   <Target Name="WriteExecutablePath" AfterTargets="ResolveAssemblyReferences">
     <ItemGroup>

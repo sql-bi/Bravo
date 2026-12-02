@@ -41,8 +41,8 @@
     - cloudBuild.setVersionVariables false: on GitHub Actions the package would otherwise write the version to
       environment variables of the job at every project build, and nothing reads them.
 
-    Set aside: a version taken from the release tag, which gives a preview and its stable release the same file
-    version.
+    Not used: a version computed from the release tag, which would give a preview and its stable release the
+    same file version.
   -->
   <ItemGroup>
     <GlobalPackageReference Include="Nerdbank.GitVersioning" Version="3.10.94" />

@@ -15,7 +15,10 @@
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
   </ItemGroup>
 
-  <!-- The templates of the policies, as the packages install them: the tests read what an administrator deploys. -->
+  <!--
+    The ADMX and ADML policy templates, in a policies folder as the packages install them: the tests read the
+    files that an administrator deploys.
+  -->
   <ItemGroup>
     <None Include="..\..\policies\**" LinkBase="policies" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
