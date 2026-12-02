@@ -1,7 +1,5 @@
 ﻿namespace Bravo.Api.Network;
 
-// Public, like every type that the API sends or receives: validation and the OpenAPI descriptions are generated
-// only for public types.
 /// <summary>
 /// The result of the Windows credential dialog that asks the user for the proxy credentials.
 /// </summary>

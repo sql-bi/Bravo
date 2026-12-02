@@ -2,8 +2,6 @@
 
 namespace Bravo.Api.Application;
 
-// Public, like every type that the API sends or receives: validation and the OpenAPI descriptions are generated
-// only for public types.
 /// <summary>
 /// The running application: its version, the culture of the Windows user and the kind of build. The values do not
 /// change while the application runs.

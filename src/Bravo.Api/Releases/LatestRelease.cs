@@ -2,8 +2,6 @@
 
 namespace Bravo.Api.Releases;
 
-// Public, like every type that the API sends or receives: validation and the OpenAPI descriptions are generated
-// only for public types.
 /// <summary>
 /// The latest release in the update feed, with the download URL for the running copy of the application.
 /// </summary>

@@ -2,9 +2,6 @@
 
 namespace Bravo.Api.Policies;
 
-// Public, like every type that the API sends or receives: validation and the OpenAPI descriptions are generated
-// only for public types.
-//
 // A policy that overrides a user option has the same property name as that option in UserOptions. The web UI
 // finds the policy of an option by the name of the option (OptionsController.optionPolicy in
 // web/controllers/options.ts). With a different name, the option would not be locked.

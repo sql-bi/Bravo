@@ -3,8 +3,6 @@ using Bravo.Core.Settings;
 
 namespace Bravo.Api.Options;
 
-// Public, like every type that the API sends or receives: validation and the OpenAPI descriptions are generated
-// only for public types.
 /// <summary>
 /// The user options: what the user chooses in the options dialog of the web UI. <c>GET /options</c> returns them
 /// and <c>PUT /options</c> replaces all of them. They never include an administrator policy: <c>GET /policies</c>

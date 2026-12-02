@@ -2,8 +2,6 @@
 
 namespace Bravo.Api.PowerBI.Desktop;
 
-// Public, like every type that the API sends or receives: validation and the OpenAPI descriptions are generated
-// only for public types.
 /// <summary>
 /// A report that is open in an instance of Power BI Desktop on this computer.
 /// </summary>

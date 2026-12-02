@@ -5,8 +5,6 @@ using Bravo.Core.Browser;
 
 namespace Bravo.Api.Browser;
 
-// Public, like every type that the API sends or receives: validation and the OpenAPI descriptions are generated
-// only for public types.
 /// <summary>
 /// A request to open a web page in the default browser.
 /// </summary>

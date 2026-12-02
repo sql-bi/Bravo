@@ -119,8 +119,8 @@ public sealed class OpenApiDocumentTests
         Assert.All(problems, problem => Assert.Equal("#/components/schemas/ProblemCode", CodeReference(problem.Value)));
     }
 
-    // Validation and the OpenAPI descriptions are generated only for public types, and no build error or warning
-    // reports a type that is not public: its validation rules do not run and its descriptions are missing.
+    // No build error or warning reports a type of the API that is not public, whose validation rules then do not run
+    // and whose descriptions are missing from the document.
     [Fact]
     public async Task Document_EveryTypeOfTheApiThatTravels_IsPublic()
     {
@@ -131,7 +131,8 @@ public sealed class OpenApiDocumentTests
         var travelling = typeof(ApiOptions).Assembly.GetTypes().Where(type => schemaNames.Contains(type.Name)).ToList();
 
         Assert.NotEmpty(travelling);
-        Assert.All(travelling, type => Assert.True(type.IsPublic, $"{type.FullName} travels and is not public."));
+        const string Reason = "validation and the OpenAPI descriptions are generated only for public types";
+        Assert.All(travelling, type => Assert.True(type.IsPublic, $"{type.FullName} travels and is not public: {Reason}."));
     }
 
     // Not a test: it overwrites src/Bravo.Api/openapi.json with the generated document. It is an explicit test, so

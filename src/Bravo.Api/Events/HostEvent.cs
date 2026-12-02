@@ -1,8 +1,5 @@
 ﻿namespace Bravo.Api.Events;
 
-// Public, like every type that the API sends or receives: validation and the OpenAPI descriptions are generated
-// only for public types.
-//
 // To add a kind of event, add a member to HostEventKind, a nullable property here if the kind has data, and a
 // method to IHostEventPublisher. The web UI handles the kind in HostEvents.dispatch
 // (web/controllers/host-events.ts).
