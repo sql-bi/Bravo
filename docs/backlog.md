@@ -1,6 +1,6 @@
 # Bravo: backlog
 
-Next ID: B-68
+Next ID: B-72
 
 The open work toward 1.1.0, in the order to take it.
 Status: `[ ]` to do, `[~]` in progress, `[-]` dropped (say why); a done item leaves the backlog.
@@ -16,13 +16,11 @@ criterion can be checked on `develop-vnext`.
 
 ## Now
 
-As of 2026-11-27: the items of stage T4 Cross-cutting services are done but B-46, which is next: the classic SDK of
-the host retires on 2027-03-31, whatever the date of 1.1.0. Then B-47, the one item left of T3 Distribution, and
-B-11, the next item of T5. Two items of T2 wait for a release of their tools: B-1 for TypeScript 7.1 and
-ts-loader 10, B-40 for a stable WebView2 SDK with the permission of Local Network Access. The first signed preview,
-the exit of T3 and the place where the exit of T4 is checked, waits for the maintainer: the identity that signs and
-the four variables of the repository. Telemetry sends to the instrumentation
-key of 1.0.x until the maintainer gives the connection string of its resource.
+As of 2026-12-02: the items of stages T3 Distribution and T4 Cross-cutting services are done. Open toward 1.1.0, in
+the order of this file: the five items left of T2, which concern the build and the tests of the web UI, then T5
+from B-11, T6 and T7. The first signed preview, the exit of T3 and the place where the exit of T4 is checked, waits
+for the maintainer: the identity that signs and the four variables of the repository. Telemetry sends to the
+instrumentation key of 1.0.x until the maintainer gives the connection string of its resource.
 
 ## Next
 
@@ -31,19 +29,6 @@ key of 1.0.x until the maintainer gives the connection string of its resource.
 Exit: the new executable starts, a second start activates the first, it shows the current user interface and
 opens the options through the new API and the generated client.
 
-- [ ] B-1 (was H-09) TypeScript 7, the native compiler. Not before TypeScript 7.1 and ts-loader 10 are released:
-  7.0 has no API, 7.1 has a new one, and ts-loader 10 requires it. Hypothesis: the check of the types moves to
-  the native `tsc`, and ts-loader 10 translates.
-- [ ] B-40 Local Network Access in the webview ([announcement
-  126](https://github.com/MicrosoftEdge/WebView2Announcements/issues/126)). Not before a stable WebView2 SDK has
-  the permission of the announcement, which a prerelease SDK has: the page calls the host on the loopback
-  address, and the application then grants that permission to the origin of the page. Until then a permission
-  that the application does not know, from a later runtime or from a later SDK, is left to the prompt of the
-  engine. Measured with the checks turned on by feature flags:
-  the request of the page waits, without reaching the host, for a prompt of the engine with Block and Allow;
-  the application gets no permission request; the answer of the user is kept in the profile. In a probe outside
-  the application, a grant through the DevTools protocol (`Browser.grantPermissions`) made the same request
-  succeed. To watch: a runtime that turns the checks on before the application grants the permission.
 - [ ] B-57 A development build of the web UI that the minimizer does not process. Today
   `optimization.minimize: { css: false }` in `web/webpack.config.js` turns the minimizer on in every mode: in
   webpack 5.112.2 an options object implies `minimize: true`, so `web/wwwroot/js/main.js` passes through the
@@ -89,39 +74,14 @@ opens the options through the new API and the generated client.
 Exit: GitHub Actions produces a signed, installable preview with release notes; installed over 1.0.14 it keeps
 the four guarantees for users of 1.0.x ([AGENTS.md](../AGENTS.md#code)).
 
-- [ ] B-47 The text of an error of `Bravo.Setup.exe` in the log of the installation, which today has its exit code
-  alone (1, 2, 3): a program that a package runs has no handle to the installation
-  ([Returning Error Messages from Custom Actions](https://learn.microsoft.com/windows/win32/msi/returning-error-messages-from-custom-actions)),
-  and Microsoft asks that a custom action write its errors in the log
-  ([Windows Installer Best Practices](https://learn.microsoft.com/windows/win32/msi/windows-installer-best-practices)).
-  Chosen by the maintainer: a custom action library on .NET Framework 4.7.2 with DTF, as 1.0.x
-  (`WixToolset.Dtf.CustomAction` 5.0.2), which writes its errors with `session.Log`. Its code runs in a process of
-  its own, which ends with the action: nothing of it stays in the process of Windows Installer, not even a send
-  past its time-out. The library stays in the `Binary` table, not installed, and `Return="ignore"` stays. The
-  costs: about 930 lines ported, with `System.Text.Json` and `Microsoft.Bcl.TimeProvider` as packages and
-  `HttpClientHandler` for the send; the tests on .NET Framework 4.7.2, the oldest that xUnit v3 runs on. To decide
-  with the design: the C# version, 7.3 on .NET Framework unless a project sets it, which no project does
-  today. Rejected: a native DLL compiled with Native AOT, which Windows Installer may
-  unload while .NET does not support that
-  ([native libraries](https://learn.microsoft.com/dotnet/core/deploying/native-aot/libraries)); WixQuietExec (an
-  extension, and the program on disk at the removal too). The maintainer asks for the amendment of the decision
-  record of the installer, which rejected this library, at the start of the branch of this component.
+No item is left.
 
 ### T4 Cross-cutting services
 
 Exit: in the installed preview the settings are migrated, the policies are honored, the logs are visible, a
-crash produces a report, telemetry runs on a supported SDK.
+crash produces a report.
 
-- [ ] B-46 The telemetry of the host and of the reporter on a supported SDK, before 2027-03-31 whatever the date of
-  1.1.0: Microsoft then ends the support of the classic SDK of Application Insights ([classic
-  API](https://learn.microsoft.com/previous-versions/azure/azure-monitor/app/classic-api)). Hypothesis:
-  OpenTelemetry with the exporter of Azure Monitor. Explore: an offline store and the end of a run, which the
-  classic channel gives today and the exporter keeps in a folder of its own, for 48 hours
-  ([offline storage](https://learn.microsoft.com/azure/azure-monitor/app/opentelemetry-configuration#offline-storage-and-automatic-retries));
-  the same names and values in the resource; compilation ahead of time does not concern the host. Also the SDK of
-  the page, `@microsoft/applicationinsights-web` 2.8.18: version 3 has been out since 2023, and Microsoft requires
-  an update when a newer GA version has been out for more than a year
-  ([support guidance](https://learn.microsoft.com/troubleshoot/azure/azure-monitor/app-insights/telemetry/sdk-support-guidance)).
+No item is left.
 
 ### T5 Access to models
 
@@ -250,6 +210,9 @@ removed; the Azure DevOps project retired; dependency updates configured again.
 
 After 1.1.0.
 
+- B-1 (was H-09) TypeScript 7, the native compiler. Not before TypeScript 7.1 and ts-loader 10 are released: 7.0
+  has no API, 7.1 has a new one, and ts-loader 10 requires it. Hypothesis: the check of the types moves to the
+  native `tsc`, and ts-loader 10 translates.
 - B-18 Rewrite of the TypeScript user interface.
 - B-19 Strict type checking of the user interface, if the rewrite does not come first: with TypeScript 6.0.3
   `strict` reports 540 errors, about 370 of them for `null` and `undefined`, each a judgement on behavior.
@@ -284,6 +247,16 @@ After 1.1.0.
   ([`EnterCriticalPolicySection`](https://learn.microsoft.com/windows/win32/api/userenv/nf-userenv-entercriticalpolicysection)),
   as Microsoft documents for an application that reads several policy entries: no refresh of Group Policy
   changes them while the start reads them. To weigh: the section can hold the start for up to 10 minutes.
+- B-40 Local Network Access in the webview ([announcement
+  126](https://github.com/MicrosoftEdge/WebView2Announcements/issues/126)). Not before a stable WebView2 SDK has
+  the permission of the announcement, which a prerelease SDK has: the page calls the host on the loopback
+  address, and the application then grants that permission to the origin of the page. Until then a permission
+  that the application does not know, from a later runtime or from a later SDK, is left to the prompt of the
+  engine. Measured with the checks turned on by feature flags:
+  the request of the page waits, without reaching the host, for a prompt of the engine with Block and Allow;
+  the application gets no permission request; the answer of the user is kept in the profile. In a probe outside
+  the application, a grant through the DevTools protocol (`Browser.grantPermissions`) made the same request
+  succeed. To watch: a runtime that turns the checks on before the application grants the permission.
 - B-41 A connection test: the user asks the application whether it reaches the sites that it needs, and reads
   for each one the proxy server on the way and why it did not answer. A first one, a route of the host and a
   button of the proxy options, left before the first preview, because how it works did not convince the
@@ -298,6 +271,17 @@ After 1.1.0.
 - B-44 The application started again after a crash, when the user asks for it in the dialog of the reporter.
 - B-45 A watchdog of the thread of the window, which records a hang with its stack: today Windows shows that the
   application does not answer, and the log has nothing of it.
+- B-46 The telemetry of the host, of the crash reporter and of the custom action library (`src/Bravo.Setup`) on a
+  supported SDK. All three use the classic SDK of Application Insights, whose support ends on 2027-03-31 ([classic
+  API](https://learn.microsoft.com/previous-versions/azure/azure-monitor/app/classic-api)). Hypothesis:
+  OpenTelemetry with the exporter of Azure Monitor. Explore: an offline store and the end of a run, which the
+  classic channel gives today and the exporter keeps in a folder of its own, for 48 hours
+  ([offline storage](https://learn.microsoft.com/azure/azure-monitor/app/opentelemetry-configuration#offline-storage-and-automatic-retries));
+  the same names and values in the resource; what the exporter needs on .NET Framework 4.6.2, the target of the
+  custom action library. Compilation ahead of time does not concern the host. Also the SDK of the page,
+  `@microsoft/applicationinsights-web` 2.8.18: version 3 has been out since 2023, and Microsoft requires an update
+  when a newer GA version has been out for more than a year
+  ([support guidance](https://learn.microsoft.com/troubleshoot/azure/azure-monitor/app-insights/telemetry/sdk-support-guidance)).
 - B-67 The name of a report from the
   [Power BI Desktop Bridge](https://learn.microsoft.com/power-bi/developer/agentic/power-bi-desktop-bridge-overview):
   each instance of Power BI Desktop serves a named pipe, `pbi-desktop-bridge-<process ID>`, whose method
@@ -306,6 +290,23 @@ After 1.1.0.
   name that Power BI Desktop gives it in its language, and a file opened read-only keeps that marker in its
   name. The title stays as the fallback: a user option and a policy turn the bridge off, and Microsoft names
   no first version of Power BI Desktop that has it.
+- B-68 A package test for `RollbackExternalTool`, the rollback custom action that deletes the registration file
+  of the external tool when an installation fails (`installer/Package.wxs`). No test runs it. Done when a package
+  test makes an installation fail after `RegisterExternalTool`, from scratch and over 1.0.14, and finds no
+  registration file.
+- B-69 Whether a telemetry event that is still being sent holds an installation or an uninstall past the time-out
+  of 5 seconds (`CustomActions.s_sendTimeout`). `InstallationTelemetry.Send` returns after the time-out and leaves
+  the send running, for example in a PAC script that does not return; its comment states that the send ends with
+  the process of the custom action. Not verified: whether SfxCA, which unloads the AppDomain of the library before
+  that process ends, waits for the send. Done when a package test with a PAC script that does not return
+  measures the duration of the installation.
+- B-70 `RemoveUserData` with a path of 260 characters or more in the data folder. In the AppDomain where SfxCA runs
+  the library, .NET Framework applies the legacy path length limit, so `Directory.Delete` in
+  `UserDataFolder.Remove` fails on such a path, and the uninstall leaves the data folder, or part of it
+  (`Return="ignore"`). Done when a test removes a data folder that holds such a path.
+- B-71 The signature of `Bravo.Setup.dll`, the managed assembly inside `Bravo.Setup.CA.dll`. The build signs only
+  the packed file (`BuildSetupLibrary` in `installer/Stage.targets`). To decide: whether the assembly is signed
+  before DTF packs it.
 
 ## Open decisions
 
