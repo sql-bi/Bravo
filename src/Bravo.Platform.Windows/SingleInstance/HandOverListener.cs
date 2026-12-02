@@ -30,8 +30,11 @@ public sealed partial class HandOverListener
 
     /// <summary>
     /// Takes <paramref name="ownership"/> so that only a process that owns the single instance can create a
-    /// listener. The pipe name comes from <see cref="InstanceOwnership.Names"/>.
+    /// listener.
     /// </summary>
+    /// <remarks>
+    /// The pipe name comes from <see cref="InstanceOwnership.Names"/>.
+    /// </remarks>
     public HandOverListener(
         InstanceOwnership ownership,
         SingleInstanceOptions options,
@@ -51,15 +54,18 @@ public sealed partial class HandOverListener
     }
 
     /// <summary>
-    /// Listens until <paramref name="cancellationToken"/> is canceled. If the pipe cannot be created, it logs a
-    /// warning and returns: the application keeps running as the owner, and a second process cannot deliver its
-    /// request.
+    /// Listens until <paramref name="cancellationToken"/> is canceled.
     /// </summary>
+    /// <remarks>
+    /// If the pipe cannot be created, it logs a warning and returns: the application keeps running as the owner,
+    /// and a second process cannot deliver its request.
+    /// </remarks>
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         while (!cancellationToken.IsCancellationRequested)
         {
-            // Each pipe is a piece of work of its own: what goes wrong with it is recorded under a trace of its own.
+            // Each pipe gets an Activity of its own, so that the log records of its failures have a trace ID of
+            // their own.
             using var activity = new Activity("Bravo.HandOver").Start();
 
             NamedPipeServerStream pipe;
@@ -108,8 +114,12 @@ public sealed partial class HandOverListener
             outBufferSize: BufferSize);
     }
 
-    // Serves one client after another on the same pipe. Returns when the listener is canceled, or when the pipe
-    // failed and must be created again.
+    /// <summary>
+    /// Serves one client after another on the same pipe.
+    /// </summary>
+    /// <remarks>
+    /// Returns when the listener is canceled, or when the pipe failed and must be created again.
+    /// </remarks>
     private async Task ServeAsync(NamedPipeServerStream pipe, CancellationToken cancellationToken)
     {
         while (true)
@@ -197,11 +207,11 @@ public sealed partial class HandOverListener
         return _receiver.Receive(payload);
     }
 
-    // Disconnect discards the bytes that the client has not read yet, so the server waits until the client has
-    // read the reply and closed its end of the pipe. The loop also drains the bytes that the client sent after
-    // a header that the server rejected.
     private static async Task WaitForClientToCloseAsync(Stream pipe, CancellationToken cancellationToken)
     {
+        // Disconnect discards the bytes that the client has not read yet, so the server waits until the client has
+        // read the reply and closed its end of the pipe. The loop also drains the bytes that the client sent after
+        // a header that the server rejected.
         var discarded = new byte[BufferSize];
         while (await pipe.ReadAsync(discarded, cancellationToken).ConfigureAwait(false) > 0)
         {

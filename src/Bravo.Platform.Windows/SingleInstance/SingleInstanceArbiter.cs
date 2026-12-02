@@ -4,18 +4,20 @@ using System.Threading.Tasks;
 
 namespace Bravo.Platform.Windows.SingleInstance;
 
+// The mutex decides which process is the owner, and the pipe only delivers requests. The pipe cannot decide it:
+// the owner has no pipe before its host starts, between two pipes after a failure, and when the pipe cannot be
+// created (HandOverListener.RunAsync). A second process that took a missing pipe for a missing owner would become
+// a second owner and write the same user data.
 /// <summary>
 /// Decides whether a starting process is the single-instance owner or a second process that hands its request
-/// over to the owner. A process becomes the owner only by acquiring the mutex, never because the pipe of the
-/// owner could not be reached.
+/// over to the owner.
 /// </summary>
+/// <remarks>
+/// A process becomes the owner only by acquiring the mutex, never because the pipe of the owner could not be
+/// reached.
+/// </remarks>
 public sealed class SingleInstanceArbiter
 {
-    // The mutex decides which process is the owner, and the pipe only delivers requests. The pipe cannot decide
-    // it: the owner has no pipe before its host starts, between two pipes after a failure, and when the pipe
-    // cannot be created (HandOverListener.RunAsync). A second process that took a missing pipe for a missing
-    // owner would become a second owner and write the same user data.
-
     private readonly InstanceNames _names;
     private readonly SingleInstanceOptions _options;
     private readonly TimeProvider _timeProvider;
@@ -34,10 +36,13 @@ public sealed class SingleInstanceArbiter
     }
 
     /// <summary>
-    /// Acquires the ownership or delivers <paramref name="payload"/> to the owner. It retries while the owner may
-    /// be starting, busy or shutting down, for at most <see cref="SingleInstanceOptions.ArbitrationTimeout"/>.
-    /// Blocks the calling thread, which must also dispose <see cref="ArbitrationResult.Ownership"/>.
+    /// Acquires the ownership or delivers <paramref name="payload"/> to the owner.
     /// </summary>
+    /// <remarks>
+    /// It retries while the owner may be starting, busy or shutting down, for at most
+    /// <see cref="SingleInstanceOptions.ArbitrationTimeout"/>. Blocks the calling thread, which must also dispose
+    /// <see cref="ArbitrationResult.Ownership"/>.
+    /// </remarks>
     public ArbitrationResult Arbitrate(ReadOnlyMemory<byte> payload)
     {
         var start = _timeProvider.GetTimestamp();
@@ -88,10 +93,10 @@ public sealed class SingleInstanceArbiter
         return exception is UnauthorizedAccessException or WaitHandleCannotBeOpenedException;
     }
 
-    // SendAsync runs on the thread pool so that none of its awaits resumes on the calling thread, which this
-    // method blocks.
     private HandOverResult Send(ReadOnlyMemory<byte> payload)
     {
+        // SendAsync runs on the thread pool so that none of its awaits resumes on the calling thread, which this
+        // method blocks.
         return Task.Run(() => _client.SendAsync(payload)).GetAwaiter().GetResult();
     }
 

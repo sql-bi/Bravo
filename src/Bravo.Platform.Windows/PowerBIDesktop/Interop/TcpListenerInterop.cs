@@ -28,9 +28,6 @@ internal static class TcpListenerInterop
     // https://learn.microsoft.com/windows/win32/api/tcpmib/ns-tcpmib-mib_tcp6row_owner_pid
     private const int IPv6RowSize = 56;
 
-    // TCP_TABLE_OWNER_PID_LISTENER returns only listening sockets, so dwState is not read. TCP_TABLE_OWNER_PID_ALL
-    // would need a filter on MIB_TCP_STATE_LISTEN, and some Windows builds report another state for a listening
-    // socket: https://github.com/dotnet/runtime/issues/136672
     /// <summary>
     /// Lists the TCP endpoints, IPv4 and IPv6, on which the processes of the computer listen for connections.
     /// </summary>
@@ -73,7 +70,9 @@ internal static class TcpListenerInterop
         return listeners;
     }
 
-    // dwNumEntries, capped at the rows that fit in the buffer.
+    /// <summary>
+    /// Returns <c>dwNumEntries</c>, capped at the rows that fit in the buffer.
+    /// </summary>
     private static int CountRows(ReadOnlySpan<byte> table, int rowSize)
     {
         if (table.Length < HeaderSize)
@@ -87,9 +86,9 @@ internal static class TcpListenerInterop
         return (int)Math.Min(declared, (uint)available);
     }
 
-    // dwLocalPort holds the port in its first two bytes, in network byte order.
     private static int ReadPort(ReadOnlySpan<byte> field)
     {
+        // dwLocalPort holds the port in its first two bytes, in network byte order.
         return BinaryPrimitives.ReadUInt16BigEndian(field);
     }
 
@@ -98,6 +97,9 @@ internal static class TcpListenerInterop
         var size = 0u;
         for (var attempt = 0; attempt < MaxAttempts; attempt++)
         {
+            // TCP_TABLE_OWNER_PID_LISTENER returns only listening sockets, so dwState is not read.
+            // TCP_TABLE_OWNER_PID_ALL would need a filter on MIB_TCP_STATE_LISTEN, and some Windows builds report
+            // another state for a listening socket: https://github.com/dotnet/runtime/issues/136672
             var table = new byte[size];
             var error = (WIN32_ERROR)PInvoke.GetExtendedTcpTable(
                 table,

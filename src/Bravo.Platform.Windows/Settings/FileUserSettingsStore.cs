@@ -12,11 +12,13 @@ using Microsoft.Extensions.Logging;
 namespace Bravo.Platform.Windows.Settings;
 
 /// <summary>
-/// Stores the user settings in a JSON file, the same file that 1.0.x reads and writes. The file is read once,
-/// on first access, and replaced as a whole on every change. If the file does not exist, the settings are the
-/// defaults, except for telemetry, which takes the choice that the installer recorded. A file that cannot be
-/// read is treated as missing: it is left as it is, and the next save overwrites it.
+/// Stores the user settings in a JSON file, the same file that 1.0.x reads and writes.
 /// </summary>
+/// <remarks>
+/// The file is read once, on first access, and replaced as a whole on every change. If the file does not exist,
+/// the settings are the defaults, except for telemetry, which takes the choice that the installer recorded. A
+/// file that cannot be read is treated as missing: it is left as it is, and the next save overwrites it.
+/// </remarks>
 public sealed partial class FileUserSettingsStore : IUserSettingsStore, IDisposable
 {
     private readonly string _path;
@@ -50,8 +52,8 @@ public sealed partial class FileUserSettingsStore : IUserSettingsStore, IDisposa
     public UserSettings Current => Latest.Settings;
 
     /// <summary>
-    /// <see langword="true"/> if the file exists but could not be read or parsed. The settings then started
-    /// from the defaults.
+    /// <see langword="true"/> if the file exists but could not be read or parsed: the settings then started from
+    /// the defaults.
     /// </summary>
     public bool ReadFailed => _read.Value.ReadFailed;
 
@@ -124,8 +126,10 @@ public sealed partial class FileUserSettingsStore : IUserSettingsStore, IDisposa
 
     /// <summary>
     /// The settings together with the document that they were read from or last saved as.
+    /// </summary>
+    /// <remarks>
     /// <paramref name="Document"/> is kept so that the next save writes back the members of the file that this
     /// version does not know.
-    /// </summary>
+    /// </remarks>
     private sealed record Snapshot(UserSettingsDocument Document, UserSettings Settings, bool ReadFailed = false);
 }

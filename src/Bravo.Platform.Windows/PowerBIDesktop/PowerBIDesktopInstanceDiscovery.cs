@@ -36,9 +36,11 @@ internal static class PowerBIDesktopInstanceDiscovery
     /// <summary>
     /// Returns the <c>PBIDesktop</c> processes of the session <paramref name="sessionId"/> among
     /// <paramref name="entries"/>, and the <c>msmdsrv</c> processes whose parent is one of them.
+    /// </summary>
+    /// <remarks>
     /// <paramref name="sessions"/> maps the ID of a <c>PBIDesktop</c> process to its session; a process that it
     /// does not contain is left out.
-    /// </summary>
+    /// </remarks>
     internal static (List<ProcessEntry> Desktops, List<ProcessEntry> Engines) SelectProcesses(
         IReadOnlyList<ProcessEntry> entries,
         Dictionary<int, int> sessions,
@@ -59,8 +61,11 @@ internal static class PowerBIDesktopInstanceDiscovery
 
     /// <summary>
     /// Returns an instance for each of <paramref name="desktops"/>, with its engine among
-    /// <paramref name="engines"/> and the port of the engine. The report name is not set.
+    /// <paramref name="engines"/> and the port of the engine.
     /// </summary>
+    /// <remarks>
+    /// The report name is not set.
+    /// </remarks>
     internal static List<PowerBIDesktopInstance> Match(
         IReadOnlyList<ProcessDetails> desktops,
         IReadOnlyList<ProcessDetails> engines,
@@ -82,8 +87,12 @@ internal static class PowerBIDesktopInstanceDiscovery
         return instances;
     }
 
-    // The engine is the only msmdsrv child. With two or more, the one that holds the model is unknown: none is
-    // returned.
+    /// <summary>
+    /// Returns the only <c>msmdsrv</c> child of <paramref name="desktop"/>.
+    /// </summary>
+    /// <returns>
+    /// <see langword="null"/> with no child, and with two or more: the one that holds the model is then unknown.
+    /// </returns>
     private static ProcessDetails? FindEngine(IReadOnlyList<ProcessDetails> engines, ProcessDetails desktop)
     {
         var children = engines
@@ -94,8 +103,6 @@ internal static class PowerBIDesktopInstanceDiscovery
         return children.Count == 1 ? children[0] : null;
     }
 
-    // th32ParentProcessID is not updated when the parent exits, and Windows reuses process IDs: a parent that
-    // started after the child is an unrelated process. Without both start times, the parent ID alone decides.
     private static bool IsChildOf(ProcessDetails process, ProcessDetails parent)
     {
         if (process.ParentProcessId != parent.ProcessId)
@@ -103,13 +110,15 @@ internal static class PowerBIDesktopInstanceDiscovery
             return false;
         }
 
+        // th32ParentProcessID is not updated when the parent exits, and Windows reuses process IDs: a parent that
+        // started after the child is an unrelated process. Without both start times, the parent ID alone decides.
         return process.StartTime is null || parent.StartTime is null || parent.StartTime <= process.StartTime;
     }
 
-    // The engine listens on 127.0.0.1 and ::1, on one port. With several ports the lowest is taken, so that the
-    // result is the same at every call.
     private static int? FindPort(IReadOnlyList<TcpListenerEntry> listeners, int engineProcessId)
     {
+        // The engine listens on 127.0.0.1 and ::1, on one port. With several ports the lowest is taken, so that the
+        // result is the same at every call.
         return listeners
             .Where(listener => listener.ProcessId == engineProcessId && IPAddress.IsLoopback(listener.Address))
             .Min(listener => (int?)listener.Port);
@@ -127,8 +136,7 @@ internal static class PowerBIDesktopInstanceDiscovery
         return [.. entries.Select(Describe).OfType<ProcessDetails>()];
     }
 
-    // null when the process exited after the Toolhelp snapshot: Process.GetProcessById throws ArgumentException,
-    // and Process.StartTime throws InvalidOperationException.
+    /// <returns><see langword="null"/> when the process exited after the Toolhelp snapshot.</returns>
     private static ProcessDetails? Describe(ProcessEntry entry)
     {
         try
@@ -139,15 +147,17 @@ internal static class PowerBIDesktopInstanceDiscovery
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
         {
+            // The process exited: Process.GetProcessById throws ArgumentException, and Process.StartTime throws
+            // InvalidOperationException.
             return null;
         }
     }
 
-    // Process.GetProcessesByName reads one NtQuerySystemInformation(SystemProcessInformation) snapshot: the session
-    // of every process, other users' included, without opening any. Process.SessionId returns the cached value; on
-    // a Process from Process.GetProcessById it reads a new snapshot.
     private static Dictionary<int, int> ReadDesktopSessions()
     {
+        // Process.GetProcessesByName reads one NtQuerySystemInformation(SystemProcessInformation) snapshot: the
+        // session of every process, other users' included, without opening any. Process.SessionId returns the
+        // cached value; on a Process from Process.GetProcessById it reads a new snapshot.
         var sessions = new Dictionary<int, int>();
         foreach (var process in Process.GetProcessesByName(DesktopProcessName))
         {
@@ -167,9 +177,6 @@ internal static class PowerBIDesktopInstanceDiscovery
         return current.SessionId;
     }
 
-    // Process.GetProcessesByName and Process.SessionId read a NtQuerySystemInformation snapshot. When it fails, they
-    // throw InvalidOperationException with a Win32Exception as its inner exception (NtProcessInfoHelper in
-    // dotnet/runtime). The Win32Exception is thrown in its place: PowerBIDesktopInstance.GetInstances documents it.
     internal static T ReadSnapshot<T>(Func<T> read)
     {
         try
@@ -178,20 +185,26 @@ internal static class PowerBIDesktopInstanceDiscovery
         }
         catch (InvalidOperationException exception) when (exception.InnerException is Win32Exception error)
         {
+            // Process.GetProcessesByName and Process.SessionId read a NtQuerySystemInformation snapshot. When it
+            // fails, they throw InvalidOperationException with a Win32Exception as its inner exception
+            // (NtProcessInfoHelper in dotnet/runtime). The Win32Exception is thrown in its place:
+            // PowerBIDesktopInstance.GetInstances documents it.
             throw error;
         }
     }
 
-    // Process.StartTime throws Win32Exception when OpenProcess is denied, for example for a process of another
-    // user. The value is local time, which is ambiguous for one hour when daylight saving time ends; UTC is not.
     private static DateTime? ReadStartTime(Process process)
     {
         try
         {
+            // Process.StartTime is local time, which is ambiguous for one hour when daylight saving time ends; UTC
+            // is not.
             return process.StartTime.ToUniversalTime();
         }
         catch (Win32Exception)
         {
+            // Process.StartTime throws Win32Exception when OpenProcess is denied, for example for a process of
+            // another user.
             return null;
         }
     }

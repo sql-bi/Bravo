@@ -10,8 +10,11 @@ namespace Bravo.Platform.Windows.Interop;
 
 /// <summary>
 /// Reads, writes and deletes generic credentials of the Windows Credential Manager: a user name and a secret
-/// stored under a target name. The secret is a string, stored as UTF-16 without a null terminator.
+/// stored under a target name.
 /// </summary>
+/// <remarks>
+/// The secret is a string, stored as UTF-16 without a null terminator.
+/// </remarks>
 internal static class CredentialStoreInterop
 {
     /// <returns><see langword="null"/> if no credential has the target name.</returns>
@@ -38,8 +41,10 @@ internal static class CredentialStoreInterop
         }
     }
 
-    // Copies the user name and the secret out of the buffer that Windows returned, then zeroes the secret in
-    // that buffer: freed memory keeps its content until it is reused.
+    /// <summary>
+    /// Copies the user name and the secret out of the buffer that Windows returned, then zeroes the secret in
+    /// that buffer.
+    /// </summary>
     private static unsafe (string UserName, string Secret) CopyAndClear(CREDENTIALW* credential)
     {
         var blob = new Span<byte>(credential->CredentialBlob, (int)credential->CredentialBlobSize);
@@ -52,6 +57,7 @@ internal static class CredentialStoreInterop
         }
         finally
         {
+            // Freed memory keeps its content until it is reused.
             CryptographicOperations.ZeroMemory(blob);
         }
     }

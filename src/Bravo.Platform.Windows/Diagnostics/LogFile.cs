@@ -7,10 +7,12 @@ namespace Bravo.Platform.Windows.Diagnostics;
 
 /// <summary>
 /// The log file of one run of the application, in a folder that keeps the log files of the most recent runs.
+/// </summary>
+/// <remarks>
 /// <see cref="Write"/> passes each text to the operating system before it returns, so what the run has written
 /// is in the file even if the process then crashes or is terminated. An I/O error never reaches the caller of
 /// <see cref="Write"/>: the file is closed, and the run continues without a log file.
-/// </summary>
+/// </remarks>
 public sealed class LogFile : IDisposable
 {
     /// <summary>
@@ -19,7 +21,7 @@ public sealed class LogFile : IDisposable
     public const int DefaultMaxFiles = 10;
 
     /// <summary>
-    /// The default size limit of a file. It is meant to be reached only by a run that logs a failure repeatedly.
+    /// The default size limit of a file, meant to be reached only by a run that logs a failure repeatedly.
     /// </summary>
     public const long DefaultMaxBytes = 5 * 1024 * 1024;
 
@@ -47,9 +49,12 @@ public sealed class LogFile : IDisposable
     /// <summary>
     /// Creates the log file of a run in <paramref name="folder"/>, which is created if it does not exist, and
     /// deletes the oldest log files there, so that the folder holds at most <paramref name="maxFiles"/> files
-    /// including the new one. The file name is built from <paramref name="start"/> and
-    /// <paramref name="processId"/> by <see cref="RunFiles.GetName"/>.
+    /// including the new one.
     /// </summary>
+    /// <remarks>
+    /// The file name is built from <paramref name="start"/> and <paramref name="processId"/> by
+    /// <see cref="RunFiles.GetName"/>.
+    /// </remarks>
     /// <exception cref="IOException">The folder or the file cannot be created.</exception>
     /// <exception cref="UnauthorizedAccessException">The user is not allowed to write to the folder.</exception>
     public static LogFile Create(
@@ -76,10 +81,12 @@ public sealed class LogFile : IDisposable
     }
 
     /// <summary>
-    /// Writes <paramref name="text"/>, which can span several lines, followed by a line break. If the text would
-    /// exceed the size limit of the file, a notice that the limit was reached is written instead and the file is
-    /// closed: later calls do nothing.
+    /// Writes <paramref name="text"/>, which can span several lines, followed by a line break.
     /// </summary>
+    /// <remarks>
+    /// If the text would exceed the size limit of the file, a notice that the limit was reached is written instead
+    /// and the file is closed: later calls do nothing.
+    /// </remarks>
     public void Write(string text)
     {
         ArgumentNullException.ThrowIfNull(text);

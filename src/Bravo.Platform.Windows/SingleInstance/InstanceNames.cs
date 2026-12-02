@@ -11,10 +11,12 @@ namespace Bravo.Platform.Windows.SingleInstance;
 public sealed record InstanceNames(string MutexName, string PipeName)
 {
     /// <summary>
-    /// Returns the names for the current user in the current Windows session. Both names start with
-    /// <paramref name="applicationId"/>, which identifies the application. An elevated process and a non-elevated
-    /// process of the same user get the same names.
+    /// Returns the names for the current user in the current Windows session.
     /// </summary>
+    /// <remarks>
+    /// Both names start with <paramref name="applicationId"/>, which identifies the application. An elevated
+    /// process and a non-elevated process of the same user get the same names.
+    /// </remarks>
     public static InstanceNames ForCurrentUserSession(string applicationId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(applicationId);

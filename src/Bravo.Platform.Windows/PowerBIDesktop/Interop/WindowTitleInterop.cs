@@ -8,15 +8,11 @@ internal static class WindowTitleInterop
 {
     // Process.MainWindowTitle takes the first visible unowned window even when its title is empty: an untitled
     // window above the main window of Power BI Desktop would leave the report without a name.
-    //
-    // GetWindowText on a window of another process returns the caption that Windows stores and sends no
-    // WM_GETTEXT, so it does not block on a UI thread that does not respond:
-    // https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getwindowtextw#remarks
     /// <summary>
     /// Returns the title of the main window of a process: its first top-level window, from the top of the
-    /// Z order, that is visible, has no owner and has a title. Returns <see langword="null"/> if the process has
-    /// no such window.
+    /// Z order, that is visible, has no owner and has a title.
     /// </summary>
+    /// <returns><see langword="null"/> if the process has no such window.</returns>
     public static string? GetMainWindowTitle(int processId)
     {
         string? title = null;
@@ -59,7 +55,10 @@ internal static class WindowTitleInterop
             return string.Empty;
         }
 
-        // + 1 for the terminating null that GetWindowText writes.
+        // GetWindowText on a window of another process returns the caption that Windows stores and sends no
+        // WM_GETTEXT, so it does not block on a UI thread that does not respond:
+        // https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getwindowtextw#remarks
+        // The buffer has one more character for the terminating null that GetWindowText writes.
         var buffer = new char[length + 1];
         var copied = PInvoke.GetWindowText(window, buffer);
 

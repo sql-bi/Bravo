@@ -5,8 +5,10 @@ namespace Bravo.Platform.Windows.SingleInstance;
 
 /// <summary>
 /// Decodes the payload of a second process and posts the request to <see cref="IActivationChannel"/>.
-/// <see cref="HandOverReply.Accepted"/> means that the request is in the queue, not that it has been processed.
 /// </summary>
+/// <remarks>
+/// <see cref="HandOverReply.Accepted"/> means that the request is in the queue, not that it has been processed.
+/// </remarks>
 public sealed class ActivationHandOverReceiver(IActivationChannel channel) : IHandOverReceiver
 {
     private readonly IActivationChannel _channel = channel;

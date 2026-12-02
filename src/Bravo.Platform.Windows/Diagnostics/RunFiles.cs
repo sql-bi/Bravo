@@ -7,9 +7,12 @@ namespace Bravo.Platform.Windows.Diagnostics;
 
 /// <summary>
 /// Names and prunes the files that a run of the application leaves in the log folder: its log file and, if the
-/// run crashed, its crash report. A file name starts with a UTC time, so the files of one kind sort by name from
-/// the oldest to the newest. <see cref="MakeRoom"/> relies on that order to find the oldest files.
+/// run crashed, its crash report.
 /// </summary>
+/// <remarks>
+/// A file name starts with a UTC time, so the files of one kind sort by name from the oldest to the newest.
+/// <see cref="MakeRoom"/> relies on that order to find the oldest files.
+/// </remarks>
 public static class RunFiles
 {
     private const string NamePrefix = "Bravo-";
@@ -30,11 +33,13 @@ public static class RunFiles
 
     /// <summary>
     /// Prepares <paramref name="folder"/> for a new file with the extension <paramref name="extension"/>, which
-    /// includes its leading dot. Creates the folder if it does not exist and deletes the oldest files with that
-    /// extension, so that the folder holds at most <paramref name="maxFiles"/> of them once the new file is added.
-    /// A file that cannot be deleted, for example because another process has it open, is left in place: a later
-    /// run deletes it.
+    /// includes its leading dot.
     /// </summary>
+    /// <remarks>
+    /// Creates the folder if it does not exist and deletes the oldest files with that extension, so that the
+    /// folder holds at most <paramref name="maxFiles"/> of them once the new file is added. A file that cannot be
+    /// deleted, for example because another process has it open, is left in place: a later run deletes it.
+    /// </remarks>
     /// <exception cref="IOException">The folder cannot be created.</exception>
     /// <exception cref="UnauthorizedAccessException">The user is not allowed to create the folder.</exception>
     public static void MakeRoom(string folder, string extension, int maxFiles)

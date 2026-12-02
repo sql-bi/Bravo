@@ -6,12 +6,15 @@ using System.Threading.Tasks;
 namespace Bravo.Platform.Windows.Settings;
 
 /// <summary>
-/// Replaces the whole content of a file. The new content is written to a temporary file in the same folder,
-/// flushed to disk, and the temporary file is then moved over the target file. A reader therefore sees either
-/// the old content or the new content, never a partial write. An attempt that fails with an
-/// <see cref="IOException"/> or an <see cref="UnauthorizedAccessException"/> is retried, because another
-/// process, such as antivirus software, may have the file open for a moment.
+/// Replaces the whole content of a file.
 /// </summary>
+/// <remarks>
+/// The new content is written to a temporary file in the same folder, flushed to disk, and the temporary file is
+/// then moved over the target file. A reader therefore sees either the old content or the new content, never a
+/// partial write. An attempt that fails with an <see cref="IOException"/> or an
+/// <see cref="UnauthorizedAccessException"/> is retried, because another process, such as antivirus software, may
+/// have the file open for a moment.
+/// </remarks>
 public sealed class FileReplacer(TimeProvider timeProvider)
 {
     private readonly TimeProvider _timeProvider = timeProvider;
@@ -21,7 +24,7 @@ public sealed class FileReplacer(TimeProvider timeProvider)
     public TimeSpan RetryDelay { get; init; } = TimeSpan.FromMilliseconds(100);
 
     /// <summary>
-    /// Replaces the file at <paramref name="path"/>. Creates the file and its folder if they do not exist.
+    /// Replaces the file at <paramref name="path"/>, and creates the file and its folder if they do not exist.
     /// </summary>
     /// <exception cref="IOException">The last attempt failed. The file is unchanged.</exception>
     /// <exception cref="UnauthorizedAccessException">
@@ -68,8 +71,9 @@ public sealed class FileReplacer(TimeProvider timeProvider)
         File.Move(temporaryPath, path, overwrite: true);
     }
 
-    // Best-effort cleanup of the temporary file that a failed attempt left behind. A failure to delete it is
-    // ignored: the next call of ReplaceAsync overwrites the temporary file.
+    /// <summary>
+    /// Deletes the temporary file that a failed attempt left behind, if it can.
+    /// </summary>
     private static void DeleteTemporaryFile(string temporaryPath)
     {
         try
@@ -78,6 +82,7 @@ public sealed class FileReplacer(TimeProvider timeProvider)
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
+            // A failure to delete the file is ignored: the next call of ReplaceAsync overwrites the temporary file.
         }
     }
 }

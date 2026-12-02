@@ -8,10 +8,11 @@ using Microsoft.Extensions.Logging;
 
 namespace Bravo.Platform.Windows.Network;
 
+// The format is the one that 1.0.x uses. Do not change it: credentials that a user stored with 1.0.x must still be
+// readable after the upgrade.
 /// <summary>
 /// Stores the proxy credentials as a single generic credential in the Windows Credential Manager: the user
-/// name as a string and the password as UTF-16. This is the format that 1.0.x uses. Do not change it:
-/// credentials that a user stored with 1.0.x must still be readable after the upgrade.
+/// name as a string and the password as UTF-16.
 /// </summary>
 public sealed partial class WindowsProxyCredentialStore(string targetName, ILogger<WindowsProxyCredentialStore> logger)
     : IProxyCredentialStore

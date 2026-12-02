@@ -6,11 +6,11 @@ using Bravo.Core.Activation;
 
 namespace Bravo.Platform.Windows.SingleInstance;
 
+// The owner that decodes the payload can be another version of the application: a change that it would misread
+// must increment HandOverFrame.Version.
 /// <summary>
 /// Encodes an <see cref="ActivationRequest"/> as the payload of a hand-over message: a JSON object in UTF-8,
-/// with camelCase property names and without the properties that are null. The owner that decodes it can be
-/// another version of the application: a change that it would misread must increment
-/// <see cref="HandOverFrame.Version"/>.
+/// with camelCase property names and without the properties that are <see langword="null"/>.
 /// </summary>
 public static class ActivationPayload
 {

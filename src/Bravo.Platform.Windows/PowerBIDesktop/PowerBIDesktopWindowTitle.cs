@@ -22,13 +22,13 @@ public static class PowerBIDesktopWindowTitle
         "\u00A0\u2014 Power BI Desktop", // no-break space and em dash
     ];
 
-    // Only the last suffix in the title is removed, so a report name that contains a suffix keeps it. A title that
-    // is a report name alone, ending with a suffix, cannot be told apart from a title with the suffix.
     /// <summary>
     /// Returns the name of the report in <paramref name="windowTitle"/>: the title without the product name that
-    /// can follow the name. Returns <see langword="null"/> if the title is <see langword="null"/>, empty or
-    /// white space.
+    /// can follow the name.
     /// </summary>
+    /// <returns>
+    /// <see langword="null"/> if the title is <see langword="null"/>, empty or white space.
+    /// </returns>
     public static string? GetReportName(string? windowTitle)
     {
         if (string.IsNullOrWhiteSpace(windowTitle))
@@ -39,6 +39,9 @@ public static class PowerBIDesktopWindowTitle
         var title = windowTitle.Trim();
         foreach (var suffix in s_suffixes)
         {
+            // Only the last suffix in the title is removed, so a report name that contains a suffix keeps it. A
+            // title that is a report name alone, ending with a suffix, cannot be told apart from a title with the
+            // suffix.
             var index = title.LastIndexOf(suffix, StringComparison.Ordinal);
             if (index > 0 && IsEndOfTitle(title.AsSpan(index + suffix.Length)))
             {
@@ -49,11 +52,11 @@ public static class PowerBIDesktopWindowTitle
         return title;
     }
 
-    // The edition for Power BI Report Server appends its release to the product name, as in
-    // "Power BI Desktop (September 2025)":
-    // https://learn.microsoft.com/power-bi/report-server/install-powerbi-desktop#verify-youre-using-the-correct-version
     private static bool IsEndOfTitle(ReadOnlySpan<char> afterSuffix)
     {
+        // The edition for Power BI Report Server appends its release to the product name, as in
+        // "Power BI Desktop (September 2025)":
+        // https://learn.microsoft.com/power-bi/report-server/install-powerbi-desktop#verify-youre-using-the-correct-version
         return afterSuffix.IsEmpty || (afterSuffix.StartsWith(" (", StringComparison.Ordinal) && afterSuffix.EndsWith(')'));
     }
 }

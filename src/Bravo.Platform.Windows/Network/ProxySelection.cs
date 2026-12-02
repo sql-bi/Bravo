@@ -50,10 +50,12 @@ public sealed class ProxySelection
 
     /// <summary>
     /// Returns the proxy that a request to <paramref name="destination"/> goes through, or
-    /// <see langword="null"/> if the request goes directly to its server. Do not call it on a UI thread: with
-    /// the system proxy it may run the PAC script configured in Windows, and it blocks until the script
-    /// completes.
+    /// <see langword="null"/> if the request goes directly to its server.
     /// </summary>
+    /// <remarks>
+    /// Do not call it on a UI thread: with the system proxy it may run the PAC script configured in Windows, and
+    /// it blocks until the script completes.
+    /// </remarks>
     public Uri? GetProxy(Uri destination)
     {
         return GetProxy(destination, HttpClient.DefaultProxy);
@@ -100,8 +102,11 @@ public sealed class ProxySelection
 
     /// <summary>
     /// Sets the proxy as the default proxy of the process, for the HTTP clients that the host does not create,
-    /// such as those of a library. Such a client takes the default proxy on its first request and keeps it.
+    /// such as those of a library.
     /// </summary>
+    /// <remarks>
+    /// Such a client takes the default proxy on its first request and keeps it.
+    /// </remarks>
     /// <param name="credentials">The source of the credentials for proxy authentication.</param>
     public void ApplyToProcess(ICredentials credentials)
     {

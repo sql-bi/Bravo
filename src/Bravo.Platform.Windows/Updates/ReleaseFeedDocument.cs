@@ -11,10 +11,13 @@ namespace Bravo.Platform.Windows.Updates;
 // check it: change them together with this class.
 /// <summary>
 /// Parses the update feed: a JSON object with the string members <c>version</c>, <c>download</c> and
-/// <c>changelog</c>. Other members, such as <c>channel</c>, are ignored. <c>version</c> must have two to four
-/// numeric parts. <c>download</c> and <c>changelog</c> are opened in the default browser, so each must be a URL
-/// that <see cref="TrustedSites"/> contains.
+/// <c>changelog</c>.
 /// </summary>
+/// <remarks>
+/// Other members, such as <c>channel</c>, are ignored. <c>version</c> must have two to four numeric parts.
+/// <c>download</c> and <c>changelog</c> are opened in the default browser, so each must be a URL that
+/// <see cref="TrustedSites"/> contains.
+/// </remarks>
 internal static class ReleaseFeedDocument
 {
     /// <exception cref="BravoException">

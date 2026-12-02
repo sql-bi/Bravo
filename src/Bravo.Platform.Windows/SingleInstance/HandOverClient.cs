@@ -68,12 +68,12 @@ internal sealed class HandOverClient(InstanceNames names, SingleInstanceOptions 
         }
     }
 
-    // Windows restricts which processes can call SetForegroundWindow. A process that the user has just started
-    // usually can, and AllowSetForegroundWindow passes that right to the owner. Without it, Windows only flashes
-    // the taskbar button of the owner's window.
-    // https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setforegroundwindow#remarks
     private static void AllowOwnerToTakeTheForeground(NamedPipeClientStream pipe)
     {
+        // Windows restricts which processes can call SetForegroundWindow. A process that the user has just started
+        // usually can, and AllowSetForegroundWindow passes that right to the owner. Without it, Windows only
+        // flashes the taskbar button of the owner's window.
+        // https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setforegroundwindow#remarks
         if (NamedPipeInterop.TryGetServerProcessId(pipe.SafePipeHandle, out var ownerProcessId))
         {
             _ = ForegroundInterop.TryAllowSetForeground(ownerProcessId);

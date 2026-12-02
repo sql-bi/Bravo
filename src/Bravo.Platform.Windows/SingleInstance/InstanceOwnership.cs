@@ -5,9 +5,11 @@ namespace Bravo.Platform.Windows.SingleInstance;
 
 /// <summary>
 /// The ownership of the single instance: a named mutex that one process at a time holds, from
-/// <see cref="TryAcquire"/> until <see cref="Dispose"/> or until the process ends. A mutex is owned by a thread:
-/// call <see cref="Dispose"/> on the thread that called <see cref="TryAcquire"/>.
+/// <see cref="TryAcquire"/> until <see cref="Dispose"/> or until the process ends.
 /// </summary>
+/// <remarks>
+/// A mutex is owned by a thread: call <see cref="Dispose"/> on the thread that called <see cref="TryAcquire"/>.
+/// </remarks>
 public sealed class InstanceOwnership : IDisposable
 {
     private readonly Mutex _mutex;
@@ -22,9 +24,9 @@ public sealed class InstanceOwnership : IDisposable
     public InstanceNames Names { get; }
 
     /// <summary>
-    /// Acquires the ownership, waiting up to <paramref name="wait"/> for the current owner to release it. Returns
-    /// <see langword="null"/> when another process still holds it.
+    /// Acquires the ownership, waiting up to <paramref name="wait"/> for the current owner to release it.
     /// </summary>
+    /// <returns><see langword="null"/> when another process still holds the ownership.</returns>
     /// <exception cref="UnauthorizedAccessException">The mutex exists and denies access to this process.</exception>
     /// <exception cref="WaitHandleCannotBeOpenedException">The mutex exists and does not belong to the current user.</exception>
     public static InstanceOwnership? TryAcquire(InstanceNames names, TimeSpan wait)

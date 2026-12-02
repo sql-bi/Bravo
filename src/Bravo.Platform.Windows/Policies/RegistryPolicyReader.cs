@@ -8,12 +8,15 @@ using Microsoft.Win32;
 namespace Bravo.Platform.Windows.Policies;
 
 /// <summary>
-/// Reads the application policies from registry keys. The value names and the values are the ones that the
-/// administrative templates in <c>policies/</c> write and that 1.0.x reads. Each policy is resolved on its own:
-/// the first key in the list that configures it wins. A boolean policy is a <c>REG_DWORD</c> of 1 or 0, and
-/// the one string policy, <c>CustomTemplatesOrganizationRepositoryPath</c>, is a <c>REG_SZ</c>. A value of any
-/// other type, or any other number, counts as not configured in that key.
+/// Reads the application policies from registry keys.
 /// </summary>
+/// <remarks>
+/// The value names and the values are the ones that the administrative templates in <c>policies/</c> write and
+/// that 1.0.x reads. Each policy is resolved on its own: the first key in the list that configures it wins. A
+/// boolean policy is a <c>REG_DWORD</c> of 1 or 0, and the one string policy,
+/// <c>CustomTemplatesOrganizationRepositoryPath</c>, is a <c>REG_SZ</c>. A value of any other type, or any other
+/// number, counts as not configured in that key.
+/// </remarks>
 public static class RegistryPolicyReader
 {
     // This is the key that the administrative templates of 1.0.x write. Do not change it: administrators would
@@ -47,8 +50,10 @@ public static class RegistryPolicyReader
         return policies;
     }
 
-    // A policy that an earlier key configured is kept. This key supplies only the policies that are still not
-    // configured.
+    /// <summary>
+    /// Reads from the key only the policies that are still not configured: a policy that an earlier key
+    /// configured is kept.
+    /// </summary>
     private static ApplicationPolicies ReadKey(RegistryPolicyKey location, ApplicationPolicies policies)
     {
         try
@@ -79,10 +84,10 @@ public static class RegistryPolicyReader
         }
     }
 
-    // RegistryKey.GetValue returns a REG_DWORD as an int. A value of another type comes back as another .NET
-    // type, for example a REG_QWORD of 1 as a long, and matches neither 1 nor 0.
     private static bool? ReadSwitch(RegistryKey key, string name)
     {
+        // RegistryKey.GetValue returns a REG_DWORD as an int. A value of another type comes back as another .NET
+        // type, for example a REG_QWORD of 1 as a long, and matches neither 1 nor 0.
         return key.GetValue(name) switch
         {
             1 => true,
@@ -91,8 +96,12 @@ public static class RegistryPolicyReader
         };
     }
 
-    // Only a REG_SZ counts, as in 1.0.x: a REG_EXPAND_SZ is treated as not configured. The string is returned
-    // exactly as written, including an empty string.
+    /// <summary>
+    /// Returns the value of a <c>REG_SZ</c> exactly as written, including an empty string.
+    /// </summary>
+    /// <remarks>
+    /// Only a <c>REG_SZ</c> counts, as in 1.0.x: a <c>REG_EXPAND_SZ</c> is treated as not configured.
+    /// </remarks>
     private static string? ReadText(RegistryKey key, string name)
     {
         var value = key.GetValue(name, defaultValue: null, RegistryValueOptions.DoNotExpandEnvironmentNames);

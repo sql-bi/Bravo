@@ -19,8 +19,10 @@ public enum HandOverFailure
     NotResponding,
 
     /// <summary>
-    /// The owner rejected the request. An owner of another version of the application rejects a protocol
-    /// version that it does not support.
+    /// The owner rejected the request.
     /// </summary>
+    /// <remarks>
+    /// An owner of another version of the application rejects a protocol version that it does not support.
+    /// </remarks>
     Refused,
 }

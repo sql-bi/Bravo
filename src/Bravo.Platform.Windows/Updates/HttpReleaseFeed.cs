@@ -10,10 +10,13 @@ using Bravo.Core.Updates;
 namespace Bravo.Platform.Windows.Updates;
 
 /// <summary>
-/// Downloads the update feed over HTTP. The host creates its <see cref="HttpClient"/> with
-/// <c>IHttpClientFactory</c>: the client uses the proxy from the settings, and a request that does not reach the
-/// server fails with an error code of <see cref="NetworkFailure"/>.
+/// Downloads the update feed over HTTP.
 /// </summary>
+/// <remarks>
+/// The host creates its <see cref="HttpClient"/> with <c>IHttpClientFactory</c>: the client uses the proxy from
+/// the settings, and a request that does not reach the server fails with an error code of
+/// <see cref="NetworkFailure"/>.
+/// </remarks>
 public sealed class HttpReleaseFeed(HttpClient httpClient, TimeProvider timeProvider) : IReleaseFeed
 {
     private readonly HttpClient _httpClient = httpClient;
@@ -47,10 +50,10 @@ public sealed class HttpReleaseFeed(HttpClient httpClient, TimeProvider timeProv
         return ReleaseFeedDocument.Parse(text);
     }
 
-    // The query string changes every second, so that a cache between the application and the storage account
-    // does not return a feed that a release has since replaced. 1.0.x sends the same "nocache" parameter.
     private Uri AddCacheBuster(Uri address)
     {
+        // The query string changes every second, so that a cache between the application and the storage account
+        // does not return a feed that a release has since replaced. 1.0.x sends the same "nocache" parameter.
         var seconds = _timeProvider.GetUtcNow().ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
 
         return new UriBuilder(address) { Query = $"nocache={seconds}" }.Uri;

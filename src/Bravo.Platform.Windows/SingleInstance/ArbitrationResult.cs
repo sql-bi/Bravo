@@ -15,13 +15,15 @@ public sealed class ArbitrationResult
     }
 
     /// <summary>
-    /// The ownership when this process is the owner, otherwise <see langword="null"/>. The caller disposes it
-    /// last, on the thread that called <see cref="SingleInstanceArbiter.Arbitrate"/>.
+    /// The ownership when this process is the owner, otherwise <see langword="null"/>.
     /// </summary>
+    /// <remarks>
+    /// The caller disposes it last, on the thread that called <see cref="SingleInstanceArbiter.Arbitrate"/>.
+    /// </remarks>
     public InstanceOwnership? Ownership { get; }
 
     /// <summary>
-    /// The reason why the request was not delivered. It is <see langword="null"/> for the owner and after a
+    /// The reason why the request was not delivered, or <see langword="null"/> for the owner and after a
     /// successful delivery.
     /// </summary>
     public HandOverFailure? Failure { get; }

@@ -3,9 +3,12 @@
 namespace Bravo.Platform.Windows.Policies;
 
 /// <summary>
-/// Thrown when a policy registry key exists but cannot be read. The application must not start in that case:
-/// it would run without the restrictions that an administrator may have configured in that key.
+/// Thrown when a policy registry key exists but cannot be read.
 /// </summary>
+/// <remarks>
+/// The application must not start in that case: it would run without the restrictions that an administrator may
+/// have configured in that key.
+/// </remarks>
 public sealed class PolicyReadException : Exception
 {
     public PolicyReadException(string keyName, Exception innerException)
