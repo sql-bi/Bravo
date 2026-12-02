@@ -50,7 +50,7 @@ class EnvironmentVariables implements WebViewSettings {
 
     readonly source = 'the environment variable WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS';
 
-    async give(added: string[] = []) {
+    async give(added?: string[]) {
         return { WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: allArguments(added) };
     }
 
@@ -64,7 +64,7 @@ class MachinePolicies implements WebViewSettings {
     /** True from `give` to `takeBack`: `give` found no value for Bravo.exe and may have written its own. */
     private given = false;
 
-    async give(added: string[] = []) {
+    async give(added?: string[]) {
         if (await readPolicy() !== undefined)
             throw new Error(`The policy ${argumentsKey} already has a value ${valueName}: the tests do not replace it.`);
 
@@ -132,7 +132,7 @@ async function readPolicy(): Promise<string | undefined> {
     return /^\s+Bravo\.exe\s+REG_\w+\s+(.*?)\s*$/im.exec(stdout)?.[1] ?? '';
 }
 
-function allArguments(added: string[]) {
+function allArguments(added: string[] = []) {
     return [browserArguments, ...added].join(' ');
 }
 

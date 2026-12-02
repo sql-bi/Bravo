@@ -35,7 +35,7 @@ const settingsFileName = 'usersettings.json';
 const reportsPath = '/power-bi/desktop/reports';
 
 /** The prefix of the name of the data folder that the fixture creates for each test in the temporary folder. */
-export const dataFolderPrefix = 'bravo-window-test-';
+const dataFolderPrefix = 'bravo-window-test-';
 
 /** The text of the error page of a feature whose calls have no route in the host API yet. */
 export const featureNotAvailable = 'This feature is not available yet.';
@@ -288,6 +288,19 @@ async function waitFor<T>(what: string, application: BravoProcess, probe: () => 
 }
 
 /**
+ * The folder where the fixture creates the data folder of each test. os.tmpdir() can return a short 8.3 path, as
+ * it does on a GitHub Actions runner, and realpathSync.native converts it to the long path.
+ */
+function temporaryFolder() {
+    return realpathSync.native(os.tmpdir());
+}
+
+/** Returns the names of the data folders of the fixture that exist now. */
+export async function dataFolders(): Promise<string[]> {
+    return (await readdir(temporaryFolder())).filter(name => name.startsWith(dataFolderPrefix)).sort();
+}
+
+/**
  * Describes a start that timed out, for the error message: the title of the main window, the command lines of
  * the WebView2 browser processes of every Bravo.exe on the machine, and the names of the files in the data
  * folder of the test and in the EBWebView folder inside it.
@@ -360,8 +373,8 @@ async function waitForWebViewEnd(dataFolder: string) {
 }
 
 /**
- * Closes the application, waits until its WebView2 processes have exited, runs `beforeDelete`, and deletes the
- * data folder. Returns the exit code of Bravo.exe.
+ * Closes the application, waits until its WebView2 processes have exited, runs `beforeDelete`, which must not
+ * throw, and deletes the data folder. Returns the exit code of Bravo.exe.
  */
 async function end(application: BravoProcess | undefined, browser: Browser | undefined, dataFolder: string, beforeDelete: () => Promise<void>): Promise<number | undefined> {
     try {
@@ -372,11 +385,8 @@ async function end(application: BravoProcess | undefined, browser: Browser | und
         try {
             await waitForWebViewEnd(dataFolder);
         } finally {
-            try {
-                await beforeDelete();
-            } finally {
-                await rm(dataFolder, { recursive: true, force: true, maxRetries: 10 });
-            }
+            await beforeDelete();
+            await rm(dataFolder, { recursive: true, force: true, maxRetries: 10 });
         }
     }
 }
@@ -417,8 +427,8 @@ async function keepScreenshotAndTrace(testInfo: TestInfo, context: BrowserContex
  * its start fails. The Resource Timing API lists every request since the navigation started, with its response
  * status. The file holds no request header, and so not the API token.
  */
-async function keepPageStart(testInfo: TestInfo, context: BrowserContext, page: Page) {
-    const session = await context.newCDPSession(page);
+async function keepPageStart(testInfo: TestInfo, page: Page) {
+    const session = await page.context().newCDPSession(page);
     const messages: { time: number, text: string }[] = [];
     session.on('Log.entryAdded', ({ entry }) =>
         messages.push({ time: entry.timestamp, text: `${entry.level} ${entry.source} ${entry.url ?? ''} ${entry.text}` }));
@@ -497,9 +507,7 @@ export async function runApplication(options: RunOptions, testInfo: TestInfo, bo
     const { webView, updateFeed, settingsFile, policies, proxyServer, telemetry, browserArguments } = options;
     checkBuild();
 
-    // os.tmpdir() can return a short 8.3 path, as it does on a GitHub Actions runner. realpathSync.native
-    // converts it to the long path.
-    const dataFolder = await mkdtemp(path.join(realpathSync.native(os.tmpdir()), dataFolderPrefix));
+    const dataFolder = await mkdtemp(path.join(temporaryFolder(), dataFolderPrefix));
 
     let feed: UpdateFeedServer | undefined;
     let testProxy: TestProxyServer | undefined;
@@ -507,7 +515,6 @@ export async function runApplication(options: RunOptions, testInfo: TestInfo, bo
     let policyKey: PolicyKey | undefined;
     let application: BravoProcess | undefined;
     let browser: Browser | undefined;
-    let context: BrowserContext | undefined;
     let page: Page | undefined;
     let pageStarted = false;
     let failure: unknown;
@@ -540,7 +547,6 @@ export async function runApplication(options: RunOptions, testInfo: TestInfo, bo
         // https://playwright.dev/docs/api/class-browsertype#browser-type-connect-over-cdp
         browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
         const attached = browser.contexts()[0];
-        context = attached;
 
         // The fixture records the trace itself (the trace option of playwright.config.ts is off) and keeps it
         // only when the test fails. The trace starts as soon as Playwright is attached, so that it also records
@@ -551,28 +557,27 @@ export async function runApplication(options: RunOptions, testInfo: TestInfo, bo
         // /json/list reports the URL that the first navigation is loading, and page.url() the URL of the last
         // committed navigation. On a slow first start the two differ for a while, so wait until Playwright
         // reports the page at the origin of the web UI.
-        const found = await waitFor('its page to Playwright', started,
+        page = await waitFor('its page to Playwright', started,
             async () => attached.pages().find(candidate => candidate.url().startsWith(pageOrigin)),
             async () => `Playwright tells the pages ${attached.pages().map(candidate => candidate.url()).join(', ') || 'none'}.`);
-        page = found;
 
-        await found.setViewportSize(pageSize);
+        await page.setViewportSize(pageSize);
 
         // Playwright emulates the light color scheme by default. Without the emulation, the page has the
         // prefers-color-scheme that the host sets on the WebView2 profile from the theme of the user.
-        await found.emulateMedia({ colorScheme: null });
+        await page.emulateMedia({ colorScheme: null });
 
         // Read the base URL only: no test reads the API token
-        const address = await found.evaluate(() => (<PageWithHost><unknown>window).bravoHost.address);
-        const bravo = new Bravo(found, address, dataFolder, testProxy, ingestion);
+        const address = await page.evaluate(() => (<PageWithHost><unknown>window).bravoHost.address);
+        const bravo = new Bravo(page, address, dataFolder, testProxy, ingestion);
 
-        await waitForStart(found);
+        await waitForStart(page);
         pageStarted = true;
 
         await body(bravo);
 
         if (testInfo.status !== testInfo.expectedStatus)
-            await keepScreenshotAndTrace(testInfo, attached, found);
+            await keepScreenshotAndTrace(testInfo, attached, page);
         else
             await attached.tracing.stop();
 
@@ -592,13 +597,13 @@ export async function runApplication(options: RunOptions, testInfo: TestInfo, bo
     };
 
     const startFailed = (failure !== undefined && !pageStarted);
-    const attached = context;
+    const attached = browser?.contexts()[0];
     if (startFailed && attached) {
         // Before Playwright reports the page at the origin of the web UI, the browser context can have another
         // page
         const shown = page ?? attached.pages()[0];
         if (shown)
-            await keep('the console messages and the requests of the page', () => keepPageStart(testInfo, attached, shown));
+            await keep('the console messages and the requests of the page', () => keepPageStart(testInfo, shown));
         await keep('the screenshot and the trace', () => keepScreenshotAndTrace(testInfo, attached, shown));
     }
 

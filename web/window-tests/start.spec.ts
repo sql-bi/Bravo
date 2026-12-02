@@ -1,9 +1,6 @@
-import { realpathSync } from 'node:fs';
-import { readdir } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import os from 'node:os';
 import { closeServer, listenOnLoopback } from './loopback-server';
-import { dataFolderPrefix, expect, pageSize, runApplication, runTimeout, test } from './bravo';
+import { dataFolders, expect, pageSize, runApplication, runTimeout, test } from './bravo';
 
 test('the page starts with a clean console, reads the host and the latest release, and saves no option', async ({ bravo }) => {
     const { page } = bravo;
@@ -76,9 +73,4 @@ async function closedPort(): Promise<number> {
     const port = await listenOnLoopback(server);
     await closeServer(server);
     return port;
-}
-
-/** Returns the names of the data folders of the fixture that exist in the temporary folder. */
-async function dataFolders(): Promise<string[]> {
-    return (await readdir(realpathSync.native(os.tmpdir()))).filter(name => name.startsWith(dataFolderPrefix)).sort();
 }
