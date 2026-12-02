@@ -17,10 +17,9 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
     [Fact]
     public void Match_DesktopWithAnEngineThatListens_ReturnsItsEngineAndPort()
     {
-        ProcessDetails[] processes = [Desktop(100), Engine(200, parent: 100)];
         TcpListenerEntry[] listeners = [new(200, IPAddress.Loopback, 51000), new(200, IPAddress.IPv6Loopback, 51000)];
 
-        var instances = PowerBIDesktopInstanceDiscovery.Match(processes, listeners);
+        var instances = PowerBIDesktopInstanceDiscovery.Match([Desktop(100)], [Engine(200, parent: 100)], listeners);
 
         var instance = Assert.Single(instances);
         Assert.Equal(new PowerBIDesktopInstance { ProcessId = 100, EngineProcessId = 200, Port = 51000 }, instance);
@@ -29,10 +28,11 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
     [Fact]
     public void Match_SeveralDesktops_ReturnsEachWithItsOwnEngine()
     {
-        ProcessDetails[] processes = [Desktop(100), Desktop(101), Engine(200, parent: 100), Engine(201, parent: 101)];
+        ProcessDetails[] desktops = [Desktop(100), Desktop(101)];
+        ProcessDetails[] engines = [Engine(200, parent: 100), Engine(201, parent: 101)];
         TcpListenerEntry[] listeners = [new(200, IPAddress.Loopback, 51000), new(201, IPAddress.Loopback, 52000)];
 
-        var instances = PowerBIDesktopInstanceDiscovery.Match(processes, listeners);
+        var instances = PowerBIDesktopInstanceDiscovery.Match(desktops, engines, listeners);
 
         PowerBIDesktopInstance[] expected =
         [
@@ -46,10 +46,9 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
     [Fact]
     public void Match_DesktopWithoutAnEngine_ReturnsItWithoutEngineAndPort()
     {
-        ProcessDetails[] processes = [Desktop(100), Engine(200, parent: 999)];
         TcpListenerEntry[] listeners = [new(200, IPAddress.Loopback, 51000)];
 
-        var instances = PowerBIDesktopInstanceDiscovery.Match(processes, listeners);
+        var instances = PowerBIDesktopInstanceDiscovery.Match([Desktop(100)], [Engine(200, parent: 999)], listeners);
 
         Assert.Equal(new PowerBIDesktopInstance { ProcessId = 100 }, Assert.Single(instances));
     }
@@ -57,10 +56,10 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
     [Fact]
     public void Match_DesktopWithTwoEngines_TakesNeither()
     {
-        ProcessDetails[] processes = [Desktop(100), Engine(200, parent: 100), Engine(201, parent: 100)];
+        ProcessDetails[] engines = [Engine(200, parent: 100), Engine(201, parent: 100)];
         TcpListenerEntry[] listeners = [new(200, IPAddress.Loopback, 51000), new(201, IPAddress.Loopback, 52000)];
 
-        var instances = PowerBIDesktopInstanceDiscovery.Match(processes, listeners);
+        var instances = PowerBIDesktopInstanceDiscovery.Match([Desktop(100)], engines, listeners);
 
         Assert.Equal(new PowerBIDesktopInstance { ProcessId = 100 }, Assert.Single(instances));
     }
@@ -70,13 +69,10 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
     [Fact]
     public void Match_EngineThatStartedBeforeTheDesktopWithTheIdOfItsParent_IsNotItsEngine()
     {
-        ProcessDetails[] processes =
-        [
-            Desktop(100) with { StartTime = s_start.AddMinutes(10) },
-            Engine(200, parent: 100) with { StartTime = s_start },
-        ];
+        ProcessDetails[] desktops = [Desktop(100) with { StartTime = s_start.AddMinutes(10) }];
+        ProcessDetails[] engines = [Engine(200, parent: 100) with { StartTime = s_start }];
 
-        var instances = PowerBIDesktopInstanceDiscovery.Match(processes, []);
+        var instances = PowerBIDesktopInstanceDiscovery.Match(desktops, engines, []);
 
         Assert.Null(Assert.Single(instances).EngineProcessId);
     }
@@ -84,9 +80,9 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
     [Fact]
     public void Match_StartTimeThatCannotBeRead_TakesTheEngineByItsParentAlone()
     {
-        ProcessDetails[] processes = [Desktop(100) with { StartTime = null }, Engine(200, parent: 100)];
+        ProcessDetails[] desktops = [Desktop(100) with { StartTime = null }];
 
-        var instances = PowerBIDesktopInstanceDiscovery.Match(processes, []);
+        var instances = PowerBIDesktopInstanceDiscovery.Match(desktops, [Engine(200, parent: 100)], []);
 
         Assert.Equal(200, Assert.Single(instances).EngineProcessId);
     }
@@ -94,10 +90,9 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
     [Fact]
     public void Match_EngineThatDoesNotListenYet_ReturnsItWithoutPort()
     {
-        ProcessDetails[] processes = [Desktop(100), Engine(200, parent: 100)];
         TcpListenerEntry[] listeners = [new(300, IPAddress.Loopback, 51000)];
 
-        var instances = PowerBIDesktopInstanceDiscovery.Match(processes, listeners);
+        var instances = PowerBIDesktopInstanceDiscovery.Match([Desktop(100)], [Engine(200, parent: 100)], listeners);
 
         Assert.Equal(new PowerBIDesktopInstance { ProcessId = 100, EngineProcessId = 200 }, Assert.Single(instances));
     }
@@ -105,7 +100,6 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
     [Fact]
     public void Match_EngineWithListenersOutsideTheLoopbackAddresses_IgnoresThem()
     {
-        ProcessDetails[] processes = [Desktop(100), Engine(200, parent: 100)];
         TcpListenerEntry[] listeners =
         [
             new(200, IPAddress.Any, 50000),
@@ -113,7 +107,7 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
             new(200, IPAddress.IPv6Loopback, 51000),
         ];
 
-        var instances = PowerBIDesktopInstanceDiscovery.Match(processes, listeners);
+        var instances = PowerBIDesktopInstanceDiscovery.Match([Desktop(100)], [Engine(200, parent: 100)], listeners);
 
         Assert.Equal(51000, Assert.Single(instances).Port);
     }
@@ -121,7 +115,6 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
     [Fact]
     public void Match_EngineWithSeveralLoopbackPorts_TakesTheLowest()
     {
-        ProcessDetails[] processes = [Desktop(100), Engine(200, parent: 100)];
         TcpListenerEntry[] listeners =
         [
             new(200, IPAddress.IPv6Loopback, 50000),
@@ -129,23 +122,9 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
             new(200, IPAddress.Loopback, 51000),
         ];
 
-        var instances = PowerBIDesktopInstanceDiscovery.Match(processes, listeners);
+        var instances = PowerBIDesktopInstanceDiscovery.Match([Desktop(100)], [Engine(200, parent: 100)], listeners);
 
         Assert.Equal(50000, Assert.Single(instances).Port);
-    }
-
-    [Fact]
-    public void Match_ProcessNamesInAnotherCase_AreRecognized()
-    {
-        ProcessDetails[] processes =
-        [
-            Desktop(100) with { Name = "pbidesktop" },
-            Engine(200, parent: 100) with { Name = "MSMDSRV" },
-        ];
-
-        var instances = PowerBIDesktopInstanceDiscovery.Match(processes, []);
-
-        Assert.Equal(200, Assert.Single(instances).EngineProcessId);
     }
 
     [Fact]
@@ -162,9 +141,10 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
         ];
         var sessions = new Dictionary<int, int> { [100] = Session, [101] = Session };
 
-        var selected = PowerBIDesktopInstanceDiscovery.SelectProcesses(entries, sessions, Session);
+        var (desktops, engines) = PowerBIDesktopInstanceDiscovery.SelectProcesses(entries, sessions, Session);
 
-        Assert.Equal([100, 101, 200, 201], selected.Select(entry => entry.ProcessId));
+        Assert.Equal([100, 101], desktops.Select(entry => entry.ProcessId));
+        Assert.Equal([200, 201], engines.Select(entry => entry.ProcessId));
     }
 
     // On a Remote Desktop Session Host, each user runs Power BI Desktop in a session of their own.
@@ -180,9 +160,10 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
         ];
         var sessions = new Dictionary<int, int> { [100] = Session, [101] = Session + 1 };
 
-        var selected = PowerBIDesktopInstanceDiscovery.SelectProcesses(entries, sessions, Session);
+        var (desktops, engines) = PowerBIDesktopInstanceDiscovery.SelectProcesses(entries, sessions, Session);
 
-        Assert.Equal([100, 200], selected.Select(entry => entry.ProcessId));
+        Assert.Equal([100], desktops.Select(entry => entry.ProcessId));
+        Assert.Equal([200], engines.Select(entry => entry.ProcessId));
     }
 
     // A process whose session is unknown has exited since the snapshot.
@@ -191,18 +172,19 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
     {
         ProcessEntry[] entries = [new(100, ParentProcessId: 1, "PBIDesktop.exe"), new(200, ParentProcessId: 100, "msmdsrv.exe")];
 
-        var selected = PowerBIDesktopInstanceDiscovery.SelectProcesses(entries, new Dictionary<int, int>(), Session);
+        var (desktops, engines) = PowerBIDesktopInstanceDiscovery.SelectProcesses(entries, new Dictionary<int, int>(), Session);
 
-        Assert.Empty(selected);
+        Assert.Empty(desktops);
+        Assert.Empty(engines);
     }
 
     private static ProcessDetails Desktop(int processId)
     {
-        return new ProcessDetails(processId, ParentProcessId: 1, "PBIDesktop", s_start);
+        return new ProcessDetails(processId, ParentProcessId: 1, s_start);
     }
 
     private static ProcessDetails Engine(int processId, int parent)
     {
-        return new ProcessDetails(processId, parent, "msmdsrv", s_start.AddSeconds(5));
+        return new ProcessDetails(processId, parent, s_start.AddSeconds(5));
     }
 }

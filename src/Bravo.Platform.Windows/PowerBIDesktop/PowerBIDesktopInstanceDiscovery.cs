@@ -19,26 +19,20 @@ internal static class PowerBIDesktopInstanceDiscovery
     {
         using var current = Process.GetCurrentProcess();
         var entries = ProcessInterop.GetProcesses();
-        var processes = SelectProcesses(entries, ReadDesktopSessions(), current.SessionId)
-            .Select(Describe)
-            .OfType<ProcessDetails>()
-            .ToList();
+        var (desktops, engines) = SelectProcesses(entries, ReadDesktopSessions(), current.SessionId);
         var listeners = TcpListenerInterop.GetListeners();
+        var instances = Match(DescribeAll(desktops), DescribeAll(engines), listeners);
 
-        return
-        [
-            .. Match(processes, listeners)
-                .Select(instance => instance with { ReportName = ReadReportName(instance.ProcessId) }),
-        ];
+        return [.. instances.Select(instance => instance with { ReportName = ReadReportName(instance.ProcessId) })];
     }
 
     /// <summary>
     /// Returns the <c>PBIDesktop</c> processes of the session <paramref name="sessionId"/> among
-    /// <paramref name="entries"/>, followed by the <c>msmdsrv</c> processes whose parent is one of them.
+    /// <paramref name="entries"/>, and the <c>msmdsrv</c> processes whose parent is one of them.
     /// <paramref name="sessions"/> maps the ID of a <c>PBIDesktop</c> process to its session; a process that it
     /// does not contain is left out.
     /// </summary>
-    internal static List<ProcessEntry> SelectProcesses(
+    internal static (List<ProcessEntry> Desktops, List<ProcessEntry> Engines) SelectProcesses(
         IReadOnlyList<ProcessEntry> entries,
         Dictionary<int, int> sessions,
         int sessionId)
@@ -48,23 +42,27 @@ internal static class PowerBIDesktopInstanceDiscovery
             .Where(entry => sessions.TryGetValue(entry.ProcessId, out var session) && session == sessionId)
             .ToList();
         var desktopIds = desktops.Select(desktop => desktop.ProcessId).ToHashSet();
-        var engines = entries.Where(entry => HasName(entry, EngineProcessName) && desktopIds.Contains(entry.ParentProcessId));
+        var engines = entries
+            .Where(entry => HasName(entry, EngineProcessName))
+            .Where(entry => desktopIds.Contains(entry.ParentProcessId))
+            .ToList();
 
-        return [.. desktops, .. engines];
+        return (desktops, engines);
     }
 
     /// <summary>
-    /// Finds the instances among <paramref name="processes"/>: each <c>PBIDesktop</c> process, with its engine
-    /// and the port of the engine. The report name is not set.
+    /// Returns an instance for each of <paramref name="desktops"/>, with its engine among
+    /// <paramref name="engines"/> and the port of the engine. The report name is not set.
     /// </summary>
     internal static List<PowerBIDesktopInstance> Match(
-        IReadOnlyList<ProcessDetails> processes,
+        IReadOnlyList<ProcessDetails> desktops,
+        IReadOnlyList<ProcessDetails> engines,
         IReadOnlyList<TcpListenerEntry> listeners)
     {
         var instances = new List<PowerBIDesktopInstance>();
-        foreach (var desktop in processes.Where(process => IsNamed(process.Name, DesktopProcessName)))
+        foreach (var desktop in desktops)
         {
-            var engine = FindEngine(processes, desktop);
+            var engine = FindEngine(engines, desktop);
             var instance = new PowerBIDesktopInstance
             {
                 ProcessId = desktop.ProcessId,
@@ -79,14 +77,14 @@ internal static class PowerBIDesktopInstanceDiscovery
 
     // The engine is the only msmdsrv child. With two or more, the one that holds the model is unknown: none is
     // returned.
-    private static ProcessDetails? FindEngine(IReadOnlyList<ProcessDetails> processes, ProcessDetails desktop)
+    private static ProcessDetails? FindEngine(IReadOnlyList<ProcessDetails> engines, ProcessDetails desktop)
     {
-        var engines = processes
-            .Where(process => IsNamed(process.Name, EngineProcessName) && IsChildOf(process, desktop))
+        var children = engines
+            .Where(engine => IsChildOf(engine, desktop))
             .Take(2)
             .ToList();
 
-        return engines.Count == 1 ? engines[0] : null;
+        return children.Count == 1 ? children[0] : null;
     }
 
     // th32ParentProcessID is not updated when the parent exits, and Windows reuses process IDs: a parent that
@@ -110,19 +108,16 @@ internal static class PowerBIDesktopInstanceDiscovery
             .Min(listener => (int?)listener.Port);
     }
 
-    private static bool HasName(ProcessEntry entry, string expected)
+    private static bool HasName(ProcessEntry entry, string name)
     {
-        return IsNamed(NameOf(entry), expected);
+        var imageName = Path.GetFileNameWithoutExtension(entry.ImageName.AsSpan());
+
+        return imageName.Equals(name, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static bool IsNamed(string name, string expected)
+    private static List<ProcessDetails> DescribeAll(List<ProcessEntry> entries)
     {
-        return string.Equals(name, expected, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static string NameOf(ProcessEntry entry)
-    {
-        return Path.GetFileNameWithoutExtension(entry.ImageName);
+        return [.. entries.Select(Describe).OfType<ProcessDetails>()];
     }
 
     // null when the process exited after the Toolhelp snapshot: Process.GetProcessById throws ArgumentException.
@@ -132,7 +127,7 @@ internal static class PowerBIDesktopInstanceDiscovery
         {
             using var process = Process.GetProcessById(entry.ProcessId);
 
-            return new ProcessDetails(entry.ProcessId, entry.ParentProcessId, NameOf(entry), ReadStartTime(process));
+            return new ProcessDetails(entry.ProcessId, entry.ParentProcessId, ReadStartTime(process));
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
         {

@@ -7,8 +7,7 @@ namespace Bravo.Platform.Windows.PowerBIDesktop;
 /// </summary>
 /// <param name="ProcessId">The ID of the process.</param>
 /// <param name="ParentProcessId">The ID of the process that created it.</param>
-/// <param name="Name">The file name of the executable without its extension, such as <c>PBIDesktop</c>.</param>
 /// <param name="StartTime">
 /// When the process started, in UTC, or <see langword="null"/> if the caller has no right to read it.
 /// </param>
-internal sealed record ProcessDetails(int ProcessId, int ParentProcessId, string Name, DateTime? StartTime);
+internal sealed record ProcessDetails(int ProcessId, int ParentProcessId, DateTime? StartTime);
