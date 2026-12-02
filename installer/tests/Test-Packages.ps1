@@ -1,34 +1,34 @@
 <#
 .SYNOPSIS
-    Installs, upgrades and removes the installer packages for real, and checks what each step leaves.
+    Installs, upgrades and uninstalls the MSI packages on the machine, and checks the result of each step.
 
 .DESCRIPTION
-    The script changes the machine it runs on: it installs and removes Bravo, per machine and per user,
-    writes in the data folder of the application, and forbids telemetry with a policy of the computer while
-    it runs. It runs on a runner of GitHub Actions and nowhere else.
+    The script changes the machine it runs on: it installs and uninstalls Bravo, per machine and per user,
+    writes to the data folder of the application, and disables telemetry with a machine policy while it runs.
+    It runs only on a GitHub Actions runner.
 
-    Every step is a silent installation, as a deployment tool runs it, with the telemetry of the installer
-    turned off. The log of each run of Windows Installer is kept in the log folder.
+    Every step is a silent installation, as a deployment tool runs it, with the installer telemetry disabled.
+    The Windows Installer log of each run is kept in the log folder.
 
 .PARAMETER PackagesFolder
     The folder with the four packages under test.
 
 .PARAMETER PreviousFolder
-    The folder with the packages of 1.0.14 that use the installed runtime, per machine and per user.
+    The folder with the framework-dependent packages of 1.0.14, per machine and per user.
 
 .PARAMETER Version
-    The semantic version of the packages under test, which names their files and is in the title of the
-    window, such as 1.1.0 or 1.1.0-beta.1.
+    The semantic version of the packages under test, such as 1.1.0 or 1.1.0-beta.1. It is in their file names
+    and in the title of the main window.
 
 .PARAMETER FileVersion
-    The version of the files of the application, which is the version of the product, such as 1.1.0.185.
+    The file version of the application files, which is the ProductVersion of the packages, such as 1.1.0.185.
 
 .PARAMETER SignerThumbprint
     The thumbprint of the certificate that the build signed with. When it is given, the test checks that the
-    installed files of the host carry its signature.
+    installed host files have its signature.
 
 .PARAMETER LogFolder
-    Where the logs of Windows Installer go.
+    The folder for the Windows Installer logs.
 #>
 [CmdletBinding()]
 param(
@@ -47,8 +47,8 @@ if ($env:GITHUB_ACTIONS -ne 'true') {
     throw 'This script installs and removes Bravo. It runs on a runner of GitHub Actions only.'
 }
 
-# The packages that use the installed runtime need the three runtimes of .NET 10, which the image of the
-# runner has: nothing is installed for them.
+# The framework-dependent packages need the three .NET 10 runtimes, which the runner image already has: the
+# script installs none of them.
 $installedRuntimes = dotnet --list-runtimes
 foreach ($runtime in 'Microsoft.NETCore.App', 'Microsoft.AspNetCore.App', 'Microsoft.WindowsDesktop.App') {
     if (-not ($installedRuntimes -match "^$runtime 10\.")) { throw "The runner has no $runtime 10." }
@@ -60,7 +60,7 @@ $ChoiceNames = 'desktopShortcutEnabled', 'programMenuShortcutEnabled', 'installe
 $DataFolder = Join-Path $env:LOCALAPPDATA 'Bravo'
 $ExternalToolFile = Join-Path ${env:CommonProgramFiles(x86)} 'Microsoft Shared\Power BI Desktop\External Tools\bravo.pbitool.json'
 
-# What differs between the two installation contexts.
+# The values that differ between the per-machine and the per-user installation context.
 $Scopes = @{
     perMachine = @{
         Suffix        = ''
@@ -129,8 +129,8 @@ function Get-PreviousPackagePath([string] $Scope) {
     return $path
 }
 
-# Runs Windows Installer with no dialog and no restart, and returns its exit code. ExpectedFailure names an
-# action that the test itself makes fail.
+# Runs msiexec.exe silently (/qn) and without a restart (/norestart), and returns its exit code. ExpectedFailure
+# names a custom action that the test deliberately makes fail.
 function Invoke-WindowsInstaller([string] $Arguments, [string] $Name, [string] $ExpectedFailure = '') {
     $script:LogNumber++
     $log = Join-Path $LogFolder ('{0:00}-{1}.log' -f $script:LogNumber, $Name)
@@ -138,13 +138,14 @@ function Invoke-WindowsInstaller([string] $Arguments, [string] $Name, [string] $
     $process = Start-Process -FilePath 'msiexec.exe' -ArgumentList "$Arguments /qn /norestart /l*v `"$log`"" -Wait -PassThru
     Write-Host ("    msiexec {0} -> exit code {1} in {2:N0} s" -f $Arguments, $process.ExitCode, $watch.Elapsed.TotalSeconds)
 
-    # The custom actions, in the order in which the log says that they went into the script. The log has no such
-    # line for the moment a rollback action runs.
+    # The custom actions, in the order in which the log reports that they were written to the installation
+    # script. The log has no such line for the moment when a rollback custom action runs.
     $actions = @(Select-String -Path $log -Pattern 'Executing op: CustomActionSchedule\(Action=([^,]+),' |
         ForEach-Object { $_.Matches[0].Groups[1].Value })
     if ($actions.Count -gt 0) { Write-Host "    actions in the script: $($actions -join ', ')" }
 
-    # A package ignores the result of its actions, so an action that failed shows in the log alone.
+    # A package ignores the result of its custom actions (Return="ignore"), so only the log shows a custom action
+    # that failed.
     $failed = @(Select-String -Path $log -Pattern 'returned actual error code' | ForEach-Object { $_.Line })
     if ($ExpectedFailure -ne '') {
         $expected = "*CustomAction $ExpectedFailure returned actual error code*"
@@ -158,9 +159,11 @@ function Invoke-WindowsInstaller([string] $Arguments, [string] $Name, [string] $
     return $process.ExitCode
 }
 
-# The packages are release builds, and the installer sends its events for real whenever who installs leaves its
-# check box on, whatever the policies say: every installation on the runner turns it off. 1.0.14 also sends at
-# a removal, whatever was chosen at the installation, so every removal of it is told not to as well.
+# The packages are release builds: the installer sends its telemetry events to the Application Insights resource
+# of the releases whenever the installing user leaves the installer telemetry check box checked, whatever the
+# policies are. Every installation on the runner therefore passes INSTALLERTELEMETRYENABLED=0. 1.0.14 also sends
+# an event at an uninstall, whatever was chosen at the installation, so every uninstall of 1.0.14 passes the
+# property too.
 $NoTelemetry = 'INSTALLERTELEMETRYENABLED=0'
 
 function Install-Package([string] $Path, [string] $Name, [string] $Properties = '') {
@@ -174,7 +177,7 @@ function Uninstall-Product([string] $ProductCode, [string] $Name, [string] $Prop
     return Invoke-WindowsInstaller $arguments $Name $ExpectedFailure
 }
 
-# Installs a package of 1.0.14, which is the only product then, and returns that product.
+# Installs a package of 1.0.14 and returns its product, which is then the only installed product.
 function Install-Previous([string] $Scope, [string] $Name, [string] $Properties = '') {
     $exitCode = Install-Package (Get-PreviousPackagePath $Scope) $Name $Properties
     Assert-Equal 0 $exitCode 'the exit code of the installation of 1.0.14'
@@ -195,8 +198,8 @@ function Invoke-ComMethod($Object, [string] $Name, [object[]] $Arguments = @()) 
     return $Object.GetType().InvokeMember($Name, 'InvokeMethod', $null, $Object, $Arguments)
 }
 
-# Runs a statement on the tables of a package and returns the first field of its first row, when it has one: a
-# number, or with Text what the field holds.
+# Runs an SQL statement on the database of a package. For a SELECT, returns the first field of the first row, if
+# there is one: as an integer, or as a string with -Text.
 function Invoke-PackageStatement($Database, [string] $Sql, [switch] $Text) {
     $view = Invoke-ComMethod $Database 'OpenView' @($Sql)
     try {
@@ -213,27 +216,27 @@ function Invoke-PackageStatement($Database, [string] $Sql, [switch] $Text) {
     }
 }
 
-# Runs the script block on the tables of a package, which it is given. Mode 0 opens them read only, 1 in a
-# transaction that the block commits.
+# Opens the database of a package and passes it to the script block. Mode 0 opens it read-only, and mode 1 in a
+# transaction that the script block commits.
 function Use-PackageDatabase([string] $Package, [int] $Mode, [scriptblock] $Use) {
     $database = Invoke-ComMethod $script:Installer 'OpenDatabase' @([string] $Package, $Mode)
     try {
         & $Use $database
     }
     finally {
-        # Windows Installer opens the file only after this process has let it go.
+        # Windows Installer can open the package file only after this process has released it.
         [Runtime.InteropServices.Marshal]::FinalReleaseComObject($database) | Out-Null
         [GC]::Collect()
         [GC]::WaitForPendingFinalizers()
     }
 }
 
-# The action that the test adds to a copy of a package, and the property that turns it on.
+# The custom action that the test adds to a copy of a package, and the property that enables it.
 $FailingAction = 'FailRemoval'
 $FailRemoval = 'FAILREMOVAL=1'
 
-# A copy of a package, changed by the script block, which is given its tables. What a test needs of a package
-# that the package does not have is added here, to the copy: no package that the build makes has it.
+# Returns a copy of a package that the script block changed: the block gets the database of the copy. A test adds
+# here what it needs and a package does not have, so no package of the build contains it.
 function New-ChangedPackage([string] $Package, [string] $Name, [scriptblock] $Change) {
     $copy = Join-Path ([IO.Path]::GetTempPath()) "$Name-$([IO.Path]::GetFileName($Package))"
     Copy-Item $Package $copy -Force
@@ -246,9 +249,10 @@ function New-ChangedPackage([string] $Package, [string] $Name, [scriptblock] $Ch
     return $copy
 }
 
-# A copy of a package whose removal fails when FAILREMOVAL=1 is on its command line: a program that ends with
-# an error, in the script, as the step after the one that removes the files and the registration, and before
-# what a package does at the end of the script, which cannot be taken back.
+# Returns a copy of a package whose uninstall fails when FAILREMOVAL=1 is on its command line. The copy has a
+# deferred custom action that runs a program that exits with an error. The action is sequenced right after
+# RemoveFiles, so it runs after the files and the registration are removed, and before the custom actions at the
+# end of the installation script, which cannot be rolled back.
 function New-PackageWithFailingRemoval([string] $Package) {
     return New-ChangedPackage $Package 'failing-removal' {
         param($database)
@@ -256,8 +260,8 @@ function New-PackageWithFailingRemoval([string] $Package) {
         $taken = Invoke-PackageStatement $database ('SELECT `Sequence` FROM `InstallExecuteSequence` WHERE `Sequence` = {0}' -f ($removeFiles + 1))
         Assert-True ($null -eq $taken) 'no action of the package is the step after RemoveFiles'
 
-        # 1074: a program that a property names (50), run in the script (1024) as who removes. Its exit code
-        # is not ignored.
+        # Type 1074: an executable that a property names (50), deferred (1024), which runs as the user who
+        # uninstalls. Its exit code is not ignored.
         Invoke-PackageStatement $database ('INSERT INTO `Property` (`Property`, `Value`) VALUES (''FailRemovalProgram'', ''{0}'')' -f $env:ComSpec)
         Invoke-PackageStatement $database ('INSERT INTO `CustomAction` (`Action`, `Type`, `Source`, `Target`) VALUES (''{0}'', 1074, ''FailRemovalProgram'', ''/c exit 1'')' -f $FailingAction)
         Invoke-PackageStatement $database ('INSERT INTO `InstallExecuteSequence` (`Action`, `Condition`, `Sequence`) VALUES (''{0}'', ''REMOVE="ALL" AND FAILREMOVAL="1"'', {1})' -f $FailingAction, ($removeFiles + 1))
@@ -268,14 +272,15 @@ function New-PackageCode {
     return "{$([guid]::NewGuid().ToString().ToUpperInvariant())}"
 }
 
-# A copy of a package as another build of the same commit makes it: the same version and the same files,
-# another product code and another package code, which are what each build gives a package.
+# Returns a copy of a package as another build of the same commit would produce it: the same version and the
+# same files, with a new ProductCode and a new package code, which every build generates.
 function New-OtherBuild([string] $Package) {
     return New-ChangedPackage $Package 'other-build' {
         param($database)
         Invoke-PackageStatement $database ('UPDATE `Property` SET `Value` = ''{0}'' WHERE `Property` = ''ProductCode''' -f (New-PackageCode))
 
-        # 9: the revision number of the summary information, which is the package code. 1: one value changes.
+        # Property 9 of the summary information is the revision number, which holds the package code. The
+        # argument 1 is the number of properties that change.
         $summary = $database.GetType().InvokeMember('SummaryInformation', 'GetProperty', $null, $database, @([int] 1))
         try {
             $summary.GetType().InvokeMember('Property', 'SetProperty', $null, $summary, @([int] 9, [string] (New-PackageCode))) | Out-Null
@@ -287,12 +292,12 @@ function New-OtherBuild([string] $Package) {
     }
 }
 
-# The installed products of the UpgradeCode, of both installation contexts.
+# Returns the installed products with the UpgradeCode, in both installation contexts.
 function Get-Products {
     $products = @()
     foreach ($code in @(Get-InstallerProperty 'RelatedProducts' @($UpgradeCode))) {
-        # InstalledProductName and VersionString: what Windows Installer registered for the installed product,
-        # from the properties that it also writes for Installed apps.
+        # InstalledProductName and VersionString are the values that Windows Installer registered for the
+        # installed product: it writes the same values for the Installed apps list of Windows.
         $product = [pscustomobject]@{
             Code          = $code
             Name          = Get-InstallerProperty 'ProductInfo' @($code, 'ProductName')
@@ -340,7 +345,8 @@ function Format-Choices($Choices) {
     return ($Choices.Keys | ForEach-Object { "$_='$($Choices[$_])'" }) -join ' '
 }
 
-# The choices as a package writes them, in the order of the names: 1 for the ones named, nothing for the others.
+# Returns the four choices as a package writes them to the registry, in the order of $ChoiceNames: '1' for each
+# name in $On, an empty string for the others.
 function New-Choices([string[]] $On) {
     $choices = [ordered]@{}
     foreach ($name in $ChoiceNames) { $choices[$name] = if ($On -contains $name) { '1' } else { '' } }
@@ -358,7 +364,8 @@ function Read-ExternalTool {
     return Get-Content $ExternalToolFile -Raw | ConvertFrom-Json
 }
 
-# Everything that a package of this version installs, with the choices given.
+# Checks everything that a package of this version installs, for the given choices, and returns the installed
+# product.
 function Assert-Installed([string] $Scope, [string] $InstallFolder, $ExpectedChoices, [bool] $SelfContained) {
     $product = Assert-SingleProduct $Scope
     $executable = Join-Path $InstallFolder 'Bravo.exe'
@@ -370,7 +377,7 @@ function Assert-Installed([string] $Scope, [string] $InstallFolder, $ExpectedCho
         Assert-True (Test-Path (Join-Path $InstallFolder $file)) "$file is installed"
     }
     if ($SignerThumbprint -ne '') {
-        # The files of the host: the package holds the ones that the build signed, and not older ones.
+        # The host files: the package must contain the files that this build signed, not files of an earlier build.
         $hostFiles = @($executable) + @((Get-ChildItem -Path $InstallFolder -Filter 'Bravo*.dll').FullName)
         & (Join-Path $PSScriptRoot '..\Confirm-Signature.ps1') -Path $hostFiles -Thumbprint $SignerThumbprint | Out-Null
         Assert-True $true "the $($hostFiles.Count) installed files of the host carry the signature of the build"
@@ -423,7 +430,8 @@ function Write-UserData {
     foreach ($name in $UserDataFiles.Keys) { Set-Content -Path (Join-Path $DataFolder $name) -Value $UserDataFiles[$name] }
 }
 
-# A file that was emptied has no text to read: it is not as it was.
+# Returns whether the test files of the data folder are unchanged. A file that was emptied reads as $null, and
+# counts as changed.
 function Test-UserData {
     foreach ($name in $UserDataFiles.Keys) {
         $path = Join-Path $DataFolder $name
@@ -438,8 +446,8 @@ function Remove-UserData {
     if (Test-Path $DataFolder) { Remove-Item $DataFolder -Recurse -Force }
 }
 
-# The value with which a user of 1.0.x hides the version in the title of the window. No package writes it,
-# and a removal leaves it.
+# The registry value with which a user of 1.0.x hides the version in the title of the main window. No package
+# writes it, and an uninstall does not delete it.
 $TitleKey = Join-Path 'HKCU:' $RegistryKey
 $TitleVersionHiddenName = 'applicationTitleVersionHidden'
 
@@ -466,7 +474,8 @@ function Start-Application([string] $InstallFolder) {
     return $process
 }
 
-# The engine of the webview holds files of the data folder for a moment after the application has ended.
+# The WebView2 browser processes keep files of the data folder open for a short time after the application has
+# exited: wait until they exit.
 function Wait-WebViewEnd {
     $watch = [Diagnostics.Stopwatch]::StartNew()
     while ($watch.Elapsed.TotalSeconds -lt 30) {
@@ -477,7 +486,8 @@ function Wait-WebViewEnd {
     throw 'The processes of the webview did not end in 30 seconds.'
 }
 
-# Starts the installed application, checks which build and which runtime it is, and closes its window.
+# Starts the installed application, checks that it is a release build and which .NET runtime it runs on, and
+# closes its main window.
 function Assert-ApplicationRuns([string] $InstallFolder, [bool] $SelfContained, [string] $Title = "Bravo for Power BI - v$Version") {
     $process = Start-Application $InstallFolder
     try {
@@ -496,7 +506,8 @@ function Assert-ApplicationRuns([string] $InstallFolder, [bool] $SelfContained, 
     Assert-True ($null -ne $log -and (Select-String -Path $log.FullName -Pattern 'Telemetry is off: Policy.' -SimpleMatch -Quiet)) 'the log of the run says that the policy turned telemetry off'
 }
 
-# The application ends by itself, with success unless told otherwise, and the processes of its webview with it.
+# Checks that the application exits by itself with the expected exit code, 0 by default, and waits until its
+# WebView2 processes have exited.
 function Assert-ApplicationEnds($Process, [string] $What, [int] $ExitCode = 0) {
     try {
         Assert-True ($Process.WaitForExit(15000)) $What
@@ -509,14 +520,15 @@ function Assert-ApplicationEnds($Process, [string] $What, [int] $ExitCode = 0) {
     Assert-True (-not (Test-Path (Join-Path $DataFolder 'Telemetry'))) 'the application kept no telemetry to send'
 }
 
-# The key of the policies of the computer, which the runner does not have: the script writes it at its start
-# and removes it at its end.
+# The machine policy key of the application. The runner does not have it: the script creates it when it starts
+# and deletes it when it ends.
 $PolicyVendorKey = 'SOFTWARE\Policies\SQLBI'
 $PolicyKey = 'SOFTWARE\Policies\SQLBI\Bravo\OptionSettings'
 $TelemetryPolicyName = 'TelemetryEnabled'
 
-# The packages are release builds, which send to the telemetry of the product: the policy of the computer
-# forbids it to the application for the whole run. The installer does not read it.
+# The packages are release builds, which send telemetry to the Application Insights resource of the releases.
+# The TelemetryEnabled machine policy disables the telemetry of the application for the whole run. The
+# installer does not read the policy.
 function Set-TelemetryForbidden {
     Assert-True ($null -eq [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($PolicyVendorKey)) 'the runner has no policy of SQLBI'
     $key = [Microsoft.Win32.Registry]::LocalMachine.CreateSubKey($PolicyKey)
@@ -543,7 +555,8 @@ function New-PolicyDenyRule {
     return [Security.AccessControl.RegistryAccessRule]::new($user, [Security.AccessControl.RegistryRights]::QueryValues, [Security.AccessControl.AccessControlType]::Deny)
 }
 
-# The rule is changed with the rights to read and change the permissions alone: opening the key to read is denied.
+# The key is opened with only the ReadPermissions and ChangePermissions rights, because the deny rule refuses to
+# open it for reading.
 function Set-PolicyDenyRule([bool] $Denied) {
     $rights = [Security.AccessControl.RegistryRights] 'ReadPermissions, ChangePermissions'
     $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($PolicyKey, [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree, $rights)
@@ -557,8 +570,9 @@ function Set-PolicyDenyRule([bool] $Denied) {
     }
 }
 
-# Policies of the computer that the application cannot read, as permissions that an administrator set wrong
-# leave them: the installed application tells it and ends with exit code 5, before its window.
+# Makes the machine policy key unreadable for the application, as wrong permissions set by an administrator
+# would. The installed application then shows a message box and exits with exit code 5, without showing its main
+# window.
 function Assert-UnreadablePoliciesStopTheStart([string] $InstallFolder) {
     Assert-TelemetryForbidden
     try {
@@ -582,12 +596,12 @@ function Assert-UnreadablePoliciesStopTheStart([string] $InstallFolder) {
 
 # --- Scenarios ----------------------------------------------------------------------------------------------
 
-# What an installation of this script chooses: the defaults of a first installation, but the telemetry of the
-# installer.
+# The choices of an installation that this script runs: the defaults of a first installation, except the
+# installer telemetry, which is disabled.
 $DefaultChoices = New-Choices 'desktopShortcutEnabled', 'programMenuShortcutEnabled', 'applicationTelemetryEnabled'
 
-# Who installs with no property finds the check box of the telemetry of the installer checked, as in 1.0.x. The
-# installations of this script turn it off, so the tables of the packages say it.
+# A user who installs without properties finds the installer telemetry check box checked, as in 1.0.x. The
+# installations of this script disable it, so this test reads the default from the tables of the packages.
 function Test-InstallerTelemetryDefault {
     Write-Step 'The telemetry of the installer is on in a first installation with no property'
     $action = 'DefaultINSTALLERTELEMETRYENABLED'
@@ -609,8 +623,8 @@ function Test-InstallerTelemetryDefault {
     }
 }
 
-# The removal of the data of a user cannot be taken back: it is the last step of the script, so that no step
-# after it can fail a removal that has already removed the data.
+# RemoveUserData cannot be rolled back, so it is the last action of the installation script: no later action can
+# fail an uninstall that has already deleted the user data.
 function Test-DataRemovalIsTheLastStep {
     Write-Step 'The removal of the data of a user is the last step of the script'
     foreach ($scope in 'perMachine', 'perUser') {
@@ -629,7 +643,7 @@ function Test-DataRemovalIsTheLastStep {
     }
 }
 
-# A first installation, the application, an upgrade while the application runs, the removal.
+# A first installation, a run of the application, an upgrade while the application runs, and the uninstall.
 function Test-InstallUpgradeRemove([string] $Scope) {
     $folder = $Scopes[$Scope].InstallFolder
 
@@ -645,8 +659,9 @@ function Test-InstallUpgradeRemove([string] $Scope) {
     Write-Step "$Scope`: the installed application does not start with policies that it cannot read"
     Assert-UnreadablePoliciesStopTheStart $folder
 
-    # The other build has the version of the installed one: Windows Installer compares three numbers, and
-    # the package replaces a product of its own version, as a release replaces a preview of it.
+    # The other build has the version of the installed one. Windows Installer compares only the first three
+    # fields of ProductVersion, and the package replaces a product of its own version, as a release replaces a
+    # preview of the same version.
     Write-Step "$Scope`: another build of this version is installed while the application runs"
     Write-UserData
     $other = New-OtherBuild (Get-PackagePath $Scope $false)
@@ -672,8 +687,8 @@ function Test-InstallUpgradeRemove([string] $Scope) {
     Assert-True (-not (Test-Path $DataFolder)) 'the removal removes the data folder of who removes, as the removal of 1.0.14 does'
 }
 
-# The public properties of 1.0.x on the command line: the same line gives 1.0.14 and this version the same
-# choices, shortcuts and folder.
+# The public properties of 1.0.x on the command line: the same command line gives 1.0.14 and this version the
+# same choices, shortcuts and installation folder.
 function Test-PublicProperties {
     $folder = 'C:\Bravo Custom\'
     $properties = "INSTALLFOLDER=`"$($folder.TrimEnd('\'))`" DESKTOPSHORTCUTENABLED=0 PROGRAMMENUSHORTCUTENABLED=1 $NoTelemetry APPLICATIONTELEMETRYENABLED=no TELEMETRYUSERID=someone"
@@ -701,8 +716,8 @@ function Test-PublicProperties {
     Assert-Removed 'perMachine' $folder
 }
 
-# 1.0.14 installed with some choices turned off, the data of a user with the version hidden in the title, then
-# this version over it.
+# Installs 1.0.14 with some choices disabled, writes user data and hides the version in the window title, then
+# installs this version over it.
 function Test-UpgradeFromPrevious([string] $Scope, [string] $Properties, $ExpectedChoices) {
     $folder = $Scopes[$Scope].InstallFolder
 
@@ -733,7 +748,7 @@ function Test-UpgradeFromPrevious([string] $Scope, [string] $Properties, $Expect
     Remove-UserData
 }
 
-# What the removal of 1.0.14 does to the data of the user: what a user of 1.0.x sees today.
+# Shows what the uninstall of 1.0.14 does to the user data, which is what a user of 1.0.x gets today.
 function Show-PreviousRemoval([string] $Scope) {
     Write-Step "$Scope`: what the removal of 1.0.14 leaves of the data of the user"
     Remove-UserData
@@ -745,7 +760,7 @@ function Show-PreviousRemoval([string] $Scope) {
     Remove-UserData
 }
 
-# A package never upgrades an installation of the other context: both stay installed.
+# A package never upgrades an installation of the other installation context: both products stay installed.
 function Test-OtherContext([string] $InstalledScope, [string] $NewScope) {
     Write-Step "1.0.14 $InstalledScope is installed, then this version $NewScope"
     $previous = Install-Previous $InstalledScope "context-1.0.14-$InstalledScope-install"
@@ -766,7 +781,7 @@ function Test-OtherContext([string] $InstalledScope, [string] $NewScope) {
     Remove-UserData
 }
 
-# The packages that carry the .NET runtime install, and the application runs on that runtime.
+# The self-contained packages install, and the application runs on the .NET runtime that they include.
 function Test-SelfContained([string] $Scope) {
     $folder = $Scopes[$Scope].InstallFolder
 
@@ -779,9 +794,9 @@ function Test-SelfContained([string] $Scope) {
     Remove-UserData
 }
 
-# What a removal cannot take back is done at the end of its script: a removal that fails before it leaves the
-# data of the user, and Windows Installer puts back the files and the registration. Where it takes nothing
-# back, the removal goes to its end all the same.
+# The actions that cannot be rolled back run at the end of the installation script. An uninstall that fails
+# before them keeps the user data, and Windows Installer restores the files and the registration. With rollback
+# disabled, the uninstall still runs to its end.
 function Test-RemovalThatFails([string] $Scope) {
     $folder = $Scopes[$Scope].InstallFolder
 
@@ -803,9 +818,9 @@ function Test-RemovalThatFails([string] $Scope) {
     Remove-Item $package
 }
 
-# A removal while a file of the data folder is in use, as the webview of a running application holds its files:
-# the action that removes the folder fails, the removal does not, and the log says why. The message of .NET
-# Framework names the file without its folder.
+# An uninstall while a file of the data folder is in use, as WebView2 keeps its files open while the application
+# runs. The RemoveUserData custom action fails, the uninstall succeeds, and the log has the cause. The exception
+# message of .NET Framework names the file without its folder.
 function Test-RemovalWithDataInUse([string] $Scope) {
     $folder = $Scopes[$Scope].InstallFolder
     $fileInUse = 'file-in-use.txt'
