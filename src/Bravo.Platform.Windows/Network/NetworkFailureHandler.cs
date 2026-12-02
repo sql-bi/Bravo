@@ -36,10 +36,11 @@ public sealed class NetworkFailureHandler : DelegatingHandler
         }
     }
 
-    // Overridden as well, so that a client that sends synchronously gets the same errors as with SendAsync.
     /// <inheritdoc cref="SendAsync"/>
     protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        // Overridden as well, so that a client that sends synchronously gets the same errors as with SendAsync.
+
         var destination = GetDestination(request);
         try
         {

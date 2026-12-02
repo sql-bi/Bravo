@@ -332,15 +332,16 @@ internal static class CrashReportDialog
         _ = TaskDialog.ShowDialog(page);
     }
 
-    // The Windows guidelines for error messages allow this icon in place of the standard error icon when the
-    // problem is for a feature that has an icon of its own
-    // (https://learn.microsoft.com/windows/win32/uxguide/mess-error). The same guidelines put the technical details
-    // behind a Show details button, as the expander of the dialog does.
     /// <summary>
     /// Creates the application icon with an error overlay.
     /// </summary>
     private static TaskDialogIcon CreateIcon()
     {
+        // The Windows guidelines for error messages allow this icon in place of the standard error icon when the
+        // problem is for a feature that has an icon of its own
+        // (https://learn.microsoft.com/windows/win32/uxguide/mess-error). The same guidelines put the technical details
+        // behind a Show details button, as the expander of the dialog does.
+
         var size = SystemInformation.IconSize;
         var overlaySize = new Size(size.Width / 2, size.Height / 2);
         using var product = ProductIcon.Load();

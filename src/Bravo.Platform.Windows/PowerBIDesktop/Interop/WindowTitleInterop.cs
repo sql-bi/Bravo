@@ -6,8 +6,6 @@ namespace Bravo.Platform.Windows.PowerBIDesktop.Interop;
 
 internal static class WindowTitleInterop
 {
-    // Process.MainWindowTitle takes the first visible unowned window even when its title is empty: an untitled
-    // window above the main window of Power BI Desktop would leave the report without a name.
     /// <summary>
     /// Returns the title of the main window of a process: its first top-level window, from the top of the
     /// Z order, that is visible, has no owner and has a title.
@@ -15,6 +13,9 @@ internal static class WindowTitleInterop
     /// <returns><see langword="null"/> if the process has no such window.</returns>
     public static string? GetMainWindowTitle(int processId)
     {
+        // Process.MainWindowTitle takes the first visible unowned window even when its title is empty: an untitled
+        // window above the main window of Power BI Desktop would leave the report without a name.
+
         string? title = null;
 
         // EnumWindows also returns false when the callback stops the enumeration.

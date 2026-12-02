@@ -306,13 +306,14 @@ internal sealed partial class WebViewHost(
         };
     }
 
-    // Turn a setting on only when the web UI needs it, and update
-    // WebViewHostTests.Start_Settings_TurnOffWhatThePageDoesNotUse with it.
     /// <summary>
     /// Turns off every WebView2 feature that the web UI does not use.
     /// </summary>
     private void Restrict(CoreWebView2Settings settings)
     {
+        // Turn a setting on only when the web UI needs it, and update
+        // WebViewHostTests.Start_Settings_TurnOffWhatThePageDoesNotUse with it.
+
         // The web UI talks to the host over the HTTP API only, as it does in a browser, which has neither host
         // objects nor web messages.
         settings.AreHostObjectsAllowed = false;
@@ -500,15 +501,16 @@ internal sealed partial class WebViewHost(
         }
     }
 
-    // The handler of Ended shows a modal dialog, and WebView2 does not support a modal dialog or a nested message
-    // loop inside one of its event handlers. A recovery is posted too, so that the control is not reloaded or
-    // disposed while one of its event handlers runs.
-    // https://learn.microsoft.com/microsoft-edge/webview2/concepts/threading-model
     /// <summary>
     /// Runs the action on the UI thread after the current WebView2 event handler has returned.
     /// </summary>
     private void Post(Action action)
     {
+        // The handler of Ended shows a modal dialog, and WebView2 does not support a modal dialog or a nested message
+        // loop inside one of its event handlers. A recovery is posted too, so that the control is not reloaded or
+        // disposed while one of its event handlers runs.
+        // https://learn.microsoft.com/microsoft-edge/webview2/concepts/threading-model
+
         if (_parent is { IsHandleCreated: true, IsDisposed: false } parent)
         {
             _ = parent.BeginInvoke(() =>

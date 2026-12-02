@@ -151,12 +151,6 @@ internal static class DesktopHost
         }
     }
 
-    // On .NET 10, a host that stopped because a BackgroundService failed completes StopAsync without an exception,
-    // and the process would exit as if nothing had failed. .NET 11 throws from StopAsync itself
-    // (https://learn.microsoft.com/dotnet/core/compatibility/extensions/11/ihost-runasync-stopasync-throw-backgroundservice-failure):
-    // remove the call after StopAsync in Run when the application moves to .NET 11. That breaking change does not
-    // mention the start of the host: keep the call in Start until a test shows that .NET throws the exception of
-    // the service there too.
     /// <summary>
     /// Throws the exception of a <see cref="BackgroundService"/> that failed or, if several failed, an
     /// <see cref="AggregateException"/> of their exceptions, as .NET 11 does.
@@ -167,6 +161,13 @@ internal static class DesktopHost
     /// </remarks>
     internal static void ThrowIfAServiceFailed(IServiceProvider services)
     {
+        // On .NET 10, a host that stopped because a BackgroundService failed completes StopAsync without an exception,
+        // and the process would exit as if nothing had failed. .NET 11 throws from StopAsync itself
+        // (https://learn.microsoft.com/dotnet/core/compatibility/extensions/11/ihost-runasync-stopasync-throw-backgroundservice-failure):
+        // remove the call after StopAsync in Run when the application moves to .NET 11. That breaking change does not
+        // mention the start of the host: keep the call in Start until a test shows that .NET throws the exception of
+        // the service there too.
+
         var failures = services.GetServices<IHostedService>()
             .OfType<BackgroundService>()
             .Select(service => service.ExecuteTask)
