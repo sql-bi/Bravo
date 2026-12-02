@@ -31,8 +31,8 @@ export class Connect extends Dialog {
     data: ConnectResponseData;
 
     /**
-     * @param selectedId The tab to open on; the first one when absent. Menu selects it in its constructor, so
-     * the tab gets onRender and onChange once.
+     * @param selectedId The ID of the tab that the dialog opens on, or the first tab when it is absent. Menu selects
+     * that tab in its constructor, so onRender and onChange of the tab are called once.
      */
     constructor(openDocIds: string[], selectedId?: string) {
 

@@ -8,16 +8,17 @@ import { findLocale } from '../model/i18n';
 import { strings } from '../model/strings';
 
 export interface StartFailureOptions {
-    /** The language that the page speaks: the one of the browser, when nothing else is said. */
+    /** The language tag of the texts of the page. The default is `navigator.language`, the language of the browser. */
     language?: string
-    /** What loads the page again. */
+    /** The function that reloads the page. The default calls `document.location.reload()`. */
     reload?: () => void
 }
 
 /**
- * What the page shows when it cannot start. Nothing of the app exists then, and no option says which language
- * the user reads: the page speaks the language of the browser, English where it has no text in that language,
- * shows below what went wrong, as the code said it, and offers to load the page again.
+ * Shows an error page in place of the app when the page cannot start. At that point the app does not exist, and
+ * the user options, which select the language, are not available. The texts are therefore in the language of the
+ * browser, or in English when the locale of that language has no translation of a text. Below the heading, the
+ * page shows the error message as the code produced it, and a button that reloads the page.
  */
 export function showStartFailure(container: Element, error: unknown, options: StartFailureOptions = {}) {
 
@@ -29,7 +30,8 @@ export function showStartFailure(container: Element, error: unknown, options: St
     const title = document.createElement("h1");
     title.textContent = text(strings.errorStart);
 
-    // As text, never as markup: the message is the one of an error, not one of the texts of the app
+    // textContent, not innerHTML: the text is an error message, not one of the strings of the app, and it must not
+    // be interpreted as markup
     const detail = document.createElement("p");
     detail.className = "detail";
     detail.textContent = (error instanceof Error ? error.message : String(error));

@@ -138,16 +138,16 @@ export class Bravo {
     }
 
     /**
-     * Fulfills GET /power-bi/desktop/reports in place of the host with the answer of an error that the host
-     * foresaw: status 409 and a problem details object with `code`. A later call of answerReportRequests
-     * replaces it.
+     * Fulfills GET /power-bi/desktop/reports in place of the host with the response to an expected error of a use
+     * case: status 409 and a problem details object with `code`. A later call of answerReportRequests replaces
+     * it.
      */
     async answerReportRequestsWithProblem(code: string) {
         const problem = { status: 409, code, detail: 'The answer of a window test.' };
         await this.answerInPlaceOfHost(reportsPath, () => ({ status: 409, json: problem, contentType: 'application/problem+json' }));
     }
 
-    /** The requests of the web UI for the reports of Power BI Desktop, whoever answered them. */
+    /** The requests of the web UI for the reports of Power BI Desktop, whether the host or the test fulfilled them. */
     reportRequests(): string[] {
         return this.hostRequests().filter(request => request === `GET ${reportsPath}`);
     }

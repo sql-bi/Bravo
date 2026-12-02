@@ -103,10 +103,10 @@ export class HostEvents {
     }
 
     /**
-     * Handles an Activation event, one per start of the application, the first included. Without serverName:
-     * no action. With serverName, Power BI Desktop started the application as an external tool: the activation
-     * is logged and its report opened. A server of the Power BI service is only logged: the host API has no
-     * route for a semantic model yet.
+     * Handles an Activation event. The host publishes one for each start of the application, the first one
+     * included. An event without serverName needs no action. With serverName, Power BI Desktop started the
+     * application as an external tool: the activation is logged and its report is opened. For a server of the
+     * Power BI service the activation is only logged: the host API has no route for a semantic model yet.
      */
     activated(activation: ActivationEvent) {
 

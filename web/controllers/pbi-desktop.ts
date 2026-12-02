@@ -31,8 +31,9 @@ export class PBIDesktop extends Dispatchable {
     }
 
     /**
-     * Calls host.listReports() and triggers "poll" with `changed`: true when the list or the error changed. No
-     * request without listeners (the Connect tab of the reports, a report sheet), and at most one pending.
+     * Calls host.listReports() and triggers the "poll" event with `changed`, which is true when the list or the
+     * error changed. It sends no request while the event has no listeners, which are the Connect tab of the
+     * reports and a report sheet, and it has at most one pending request.
      */
     poll() {
 

@@ -74,9 +74,10 @@ export class AppError {
     }
 
     /**
-     * An error answer of the host. The code of the answer chooses the text that the user reads, and the
-     * detail, which the host writes in English, goes with it. An error that a use case foresaw, answered
-     * 409, is shown by its code; any other one by its status.
+     * Creates the error for an error response of the host API. The problem code of the response selects the
+     * localized text that the user reads, and the detail of the response, which the host writes in English, is
+     * added to it. An expected error of a use case, which the host answers with status 409, is shown with its
+     * problem code; any other error response with its HTTP status.
      */
     static InitFromHostProblem(error: HostProblem) {
 
@@ -93,7 +94,8 @@ export class AppError {
     }
 
     /**
-     * What a call of the host failed with: an error answer, a request that was aborted, or no answer at all.
+     * Creates the error for a failed call of the host API: an error response, an aborted request, or a request
+     * that got no response.
      */
     static InitFromCallError(error: Error) {
 
@@ -106,12 +108,12 @@ export class AppError {
         return AppError.InitFromError(error);
     }
 
-    // A feature whose calls have no route in the host yet
+    // Creates the error for a feature whose calls have no route in the host API yet
     static InitFromNotAvailable() {
         return new AppError(AppErrorType.Generic, i18n(strings.errorNotAvailable));
     }
 
-    // An error that the user interface raises itself, with the text of its code
+    // Creates an error that the web UI raises itself, with the localized text of its AppProblem code
     static InitFromProblemCode(code: AppProblem, message?: string, details?: string) {
 
         const key = `error${AppProblem[code]}`;
@@ -139,7 +141,7 @@ export class AppError {
         return AppError.InitFromStatus(Utils.ResponseStatusCode.InternalError, message);
     }
 
-    // An error that a status alone describes: the user interface raised it, or a call got no answer
+    // Creates an error that an HTTP status alone describes: the web UI raised it, or a request got no response
     private static InitFromStatus(status: number, title?: string, traceId?: string, message?: string) {
 
         let errorType;

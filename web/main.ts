@@ -30,7 +30,8 @@ Tabulator.registerModule([ColumnCalcsModule, DataTreeModule, FilterModule, Forma
 if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches)
     document.body.classList.add("dark");
 
-// What the other modules import from here. Each one has its value before the first of them is created.
+// The objects that the other modules import from this module. start() assigns them in this order, so each one
+// exists before the objects that are created after it.
 let application: ApplicationDetails;
 let debug: Debug;
 let host: Host;
@@ -80,7 +81,7 @@ async function start() {
 }
 
 start().catch(error => {
-    // Nothing of the app exists, or not all of it: the page says so in place of the app
+    // The app was not created, or only in part: the page shows the start failure in place of the app
     console.error(error);
     showStartFailure(document.querySelector(".root"), error);
 });

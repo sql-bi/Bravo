@@ -23,8 +23,8 @@ export interface LocaleFormatter {
 }
 
 /**
- * The locale for a language tag, such as the one of a browser: the locale of the tag, or the one of its
- * language, or English.
+ * Returns the locale for a language tag, such as `navigator.language` of a browser: the locale of the whole tag,
+ * otherwise the locale of its language subtag, otherwise English.
  */
 export function findLocale(languageTag: string): Locale {
 

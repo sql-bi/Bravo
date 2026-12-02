@@ -269,7 +269,7 @@ export namespace Renderer {
                     struct.type == OptionType.textarea || 
                     struct.type == OptionType.number
                 ) {
-                    // The value of a switch is whether it is on, as revertValue reads it
+                    // For a switch the stored value is its checked state, "true" or "false", which revertValue reads
                     listener.dataset["prev"] = (struct.type == OptionType.switch ?
                         String((<HTMLInputElement>listener).checked) :
                         (<HTMLSelectElement|HTMLInputElement>listener).value);
@@ -316,7 +316,8 @@ export namespace Renderer {
                             }
                         };
 
-                        // A change that could not be asked for is no change: whoever asks tells the user why
+                        // The option keeps its previous value when onBeforeChange resolves to false, and also when
+                        // it rejects: the code behind onBeforeChange tells the user why
                         if (Utils.Obj.isSet(struct.onBeforeChange))
                             struct.onBeforeChange(e, getValue())
                                 .then(changed => {

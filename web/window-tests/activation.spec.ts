@@ -36,7 +36,7 @@ test('a second start with the server of a report that Power BI Desktop has open 
     await expect(page.locator('.error-scene .message')).toHaveText(featureNotAvailable);
 });
 
-// The host of this test lists the reports of the computer of the test, and no Power BI Desktop there has an
+// The host of this test lists the reports of the computer that runs the test, and no Power BI Desktop there has an
 // engine on the port of the arguments
 test('a second start with a server that no report has opens a report under the name of the server', async ({ bravo }) => {
     const { page } = bravo;

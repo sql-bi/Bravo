@@ -451,8 +451,8 @@ export class Host extends Dispatchable {
             .then(userOptions => <Options>userOptions);
     }
 
-    // When the host cannot save the options it keeps the ones it had, while the dialog shows the change: the
-    // user is told
+    // When the host cannot save the options, it keeps the previous ones while the options dialog still shows the
+    // change: a notification tells the user
     updateOptions(options: Options) {
         return this.apiClientCall("UpdateOptions", init => hostApi.updateOptions(options, init))
             .then(() => true)
@@ -491,8 +491,8 @@ export class Host extends Dispatchable {
         this.apiAbortByAction("api/PBIDesktopOpenPBIX");
     }
 
-    // The host asks in a dialog of Windows, and answers when the user has closed it: whether credentials
-    // were entered, which it keeps
+    // The host shows the Windows credential dialog and responds when the user has closed it. The response says
+    // whether the user entered credentials, which the host stores in the Windows Credential Manager
     promptProxyCredentials() {
         return this.apiClientCall("PromptProxyCredentials", init => hostApi.promptProxyCredentials(init))
             .then(result => result.entered);

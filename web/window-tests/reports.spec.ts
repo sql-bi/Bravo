@@ -66,8 +66,8 @@ test('the Connect dialog shows why the reports of Power BI Desktop could not be 
     expect(bravo.pageErrors).toEqual([]);
 });
 
-// The host of this test reads the computer of the test: whatever Power BI Desktop has open there, the dialog
-// shows the list or the text of an empty one, and the request of the list does not fail
+// The host of this test lists the reports of the computer that runs the test. Whatever Power BI Desktop has open
+// there, the dialog shows the list, or the text for an empty list, and the request for the list does not fail
 test('the Connect dialog shows the reports that the host finds on this computer', async ({ bravo }) => {
     const { page } = bravo;
     bravo.clear();

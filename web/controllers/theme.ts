@@ -8,7 +8,10 @@ import { Dispatchable } from '../helpers/dispatchable';
 import { Theme } from '../generated/bravo';
 import { optionsController, telemetry } from '../main';
 
-/** The theme that the page shows: the one of the user, or the one of the device for a user who chose none. */
+/**
+ * The theme that the page shows: the theme of the user options or, when that theme is Auto, the color scheme of the
+ * device (`prefers-color-scheme`).
+ */
 export type AppliedTheme = typeof Theme.Dark | typeof Theme.Light;
 
 export interface ThemeChangeArg {

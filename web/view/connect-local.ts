@@ -19,8 +19,8 @@ export class ConnectLocal extends ConnectMenuItem {
     tableBuilt = false;
     tableId: string;
 
-    // The Tabulator placeholder, an element: a string placeholder is fixed in the options and written with
-    // innerHTML, while the text of this element follows pbiDesktop.error.
+    // The Tabulator placeholder is an element, not a string. Tabulator takes a string placeholder once, from its
+    // options, and writes it with innerHTML, while the text of this element is updated from pbiDesktop.error.
     placeholder: HTMLElement;
     waitForReportOpenTimeout: number;
 
@@ -73,7 +73,8 @@ export class ConnectLocal extends ConnectMenuItem {
 
     updateTable() {
 
-        // After a failed request, no rows and the error text: pbiDesktop.reports is from an earlier request
+        // After a failed request the table has no rows and the placeholder shows the error message:
+        // pbiDesktop.reports still holds the list of an earlier request
         let unopenedReports = (pbiDesktop.error ? [] : pbiDesktop.reports.filter(report => (this.dialog.openDocIds.indexOf(Doc.getId(DocType.pbix, report)) == -1)));
 
         if (this.table) {
@@ -109,7 +110,7 @@ export class ConnectLocal extends ConnectMenuItem {
                     { 
                         field: "reportName", 
                         formatter: (cell) => {
-                            // A file name: textContent, never markup
+                            // The report name is a file name: it is set with textContent, never as markup
                             let report = <PBIDesktopReport>cell.getData();
                             let name = document.createElement("span");
                             name.classList.add("icon-pbix");

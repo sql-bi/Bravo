@@ -62,7 +62,7 @@ export class Sidebar extends View {
             }
         }
         
-        // As the options say, and without saving them: the page has just read them
+        // Apply the sidebarCollapsed option without saving the options: the page has just read them from the host
         this.applyCollapsed(optionsController.options.customOptions.sidebarCollapsed);
 
         this.listen();
@@ -156,7 +156,7 @@ export class Sidebar extends View {
         });
     }
 
-    // The options dialog, on one of its sections or on the first one
+    // Opens the options dialog on `section`, or on its first section when `section` is absent
     showOptions(section?: string) {
         telemetry.trackPage("Options");
         let optionsDialog = new OptionsDialog();
