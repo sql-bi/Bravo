@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using System.Net;
 using Bravo.Platform.Windows.PowerBIDesktop;
@@ -176,6 +177,25 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
 
         Assert.Empty(desktops);
         Assert.Empty(engines);
+    }
+
+    [Fact]
+    public void ReadSnapshot_SnapshotThatFails_ThrowsItsWin32Exception()
+    {
+        var error = new Win32Exception(1450);
+        Func<int> read = () => throw new InvalidOperationException("Snapshot", error);
+
+        var exception = Assert.Throws<Win32Exception>(() => PowerBIDesktopInstanceDiscovery.ReadSnapshot(read));
+
+        Assert.Same(error, exception);
+    }
+
+    [Fact]
+    public void ReadSnapshot_InvalidOperationWithoutAWin32Error_IsNotChanged()
+    {
+        Func<int> read = () => throw new InvalidOperationException("Exited");
+
+        Assert.Throws<InvalidOperationException>(() => PowerBIDesktopInstanceDiscovery.ReadSnapshot(read));
     }
 
     private static ProcessDetails Desktop(int processId)

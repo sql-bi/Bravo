@@ -18,15 +18,15 @@ internal static class PowerBIDesktopInstanceDiscovery
     public static ImmutableArray<PowerBIDesktopInstance> Discover()
     {
         // Without a PBIDesktop process, the process list, the start times and the TCP table are not read.
-        var sessions = ReadDesktopSessions();
+        var sessions = ReadSnapshot(ReadDesktopSessions);
         if (sessions.Count == 0)
         {
             return [];
         }
 
-        using var current = Process.GetCurrentProcess();
+        var sessionId = ReadSnapshot(ReadCurrentSession);
         var entries = ProcessInterop.GetProcesses();
-        var (desktops, engines) = SelectProcesses(entries, sessions, current.SessionId);
+        var (desktops, engines) = SelectProcesses(entries, sessions, sessionId);
         var listeners = TcpListenerInterop.GetListeners();
         var instances = Match(DescribeAll(desktops), DescribeAll(engines), listeners);
 
@@ -158,6 +158,28 @@ internal static class PowerBIDesktopInstanceDiscovery
         }
 
         return sessions;
+    }
+
+    private static int ReadCurrentSession()
+    {
+        using var current = Process.GetCurrentProcess();
+
+        return current.SessionId;
+    }
+
+    // Process.GetProcessesByName and Process.SessionId read a NtQuerySystemInformation snapshot. When it fails, they
+    // throw InvalidOperationException with a Win32Exception as its inner exception (NtProcessInfoHelper in
+    // dotnet/runtime). The Win32Exception is thrown in its place: PowerBIDesktopInstance.GetInstances documents it.
+    internal static T ReadSnapshot<T>(Func<T> read)
+    {
+        try
+        {
+            return read();
+        }
+        catch (InvalidOperationException exception) when (exception.InnerException is Win32Exception error)
+        {
+            throw error;
+        }
     }
 
     // Process.StartTime throws Win32Exception when OpenProcess is denied, for example for a process of another
