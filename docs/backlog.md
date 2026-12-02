@@ -112,18 +112,6 @@ the four guarantees for users of 1.0.x ([AGENTS.md](../AGENTS.md#code)).
 Exit: in the installed preview the settings are migrated, the policies are honored, the logs are visible, a
 crash produces a report, telemetry runs on a supported SDK.
 
-- [ ] B-65 Rewrite in plain technical English, as the style rule in `AGENTS.md` asks, the comments that B-48
-  to B-63 left unchanged outside the C# tests: about 1,080 comment lines in 203 files under `src/`, about 130
-  in the web UI and its tests, and about 190 in the installer scripts, the project files and `.editorconfig`.
-  Each file is read in full, so that it ends in one style. In every `.cs` file under `src/`, the same reading
-  also decides the form and the place of each comment by what it says, not by the visibility of the member:
-  what a type or member does goes in a `<summary>`, on a private member too; why the code is written this way
-  goes in a `//` comment next to the statement it explains; an instruction for whoever changes the code, such
-  as a compatibility constraint, never goes in `///`, whose text reaches IntelliSense and the OpenAPI document;
-  a `<summary>` is one sentence where possible, with the details in `<remarks>`, except on the types that
-  travel in the API, because the OpenAPI descriptions ignore `<remarks>`; `true`, `false` and `null` are
-  written with `<see langword>`. The vendored type definitions in `web/@types` and the license headers stay as
-  they are. Only comments change, and `src/Bravo.Api/openapi.json` with the summaries it contains.
 - [ ] B-46 The telemetry of the host and of the reporter on a supported SDK, before 2027-03-31 whatever the date of
   1.1.0: Microsoft then ends the support of the classic SDK of Application Insights ([classic
   API](https://learn.microsoft.com/previous-versions/azure/azure-monitor/app/classic-api)). Hypothesis:
