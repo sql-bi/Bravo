@@ -9,6 +9,7 @@ using Bravo.Core.Errors;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Platform.Windows.PowerBI.Tabular;
 using Bravo.Platform.Windows.PowerBIDesktop;
+using Bravo.Platform.Windows.Tests.Network;
 using Xunit;
 
 namespace Bravo.Platform.Windows.Tests.PowerBI.Tabular;
@@ -35,7 +36,7 @@ public sealed class TabularSessionFactoryTests
     [Fact]
     public async Task OpenAsync_EngineWhosePortNothingListensOn_SaysThatTheConnectionFailed()
     {
-        var port = ClosedPort();
+        var port = TestProxy.ClosedAddress().Port;
         var factory = new TabularSessionFactory(_activatedServers, () => [InstanceWithEngineOn(port)]);
         var target = new DesktopReportTarget { ServerName = $"localhost:{port}", DatabaseName = "db" };
 
@@ -87,15 +88,5 @@ public sealed class TabularSessionFactoryTests
     private static PowerBIDesktopInstance InstanceWithEngineOn(int port)
     {
         return new PowerBIDesktopInstance { ProcessId = 9188, ReportName = "Sales", EngineProcessId = 35600, Port = port };
-    }
-
-    private static int ClosedPort()
-    {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-
-        return port;
     }
 }

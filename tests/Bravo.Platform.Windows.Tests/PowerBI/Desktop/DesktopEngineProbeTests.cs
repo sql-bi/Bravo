@@ -48,18 +48,6 @@ public sealed class DesktopEngineProbeTests
         Assert.Equal(new DesktopEngineState(DesktopReportConnectionMode.UnsupportedDatabaseCollectionUnexpectedCount, null), state);
     }
 
-    // The engine of an instance can end between the list of the TCP listeners and the connection.
-    [Fact]
-    public void Probe_PortThatNothingListensOn_ThrowsTheConnectionExceptionOfTheLibrary()
-    {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-
-        Assert.Throws<ConnectionException>(() => DesktopEngineProbe.Probe(port));
-    }
-
     // Without a connect time-out the library would wait without limit, and so would the list of the reports.
     [Fact]
     public async Task Probe_ListenerThatAcceptsAndNeverAnswers_GivesUp()

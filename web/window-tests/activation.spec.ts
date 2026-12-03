@@ -5,6 +5,13 @@ import { chooseOption, closeOptions, openOptions } from './options';
 // Services engine of the report, and the name of its database
 const externalToolArguments = ['--server=localhost:12345', '--database=db'];
 
+// A list of reports in which 'Sales' has the engine of those arguments. Its database is not the one of the
+// arguments: the list has the database that the engine holds now
+const reportsWithTheEngineOfTheArguments = [
+    { id: 100, reportName: 'Budget', serverName: 'localhost:50000', databaseName: '7d8e9f', connectionMode: 'Supported' },
+    { id: 9188, reportName: 'Sales', serverName: 'localhost:12345', databaseName: '4d5e6f', connectionMode: 'Supported' }
+];
+
 test('a second start with a server is handed over, and the page logs it as an activation', async ({ bravo }) => {
     const { page } = bravo;
 
@@ -24,10 +31,7 @@ test('a second start with a server is handed over, and the page logs it as an ac
 
 test('a second start with the server of a report that Power BI Desktop has open opens that report under its name', async ({ bravo }) => {
     const { page } = bravo;
-    await bravo.answerReportRequests([
-        { id: 100, reportName: 'Budget', serverName: 'localhost:50000', databaseName: '7d8e9f', connectionMode: 'Supported' },
-        { id: 9188, reportName: 'Sales', serverName: 'localhost:12345', databaseName: '4d5e6f', connectionMode: 'Supported' }
-    ]);
+    await bravo.answerReportRequests(reportsWithTheEngineOfTheArguments);
 
     expect(await bravo.startAgain(externalToolArguments)).toBe(0);
 
@@ -41,10 +45,7 @@ test('a second start with the server of a report that Power BI Desktop has open 
 // document, which the Connect dialog leaves out
 test('a report that a second start opened is not offered again by the Connect dialog', async ({ bravo }) => {
     const { page } = bravo;
-    await bravo.answerReportRequests([
-        { id: 100, reportName: 'Budget', serverName: 'localhost:50000', databaseName: '7d8e9f', connectionMode: 'Supported' },
-        { id: 9188, reportName: 'Sales', serverName: 'localhost:12345', databaseName: '4d5e6f', connectionMode: 'Supported' }
-    ]);
+    await bravo.answerReportRequests(reportsWithTheEngineOfTheArguments);
     expect(await bravo.startAgain(externalToolArguments)).toBe(0);
     await expect(page.locator('.chrome-tab-title')).toHaveText(['Sales']);
 
