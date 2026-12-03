@@ -30,8 +30,9 @@
       lock file already include the runtime-specific packages of this publish.
     - ArtifactsPivots: each of the two deployments has bin and obj folders of its own.
     - PublishDocumentationFiles=false: no XML documentation files in the folder.
-    - SatelliteResourceLanguages=en: no satellite resource assemblies. Only System.CommandLine has them, so
-      the error messages of the command line are in English.
+    - SatelliteResourceLanguages=en: no satellite resource assemblies. System.CommandLine and the Analysis
+      Services client library have them, so the error messages of the command line and the messages of the
+      exceptions of that library are in English.
     - WebView2NeverCopyLoaderDllToOutputDirectory=true: no second copy of WebView2Loader.dll under runtimes.
       The application loads the copy next to Bravo.exe.
   -->

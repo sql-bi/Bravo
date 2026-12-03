@@ -74,4 +74,24 @@ public enum ErrorCode
     /// Power BI Desktop are unknown.
     /// </summary>
     DesktopReportsListFailed = 9,
+
+    /// <summary>
+    /// The host does not connect to the Analysis Services server that the request names: it is neither the engine
+    /// of a report that is open in Power BI Desktop now, nor a server that Power BI Desktop named when it started
+    /// the application as an external tool.
+    /// </summary>
+    /// <remarks>
+    /// The model of a report that was closed is reported with this code: its engine no longer exists.
+    /// </remarks>
+    ModelServerNotAllowed = 10,
+
+    /// <summary>
+    /// The connection to the Analysis Services engine that holds a model failed.
+    /// </summary>
+    ModelConnectionFailed = 11,
+
+    /// <summary>
+    /// The Analysis Services engine has no database with the name that the request gives.
+    /// </summary>
+    ModelDatabaseNotFound = 12,
 }

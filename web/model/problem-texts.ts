@@ -29,7 +29,10 @@ export const problemTexts: Record<ProblemCode, strings> = {
     ServerUnreachable: strings.errorServerUnreachable,
     SecureConnectionFailed: strings.errorSecureConnectionFailed,
     ProxyCredentialsStoreFailed: strings.errorProxyCredentialsStoreFailed,
-    DesktopReportsListFailed: strings.errorDesktopReportsListFailed
+    DesktopReportsListFailed: strings.errorDesktopReportsListFailed,
+    ModelServerNotAllowed: strings.errorAnalysisServicesConnectionFailed,
+    ModelConnectionFailed: strings.errorAnalysisServicesConnectionFailed,
+    ModelDatabaseNotFound: strings.errorTOMDatabaseDatabaseNotFound
 };
 
 /**

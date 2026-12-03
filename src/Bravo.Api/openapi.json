@@ -1007,7 +1007,10 @@
           "ServerUnreachable",
           "SecureConnectionFailed",
           "ProxyCredentialsStoreFailed",
-          "DesktopReportsListFailed"
+          "DesktopReportsListFailed",
+          "ModelServerNotAllowed",
+          "ModelConnectionFailed",
+          "ModelDatabaseNotFound"
         ],
         "type": "string",
         "description": "What went wrong, as a name that never changes meaning. No error answer has a code outside this list."
