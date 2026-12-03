@@ -29,24 +29,27 @@ public sealed class DesktopReportDataSourceTests
         Assert.Equal("localhost:51000", dataSource);
     }
 
-    // The engine of a report that was closed no longer runs.
-    [Fact]
-    public void Resolve_LocalPortThatNoEngineHasNow_IsRefused()
+    // The engine of a report that was closed no longer runs: the answer is that of a connection that fails, and
+    // not a refusal. The other names have the form of a local engine and are the name of none.
+    [Theory]
+    [InlineData("localhost:51001")]
+    [InlineData("localhost:51000;Password=x")]
+    [InlineData("localhost:+51000")]
+    [InlineData("localhost:051000")]
+    [InlineData("localhost:0")]
+    [InlineData("localhost:65536")]
+    public void Resolve_LocalEngineNameThatNoInstanceHasNow_SaysThatTheConnectionFailed(string serverName)
     {
-        var target = new DesktopReportTarget { ServerName = "localhost:51001", DatabaseName = "db" };
+        var target = new DesktopReportTarget { ServerName = serverName, DatabaseName = "db" };
 
         var exception = Assert.Throws<BravoException>(() => DesktopReportDataSource.Resolve(target, _activatedServers, () => s_instances));
 
-        Assert.Equal(ErrorCode.ModelServerNotAllowed, exception.Code);
+        Assert.Equal(ErrorCode.ModelConnectionFailed, exception.Code);
     }
 
     [Theory]
     [InlineData("server01")]
     [InlineData("127.0.0.1:51000")]
-    [InlineData("localhost:51000;Password=x")]
-    [InlineData("localhost:+51000")]
-    [InlineData("localhost:0")]
-    [InlineData("localhost:65536")]
     public void Resolve_ServerThatIsNoLocalEngineAndThatNoActivationNamed_IsRefused(string serverName)
     {
         var target = new DesktopReportTarget { ServerName = serverName, DatabaseName = "db" };

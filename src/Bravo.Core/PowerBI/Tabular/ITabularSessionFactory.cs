@@ -18,7 +18,8 @@ public interface ITabularSessionFactory
     /// </summary>
     /// <exception cref="BravoException">
     /// <see cref="ErrorCode.ModelServerNotAllowed"/>: the host does not connect to the server of the target.
-    /// <see cref="ErrorCode.ModelConnectionFailed"/>: the connection failed.
+    /// <see cref="ErrorCode.ModelConnectionFailed"/>: the connection failed, or the engine of the target no
+    /// longer runs.
     /// <see cref="ErrorCode.ModelDatabaseNotFound"/>: the engine has no database with the name of the target.
     /// </exception>
     /// <exception cref="OperationCanceledException">

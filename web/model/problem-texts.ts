@@ -30,7 +30,7 @@ export const problemTexts: Record<ProblemCode, strings> = {
     SecureConnectionFailed: strings.errorSecureConnectionFailed,
     ProxyCredentialsStoreFailed: strings.errorProxyCredentialsStoreFailed,
     DesktopReportsListFailed: strings.errorDesktopReportsListFailed,
-    ModelServerNotAllowed: strings.errorAnalysisServicesConnectionFailed,
+    ModelServerNotAllowed: strings.errorConnectionUnsupported,
     ModelConnectionFailed: strings.errorAnalysisServicesConnectionFailed,
     ModelDatabaseNotFound: strings.errorTOMDatabaseDatabaseNotFound
 };

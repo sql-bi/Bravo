@@ -38,6 +38,8 @@ internal static class DesktopReportDataSource
     /// called only for the server name of a local engine.
     /// </summary>
     /// <exception cref="BravoException">
+    /// <see cref="ErrorCode.ModelConnectionFailed"/>: the server name is of a local engine that no instance of
+    /// Power BI Desktop has now, and that no activation named.
     /// <see cref="ErrorCode.ModelServerNotAllowed"/>: the host does not connect to the server.
     /// </exception>
     public static string Resolve(
@@ -49,7 +51,8 @@ internal static class DesktopReportDataSource
         // of the user. So the host connects only to a server that it knows from another source: an engine that
         // Power BI Desktop runs on this computer now, or a server that Power BI Desktop named when it started the
         // application as an external tool.
-        if (target.ServerName.StartsWith(LocalEnginePrefix, StringComparison.OrdinalIgnoreCase))
+        var isLocalEngineName = target.ServerName.StartsWith(LocalEnginePrefix, StringComparison.OrdinalIgnoreCase);
+        if (isLocalEngineName)
         {
             foreach (var instance in findInstances())
             {
@@ -77,12 +80,23 @@ internal static class DesktopReportDataSource
             return target.ServerName;
         }
 
-        // The message does not repeat the server name: the web UI shows the message, and the name is a text of
-        // the request.
+        // Neither message repeats the server name: the web UI shows the message, and the name is a text of the
+        // request.
+        if (isLocalEngineName)
+        {
+            // Not a refusal: the web UI asks for the model of a report of its list, and Power BI Desktop ends
+            // the engine when the report is closed. The host makes no connection attempt to say so, because
+            // nothing that it knows listens on that port.
+            throw new BravoException(
+                ErrorCode.ModelConnectionFailed,
+                "No instance of Power BI Desktop has an Analysis Services engine with the requested server name: "
+                + "its report may have been closed.");
+        }
+
         throw new BravoException(
             ErrorCode.ModelServerNotAllowed,
-            "The server is neither the engine of a report that is open in Power BI Desktop nor a server that "
-            + "Power BI Desktop named when it started the application.");
+            "The server is not a local engine of Power BI Desktop, and Power BI Desktop did not name it when it "
+            + "started the application.");
     }
 
     private static bool IsServiceServer(string serverName)
