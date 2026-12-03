@@ -328,11 +328,6 @@ After 1.1.0.
   no other while it waits. 1.0.x reads the engines the same way.
   Explore: the `Timeout` property of the connection string, and a list that leaves out an engine after a time
   of its own.
-- B-75 The documents of the reports that the application cannot connect to. The web UI identifies the document
-  of a report by its server name and its database name (`Doc.getId`), and a report whose connection mode is not
-  `Supported` has neither: all such reports have the same document identifier. To verify in the window:
-  whether the Connect dialog leaves out every such report once one is open, as its filter by identifier says.
-  1.0.x builds the identifier the same way.
 
 ## Open decisions
 

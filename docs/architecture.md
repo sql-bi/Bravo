@@ -307,7 +307,8 @@ Dependency rules:
   time, and connects to the Analysis Services engine of each instance to read its database
   (`DesktopReportSource`, `DesktopEngineProbe`). The web UI identifies the document of a report by the server
   name and the database name of the list (`Doc.getId`), so a report whose engine loads another file is another
-  document. The web UI decides when to ask, on a timer of its own
+  document. A report that the list gives without a server, such as one with a live connection, is identified
+  by its process ID. The web UI decides when to ask, on a timer of its own
   (`web/controllers/pbi-desktop.ts`). The web UI also resolves an activation: it finds the report of the
   `--server` argument in the same list (`HostEvents.openReport`), so the `Activation` event and the hand-over
   payload carry no report, and `--ppid` is parsed and not used. Set aside: a background service that watches
@@ -381,8 +382,9 @@ on the fifteenth, a change of the release workflow or of the signing scripts on 
   custom actions on .NET Framework 4.6.2.
 - The reports of a real Power BI Desktop, in the Connect dialog and when Power BI Desktop starts the
   application from its External Tools ribbon: the build of the installer, the build of the Microsoft Store and
-  the edition for Power BI Report Server, several instances at once, an instance that runs elevated, a report
-  with a live connection, a report that was never saved, Power BI Desktop in a language other than English, and
+  the edition for Power BI Report Server, several instances at once, an instance that runs elevated, an
+  instance whose engine listens on one loopback address alone, a report with a live connection, a report that
+  was never saved, Power BI Desktop in a language other than English, and
   a Remote Desktop Session Host where another user runs Power BI Desktop. For each of them: the database name
   and the connection mode of the list, and a tabular session opened on its model. The tests give
   `PowerBIDesktopInstanceDiscovery.SelectProcesses` and `Match` processes, sessions and TCP listeners as data,

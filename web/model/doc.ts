@@ -73,6 +73,13 @@ export class Doc {
 
                 case DocType.pbix:
                     let report = (<PBIDesktopReport>sourceData);
+
+                    // A report that the application cannot connect to, such as one with a live connection, has
+                    // no server and no database in the list: the ID of its Power BI Desktop process tells it
+                    // from the other such reports
+                    if (!report.serverName)
+                        return `${type}_process_${report.id}`;
+
                     return `${type}_${report.serverName}_${report.databaseName}`;
                     //return `${type}_${report.id}_${report.reportName}`;
             }

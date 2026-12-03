@@ -55,6 +55,24 @@ test('a report with a live connection opens with the reason why it has no model,
     await expect(page.locator('.error-scene .message')).toContainText('does not contain any databases. Try to connect to the report using the Bravo icon');
 });
 
+// Such reports have no server and no database in the list: each is a document of its own by its process ID
+test('two reports with a live connection open in two sheets', async ({ bravo }) => {
+    const { page } = bravo;
+    await bravo.answerReportRequests([
+        { id: 100, reportName: 'Live sales', connectionMode: 'UnsupportedDatabaseCollectionEmpty' },
+        { id: 200, reportName: 'Live budget', connectionMode: 'UnsupportedDatabaseCollectionEmpty' }
+    ]);
+    await openReport(bravo, 'Live sales');
+    await expect(page.locator('.chrome-tab-title')).toHaveText(['Live sales']);
+
+    await page.locator('.chrome-tabs-add').click();
+    await expect(page.locator(rows)).toHaveText(['Live budget']);
+    await page.locator(rows).getByText('Live budget').click();
+    await page.locator('#dialog-connect .button[data-action=ok]').click();
+
+    await expect(page.locator('.chrome-tab-title')).toHaveText(['Live sales', 'Live budget']);
+});
+
 test('the Connect dialog shows why the reports of Power BI Desktop could not be listed', async ({ bravo }) => {
     const { page } = bravo;
     await bravo.answerReportRequestsWithProblem('DesktopReportsListFailed');
