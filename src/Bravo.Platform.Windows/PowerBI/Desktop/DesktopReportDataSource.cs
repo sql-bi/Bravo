@@ -1,0 +1,91 @@
+﻿using System;
+using System.Collections.Immutable;
+using System.Globalization;
+using System.Linq;
+using Bravo.Core.Activation;
+using Bravo.Core.Errors;
+using Bravo.Core.PowerBI.Desktop;
+using Bravo.Platform.Windows.PowerBIDesktop;
+
+namespace Bravo.Platform.Windows.PowerBI.Desktop;
+
+/// <summary>
+/// The <c>Data Source</c> of the connection to the model of a report of Power BI Desktop: the server name that
+/// the Analysis Services client library connects to.
+/// </summary>
+internal static class DesktopReportDataSource
+{
+    private const string LocalEnginePrefix = "localhost:";
+
+    // The servers of the Power BI service and of Azure Analysis Services, which Power BI Desktop names for a
+    // report with a live connection to one of them.
+    private static readonly ImmutableArray<string> s_serviceSchemes = ["powerbi://", "pbiazure://", "asazure://"];
+
+    /// <summary>
+    /// Returns the server name of the local Analysis Services engine that listens on <paramref name="port"/>.
+    /// </summary>
+    public static string ForEnginePort(int port)
+    {
+        // "localhost" resolves to 127.0.0.1 and ::1, on which the engine listens. Power BI Desktop passes the same
+        // form to an external tool.
+        return string.Create(CultureInfo.InvariantCulture, $"{LocalEnginePrefix}{port}");
+    }
+
+    /// <summary>
+    /// Returns the data source for <paramref name="target"/>, if the host connects to its server.
+    /// <paramref name="instances"/> are the instances of Power BI Desktop that are running now.
+    /// </summary>
+    /// <exception cref="BravoException">
+    /// <see cref="ErrorCode.ModelServerNotAllowed"/>: the host does not connect to the server.
+    /// </exception>
+    public static string Resolve(
+        DesktopReportTarget target,
+        ActivatedServers activatedServers,
+        ImmutableArray<PowerBIDesktopInstance> instances)
+    {
+        // The server name comes from a request to the API, and the connection is made with the Windows identity
+        // of the user. So the host connects only to a server that it knows from another source: an engine that
+        // Power BI Desktop runs on this computer now, or a server that Power BI Desktop named when it started the
+        // application as an external tool.
+        if (TryGetEnginePort(target.ServerName, out var port) && instances.Any(instance => instance.Port == port))
+        {
+            // Written again from the port, so that no text of the request becomes part of the connection string.
+            return ForEnginePort(port);
+        }
+
+        // A report with a live connection has no local engine: Power BI Desktop names the remote server that
+        // the report is connected to. A server of the Power BI service or of Azure Analysis Services is refused
+        // all the same: a connection to it needs an access token of a signed-in user, which this target does
+        // not carry.
+        if (activatedServers.Contains(target.ServerName, target.DatabaseName) && !IsServiceServer(target.ServerName))
+        {
+            return target.ServerName;
+        }
+
+        // The message does not repeat the server name: the web UI shows the message, and the name is a text of
+        // the request.
+        throw new BravoException(
+            ErrorCode.ModelServerNotAllowed,
+            "The server is neither the engine of a report that is open in Power BI Desktop nor a server that "
+            + "Power BI Desktop named when it started the application.");
+    }
+
+    private static bool TryGetEnginePort(string serverName, out int port)
+    {
+        port = 0;
+        if (!serverName.StartsWith(LocalEnginePrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        // NumberStyles.None: digits only, with no sign and no white space.
+        var digits = serverName.AsSpan(LocalEnginePrefix.Length);
+
+        return int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out port) && port is > 0 and <= ushort.MaxValue;
+    }
+
+    private static bool IsServiceServer(string serverName)
+    {
+        return s_serviceSchemes.Any(scheme => serverName.StartsWith(scheme, StringComparison.OrdinalIgnoreCase));
+    }
+}

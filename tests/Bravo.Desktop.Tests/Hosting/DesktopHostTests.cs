@@ -3,11 +3,13 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Bravo.Core.Policies;
+using Bravo.Core.PowerBI.Tabular;
 using Bravo.Core.Settings;
 using Bravo.Desktop.Development;
 using Bravo.Desktop.Hosting;
 using Bravo.Desktop.Telemetry;
 using Bravo.Desktop.WebView;
+using Bravo.Platform.Windows.PowerBI.Tabular;
 using Bravo.Platform.Windows.SingleInstance;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.Memory;
@@ -123,6 +125,15 @@ public sealed class DesktopHostTests : IDisposable
         var settings = _host.Services.GetRequiredService<IUserSettingsStore>().Current;
 
         Assert.Equal(Theme.Dark, settings.Theme);
+    }
+
+    // No route opens a tabular session yet, so nothing else resolves the factory.
+    [Fact]
+    public void Build_TabularSessions_AreOpenedWithTheAnalysisServicesClientLibrary()
+    {
+        var factory = _host.Services.GetRequiredService<ITabularSessionFactory>();
+
+        Assert.IsType<TabularSessionFactory>(factory);
     }
 
     // The web host configuration is a chained source of the application configuration.

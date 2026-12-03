@@ -1,0 +1,106 @@
+﻿using System.Collections.Immutable;
+using Bravo.Core.Activation;
+using Bravo.Core.Errors;
+using Bravo.Core.PowerBI.Desktop;
+using Bravo.Platform.Windows.PowerBI.Desktop;
+using Bravo.Platform.Windows.PowerBIDesktop;
+using Xunit;
+
+namespace Bravo.Platform.Windows.Tests.PowerBI.Desktop;
+
+public sealed class DesktopReportDataSourceTests
+{
+    private static readonly ImmutableArray<PowerBIDesktopInstance> s_instances =
+    [
+        new PowerBIDesktopInstance { ProcessId = 9188, ReportName = "Sales", EngineProcessId = 35600, Port = 51000 },
+        new PowerBIDesktopInstance { ProcessId = 9200, ReportName = "Live" },
+    ];
+
+    private readonly ActivatedServers _activatedServers = new();
+
+    [Fact]
+    public void Resolve_PortOfAnEngineThatRunsNow_IsLocalhostAndThePortWhateverTheCaseOfTheRequest()
+    {
+        var target = new DesktopReportTarget { ServerName = "LocalHost:51000", DatabaseName = "db" };
+
+        var dataSource = DesktopReportDataSource.Resolve(target, _activatedServers, s_instances);
+
+        Assert.Equal("localhost:51000", dataSource);
+    }
+
+    // The engine of a report that was closed no longer runs.
+    [Fact]
+    public void Resolve_LocalPortThatNoEngineHasNow_IsRefused()
+    {
+        var target = new DesktopReportTarget { ServerName = "localhost:51001", DatabaseName = "db" };
+
+        var exception = Assert.Throws<BravoException>(() => DesktopReportDataSource.Resolve(target, _activatedServers, s_instances));
+
+        Assert.Equal(ErrorCode.ModelServerNotAllowed, exception.Code);
+    }
+
+    [Theory]
+    [InlineData("server01")]
+    [InlineData("127.0.0.1:51000")]
+    [InlineData("localhost:51000;Password=x")]
+    [InlineData("localhost:+51000")]
+    [InlineData("localhost:0")]
+    [InlineData("localhost:65536")]
+    public void Resolve_ServerThatIsNoLocalEngineAndThatNoActivationNamed_IsRefused(string serverName)
+    {
+        var target = new DesktopReportTarget { ServerName = serverName, DatabaseName = "db" };
+
+        var exception = Assert.Throws<BravoException>(() => DesktopReportDataSource.Resolve(target, _activatedServers, s_instances));
+
+        Assert.Equal(ErrorCode.ModelServerNotAllowed, exception.Code);
+    }
+
+    // For a report with a live connection Power BI Desktop names the remote server of the report.
+    [Fact]
+    public void Resolve_ServerAndDatabaseThatAnActivationNamed_IsTheServerOfTheRequest()
+    {
+        _activatedServers.Add(new ActivationRequest { ServerName = "server01\\tabular", DatabaseName = "Sales" });
+        var target = new DesktopReportTarget { ServerName = "server01\\tabular", DatabaseName = "Sales" };
+
+        var dataSource = DesktopReportDataSource.Resolve(target, _activatedServers, s_instances);
+
+        Assert.Equal("server01\\tabular", dataSource);
+    }
+
+    [Fact]
+    public void Resolve_ActivatedServerWithADatabaseThatNoActivationNamed_IsRefused()
+    {
+        _activatedServers.Add(new ActivationRequest { ServerName = "server01", DatabaseName = "Sales" });
+        var target = new DesktopReportTarget { ServerName = "server01", DatabaseName = "Budget" };
+
+        var exception = Assert.Throws<BravoException>(() => DesktopReportDataSource.Resolve(target, _activatedServers, s_instances));
+
+        Assert.Equal(ErrorCode.ModelServerNotAllowed, exception.Code);
+    }
+
+    // A connection to these servers needs an access token of a signed-in user.
+    [Theory]
+    [InlineData("powerbi://api.powerbi.com/v1.0/myorg/Workspace")]
+    [InlineData("pbiazure://api.powerbi.com")]
+    [InlineData("ASAZURE://westeurope.asazure.windows.net/server")]
+    public void Resolve_ServerOfThePowerBIServiceThatAnActivationNamed_IsRefused(string serverName)
+    {
+        _activatedServers.Add(new ActivationRequest { ServerName = serverName, DatabaseName = "Sales" });
+        var target = new DesktopReportTarget { ServerName = serverName, DatabaseName = "Sales" };
+
+        var exception = Assert.Throws<BravoException>(() => DesktopReportDataSource.Resolve(target, _activatedServers, s_instances));
+
+        Assert.Equal(ErrorCode.ModelServerNotAllowed, exception.Code);
+    }
+
+    // The web UI shows the message of the error.
+    [Fact]
+    public void Resolve_RefusedServer_IsNotNamedInTheMessage()
+    {
+        var target = new DesktopReportTarget { ServerName = "<b>server01</b>", DatabaseName = "db" };
+
+        var exception = Assert.Throws<BravoException>(() => DesktopReportDataSource.Resolve(target, _activatedServers, s_instances));
+
+        Assert.DoesNotContain("server01", exception.Message, System.StringComparison.Ordinal);
+    }
+}

@@ -264,6 +264,7 @@
         "type": "Project",
         "dependencies": {
           "Bravo.Core": "[1.0.0, )",
+          "Microsoft.AnalysisServices": "[19.120.1, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.15, )"
         }
       },
