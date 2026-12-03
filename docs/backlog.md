@@ -18,7 +18,7 @@ criterion can be checked on `develop-vnext`.
 
 As of 2026-12-03: the items of stages T3 Distribution and T4 Cross-cutting services are done. Open toward 1.1.0, in
 the order of this file: the three items left of T2, which concern the build and the tests of the web UI, then T5
-from B-66, T6 and T7. The first signed preview, the exit of T3 and the place where the exit of T4 is checked, waits
+from B-12, T6 and T7. The first signed preview, the exit of T3 and the place where the exit of T4 is checked, waits
 for the maintainer: the identity that signs and the four variables of the repository. Telemetry sends to the
 instrumentation key of 1.0.x until the maintainer gives the connection string of its resource.
 
@@ -73,12 +73,6 @@ No item is left.
 
 Exit: sign-in, the lists of reports and datasets, a model opened from Power BI Desktop and from the service.
 
-- [ ] B-66 The link "Browse..." of the Connect dialog: the user chooses a `.pbix` file, Power BI Desktop opens
-  it, and the web UI opens its report. The page calls `api/PBIDesktopOpenPBIX`, which has no route. In 1.0.x
-  one request showed the file dialog, started Power BI Desktop and waited up to five minutes for the title of
-  its window. A route opens no dialog as a side effect ([guide](guides/add-a-route.md)): the file is asked
-  for in a request of its own. The published Visual Studio Code extension calls the same operation with a
-  path, `GET /TemplateDevelopment/PBIDesktopOpenPBIX` (B-17).
 - [ ] B-12 (was M-03) Sign-in and the Power BI service. Hypothesis: interaction behind a port. Explore: the
   guidance for desktop applications; the Windows authentication broker (#879). Also: the account that the page
   remembers stays in the storage of the page, and is lost once at the upgrade from 1.0.x; an activation whose
@@ -164,6 +158,9 @@ Exit, for each feature: the same results as `main` on the sample models; its row
   - From B-11: `GetModel` and `GetPreviewChanges` receive a report from the extension, and open its model
     through `ITabularSessionFactory`, which refuses a server that the host does not know
     (`DesktopReportDataSource.Resolve`).
+  - From B-66: `PBIDesktopOpenPBIX` calls `DesktopReportOpening` with its path, the use case of
+    `POST /power-bi/desktop/reports/open`. It waits up to five minutes, as in 1.0.x, and the extension stops
+    waiting after 60 seconds.
 - [ ] B-36 The videos of the help dialog. The dialog of a feature shows its video in a frame of the Vimeo
   player (`player.vimeo.com`, `web/view/help-dialog.ts`), as 1.0.x does; the webview cancels a navigation of a
   frame outside the origin of the page (`WebViewHost.OnFrameNavigationStarting`), so the video does not start.
@@ -283,7 +280,8 @@ After 1.1.0.
   window (`PowerBIDesktopWindowTitle`), which has no documented format: a report that was never saved has the
   name that Power BI Desktop gives it in its language, and a file opened read-only keeps that marker in its
   name. The title stays as the fallback: a user option and a policy turn the bridge off, and Microsoft names
-  no first version of Power BI Desktop that has it.
+  no first version of Power BI Desktop that has it. Also, from B-66: `DesktopReportOpening` recognizes the
+  report of the file that it opened by the name in the title; the path of the bridge would match it exactly.
 - B-68 A package test for `RollbackExternalTool`, the rollback custom action that deletes the registration file
   of the external tool when an installation fails (`installer/Package.wxs`). No test runs it. Done when a package
   test makes an installation fail after `RegisterExternalTool`, from scratch and over 1.0.14, and finds no

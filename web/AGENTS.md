@@ -147,8 +147,8 @@ The tests of the window are in `web/window-tests`, one file `*.spec.ts` for each
 - The tests: the start of the page (`start.spec.ts`), the theme and the diagnostic level in the options
   (`options.spec.ts`, through the dialog of `options.ts`), a feature that has no route yet
   (`features.spec.ts`), a second start with the arguments of Power BI Desktop and the report that it opens
-  (`activation.spec.ts`), the reports of Power BI Desktop in the Connect dialog and a list of them that fails
-  (`reports.spec.ts`), a newer release in the update feed and its download, and a check that fails with the
+  (`activation.spec.ts`), the reports of Power BI Desktop in the Connect dialog, a list of them that fails and
+  a file opened with Browse (`reports.spec.ts`), a newer release in the update feed and its download, and a check that fails with the
   record of the host in the diagnostics pane (`updates.spec.ts`), the file of the settings of 1.0.14 and one
   that cannot be read (`settings.spec.ts`), the policies that lock the options and turn the update check off
   and on (`policies.spec.ts`), the proxy server of the user and its credentials (`proxy.spec.ts`), the
@@ -160,7 +160,9 @@ The tests of the window are in `web/window-tests`, one file `*.spec.ts` for each
   first calls `bravo.answerProxyCredentialRequests(entered)`, which answers both requests, the first as a user
   who entered credentials or who did not. A test that needs a known list of reports, or a failed one, first
   calls `bravo.answerReportRequests(reports)` or `bravo.answerReportRequestsWithProblem(code)`: the host lists
-  what Power BI Desktop has open on its computer. No other test sets a route: while the page has one,
+  what Power BI Desktop has open on its computer. A test that clicks Browse first calls
+  `bravo.answerFileRequests(path)` and `bravo.answerOpenReportRequests(report)`: the host would show the Windows
+  dialog that opens a file and start Power BI Desktop. No other test sets a route: while the page has one,
   Playwright answers every CORS preflight and turns off the cache.
 - A test waits for an event or a state of the page, never for a time. Two tests wait, to say that nothing
   else happens: the test of the start, 12 seconds, longer than the 10 seconds of the timer of the reports of

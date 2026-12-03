@@ -357,8 +357,8 @@ handling or of the crash reporter on the next three, a change of telemetry on th
 update check on the eighth, a change of the single instance on the ninth, a change of the theme of the main
 window on the tenth, a change of the CORS policy, of the API token or of `hostFetch` on the eleventh, a change
 of the build tools of the web UI on the next two, a change of the MSI packages or of their custom actions on
-the fourteenth, a change of the code that finds Power BI Desktop or connects to its Analysis Services engine
-on the fifteenth, a change of the release workflow or of the signing scripts on the last one:
+the fourteenth, a change of the code that finds Power BI Desktop, connects to its Analysis Services engine or
+opens a file in it on the fifteenth, a change of the release workflow or of the signing scripts on the last one:
 
 - A real proxy server of an enterprise, an auto-configuration script of an organization, and a network that
   inspects the connections with a certificate of its own.
@@ -408,7 +408,12 @@ on the fifteenth, a change of the release workflow or of the signing scripts on 
   ports that they opened or closed themselves. Three tests list the reports through the real host
   (`DesktopHostApiTests.Reports_OfTheComputerOfTheTest_AreListedWithTheirProcessAndConnectionMode` and one
   test each of `web/window-tests/reports.spec.ts` and `activation.spec.ts`): on a computer where Power BI
-  Desktop is open, they connect to its engine and read the names of its databases.
+  Desktop is open, they connect to its engine and read the names of its databases. The Browse link of the
+  Connect dialog: the Windows dialog that opens a file, and a file opened in each build of Power BI Desktop, a
+  model that loads for minutes, a file opened read-only, a file that another instance already has open, and
+  Cancel while the file loads. `DesktopReportOpeningTests` gives the use case lists of reports as data, and the
+  window tests answer `POST /files/choose` and `POST /power-bi/desktop/reports/open` in place of the host: no
+  test shows the dialog or starts Power BI Desktop.
 - A real release. A dry run of `.github/workflows/release.yml` skips the Azure sign-in with the federated
   credential, signing with the publisher's certificate in Azure Key Vault, and the creation of the draft
   release. After a release, check by hand that the draft has the six files, that the

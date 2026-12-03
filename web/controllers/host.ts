@@ -484,11 +484,20 @@ export class Host extends Dispatchable {
         return this.apiCall("api/FileSystemOpen", { path: path });
     }
 
-    openPBIX() {
-        return <Promise<PBIDesktopReport>>this.apiCall("api/PBIDesktopOpenPBIX", { waitForStarted: true });
+    // The host shows the Windows dialog that opens a file of the type, and responds when the user has closed it:
+    // with the path of the chosen file, or with none when the user cancelled
+    chooseFile(type: hostApi.FileType) {
+        return this.apiClientCall("ChooseFile", init => hostApi.chooseFile({ type: type }, init))
+            .then(result => result.path);
     }
-    abortOpenPBIX() {
-        this.apiAbortByAction("api/PBIDesktopOpenPBIX");
+
+    // Power BI Desktop opens the file, and the host responds with its report once Power BI Desktop has loaded it,
+    // which can take minutes. abortOpenDesktopReport stops the wait, not Power BI Desktop
+    openDesktopReport(path: string) {
+        return this.apiClientCall("OpenDesktopReport", init => hostApi.openDesktopReport({ path: path }, init));
+    }
+    abortOpenDesktopReport() {
+        this.apiAbortByAction("OpenDesktopReport");
     }
 
     // The host shows the Windows credential dialog and responds when the user has closed it. The response says

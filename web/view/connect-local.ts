@@ -4,13 +4,16 @@
  * https://www.sqlbi.com
 */
 
-import { host, pbiDesktop } from '../main';
+import { host, logger, pbiDesktop } from '../main';
+import { FileType } from '../generated/bravo';
+import { AppError } from '../model/exceptions';
 import { Utils, _, __ } from '../helpers/utils';
 import { Doc, DocType } from '../model/doc';
 import { strings } from '../model/strings';
 import { PBIDesktopReport } from '../model/pbi-report';
 import { Tabulator } from 'tabulator-tables';
 import { ConnectMenuItem } from './connect-item';
+import { ErrorAlert } from './error-alert';
 import { i18n } from '../model/i18n';
 
 export class ConnectLocal extends ConnectMenuItem {
@@ -22,7 +25,7 @@ export class ConnectLocal extends ConnectMenuItem {
     // The Tabulator placeholder is an element, not a string. Tabulator takes a string placeholder once, from its
     // options, and writes it with innerHTML, while the text of this element is updated from pbiDesktop.error.
     placeholder: HTMLElement;
-    waitForReportOpenTimeout: number;
+    browsing = false;
 
     render(element: HTMLElement) {
         super.render(element);
@@ -40,22 +43,7 @@ export class ConnectLocal extends ConnectMenuItem {
         // Browse
         _(".browse-reports", this.element).addEventListener("click", e => {
             e.preventDefault();
-
-            this.waitForReportOpen();
-            host.openPBIX()
-                .then(report => {
-                    if (report) {
-                        this.dialog.data.doc = new Doc(report.reportName, DocType.pbix, report);
-                        window.setTimeout(()=>{
-                            this.dialog.trigger("action", "ok");
-                        }, 3000); // The timeout is needed to avoid the 'Power BI Desktop process is opening...' error
-                    } else {
-                        this.stopWaitingForReportOpen();
-                    }
-                })
-                .catch(ignore=>{
-                    this.stopWaitingForReportOpen();
-                });
+            this.browseReport();
         });
 
         let updateOnChange = false;
@@ -162,36 +150,65 @@ export class ConnectLocal extends ConnectMenuItem {
         }, 0);
     }
 
-    waitForReportOpen() {
+    // Asks for a file in the Windows dialog, waits while Power BI Desktop opens it, and opens its report. The wait
+    // can last minutes. Cancel, or closing the Connect dialog, aborts the request: Power BI Desktop goes on opening
+    // the file. A failure shows its error in a dialog
+    browseReport() {
+        if (this.browsing) return;
+        this.browsing = true;
 
-        window.clearTimeout(this.waitForReportOpenTimeout);
-        this.waitForReportOpenTimeout = window.setTimeout(()=>{
+        host.chooseFile(FileType.PowerBIDesktopFile)
+            .then(path => {
+                // No path: the user cancelled the dialog
+                if (!path) return;
 
-            let overlay = document.createElement("div");
-            overlay.classList.add("observing");
-            overlay.innerHTML = `
-                <div class="notice">
-                    <div class="waiting-logo icon-powerbi"></div>
-                    <p>
-                        ${i18n(strings.powerBiObserving)} 
-                        <span class="cancel-observing link">${i18n(strings.powerBiObservingCancel)}</span>
-                    </p>
-                </div>
-            `;
-            _(".list", this.element).append(overlay);
+                this.showOpening();
+                return host.openDesktopReport(path)
+                    .then(report => {
+                        if (!this.dialog) return;
 
-            _(".cancel-observing", overlay).addEventListener("click", e => {
-                e.preventDefault();
-                this.stopWaitingForReportOpen();
+                        // The report of the list, in any connection mode: the document of a report that Bravo
+                        // cannot connect to shows the reason, as when the user chooses it in the list
+                        this.dialog.data.doc = new Doc(report.reportName, DocType.pbix, report);
+                        this.dialog.trigger("action", "ok");
+                    });
+            })
+            .catch((error: AppError) => {
+                if (error.requestAborted) return;
+
+                const alert = new ErrorAlert(error);
+                alert.show();
+                logger.logError(error);
+            })
+            .finally(() => {
+                this.browsing = false;
+                this.hideOpening();
             });
-        }, 3000);
     }
 
-    stopWaitingForReportOpen() {
-        host.abortOpenPBIX();
-        window.clearTimeout(this.waitForReportOpenTimeout);
+    showOpening() {
+        let overlay = document.createElement("div");
+        overlay.classList.add("observing");
+        overlay.innerHTML = `
+            <div class="notice">
+                <div class="waiting-logo icon-powerbi"></div>
+                <p>
+                    ${i18n(strings.powerBiObserving)}
+                    <span class="cancel-observing link">${i18n(strings.powerBiObservingCancel)}</span>
+                </p>
+            </div>
+        `;
+        _(".list", this.element).append(overlay);
+
+        _(".cancel-observing", overlay).addEventListener("click", e => {
+            e.preventDefault();
+            host.abortOpenDesktopReport();
+        });
+    }
+
+    hideOpening() {
         if (this.element)
-            _(".observing", this.element).remove();
+            _(".observing", this.element)?.remove();
     }
 
     destroyTable() {
@@ -204,7 +221,7 @@ export class ConnectLocal extends ConnectMenuItem {
 
     destroy() {
         pbiDesktop.off("poll", this.dialog.id);
-        this.stopWaitingForReportOpen();
+        host.abortOpenDesktopReport();
         this.destroyTable();
         super.destroy();
     }

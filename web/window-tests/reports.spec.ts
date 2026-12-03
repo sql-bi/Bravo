@@ -1,6 +1,9 @@
 import { type Bravo, expect, featureNotAvailable, test } from './bravo';
 
 const rows = '#dialog-connect .tabulator-row';
+const browseLink = '#dialog-connect .browse-reports';
+const waitingForTheFile = '#dialog-connect .observing';
+const chosenFile = 'C:\\Reports\\Sales.pbix';
 
 /** Opens the Connect dialog on the reports of Power BI Desktop, chooses the report `name` and confirms. */
 async function openReport(bravo: Bravo, name: string) {
@@ -9,6 +12,15 @@ async function openReport(bravo: Bravo, name: string) {
     await page.locator('.quick-attach-pbi').click();
     await page.locator(rows).getByText(name).click();
     await page.locator('#dialog-connect .button[data-action=ok]').click();
+}
+
+/** Opens the Connect dialog on the reports of Power BI Desktop, with none listed, and clicks Browse. */
+async function browse(bravo: Bravo) {
+    const { page } = bravo;
+
+    await bravo.answerReportRequests([]);
+    await page.locator('.quick-attach-pbi').click();
+    await page.locator(browseLink).click();
 }
 
 test('the Connect dialog asks for the reports of Power BI Desktop once when it opens, and lists them by name', async ({ bravo }) => {
@@ -97,4 +109,63 @@ test('the Connect dialog shows the reports that the host finds on this computer'
     expect(bravo.reportRequests()).toHaveLength(1);
     expect(bravo.pageErrors).toEqual([]);
     expect(bravo.console.filter(entry => entry.type === 'error' || entry.type === 'warning')).toEqual([]);
+});
+
+test('a file chosen with Browse opens in Power BI Desktop, and its report opens in a sheet under its name', async ({ bravo }) => {
+    const { page } = bravo;
+    await bravo.answerFileRequests(chosenFile);
+    await bravo.answerOpenReportRequests({ id: 300, reportName: 'Sales', serverName: 'localhost:51000', databaseName: '4d5e6f', connectionMode: 'Supported' });
+
+    await browse(bravo);
+
+    await expect(page.locator('.chrome-tab-title')).toHaveText(['Sales']);
+    expect(bravo.openedFiles).toEqual([chosenFile]);
+    expect(bravo.pageErrors).toEqual([]);
+});
+
+test('Cancel stops the wait for the report of a file, and the Connect dialog stays open', async ({ bravo }) => {
+    const { page } = bravo;
+    await bravo.answerFileRequests(chosenFile);
+    await bravo.answerOpenReportRequests();
+
+    await browse(bravo);
+    await expect(page.locator(waitingForTheFile)).toContainText('Waiting for file opening in Power BI Desktop...');
+    await page.locator(`${waitingForTheFile} .cancel-observing`).click();
+
+    // The request for the report gets no answer: the wait ends only because the page aborted it
+    await expect(page.locator(waitingForTheFile)).toHaveCount(0);
+    await expect(page.locator(browseLink)).toBeVisible();
+    await expect(page.locator('#dialog-error')).toHaveCount(0);
+    expect(bravo.openedFiles).toEqual([chosenFile]);
+});
+
+test('a file that Power BI Desktop does not open shows why, and the Connect dialog stays open', async ({ bravo }) => {
+    const { page } = bravo;
+    await bravo.answerFileRequests(chosenFile);
+    await bravo.answerOpenReportRequests('DesktopReportOpenFailed');
+
+    await browse(bravo);
+
+    await expect(page.locator('#dialog-error .message')).toContainText(
+        'Power BI Desktop did not open the file, or it closed before showing the report.');
+    await expect(page.locator(waitingForTheFile)).toHaveCount(0);
+    await expect(page.locator(browseLink)).toBeVisible();
+});
+
+test('a Windows dialog closed without a file opens nothing', async ({ bravo }) => {
+    const { page } = bravo;
+    await bravo.answerFileRequests(null);
+    await bravo.answerOpenReportRequests();
+    bravo.clear();
+
+    await browse(bravo);
+
+    // Browse takes another click only once the first one is over. A request to open the file would come before
+    // the second request for a file
+    await expect(async () => {
+        await page.locator(browseLink).click();
+        expect(bravo.hostRequests().filter(request => request === 'POST /files/choose').length).toBeGreaterThanOrEqual(2);
+    }).toPass();
+    expect(bravo.openedFiles).toEqual([]);
+    await expect(page.locator(waitingForTheFile)).toHaveCount(0);
 });

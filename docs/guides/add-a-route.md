@@ -6,7 +6,8 @@ Conventions for every route:
   `POST` on the resource with a verb as the last path segment, such as `POST /browser/open`.
 - A `GET` changes no state, opens no dialog and starts no process.
 - No route opens a dialog as a side effect: the web UI asks for a file or a folder in a separate request and
-  passes the path to the operation.
+  passes the path to the operation. A file is asked for with `POST /files/choose`: a new kind of file is a new
+  member of `FileType`.
 - An operation runs inside its request, and the web UI cancels it by aborting the request: an asynchronous
   handler takes a `CancellationToken`.
 

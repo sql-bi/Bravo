@@ -33,6 +33,7 @@ const bundle = path.join(path.dirname(executable), 'wwwroot', 'js', 'main.js');
 const pageOrigin = 'https://bravo.invalid';
 const settingsFileName = 'usersettings.json';
 const reportsPath = '/power-bi/desktop/reports';
+const openReportPath = '/power-bi/desktop/reports/open';
 
 /** The prefix of the name of the data folder that the fixture creates for each test in the temporary folder. */
 const dataFolderPrefix = 'bravo-window-test-';
@@ -67,6 +68,12 @@ interface HostAnswer {
 }
 
 /**
+ * Answers a request of the web UI in place of the host: with a response, with a promise of one, or with undefined
+ * to pass the request on.
+ */
+type HostAnswerer = (request: Request) => HostAnswer | undefined | Promise<HostAnswer>;
+
+/**
  * The application that the fixture started for one test, with the requests, the console messages and the
  * uncaught errors of its web UI since Playwright attached to the page.
  */
@@ -77,7 +84,9 @@ export class Bravo {
     readonly pageErrors: string[] = [];
     /** The URLs of the POST /browser/open requests that answerBrowserRequests fulfilled. */
     readonly openedInBrowser: string[] = [];
-    private readonly answers = new Map<string, (request: Request) => HostAnswer>();
+    /** The paths of the POST /power-bi/desktop/reports/open requests that answerOpenReportRequests received. */
+    readonly openedFiles: string[] = [];
+    private readonly answers = new Map<string, HostAnswerer>();
 
     /**
      * @param address The base URL of the host API, read from window.bravoHost.
@@ -106,6 +115,7 @@ export class Bravo {
         this.console.length = 0;
         this.pageErrors.length = 0;
         this.openedInBrowser.length = 0;
+        this.openedFiles.length = 0;
     }
 
     /**
@@ -137,7 +147,7 @@ export class Bravo {
      * the test has open, nothing on a GitHub Actions runner and any report on the computer of a developer.
      */
     async answerReportRequests(reports: unknown[]) {
-        await this.answerInPlaceOfHost(reportsPath, () => ({ status: 200, json: reports }));
+        await this.answerInPlaceOfHost(reportsPath, request => (isReportList(request) ? { status: 200, json: reports } : undefined));
     }
 
     /**
@@ -146,8 +156,31 @@ export class Bravo {
      * it.
      */
     async answerReportRequestsWithProblem(code: string) {
-        const problem = { status: 409, code, detail: 'The answer of a window test.' };
-        await this.answerInPlaceOfHost(reportsPath, () => ({ status: 409, json: problem, contentType: 'application/problem+json' }));
+        await this.answerInPlaceOfHost(reportsPath, request => (isReportList(request) ? problemAnswer(code) : undefined));
+    }
+
+    /**
+     * Fulfills POST /files/choose in place of the host with `path`, the file that the user chose, or with no path
+     * when `path` is null, as for a user who canceled. A test that clicks Browse in the Connect dialog calls it
+     * first: the host would show the Windows dialog that opens a file, which a test cannot close.
+     */
+    async answerFileRequests(path: string | null) {
+        await this.answerInPlaceOfHost('/files/choose', () => ({ status: 200, json: (path === null ? {} : { path }) }));
+    }
+
+    /**
+     * Fulfills POST /power-bi/desktop/reports/open in place of the host, and records the requested path in
+     * `openedFiles`. The answer is `report`, the report of the file once Power BI Desktop has loaded it; with a
+     * string, the problem of that code; with nothing, no answer, as while Power BI Desktop loads the file. A test
+     * that opens a file calls it first: the host would start Power BI Desktop on the computer of the test.
+     */
+    async answerOpenReportRequests(report?: object | string) {
+        await this.answerInPlaceOfHost(openReportPath, request => {
+            this.openedFiles.push((<{ path: string }>request.postDataJSON()).path);
+            if (report === undefined) return new Promise<HostAnswer>(() => {});
+
+            return (typeof report === 'string' ? problemAnswer(report) : { status: 200, json: report });
+        });
     }
 
     /** The requests of the web UI for the reports of Power BI Desktop, whether the host or the test fulfilled them. */
@@ -156,19 +189,27 @@ export class Bravo {
     }
 
     /**
-     * Fulfills the requests to the host API whose path starts with `prefix`. A second call for the same prefix
-     * replaces the answer. Only a test that needs it adds a route. While a page has a route, Playwright
+     * Fulfills the requests to the host API whose path starts with `prefix`. An answer of undefined passes the
+     * request on to the route added before, or to the host: the prefix of the list of the reports is also the
+     * prefix of the route that opens a file. A second call for the same prefix replaces the answer. Only a test
+     * that needs it adds a route. While a page has a route, Playwright
      * disables the HTTP cache (https://playwright.dev/docs/api/class-page#page-route) and fulfills every CORS
      * preflight request of the page itself, so the host receives none. The tests without a route still
      * exercise the CORS policy of the host.
      */
-    private async answerInPlaceOfHost(prefix: string, answer: (request: Request) => HostAnswer) {
+    private async answerInPlaceOfHost(prefix: string, answer: HostAnswerer) {
         const isRouted = this.answers.has(prefix);
         this.answers.set(prefix, answer);
         if (isRouted) return;
 
         await this.page.route(url => url.href.startsWith(`${this.address}${prefix}`), async route => {
-            const { status, json, contentType } = this.answers.get(prefix)(route.request());
+            const answer = await this.answers.get(prefix)(route.request());
+            if (answer === undefined) {
+                await route.fallback();
+                return;
+            }
+
+            const { status, json, contentType } = answer;
             await route.fulfill({ status, json, contentType, headers: { 'Access-Control-Allow-Origin': pageOrigin } });
         });
     }
@@ -184,6 +225,17 @@ export class Bravo {
 
         return code;
     }
+}
+
+/** Whether `request` is GET /power-bi/desktop/reports, the list of the reports. */
+function isReportList(request: Request): boolean {
+    return request.method() === 'GET' && new URL(request.url()).pathname === reportsPath;
+}
+
+/** The answer of the host to an expected error of a use case: status 409 and a problem details object with `code`. */
+function problemAnswer(code: string): HostAnswer {
+    const problem = { status: 409, code, detail: 'The answer of a window test.' };
+    return { status: 409, json: problem, contentType: 'application/problem+json' };
 }
 
 /** A Bravo.exe process. It is spawned without a shell, so that child.pid is the process ID of Bravo.exe itself. */

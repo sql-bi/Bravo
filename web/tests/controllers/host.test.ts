@@ -10,7 +10,7 @@ vi.mock("../../main", async () => (await import("../main-mock")).createMainMock(
 
 import { Host } from '../../controllers/host';
 import { Options } from '../../controllers/options';
-import { DesktopReportDetails } from '../../generated/bravo';
+import { DesktopReportDetails, FileType } from '../../generated/bravo';
 import { logger, notificationCenter } from '../../main';
 import { AppError, AppErrorType } from '../../model/exceptions';
 import en from '../../model/i18n/en';
@@ -231,6 +231,63 @@ describe("Host", () => {
 
             expect(error.type).toBe(AppErrorType.Managed);
             expect(error.message).toBe(en.strings[strings.errorReportConnectionUnsupportedProcessNotReady]);
+        });
+    });
+
+    describe("a file of Power BI Desktop", () => {
+
+        const path = "C:\\Reports\\Sales.pbix";
+
+        it("is asked of the user by the host, which answers with its path", async () => {
+            fetchMock.mockResolvedValue(answer(200, { path: path }));
+
+            const chosen = await host.chooseFile(FileType.PowerBIDesktopFile);
+
+            const [url, init] = fetchMock.mock.calls[0];
+            expect([url, init?.method]).toEqual([`${address}/files/choose`, "POST"]);
+            expect(JSON.parse(<string>init?.body)).toEqual({ type: "PowerBIDesktopFile" });
+            expect(chosen).toBe(path);
+        });
+
+        it("that the user does not choose has no path", async () => {
+            fetchMock.mockResolvedValue(answer(200, {}));
+
+            const chosen = await host.chooseFile(FileType.PowerBIDesktopFile);
+
+            expect(chosen).toBeUndefined();
+        });
+
+        it("is opened by the host, which answers with its report as the list gives it", async () => {
+            const report: DesktopReportDetails = { id: 9188, reportName: "Sales", serverName: "localhost:51000", databaseName: "8f3c1d2e", connectionMode: "Supported" };
+            fetchMock.mockResolvedValue(answer(200, report));
+
+            const opened = await host.openDesktopReport(path);
+
+            const [url, init] = fetchMock.mock.calls[0];
+            expect([url, init?.method]).toEqual([`${address}/power-bi/desktop/reports/open`, "POST"]);
+            expect(JSON.parse(<string>init?.body)).toEqual({ path: path });
+            expect(opened).toEqual(report);
+        });
+
+        it("that Power BI Desktop does not open fails with the text of the error", async () => {
+            fetchMock.mockResolvedValue(answer(409, { status: 409, code: "DesktopReportOpenFailed" }, "application/problem+json"));
+
+            const error = await failureOf(host.openDesktopReport(path));
+
+            expect([error.type, error.code]).toEqual([AppErrorType.Managed, "DesktopReportOpenFailed"]);
+            expect(error.message).toBe(en.strings[strings.errorDesktopReportOpenFailed]);
+        });
+
+        it("is no longer waited for once the wait is aborted", async () => {
+            fetchMock.mockImplementation((_, init) => new Promise((_, reject) => {
+                init?.signal?.addEventListener("abort", () => reject(new DOMException("The request was aborted.", "AbortError")));
+            }));
+            const call = failureOf(host.openDesktopReport(path));
+
+            host.abortOpenDesktopReport();
+
+            const error = await call;
+            expect(error.requestAborted).toBe(true);
         });
     });
 
