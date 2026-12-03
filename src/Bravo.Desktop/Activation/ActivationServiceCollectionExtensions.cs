@@ -12,6 +12,7 @@ internal static class ActivationServiceCollectionExtensions
     public static IServiceCollection AddActivation(this IServiceCollection services)
     {
         services.AddSingleton<IActivationChannel>(_ => new ActivationChannel(Capacity));
+        services.AddSingleton<ActivatedServers>();
         services.AddSingleton<ActivationPump>();
 
         return services;

@@ -24,7 +24,7 @@ public sealed class MainWindowRunnerTests : IDisposable
         var lifetime = Substitute.For<IHostApplicationLifetime>();
         lifetime.ApplicationStopping.Returns(_hostStopping.Token);
 
-        var pump = new ActivationPump(_activations, Substitute.For<IHostEventPublisher>());
+        var pump = new ActivationPump(_activations, Substitute.For<IHostEventPublisher>(), new ActivatedServers());
         _runner = new MainWindowRunner(lifetime, _activations, pump, _dispatcher);
     }
 

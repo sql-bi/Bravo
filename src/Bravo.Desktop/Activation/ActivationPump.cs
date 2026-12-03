@@ -11,13 +11,14 @@ namespace Bravo.Desktop.Activation;
 /// The single consumer of <see cref="IActivationChannel"/>.
 /// </summary>
 /// <remarks>
-/// For each activation request, including the request of this process, it publishes an activation event for the web
-/// UI and brings the main window to the foreground.
+/// For each activation request, including the request of this process, it records the server that the request
+/// names, publishes an activation event for the web UI and brings the main window to the foreground.
 /// </remarks>
-internal sealed class ActivationPump(IActivationChannel channel, IHostEventPublisher events)
+internal sealed class ActivationPump(IActivationChannel channel, IHostEventPublisher events, ActivatedServers servers)
 {
     private readonly IActivationChannel _channel = channel;
     private readonly IHostEventPublisher _events = events;
+    private readonly ActivatedServers _servers = servers;
 
     /// <summary>
     /// Processes the requests until <paramref name="cancellationToken"/> is canceled or the channel is completed.
@@ -31,8 +32,13 @@ internal sealed class ActivationPump(IActivationChannel channel, IHostEventPubli
             // window closes. IMainWindow.BringToForeground can be called from any thread.
             await foreach (var request in _channel.ReadAllAsync(cancellationToken).ConfigureAwait(false))
             {
-                // The event is published first, so that the web UI can process the request while Windows
-                // brings the window to the foreground.
+                // The server is recorded before the event is published: the web UI answers the event with a
+                // request for the model of that server, which the host refuses for a server that it has not
+                // recorded.
+                _servers.Add(request);
+
+                // The event is published before the window comes forward, so that the web UI can process the
+                // request while Windows brings the window to the foreground.
                 _events.PublishActivation(request);
                 window.BringToForeground();
             }
