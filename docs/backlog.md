@@ -1,6 +1,6 @@
 # Bravo: backlog
 
-Next ID: B-76
+Next ID: B-81
 
 The open work toward 1.1.0, in the order to take it.
 Status: `[ ]` to do, `[~]` in progress, `[-]` dropped (say why); a done item leaves the backlog.
@@ -328,6 +328,28 @@ After 1.1.0.
   no other while it waits. 1.0.x reads the engines the same way.
   Explore: the `Timeout` property of the connection string, and a list that leaves out an engine after a time
   of its own.
+- B-76 A connect time-out shorter than one second for a tabular session. `TabularConnectionString.Create` writes
+  the whole seconds of the time-out, and the Analysis Services client library reads `Connect Timeout=0` as no
+  limit: a value such as 500 ms turns the time-out off. Both callers pass whole seconds today. Hypothesis: the
+  method takes the seconds as an integer, or refuses a value below one second.
+- B-77 A local engine that an activation named, while Windows does not list the processes.
+  `DesktopReportDataSource.Resolve` reads the instances of Power BI Desktop for every server name of the form
+  `localhost:<port>` before it looks at the activated servers. A `Win32Exception` of that list ends the open
+  with `ModelConnectionFailed`, although the activation named the server. Hypothesis: a list that cannot be read
+  counts as a list without that engine.
+- B-78 The exception of a connection attempt that its caller abandoned. `TabularSessionFactory.OpenAsync` stops
+  waiting when its request is canceled, and `DisposeWhenOpenAsync` handles only a `BravoException` of the
+  attempt. Any other exception becomes an unobserved task exception, which the host logs later and without the
+  trace ID of the request. To decide with the cancellation of a command (B-13): whether the factory logs it.
+- B-79 The connection mode of a report after the user opened it. The web UI checks the connection mode that the
+  report had in the list when the user chose it (`Host.validateReportConnection`), and its sheet offers no
+  retry. A report chosen while its engine did not answer within the connect time-out of `DesktopEngineProbe`, or
+  while Power BI Desktop was loading its file, shows the error of that mode until the user closes the sheet and
+  opens the report again. 1.0.x does the same. Hypothesis: the web UI reads the report from the current list
+  before it rejects, as it does for a semantic model (`Host.validateDatasetConnection`).
+- B-80 The servers that activations named, which are never removed. `ActivatedServers` keeps the server and the
+  database of every activation until the application exits, and the host connects to them for as long. To
+  decide: whether an entry leaves when its document closes, which needs a signal from the web UI to the host.
 
 ## Open decisions
 
