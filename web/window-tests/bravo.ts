@@ -170,16 +170,18 @@ export class Bravo {
 
     /**
      * Fulfills POST /power-bi/desktop/reports/open in place of the host, and records the requested path in
-     * `openedFiles`. The answer is `report`, the report of the file once Power BI Desktop has loaded it; with a
-     * string, the problem of that code; with nothing, no answer, as while Power BI Desktop loads the file. A test
-     * that opens a file calls it first: the host would start Power BI Desktop on the computer of the test.
+     * `openedFiles`. The answer has `report`, the report of the file once Power BI Desktop has loaded it; with
+     * null, no report, as when the user closed Power BI Desktop while it loaded the file; with a string, the
+     * problem of that code; with nothing, no answer, as while Power BI Desktop loads the file. A test that opens a
+     * file calls it first: the host would start Power BI Desktop on the computer of the test.
      */
-    async answerOpenReportRequests(report?: object | string) {
+    async answerOpenReportRequests(report?: object | string | null) {
         await this.answerInPlaceOfHost(openReportPath, request => {
             this.openedFiles.push((<{ path: string }>request.postDataJSON()).path);
             if (report === undefined) return new Promise<HostAnswer>(() => {});
+            if (report === null) return { status: 200, json: {} };
 
-            return (typeof report === 'string' ? problemAnswer(report) : { status: 200, json: report });
+            return (typeof report === 'string' ? problemAnswer(report) : { status: 200, json: { report } });
         });
     }
 

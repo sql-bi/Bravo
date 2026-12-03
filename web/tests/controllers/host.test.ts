@@ -259,7 +259,7 @@ describe("Host", () => {
 
         it("is opened by the host, which answers with its report as the list gives it", async () => {
             const report: DesktopReportDetails = { id: 9188, reportName: "Sales", serverName: "localhost:51000", databaseName: "8f3c1d2e", connectionMode: "Supported" };
-            fetchMock.mockResolvedValue(answer(200, report));
+            fetchMock.mockResolvedValue(answer(200, { report: report }));
 
             const opened = await host.openDesktopReport(path);
 
@@ -267,6 +267,14 @@ describe("Host", () => {
             expect([url, init?.method]).toEqual([`${address}/power-bi/desktop/reports/open`, "POST"]);
             expect(JSON.parse(<string>init?.body)).toEqual({ path: path });
             expect(opened).toEqual(report);
+        });
+
+        it("has no report when Power BI Desktop closed before it showed one", async () => {
+            fetchMock.mockResolvedValue(answer(200, {}));
+
+            const opened = await host.openDesktopReport(path);
+
+            expect(opened).toBeUndefined();
         });
 
         it("that Power BI Desktop does not open fails with the text of the error", async () => {

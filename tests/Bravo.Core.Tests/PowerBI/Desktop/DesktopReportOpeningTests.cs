@@ -112,16 +112,16 @@ public sealed class DesktopReportOpeningTests
     }
 
     [Fact]
-    public async Task OpenAsync_InstanceThatClosesBeforeTheReport_FailsWithDesktopReportOpenFailed()
+    public async Task OpenAsync_InstanceThatClosesBeforeTheReport_ReturnsNoReport()
     {
         GivenTheLists(
             [s_otherReport],
             [s_otherReport, Report(2, null, DesktopReportConnectionMode.UnsupportedProcessNotReady)],
             [s_otherReport]);
 
-        var exception = await Assert.ThrowsAsync<BravoException>(OpenAsync);
+        var report = await OpenAsync();
 
-        Assert.Equal(ErrorCode.DesktopReportOpenFailed, exception.Code);
+        Assert.Null(report);
     }
 
     [Fact]
@@ -194,7 +194,7 @@ public sealed class DesktopReportOpeningTests
     /// <summary>
     /// Opens <see cref="s_filePath"/>, moves the clock until the opening ends, and returns its result.
     /// </summary>
-    private async Task<DesktopReport> OpenAsync()
+    private async Task<DesktopReport?> OpenAsync()
     {
         var opening = _opening.OpenAsync(s_filePath, TestContext.Current.CancellationToken);
         Advance(s_longerThanTheWait, until: opening);

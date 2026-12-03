@@ -147,9 +147,27 @@ test('a file that Power BI Desktop does not open shows why, and the Connect dial
     await browse(bravo);
 
     await expect(page.locator('#dialog-error .message')).toContainText(
-        'Power BI Desktop did not open the file, or it closed before showing the report.');
+        'Power BI Desktop did not open the file. Check that the file exists and that Power BI Desktop is installed.');
     await expect(page.locator(waitingForTheFile)).toHaveCount(0);
     await expect(page.locator(browseLink)).toBeVisible();
+});
+
+// Closing Power BI Desktop while it loads the file is how the user stops opening it: it is not an error
+test('a Power BI Desktop closed while it loads the file leaves the Connect dialog as it was', async ({ bravo }) => {
+    const { page } = bravo;
+    await bravo.answerFileRequests(chosenFile);
+    await bravo.answerOpenReportRequests(null);
+    const answered = page.waitForResponse(response => new URL(response.url()).pathname === '/power-bi/desktop/reports/open');
+
+    await browse(bravo);
+    await answered;
+
+    // The page shows the error, if any, before it removes the message of the wait
+    await expect(page.locator(waitingForTheFile)).toHaveCount(0);
+    await expect(page.locator(browseLink)).toBeVisible();
+    await expect(page.locator('#dialog-error')).toHaveCount(0);
+    await expect(page.locator('.chrome-tab-title')).toHaveCount(0);
+    expect(bravo.openedFiles).toEqual([chosenFile]);
 });
 
 test('a Windows dialog closed without a file opens nothing', async ({ bravo }) => {

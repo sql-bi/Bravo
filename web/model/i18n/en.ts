@@ -135,7 +135,7 @@ const locale: Locale = {
         [_.errorDatasetConnectionUnknown]: "Unspecified connection.",
         [_.errorDatasetsEmptyListing]: "No open reports available.",
         [_.errorDatasetsListing]: "Unable to retrieve the list of datasets of Power BI Service.",
-        [_.errorDesktopReportOpenFailed]: "Power BI Desktop did not open the file, or it closed before showing the report. Check that the file exists and that Power BI Desktop opens it.",
+        [_.errorDesktopReportOpenFailed]: "Power BI Desktop did not open the file. Check that the file exists and that Power BI Desktop is installed.",
         [_.errorDesktopReportOpenTimedOut]: "Power BI Desktop is taking too long to open the file. When the report is open, select it from the list.",
         [_.errorDesktopReportsListFailed]: "Windows did not tell which programs are running, so the reports open in Power BI Desktop cannot be listed. Bravo tries again every few seconds.",
         [_.errorExportDataFileError]: "Something wrong happened while exporting data. Please try again.",

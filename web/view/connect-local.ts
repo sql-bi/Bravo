@@ -152,7 +152,7 @@ export class ConnectLocal extends ConnectMenuItem {
 
     // Asks for a file in the Windows dialog, waits while Power BI Desktop opens it, and opens its report. The wait
     // can last minutes. Cancel, or closing the Connect dialog, aborts the request: Power BI Desktop goes on opening
-    // the file. A failure shows its error in a dialog
+    // the file. A failure to open the file shows its error in a dialog
     browseReport() {
         if (this.browsing) return;
         this.browsing = true;
@@ -165,7 +165,9 @@ export class ConnectLocal extends ConnectMenuItem {
                 this.showOpening();
                 return host.openDesktopReport(path)
                     .then(report => {
-                        if (!this.dialog) return;
+                        // No report: the user closed Power BI Desktop while it loaded the file, and the Connect
+                        // dialog stays as it was
+                        if (!report || !this.dialog) return;
 
                         // The report of the list, in any connection mode: the document of a report that Bravo
                         // cannot connect to shows the reason, as when the user chooses it in the list

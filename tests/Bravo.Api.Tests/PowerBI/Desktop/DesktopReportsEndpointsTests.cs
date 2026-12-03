@@ -141,11 +141,13 @@ public sealed class DesktopReportsEndpointsTests
 
         var expected = """
             {
-              "id": 9188,
-              "reportName": "Sales",
-              "serverName": "localhost:51000",
-              "databaseName": "8f3c1d2e",
-              "connectionMode": "Supported"
+              "report": {
+                "id": 9188,
+                "reportName": "Sales",
+                "serverName": "localhost:51000",
+                "databaseName": "8f3c1d2e",
+                "connectionMode": "Supported"
+              }
             }
             """;
         var actual = await response.ReadJsonAsync();
@@ -153,6 +155,22 @@ public sealed class DesktopReportsEndpointsTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.True(JsonElement.DeepEquals(expectedDocument.RootElement, actual), actual.GetRawText());
         api.DesktopFileLauncher.Received(1).Open(path);
+    }
+
+    // The user closed Power BI Desktop while it loaded the file: no error, and no report
+    [Fact]
+    public async Task OpenDesktopReport_PowerBIDesktopThatClosesBeforeTheReport_AnswersWithoutAReport()
+    {
+        await using var api = await TestApi.StartAsync();
+        var path = Path.Join(Path.GetTempPath(), "Sales.pbix");
+        var starting = new DesktopReport { ProcessId = 9188, ConnectionMode = DesktopReportConnectionMode.UnsupportedProcessNotReady };
+        api.DesktopReports.GetReports().Returns([], [starting], []);
+
+        using var response = await OpenWhileTheClockMovesAsync(api, new JsonObject { ["path"] = path });
+
+        var actual = await response.ReadJsonAsync();
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("{}", actual.GetRawText());
     }
 
     [Fact]

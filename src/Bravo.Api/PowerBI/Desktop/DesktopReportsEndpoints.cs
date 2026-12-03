@@ -31,10 +31,11 @@ internal static class DesktopReportsEndpoints
                 "Opens a Power BI Desktop file with the program that Windows associates with .pbix, and answers "
                 + "with the report of the file, as the list of the reports gives it, once Power BI Desktop has "
                 + "loaded the file: in any connection mode, such as the one of a report with a live connection. "
-                + "The request lasts as long as the loading, at most five minutes: then the answer is the error "
-                + "DesktopReportOpenTimedOut. Aborting the request stops the wait, not Power BI Desktop. When the "
-                + "file does not exist, Windows does not start the program, or Power BI Desktop closes before it "
-                + "shows the report, the answer is the error DesktopReportOpenFailed.")
+                + "The answer has no report when Power BI Desktop closes before it shows the report, as when the "
+                + "user closes it while it loads the file. The request lasts as long as the loading, at most five "
+                + "minutes: then the answer is the error DesktopReportOpenTimedOut. Aborting the request stops the "
+                + "wait, not Power BI Desktop. When the file does not exist, or Windows does not start the "
+                + "program, the answer is the error DesktopReportOpenFailed.")
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status409Conflict);
     }
@@ -46,13 +47,17 @@ internal static class DesktopReportsEndpoints
         return TypedResults.Ok(reports);
     }
 
-    private static async Task<Ok<DesktopReportDetails>> OpenDesktopReportAsync(
+    private static async Task<Ok<OpenedDesktopReport>> OpenDesktopReportAsync(
         OpenDesktopReportRequest request,
         DesktopReportOpening opening,
         CancellationToken cancellationToken)
     {
         var report = await opening.OpenAsync(request.Path, cancellationToken).ConfigureAwait(false);
+        if (report is null)
+        {
+            return TypedResults.Ok(new OpenedDesktopReport());
+        }
 
-        return TypedResults.Ok(DesktopReportDetails.FromReport(report));
+        return TypedResults.Ok(new OpenedDesktopReport { Report = DesktopReportDetails.FromReport(report) });
     }
 }

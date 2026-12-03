@@ -492,9 +492,11 @@ export class Host extends Dispatchable {
     }
 
     // Power BI Desktop opens the file, and the host responds with its report once Power BI Desktop has loaded it,
-    // which can take minutes. abortOpenDesktopReport stops the wait, not Power BI Desktop
+    // which can take minutes, or with none when Power BI Desktop closed before, as when the user closed it.
+    // abortOpenDesktopReport stops the wait, not Power BI Desktop
     openDesktopReport(path: string) {
-        return this.apiClientCall("OpenDesktopReport", init => hostApi.openDesktopReport({ path: path }, init));
+        return this.apiClientCall("OpenDesktopReport", init => hostApi.openDesktopReport({ path: path }, init))
+            .then(result => result.report);
     }
     abortOpenDesktopReport() {
         this.apiAbortByAction("OpenDesktopReport");

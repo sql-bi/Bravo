@@ -410,8 +410,9 @@ opens a file in it on the fifteenth, a change of the release workflow or of the 
   test each of `web/window-tests/reports.spec.ts` and `activation.spec.ts`): on a computer where Power BI
   Desktop is open, they connect to its engine and read the names of its databases. The Browse link of the
   Connect dialog: the Windows dialog that opens a file, and a file opened in each build of Power BI Desktop, a
-  model that loads for minutes, a file opened read-only, a file that another instance already has open, and
-  Cancel while the file loads. `DesktopReportOpeningTests` gives the use case lists of reports as data, and the
+  model that loads for minutes, a file opened read-only, a file that another instance already has open, Cancel
+  while the file loads, and Power BI Desktop closed while it loads the file, which leaves the Connect dialog as
+  it was. `DesktopReportOpeningTests` gives the use case lists of reports as data, and the
   window tests answer `POST /files/choose` and `POST /power-bi/desktop/reports/open` in place of the host: no
   test shows the dialog or starts Power BI Desktop.
 - A real release. A dry run of `.github/workflows/release.yml` skips the Azure sign-in with the federated

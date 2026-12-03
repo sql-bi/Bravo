@@ -32,18 +32,22 @@ public sealed class DesktopReportOpening(IDesktopReportSource source, IDesktopFi
     /// The report has the connection mode that it has once loaded: for a report with a live connection, it is
     /// <see cref="DesktopReportConnectionMode.UnsupportedDatabaseCollectionEmpty"/>.
     /// </remarks>
+    /// <returns>
+    /// The report, or <see langword="null"/> if Power BI Desktop closed before it showed the report, as when the
+    /// user closed it while it loaded the file.
+    /// </returns>
     /// <param name="path">A path that <see cref="DesktopFilePath.IsValid"/> accepts.</param>
     /// <param name="cancellationToken">
     /// Stops the wait, not Power BI Desktop, which goes on opening the file.
     /// </param>
     /// <exception cref="BravoException">
     /// <see cref="ErrorCode.DesktopReportsListFailed"/>: the reports could not be listed.
-    /// <see cref="ErrorCode.DesktopReportOpenFailed"/>: the file does not exist, Windows could not start the
-    /// program that opens it, or Power BI Desktop closed before it showed the report.
+    /// <see cref="ErrorCode.DesktopReportOpenFailed"/>: the file does not exist, or Windows could not start the
+    /// program that opens it.
     /// <see cref="ErrorCode.DesktopReportOpenTimedOut"/>: Power BI Desktop did not show the report within five
     /// minutes.
     /// </exception>
-    public async Task<DesktopReport> OpenAsync(string path, CancellationToken cancellationToken)
+    public async Task<DesktopReport?> OpenAsync(string path, CancellationToken cancellationToken)
     {
         // The process that the shell starts is not used: ShellExecuteEx does not always give one
         // (https://learn.microsoft.com/windows/win32/api/shellapi/ns-shellapi-shellexecuteinfow, hProcess). Power
@@ -73,7 +77,9 @@ public sealed class DesktopReportOpening(IDesktopReportSource source, IDesktopFi
             }
             else if (instanceStarted)
             {
-                throw new BravoException(ErrorCode.DesktopReportOpenFailed, "Power BI Desktop closed before it showed the report.");
+                // No error: closing Power BI Desktop while it loads the file is how the user stops opening it. A
+                // crash of Power BI Desktop cannot be told apart, and ends the same way.
+                return null;
             }
 
             if (_time.GetElapsedTime(start) >= s_waitLimit)

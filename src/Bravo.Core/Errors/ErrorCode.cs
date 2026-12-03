@@ -97,8 +97,8 @@ public enum ErrorCode
     ModelDatabaseNotFound = 12,
 
     /// <summary>
-    /// Power BI Desktop did not open the file: the file does not exist, Windows could not start the program that
-    /// opens it, or Power BI Desktop closed before it showed the report.
+    /// Power BI Desktop did not open the file: the file does not exist, or Windows could not start the program that
+    /// opens it.
     /// </summary>
     DesktopReportOpenFailed = 13,
 
