@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -59,48 +60,78 @@ public sealed class DesktopReportOpening(IDesktopReportSource source, IDesktopFi
 
         var fileName = Path.GetFileNameWithoutExtension(path);
         var start = _time.GetTimestamp();
-        var instanceStarted = false;
-        while (true)
+        var candidates = new HashSet<int>();
+        DesktopReport? previous = null;
+        while (_time.GetElapsedTime(start) < s_waitLimit)
         {
             await Task.Delay(s_pollInterval, _time, cancellationToken).ConfigureAwait(false);
 
             var started = _source.GetReports().Where(report => !running.Contains(report.ProcessId)).ToList();
-            var loaded = started.Find(report => IsLoaded(report, fileName));
-            if (loaded is not null)
+            var report = started.Find(report => IsLoaded(report, fileName));
+            if (report is not null && IsConfirmed(report, previous))
             {
-                return loaded;
+                return report;
             }
 
-            if (started.Count > 0)
-            {
-                instanceStarted = true;
-            }
-            else if (instanceStarted)
+            previous = report;
+            if (UpdateCandidates(candidates, started, fileName) && candidates.Count == 0)
             {
                 // No error: closing Power BI Desktop while it loads the file is how the user stops opening it. A
-                // crash of Power BI Desktop cannot be told apart, and ends the same way.
+                // crash of Power BI Desktop, or another instance that closes before it shows a title, cannot be told
+                // apart, and ends the same way.
                 return null;
             }
-
-            if (_time.GetElapsedTime(start) >= s_waitLimit)
-            {
-                throw new BravoException(ErrorCode.DesktopReportOpenTimedOut, "Power BI Desktop did not show the report in time.");
-            }
         }
+
+        throw new BravoException(ErrorCode.DesktopReportOpenTimedOut, "Power BI Desktop did not show the report in time.");
     }
 
     private static bool IsLoaded(DesktopReport report, string fileName)
     {
         // The title of the window names the file once Power BI Desktop has loaded it. A report whose engine has not
-        // started, or does not listen yet, is still waited for, so that the report returned has the connection mode
-        // of the loaded file.
+        // started, does not listen yet, or does not answer yet, as an engine that is busy loading a large model, is
+        // still waited for, so that the report returned has the connection mode of the loaded file.
         if (!IsOfFile(report, fileName))
         {
             return false;
         }
 
         return report.ConnectionMode is not (DesktopReportConnectionMode.UnsupportedAnalysisServicesProcessNotFound
-            or DesktopReportConnectionMode.UnsupportedAnalysisServicesConnectionNotFound);
+            or DesktopReportConnectionMode.UnsupportedAnalysisServicesConnectionNotFound
+            or DesktopReportConnectionMode.UnsupportedConnectionException);
+    }
+
+    private static bool IsConfirmed(DesktopReport report, DesktopReport? previous)
+    {
+        // A supported report holds the model of the file. Any other mode, such as an engine with no database, is
+        // also what an engine shows before it has attached the model: such a report is returned only when the
+        // previous read gave the same report, as for a report with a live connection.
+        return report.ConnectionMode == DesktopReportConnectionMode.Supported || report == previous;
+    }
+
+    /// <summary>
+    /// Updates <paramref name="candidates"/>, the processes started after the file was opened that can still show
+    /// its report, and returns whether one of them has closed since the previous read.
+    /// </summary>
+    private static bool UpdateCandidates(HashSet<int> candidates, List<DesktopReport> started, string fileName)
+    {
+        // A process can show the report of the file while it has no title yet, or the title of the file. One with
+        // another title, such as a blank report that the user opened meanwhile, cannot, and its closing does not
+        // end the wait.
+        foreach (var report in started)
+        {
+            if (report.Name is null || IsOfFile(report, fileName))
+            {
+                candidates.Add(report.ProcessId);
+            }
+            else
+            {
+                candidates.Remove(report.ProcessId);
+            }
+        }
+
+        var startedIds = started.Select(report => report.ProcessId).ToHashSet();
+        return candidates.RemoveWhere(processId => !startedIds.Contains(processId)) > 0;
     }
 
     private static bool IsOfFile(DesktopReport report, string fileName)
@@ -111,9 +142,10 @@ public sealed class DesktopReportOpening(IDesktopReportSource source, IDesktopFi
         }
 
         // The case is ignored, as Windows ignores it in a file name: a path that the caller gives may not have the
-        // case of the name on disk. Power BI Desktop can follow the name with a marker, as for a file that it
-        // opened read-only.
+        // case of the name on disk. Power BI Desktop follows the name with a marker in square brackets for a file
+        // that it opened read-only, such as "Sales [Read-Only]". A name that only begins with the file name, such as
+        // "Sales Q1" for Sales.pbix, is the one of another file.
         return name.Equals(fileName, StringComparison.OrdinalIgnoreCase)
-            || name.StartsWith(fileName + " ", StringComparison.OrdinalIgnoreCase);
+            || name.StartsWith(fileName + " [", StringComparison.OrdinalIgnoreCase);
     }
 }

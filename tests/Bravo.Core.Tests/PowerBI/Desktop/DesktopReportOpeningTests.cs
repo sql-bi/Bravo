@@ -63,7 +63,7 @@ public sealed class DesktopReportOpeningTests
     [InlineData("Sales")]
     [InlineData("SALES")]
     [InlineData("Sales [Read-Only]")]
-    public async Task OpenAsync_ReportWhoseNameIsTheFileNameOrStartsWithItAndASpace_IsTheReport(string name)
+    public async Task OpenAsync_ReportWhoseNameIsTheFileNameAloneOrWithAMarker_IsTheReport(string name)
     {
         var loaded = Report(2, name);
         GivenTheLists([], [loaded]);
@@ -77,6 +77,7 @@ public sealed class DesktopReportOpeningTests
     [InlineData("Untitled")]
     [InlineData("Sale")]
     [InlineData("Sales2")]
+    [InlineData("Sales Q1")]
     public async Task OpenAsync_ReportOfAnotherName_IsWaitedPast(string name)
     {
         var loaded = Report(3, "Sales");
@@ -90,6 +91,7 @@ public sealed class DesktopReportOpeningTests
     [Theory]
     [InlineData(DesktopReportConnectionMode.UnsupportedAnalysisServicesProcessNotFound)]
     [InlineData(DesktopReportConnectionMode.UnsupportedAnalysisServicesConnectionNotFound)]
+    [InlineData(DesktopReportConnectionMode.UnsupportedConnectionException)]
     public async Task OpenAsync_ReportWhoseEngineIsNotReady_IsWaitedFor(DesktopReportConnectionMode notReady)
     {
         var loaded = Report(2, "Sales");
@@ -111,6 +113,19 @@ public sealed class DesktopReportOpeningTests
         Assert.Equal(live, report);
     }
 
+    // An engine that listens before it has attached the model has no database at first, as the engine of a report
+    // with a live connection
+    [Fact]
+    public async Task OpenAsync_EngineWithoutADatabaseAtOneRead_IsWaitedForUntilItHasTheModel()
+    {
+        var loaded = Report(2, "Sales");
+        GivenTheLists([], [Report(2, "Sales", DesktopReportConnectionMode.UnsupportedDatabaseCollectionEmpty)], [loaded]);
+
+        var report = await OpenAsync();
+
+        Assert.Equal(loaded, report);
+    }
+
     [Fact]
     public async Task OpenAsync_InstanceThatClosesBeforeTheReport_ReturnsNoReport()
     {
@@ -122,6 +137,22 @@ public sealed class DesktopReportOpeningTests
         var report = await OpenAsync();
 
         Assert.Null(report);
+    }
+
+    [Fact]
+    public async Task OpenAsync_InstanceOfAnotherReportThatCloses_IsWaitedPast()
+    {
+        var loaded = Report(3, "Sales");
+        GivenTheLists(
+            [],
+            [Report(2, null, DesktopReportConnectionMode.UnsupportedProcessNotReady)],
+            [Report(2, "Untitled")],
+            [],
+            [loaded]);
+
+        var report = await OpenAsync();
+
+        Assert.Equal(loaded, report);
     }
 
     [Fact]
