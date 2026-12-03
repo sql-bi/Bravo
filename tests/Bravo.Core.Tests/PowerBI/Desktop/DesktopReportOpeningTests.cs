@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Bravo.Core.Errors;
@@ -12,7 +13,9 @@ namespace Bravo.Core.Tests.PowerBI.Desktop;
 
 public sealed class DesktopReportOpeningTests
 {
-    private const string FilePath = @"C:\Reports\Sales.pbix";
+    // A full path on Windows and on Linux alike: on Linux, the backslash of C:\Reports\Sales.pbix is not a
+    // separator, and the file name would be the whole path.
+    private static readonly string s_filePath = Path.Join(Path.GetTempPath(), "Sales.pbix");
 
     // Longer than the five minutes that the opening waits.
     private static readonly TimeSpan s_longerThanTheWait = TimeSpan.FromMinutes(6);
@@ -41,7 +44,7 @@ public sealed class DesktopReportOpeningTests
         var report = await OpenAsync();
 
         Assert.Equal(loaded, report);
-        _launcher.Received(1).Open(FilePath);
+        _launcher.Received(1).Open(s_filePath);
     }
 
     [Fact]
@@ -126,7 +129,7 @@ public sealed class DesktopReportOpeningTests
     {
         GivenTheLists([s_otherReport]);
         var failure = new BravoException(ErrorCode.DesktopReportOpenFailed, "The file does not exist.");
-        _launcher.When(launcher => launcher.Open(FilePath)).Do(_ => throw failure);
+        _launcher.When(launcher => launcher.Open(s_filePath)).Do(_ => throw failure);
 
         var exception = await Assert.ThrowsAsync<BravoException>(OpenAsync);
 
@@ -150,7 +153,7 @@ public sealed class DesktopReportOpeningTests
     {
         GivenTheLists([s_otherReport], [s_otherReport, Report(2, "Untitled")]);
 
-        var opening = _opening.OpenAsync(FilePath, TestContext.Current.CancellationToken);
+        var opening = _opening.OpenAsync(s_filePath, TestContext.Current.CancellationToken);
         Advance(TimeSpan.FromMinutes(5) - TimeSpan.FromSeconds(1));
         Assert.False(opening.IsCompleted);
         Advance(TimeSpan.FromSeconds(1));
@@ -165,7 +168,7 @@ public sealed class DesktopReportOpeningTests
         GivenTheLists([s_otherReport]);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
 
-        var opening = _opening.OpenAsync(FilePath, cancellation.Token);
+        var opening = _opening.OpenAsync(s_filePath, cancellation.Token);
         await cancellation.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => opening);
@@ -189,11 +192,11 @@ public sealed class DesktopReportOpeningTests
     }
 
     /// <summary>
-    /// Opens <see cref="FilePath"/>, moves the clock until the opening ends, and returns its result.
+    /// Opens <see cref="s_filePath"/>, moves the clock until the opening ends, and returns its result.
     /// </summary>
     private async Task<DesktopReport> OpenAsync()
     {
-        var opening = _opening.OpenAsync(FilePath, TestContext.Current.CancellationToken);
+        var opening = _opening.OpenAsync(s_filePath, TestContext.Current.CancellationToken);
         Advance(s_longerThanTheWait, until: opening);
 
         return await opening;
