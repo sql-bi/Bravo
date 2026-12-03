@@ -301,7 +301,10 @@ Dependency rules:
   extension.
 - The host finds the reports of Power BI Desktop when a request asks for them, and keeps nothing between two
   requests: `GET /power-bi/desktop/reports` reads the processes and the TCP listeners of the computer each
-  time (`DesktopReportSource`). The web UI decides when to ask, on a timer of its own
+  time, and connects to the Analysis Services engine of each instance to read its database
+  (`DesktopReportSource`, `DesktopEngineProbe`). The web UI identifies the document of a report by the server
+  name and the database name of the list (`Doc.getId`), so a report whose engine loads another file is another
+  document. The web UI decides when to ask, on a timer of its own
   (`web/controllers/pbi-desktop.ts`). The web UI also resolves an activation: it finds the report of the
   `--server` argument in the same list (`HostEvents.openReport`), so the `Activation` event and the hand-over
   payload carry no report, and `--ppid` is parsed and not used. Set aside: a background service that watches
@@ -334,8 +337,8 @@ handling or of the crash reporter on the next three, a change of telemetry on th
 update check on the eighth, a change of the single instance on the ninth, a change of the theme of the main
 window on the tenth, a change of the CORS policy, of the API token or of `hostFetch` on the eleventh, a change
 of the build tools of the web UI on the next two, a change of the MSI packages or of their custom actions on
-the fourteenth, a change of the code that finds Power BI Desktop on the fifteenth, a change of the release
-workflow or of the signing scripts on the last one:
+the fourteenth, a change of the code that finds Power BI Desktop or connects to its Analysis Services engine
+on the fifteenth, a change of the release workflow or of the signing scripts on the last one:
 
 - A real proxy server of an enterprise, an auto-configuration script of an organization, and a network that
   inspects the connections with a certificate of its own.
@@ -375,9 +378,16 @@ workflow or of the signing scripts on the last one:
   application from its External Tools ribbon: the build of the installer, the build of the Microsoft Store and
   the edition for Power BI Report Server, several instances at once, an instance that runs elevated, a report
   with a live connection, a report that was never saved, Power BI Desktop in a language other than English, and
-  a Remote Desktop Session Host where another user runs Power BI Desktop. The tests give
+  a Remote Desktop Session Host where another user runs Power BI Desktop. For each of them: the database name
+  and the connection mode of the list, and a tabular session opened on its model. The tests give
   `PowerBIDesktopInstanceDiscovery.SelectProcesses` and `Match` processes, sessions and TCP listeners as data,
-  and read the real ones only as the computer of the test has them: no test starts Power BI Desktop.
+  and read the real ones only as the computer of the test has them: no test starts Power BI Desktop. No test
+  has an Analysis Services engine either: `DesktopEngineProbe.Classify` gets a compatibility mode and database
+  names as data, and the tests of `DesktopEngineProbe.Probe` and of `TabularSessionFactory` connect to loopback
+  ports that they opened or closed themselves. Three tests list the reports through the real host
+  (`DesktopHostApiTests.Reports_OfTheComputerOfTheTest_AreListedWithTheirProcessAndConnectionMode` and one
+  test each of `web/window-tests/reports.spec.ts` and `activation.spec.ts`): on a computer where Power BI
+  Desktop is open, they connect to its engine and read the names of its databases.
 - A real release. A dry run of `.github/workflows/release.yml` skips the Azure sign-in with the federated
   credential, signing with the publisher's certificate in Azure Key Vault, and the creation of the draft
   release. After a release, check by hand that the draft has the six files, that the

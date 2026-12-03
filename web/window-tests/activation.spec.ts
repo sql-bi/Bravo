@@ -25,8 +25,8 @@ test('a second start with a server is handed over, and the page logs it as an ac
 test('a second start with the server of a report that Power BI Desktop has open opens that report under its name', async ({ bravo }) => {
     const { page } = bravo;
     await bravo.answerReportRequests([
-        { id: 100, reportName: 'Budget', serverName: 'localhost:50000', connectionMode: 'Supported' },
-        { id: 9188, reportName: 'Sales', serverName: 'localhost:12345', connectionMode: 'Supported' }
+        { id: 100, reportName: 'Budget', serverName: 'localhost:50000', databaseName: '7d8e9f', connectionMode: 'Supported' },
+        { id: 9188, reportName: 'Sales', serverName: 'localhost:12345', databaseName: '4d5e6f', connectionMode: 'Supported' }
     ]);
 
     expect(await bravo.startAgain(externalToolArguments)).toBe(0);
@@ -34,6 +34,23 @@ test('a second start with the server of a report that Power BI Desktop has open 
     // The model of a report has no route in the host API yet, so the sheet of the report shows that error
     await expect(page.locator('.chrome-tab-title')).toHaveText(['Sales']);
     await expect(page.locator('.error-scene .message')).toHaveText(featureNotAvailable);
+});
+
+// The page names the document of a report by the server and the database of the list, also when the second start
+// names another database: the report that the second start opened and the same report of the list are one
+// document, which the Connect dialog leaves out
+test('a report that a second start opened is not offered again by the Connect dialog', async ({ bravo }) => {
+    const { page } = bravo;
+    await bravo.answerReportRequests([
+        { id: 100, reportName: 'Budget', serverName: 'localhost:50000', databaseName: '7d8e9f', connectionMode: 'Supported' },
+        { id: 9188, reportName: 'Sales', serverName: 'localhost:12345', databaseName: '4d5e6f', connectionMode: 'Supported' }
+    ]);
+    expect(await bravo.startAgain(externalToolArguments)).toBe(0);
+    await expect(page.locator('.chrome-tab-title')).toHaveText(['Sales']);
+
+    await page.locator('.chrome-tabs-add').click();
+
+    await expect(page.locator('#dialog-connect .tabulator-row')).toHaveText(['Budget']);
 });
 
 // The host of this test lists the reports of the computer that runs the test, and no Power BI Desktop there has an

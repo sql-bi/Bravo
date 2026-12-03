@@ -26,6 +26,7 @@ public sealed class DesktopReportsEndpointsTests
                 ProcessId = 9188,
                 Name = "Sales",
                 ServerName = "localhost:51000",
+                DatabaseName = "8f3c1d2e",
                 ConnectionMode = DesktopReportConnectionMode.Supported,
             },
             new() { ProcessId = 4242, ConnectionMode = DesktopReportConnectionMode.UnsupportedProcessNotReady },
@@ -41,6 +42,10 @@ public sealed class DesktopReportsEndpointsTests
                 Name = "Starting",
                 ConnectionMode = DesktopReportConnectionMode.UnsupportedAnalysisServicesConnectionNotFound,
             },
+            new() { ProcessId = 7000, Name = "Other", ConnectionMode = DesktopReportConnectionMode.UnsupportedAnalysisServicesCompatibilityMode },
+            new() { ProcessId = 7001, Name = "Empty", ConnectionMode = DesktopReportConnectionMode.UnsupportedDatabaseCollectionEmpty },
+            new() { ProcessId = 7002, Name = "Two", ConnectionMode = DesktopReportConnectionMode.UnsupportedDatabaseCollectionUnexpectedCount },
+            new() { ProcessId = 7003, Name = "Failed", ConnectionMode = DesktopReportConnectionMode.UnsupportedConnectionException },
         ];
         api.DesktopReports.GetReports().Returns(reports);
 
@@ -48,10 +53,20 @@ public sealed class DesktopReportsEndpointsTests
 
         var expected = """
             [
-              { "id": 9188, "reportName": "Sales", "serverName": "localhost:51000", "connectionMode": "Supported" },
+              {
+                "id": 9188,
+                "reportName": "Sales",
+                "serverName": "localhost:51000",
+                "databaseName": "8f3c1d2e",
+                "connectionMode": "Supported"
+              },
               { "id": 4242, "connectionMode": "UnsupportedProcessNotReady" },
               { "id": 5000, "reportName": "Live", "connectionMode": "UnsupportedAnalysisServicesProcessNotFound" },
-              { "id": 6000, "reportName": "Starting", "connectionMode": "UnsupportedAnalysisServicesConnectionNotFound" }
+              { "id": 6000, "reportName": "Starting", "connectionMode": "UnsupportedAnalysisServicesConnectionNotFound" },
+              { "id": 7000, "reportName": "Other", "connectionMode": "UnsupportedAnalysisServicesCompatibilityMode" },
+              { "id": 7001, "reportName": "Empty", "connectionMode": "UnsupportedDatabaseCollectionEmpty" },
+              { "id": 7002, "reportName": "Two", "connectionMode": "UnsupportedDatabaseCollectionUnexpectedCount" },
+              { "id": 7003, "reportName": "Failed", "connectionMode": "UnsupportedConnectionException" }
             ]
             """;
         var actual = await response.ReadJsonAsync();

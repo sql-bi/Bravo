@@ -108,8 +108,9 @@ public sealed class DesktopHostApiTests : IAsyncLifetime
         Assert.Equal("None", telemetry.GetProperty("properties").GetProperty("PublishMode").GetString());
     }
 
-    // The host reads the real processes of the computer. What Power BI Desktop has open there is not known: no
-    // report on a GitHub Actions runner, any number on the computer of a developer.
+    // The host reads the real processes of the computer, and connects to the Analysis Services engine of each
+    // instance of Power BI Desktop that it finds, to read the names of its databases. What Power BI Desktop has
+    // open there is not known: no report on a GitHub Actions runner, any number on the computer of a developer.
     [Fact]
     public async Task Reports_OfTheComputerOfTheTest_AreListedWithTheirProcessAndConnectionMode()
     {

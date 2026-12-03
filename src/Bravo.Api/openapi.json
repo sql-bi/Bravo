@@ -574,7 +574,7 @@
         "tags": [
           "Power BI Desktop"
         ],
-        "summary": "Lists the reports that are open now in Power BI Desktop on this computer, one for each running instance of the Windows session of the application. The list is read again at every request, in no particular order. It is empty when Power BI Desktop is not running. When Windows does not list the processes, the answer is the error DesktopReportsListFailed.",
+        "summary": "Lists the reports that are open now in Power BI Desktop on this computer, one for each running instance of the Windows session of the application. The list is read again at every request, in no particular order: the host then connects to the Analysis Services engine of each report to read its database. It is empty when Power BI Desktop is not running. When Windows does not list the processes, the answer is the error DesktopReportsListFailed.",
         "operationId": "ListDesktopReports",
         "responses": {
           "401": {
@@ -696,10 +696,14 @@
           "Supported",
           "UnsupportedProcessNotReady",
           "UnsupportedAnalysisServicesProcessNotFound",
-          "UnsupportedAnalysisServicesConnectionNotFound"
+          "UnsupportedAnalysisServicesConnectionNotFound",
+          "UnsupportedAnalysisServicesCompatibilityMode",
+          "UnsupportedDatabaseCollectionEmpty",
+          "UnsupportedDatabaseCollectionUnexpectedCount",
+          "UnsupportedConnectionException"
         ],
         "type": "string",
-        "description": "Whether the application can connect to the model of a report that is open in Power BI Desktop, and why not. `Supported`: the report has a local Analysis Services engine that listens for connections. `UnsupportedProcessNotReady`: Power BI Desktop has no main window with a title yet, as while it starts. `UnsupportedAnalysisServicesProcessNotFound`: Power BI Desktop has not started its Analysis Services engine, or the report has no local model, as with a live connection. `UnsupportedAnalysisServicesConnectionNotFound`: the Analysis Services engine does not listen for connections yet."
+        "description": "Whether the application can connect to the model of a report that is open in Power BI Desktop, and why not. `Supported`: the local Analysis Services engine of the report answered, and holds one database. `UnsupportedProcessNotReady`: Power BI Desktop has no main window with a title yet, as while it starts. `UnsupportedAnalysisServicesProcessNotFound`: Power BI Desktop has not started its Analysis Services engine, or the report has no local model, as with a live connection. `UnsupportedAnalysisServicesConnectionNotFound`: the Analysis Services engine does not listen for connections yet. `UnsupportedAnalysisServicesCompatibilityMode`: the engine is not in the compatibility mode of Power BI. `UnsupportedDatabaseCollectionEmpty`: the engine holds no database. `UnsupportedDatabaseCollectionUnexpectedCount`: the engine holds more than one database. `UnsupportedConnectionException`: the connection to the engine failed."
       },
       "DesktopReportDetails": {
         "required": [
@@ -720,6 +724,10 @@
           "serverName": {
             "type": "string",
             "description": "The server name of the local Analysis Services engine that holds the model of the report, such as `localhost:51000`. Present only when `connectionMode` is `Supported`."
+          },
+          "databaseName": {
+            "type": "string",
+            "description": "The name of the database that holds the model of the report in that engine. The server name and the database name together identify the model. Present only when `connectionMode` is `Supported`."
           },
           "connectionMode": {
             "description": "Whether the application can connect to the model of the report, and why not.",

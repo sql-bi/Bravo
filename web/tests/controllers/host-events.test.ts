@@ -260,10 +260,11 @@ describe("HostEvents", () => {
             expect(vi.mocked(logger.log).mock.calls[0].slice(0, 2)).toEqual(["Activation", { content: event.activation }]);
         });
 
-        it("with the server of a report opens the report of the list that has it, with the database of the command line", async () => {
+        // The document of the report then has the id of the same report opened from the Connect dialog
+        it("with the server of a report opens the report of the list that has it, with the database of the list", async () => {
             const listed: DesktopReportDetails[] = [
-                { id: 100, reportName: "Budget", serverName: "localhost:50000", connectionMode: "Supported" },
-                { id: 9188, reportName: "Sales", serverName: "localhost:12345", connectionMode: "Supported" }
+                { id: 100, reportName: "Budget", serverName: "localhost:50000", databaseName: "7d8e9f", connectionMode: "Supported" },
+                { id: 9188, reportName: "Sales", serverName: "localhost:12345", databaseName: "4d5e6f", connectionMode: "Supported" }
             ];
             vi.mocked(host.listReports).mockResolvedValue(listed);
             start();
@@ -271,7 +272,7 @@ describe("HostEvents", () => {
             await elapse();
 
             expect(app.openReport).toHaveBeenCalledTimes(1);
-            expect(app.openReport).toHaveBeenCalledWith({ ...listed[1], databaseName: "0a1b2c" });
+            expect(app.openReport).toHaveBeenCalledWith(listed[1]);
         });
 
         it("with a server that no report of the list has opens a report under the name of the server", async () => {

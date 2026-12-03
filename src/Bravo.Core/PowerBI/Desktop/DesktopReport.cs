@@ -22,5 +22,11 @@ public sealed record DesktopReport
     /// </summary>
     public string? ServerName { get; init; }
 
+    /// <summary>
+    /// The name of the database that holds the model of the report in that engine, or <see langword="null"/>
+    /// unless <see cref="ConnectionMode"/> is <see cref="DesktopReportConnectionMode.Supported"/>.
+    /// </summary>
+    public string? DatabaseName { get; init; }
+
     public required DesktopReportConnectionMode ConnectionMode { get; init; }
 }

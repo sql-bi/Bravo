@@ -122,9 +122,12 @@ export class HostEvents {
     }
 
     /**
-     * Opens the report whose Analysis Services engine is `serverName`, such as localhost:51000, with the name
-     * and the process ID from host.listReports(). When the list fails or does not contain it, the report opens
-     * under the server name: --server and --database are enough for a connection.
+     * Opens the report whose Analysis Services engine is `serverName`, such as localhost:51000. A report that
+     * host.listReports() has is opened as the list gives it, with the database that its engine holds now and
+     * not the one of --database: its document then has the id (Doc.getId) of the same report opened from the
+     * Connect dialog. When the list fails or does not contain the server, the report opens under the server
+     * name with the database of --database: a report with a live connection has no local engine, and its
+     * server is the remote one that Power BI Desktop named.
      */
     async openReport(serverName: string, databaseName?: string) {
 
@@ -136,9 +139,14 @@ export class HostEvents {
         }
 
         const listed = reports.find(report => report.serverName?.toLowerCase() == serverName.toLowerCase());
-        const report = listed ?? { reportName: serverName, serverName: serverName, connectionMode: DesktopReportConnectionMode.Supported };
+        const report = listed ?? {
+            reportName: serverName,
+            serverName: serverName,
+            databaseName: databaseName,
+            connectionMode: DesktopReportConnectionMode.Supported
+        };
 
-        app.openReport({ ...report, databaseName: databaseName });
+        app.openReport(report);
     }
 
     /**

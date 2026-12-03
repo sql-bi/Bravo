@@ -14,8 +14,8 @@ async function openReport(bravo: Bravo, name: string) {
 test('the Connect dialog asks for the reports of Power BI Desktop once when it opens, and lists them by name', async ({ bravo }) => {
     const { page } = bravo;
     await bravo.answerReportRequests([
-        { id: 300, reportName: 'Sales <i>2026</i>', serverName: 'localhost:51000', connectionMode: 'Supported' },
-        { id: 100, reportName: 'Budget', serverName: 'localhost:50000', connectionMode: 'Supported' },
+        { id: 300, reportName: 'Sales <i>2026</i>', serverName: 'localhost:51000', databaseName: '4d5e6f', connectionMode: 'Supported' },
+        { id: 100, reportName: 'Budget', serverName: 'localhost:50000', databaseName: '7d8e9f', connectionMode: 'Supported' },
         { id: 200, connectionMode: 'UnsupportedProcessNotReady' }
     ]);
     bravo.clear();
@@ -32,7 +32,7 @@ test('the Connect dialog asks for the reports of Power BI Desktop once when it o
 test('a report chosen in the Connect dialog opens in a sheet under its name', async ({ bravo }) => {
     const { page } = bravo;
     await bravo.answerReportRequests([
-        { id: 100, reportName: 'Budget', serverName: 'localhost:50000', connectionMode: 'Supported' }
+        { id: 100, reportName: 'Budget', serverName: 'localhost:50000', databaseName: '7d8e9f', connectionMode: 'Supported' }
     ]);
 
     await openReport(bravo, 'Budget');

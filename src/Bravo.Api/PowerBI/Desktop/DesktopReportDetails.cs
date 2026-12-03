@@ -26,6 +26,12 @@ public sealed record DesktopReportDetails
     public string? ServerName { get; init; }
 
     /// <summary>
+    /// The name of the database that holds the model of the report in that engine. The server name and the
+    /// database name together identify the model. Present only when <c>connectionMode</c> is <c>Supported</c>.
+    /// </summary>
+    public string? DatabaseName { get; init; }
+
+    /// <summary>
     /// Whether the application can connect to the model of the report, and why not.
     /// </summary>
     public required DesktopReportConnectionMode ConnectionMode { get; init; }
@@ -37,6 +43,7 @@ public sealed record DesktopReportDetails
             Id = report.ProcessId,
             ReportName = report.Name,
             ServerName = report.ServerName,
+            DatabaseName = report.DatabaseName,
             ConnectionMode = report.ConnectionMode,
         };
     }
