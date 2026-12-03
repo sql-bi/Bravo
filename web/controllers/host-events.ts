@@ -28,7 +28,8 @@ export class HostEvents {
     static MaxRetrySeconds = 30;
 
     // Server name prefixes of the Power BI service and of Azure Analysis Services, which Power BI Desktop passes
-    // in --server for a report with a live connection
+    // in --server for a report with a live connection. The host has the same list, and refuses a tabular session
+    // on such a server (DesktopReportDataSource in src/Bravo.Platform.Windows/PowerBI/Desktop)
     static ServiceSchemes = ["powerbi://", "pbiazure://", "asazure://"];
 
     address: string;

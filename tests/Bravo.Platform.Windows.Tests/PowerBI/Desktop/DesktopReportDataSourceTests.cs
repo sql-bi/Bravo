@@ -1,4 +1,5 @@
-﻿using System.Collections.Immutable;
+﻿using System;
+using System.Collections.Immutable;
 using Bravo.Core.Activation;
 using Bravo.Core.Errors;
 using Bravo.Core.PowerBI.Desktop;
@@ -23,7 +24,7 @@ public sealed class DesktopReportDataSourceTests
     {
         var target = new DesktopReportTarget { ServerName = "LocalHost:51000", DatabaseName = "db" };
 
-        var dataSource = DesktopReportDataSource.Resolve(target, _activatedServers, s_instances);
+        var dataSource = DesktopReportDataSource.Resolve(target, _activatedServers, () => s_instances);
 
         Assert.Equal("localhost:51000", dataSource);
     }
@@ -34,7 +35,7 @@ public sealed class DesktopReportDataSourceTests
     {
         var target = new DesktopReportTarget { ServerName = "localhost:51001", DatabaseName = "db" };
 
-        var exception = Assert.Throws<BravoException>(() => DesktopReportDataSource.Resolve(target, _activatedServers, s_instances));
+        var exception = Assert.Throws<BravoException>(() => DesktopReportDataSource.Resolve(target, _activatedServers, () => s_instances));
 
         Assert.Equal(ErrorCode.ModelServerNotAllowed, exception.Code);
     }
@@ -50,7 +51,7 @@ public sealed class DesktopReportDataSourceTests
     {
         var target = new DesktopReportTarget { ServerName = serverName, DatabaseName = "db" };
 
-        var exception = Assert.Throws<BravoException>(() => DesktopReportDataSource.Resolve(target, _activatedServers, s_instances));
+        var exception = Assert.Throws<BravoException>(() => DesktopReportDataSource.Resolve(target, _activatedServers, () => s_instances));
 
         Assert.Equal(ErrorCode.ModelServerNotAllowed, exception.Code);
     }
@@ -62,9 +63,35 @@ public sealed class DesktopReportDataSourceTests
         _activatedServers.Add(new ActivationRequest { ServerName = "server01\\tabular", DatabaseName = "Sales" });
         var target = new DesktopReportTarget { ServerName = "server01\\tabular", DatabaseName = "Sales" };
 
-        var dataSource = DesktopReportDataSource.Resolve(target, _activatedServers, s_instances);
+        var dataSource = DesktopReportDataSource.Resolve(target, _activatedServers, () => s_instances);
 
         Assert.Equal("server01\\tabular", dataSource);
+    }
+
+    // The list of the instances reads the processes and the TCP listeners of the computer.
+    [Fact]
+    public void Resolve_ServerNameThatIsNotOfALocalEngine_DoesNotReadTheInstances()
+    {
+        _activatedServers.Add(new ActivationRequest { ServerName = "server01", DatabaseName = "Sales" });
+        var target = new DesktopReportTarget { ServerName = "server01", DatabaseName = "Sales" };
+
+        var dataSource = DesktopReportDataSource.Resolve(
+            target, _activatedServers, () => throw new InvalidOperationException("The instances were read."));
+
+        Assert.Equal("server01", dataSource);
+    }
+
+    // Power BI Desktop named its own engine when it started the application as an external tool: the host
+    // connects to it also when the list of the instances does not have that engine.
+    [Fact]
+    public void Resolve_LocalEngineThatAnActivationNamedAndNoInstanceHas_IsTheServerOfTheRequest()
+    {
+        _activatedServers.Add(new ActivationRequest { ServerName = "localhost:51001", DatabaseName = "db" });
+        var target = new DesktopReportTarget { ServerName = "localhost:51001", DatabaseName = "db" };
+
+        var dataSource = DesktopReportDataSource.Resolve(target, _activatedServers, () => s_instances);
+
+        Assert.Equal("localhost:51001", dataSource);
     }
 
     [Fact]
@@ -73,7 +100,7 @@ public sealed class DesktopReportDataSourceTests
         _activatedServers.Add(new ActivationRequest { ServerName = "server01", DatabaseName = "Sales" });
         var target = new DesktopReportTarget { ServerName = "server01", DatabaseName = "Budget" };
 
-        var exception = Assert.Throws<BravoException>(() => DesktopReportDataSource.Resolve(target, _activatedServers, s_instances));
+        var exception = Assert.Throws<BravoException>(() => DesktopReportDataSource.Resolve(target, _activatedServers, () => s_instances));
 
         Assert.Equal(ErrorCode.ModelServerNotAllowed, exception.Code);
     }
@@ -88,7 +115,7 @@ public sealed class DesktopReportDataSourceTests
         _activatedServers.Add(new ActivationRequest { ServerName = serverName, DatabaseName = "Sales" });
         var target = new DesktopReportTarget { ServerName = serverName, DatabaseName = "Sales" };
 
-        var exception = Assert.Throws<BravoException>(() => DesktopReportDataSource.Resolve(target, _activatedServers, s_instances));
+        var exception = Assert.Throws<BravoException>(() => DesktopReportDataSource.Resolve(target, _activatedServers, () => s_instances));
 
         Assert.Equal(ErrorCode.ModelServerNotAllowed, exception.Code);
     }
@@ -99,8 +126,8 @@ public sealed class DesktopReportDataSourceTests
     {
         var target = new DesktopReportTarget { ServerName = "<b>server01</b>", DatabaseName = "db" };
 
-        var exception = Assert.Throws<BravoException>(() => DesktopReportDataSource.Resolve(target, _activatedServers, s_instances));
+        var exception = Assert.Throws<BravoException>(() => DesktopReportDataSource.Resolve(target, _activatedServers, () => s_instances));
 
-        Assert.DoesNotContain("server01", exception.Message, System.StringComparison.Ordinal);
+        Assert.DoesNotContain("server01", exception.Message, StringComparison.Ordinal);
     }
 }

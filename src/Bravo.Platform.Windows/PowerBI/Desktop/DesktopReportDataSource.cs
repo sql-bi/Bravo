@@ -18,7 +18,8 @@ internal static class DesktopReportDataSource
     private const string LocalEnginePrefix = "localhost:";
 
     // The servers of the Power BI service and of Azure Analysis Services, which Power BI Desktop names for a
-    // report with a live connection to one of them.
+    // report with a live connection to one of them. The web UI has the same list, and opens no report for an
+    // activation with such a server (HostEvents.ServiceSchemes in web/controllers/host-events.ts).
     private static readonly ImmutableArray<string> s_serviceSchemes = ["powerbi://", "pbiazure://", "asazure://"];
 
     /// <summary>
@@ -33,7 +34,8 @@ internal static class DesktopReportDataSource
 
     /// <summary>
     /// Returns the data source for <paramref name="target"/>, if the host connects to its server.
-    /// <paramref name="instances"/> are the instances of Power BI Desktop that are running now.
+    /// <paramref name="findInstances"/> returns the instances of Power BI Desktop that are running now. It is
+    /// called only for the server name of a local engine.
     /// </summary>
     /// <exception cref="BravoException">
     /// <see cref="ErrorCode.ModelServerNotAllowed"/>: the host does not connect to the server.
@@ -41,16 +43,29 @@ internal static class DesktopReportDataSource
     public static string Resolve(
         DesktopReportTarget target,
         ActivatedServers activatedServers,
-        ImmutableArray<PowerBIDesktopInstance> instances)
+        Func<ImmutableArray<PowerBIDesktopInstance>> findInstances)
     {
         // The server name comes from a request to the API, and the connection is made with the Windows identity
         // of the user. So the host connects only to a server that it knows from another source: an engine that
         // Power BI Desktop runs on this computer now, or a server that Power BI Desktop named when it started the
         // application as an external tool.
-        if (TryGetEnginePort(target.ServerName, out var port) && instances.Any(instance => instance.Port == port))
+        if (target.ServerName.StartsWith(LocalEnginePrefix, StringComparison.OrdinalIgnoreCase))
         {
-            // Written again from the port, so that no text of the request becomes part of the connection string.
-            return ForEnginePort(port);
+            foreach (var instance in findInstances())
+            {
+                if (instance.Port is not { } port)
+                {
+                    continue;
+                }
+
+                // The name of the request is compared with the name of each engine, and the name of the engine
+                // is returned: no text of the request becomes part of the connection string.
+                var engineName = ForEnginePort(port);
+                if (string.Equals(target.ServerName, engineName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return engineName;
+                }
+            }
         }
 
         // The local engine of a report with a live connection holds no model: Power BI Desktop names the remote
@@ -68,20 +83,6 @@ internal static class DesktopReportDataSource
             ErrorCode.ModelServerNotAllowed,
             "The server is neither the engine of a report that is open in Power BI Desktop nor a server that "
             + "Power BI Desktop named when it started the application.");
-    }
-
-    private static bool TryGetEnginePort(string serverName, out int port)
-    {
-        port = 0;
-        if (!serverName.StartsWith(LocalEnginePrefix, StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        // NumberStyles.None: digits only, with no sign and no white space.
-        var digits = serverName.AsSpan(LocalEnginePrefix.Length);
-
-        return int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out port) && port is > 0 and <= ushort.MaxValue;
     }
 
     private static bool IsServiceServer(string serverName)

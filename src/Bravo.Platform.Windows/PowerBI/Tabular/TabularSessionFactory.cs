@@ -64,7 +64,7 @@ public sealed class TabularSessionFactory : ITabularSessionFactory
     {
         return target switch
         {
-            DesktopReportTarget report => (DesktopReportDataSource.Resolve(report, _activatedServers, FindInstances()), report.DatabaseName),
+            DesktopReportTarget report => (DesktopReportDataSource.Resolve(report, _activatedServers, FindInstances), report.DatabaseName),
             _ => throw new ArgumentOutOfRangeException(nameof(target), target, "No rule for the kind of target."),
         };
     }
@@ -77,8 +77,8 @@ public sealed class TabularSessionFactory : ITabularSessionFactory
         }
         catch (Win32Exception exception)
         {
-            // Without the instances the host cannot tell whether the server of the target is a local engine of
-            // Power BI Desktop, so it does not connect.
+            // Without the instances the host cannot tell whether a local server name is an engine that Power BI
+            // Desktop runs now, so it does not connect.
             throw new BravoException(
                 ErrorCode.ModelConnectionFailed, "Windows did not list the processes or the TCP listeners.", exception);
         }
