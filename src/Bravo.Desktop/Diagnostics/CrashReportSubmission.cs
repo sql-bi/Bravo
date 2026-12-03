@@ -63,8 +63,9 @@ internal sealed class CrashReportSubmission
     /// </summary>
     public static CrashReportSubmission For(CrashReport report, CrashReporterStart start, BuildIdentity identity)
     {
-        // ApplyToProcess sets the default proxy of the whole process, so it is passed only here, for the reporter
-        // process. A test passes its own prepareNetwork to the overload below.
+        // ApplyToProcess sets the default proxy of the whole process, and stops the whole process from sending
+        // the trace of an Activity, so it is passed only here, for the reporter process. A test passes its own
+        // prepareNetwork to the overload below.
         return For(
             report,
             start,

@@ -248,7 +248,11 @@ Dependency rules:
   any request; the browser arguments of the webview (`WebViewProxy`). So the proxy does not change while the
   application runs: a change of the proxy options applies at the next start, as the options tell the user.
   The Analysis Services client library takes the second way: `TabularSessionFactoryProxyTests` sets the
-  default proxy of its test process, and finds the request of the library at the test proxy.
+  default proxy of its test process, and finds the request of the library at the test proxy. The same call,
+  `ProxySelection.ApplyToProcess`, sets `DistributedContextPropagator.Current` to a propagator that writes no
+  header: a client of a library then does not send the trace ID of the host in a `traceparent` header, as the
+  handlers of `IHttpClientFactory` do not. A client takes that setting when it is created, so the call comes
+  before any such client exists; the same test finds no `traceparent` in the request of the library.
   Set aside: a proxy that changes while the application runs. It would replace the handlers under the requests
   in flight, and a library's own client, which takes the default proxy at its first request and keeps it, would
   not follow.

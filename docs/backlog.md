@@ -124,9 +124,9 @@ Exit, for each feature: the same results as `main` on the sample models; its row
   connection (`Server.CancelCommand`, `AdomdCommand.Cancel`); a way to save that a test can replace, because on
   a model without an engine `Model.SaveChanges` throws and `Model.HasLocalChanges` stays false. The orphan
   check of `web/controllers/sheet.ts` compares `model.compatibilityMode` with the number 2, and the host writes
-  an enum as its name. With the route, the proxy of the library is proven through `Bravo.exe` too: an
-  activation with `--server=http://...` and a proxy in the settings file (`BravoWithApi`). The window tests
-  need a model without an engine.
+  an enum as its name. With the route, the proxy of the library and the absence of the `traceparent` header in
+  its request are proven through `Bravo.exe` too: an activation with `--server=http://...` and a proxy in the
+  settings file (`BravoWithApi`). The window tests need a model without an engine.
 - [ ] B-14 (was F-02) Format DAX. From B-6: its requests go through a client of `IHttpClientFactory`, which has
   the proxy and the codes of a failure.
 - [ ] B-15 (was F-03) Export Data. The export is the first operation that reports progress: a resource of its

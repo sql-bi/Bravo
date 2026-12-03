@@ -108,8 +108,9 @@ internal static class DesktopHost
         // posted before the host starts HandOverListener, so it is the first in the queue.
         _ = host.Services.GetRequiredService<IActivationChannel>().Post(firstRequest);
 
-        // Before any request: a client that the host does not create takes the default proxy of the process at
-        // its first one. Not in Build, which the tests call in a process that they share.
+        // Before any HTTP client that the host does not create exists, such as the one of a library: it takes the
+        // default proxy of the process at its first request, and whether it sends the trace of the host when it
+        // is created. Not in Build, which the tests call in a process that they share.
         var proxy = host.Services.GetRequiredService<ProxySelection>();
         proxy.ApplyToProcess(host.Services.GetRequiredService<ProxyCredentials>());
 

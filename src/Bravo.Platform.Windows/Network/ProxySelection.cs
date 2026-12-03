@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Diagnostics;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -101,11 +102,13 @@ public sealed class ProxySelection
     }
 
     /// <summary>
-    /// Sets the proxy as the default proxy of the process, for the HTTP clients that the host does not create,
-    /// such as those of a library.
+    /// Sets the proxy as the default proxy of the process, and stops the process from sending the trace of an
+    /// <see cref="Activity"/> in its requests, for the HTTP clients that the host does not create, such as those
+    /// of a library.
     /// </summary>
     /// <remarks>
-    /// Such a client takes the default proxy on its first request and keeps it.
+    /// Call it before such a client is created: a client takes the default proxy on its first request, and
+    /// whether it sends the trace when it is created, and keeps both.
     /// </remarks>
     /// <param name="credentials">The source of the credentials for proxy authentication.</param>
     public void ApplyToProcess(ICredentials credentials)
@@ -113,6 +116,13 @@ public sealed class ProxySelection
         ArgumentNullException.ThrowIfNull(credentials);
 
         HttpClient.DefaultProxy = ForProcess(HttpClient.DefaultProxy, credentials);
+
+        // The same rule as in CreateHandler, for a client that has no handler of the host: by default it adds a
+        // traceparent header to a request that is sent while an Activity is current, which would disclose the
+        // trace ID of the host to the server and to every proxy on the way. This propagator writes no header
+        // (https://learn.microsoft.com/dotnet/api/system.diagnostics.distributedcontextpropagator.createnooutputpropagator).
+        // Activity.Current is not changed: the trace stays in the log.
+        DistributedContextPropagator.Current = DistributedContextPropagator.CreateNoOutputPropagator();
     }
 
     // systemProxy is HttpClient.DefaultProxy as .NET created it. Tests pass their own proxy.
