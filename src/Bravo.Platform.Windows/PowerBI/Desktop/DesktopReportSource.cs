@@ -110,8 +110,9 @@ public sealed partial class DesktopReportSource : IDesktopReportSource
         catch (Exception exception)
         {
             // Any exception, because the Analysis Services client library does not document which ones a
-            // connection throws, and the web UI polls the list every 10 s: an exception that left this method
-            // would fail the whole list with a 500, an error log record and a telemetry exception at every poll.
+            // connection throws, and the list is read again and again: every 10 s while the web UI shows it, and
+            // every second while a file opens (DesktopReportOpening). An exception that left this method would fail
+            // the whole list with a 500, an error log record and a telemetry exception at every read.
             // The failure of one engine is the connection mode of its report, and the other reports are listed.
             LogEngineNotRead(exception, port);
 
