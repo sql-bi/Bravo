@@ -3,6 +3,7 @@ using Bravo.Api.Application;
 using Bravo.Api.Browser;
 using Bravo.Api.Diagnostics;
 using Bravo.Api.Events;
+using Bravo.Api.Files;
 using Bravo.Api.Network;
 using Bravo.Api.Options;
 using Bravo.Api.Policies;
@@ -59,6 +60,7 @@ public static class ApiApplicationExtensions
         routes.MapNetwork();
         routes.MapReleases();
         routes.MapBrowser();
+        routes.MapFiles();
         routes.MapTelemetry();
         routes.MapDesktopReports();
     }

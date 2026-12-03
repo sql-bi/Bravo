@@ -1,6 +1,7 @@
 ﻿using System;
 using Bravo.Api.Diagnostics;
 using Bravo.Core.Browser;
+using Bravo.Core.Files;
 using Bravo.Core.Network;
 using Bravo.Core.Policies;
 using Bravo.Core.PowerBI.Desktop;
@@ -48,6 +49,8 @@ internal static class UseCasesServiceCollectionExtensions
         services.AddTransient<UpdateCheck>();
 
         services.AddSingleton(Substitute.For<IBrowserLauncher>());
+
+        services.AddSingleton(Substitute.For<IFileChooser>());
 
         services.AddSingleton(Substitute.For<IDesktopReportSource>());
 

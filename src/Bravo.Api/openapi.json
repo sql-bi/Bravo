@@ -528,6 +528,67 @@
         }
       }
     },
+    "/files/choose": {
+      "post": {
+        "tags": [
+          "Files"
+        ],
+        "summary": "Asks the user for an existing file of a kind in the Windows dialog that opens a file, and answers with its path when the user has closed the dialog. The dialog only gives the path: nothing opens the file.",
+        "operationId": "ChooseFile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChooseFileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChosenFile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/telemetry": {
       "get": {
         "tags": [
@@ -691,6 +752,29 @@
         },
         "description": "The running application: its version, the culture of the Windows user and the kind of build. The values do not change while the application runs."
       },
+      "ChooseFileRequest": {
+        "required": [
+          "type"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "description": "The kind of file that the dialog shows: the user can choose only an existing file of this kind.",
+            "$ref": "#/components/schemas/FileType"
+          }
+        },
+        "description": "A request to ask the user for a file in the Windows dialog that opens a file."
+      },
+      "ChosenFile": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The full path of the file. Absent when the user cancelled the dialog, or when the application has no window to show it in."
+          }
+        },
+        "description": "The file that the user chose in the Windows dialog that opens a file."
+      },
       "DesktopReportConnectionMode": {
         "enum": [
           "Supported",
@@ -766,6 +850,13 @@
           }
         },
         "description": "The response to a request for the host events that follow a given event number."
+      },
+      "FileType": {
+        "enum": [
+          "PowerBIDesktopFile"
+        ],
+        "type": "string",
+        "description": "The kinds of file that the user can choose in the dialog that opens a file."
       },
       "HostEvent": {
         "required": [
@@ -1223,6 +1314,9 @@
     },
     {
       "name": "Browser"
+    },
+    {
+      "name": "Files"
     },
     {
       "name": "Telemetry"

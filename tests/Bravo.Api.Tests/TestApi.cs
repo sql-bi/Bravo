@@ -9,6 +9,7 @@ using Bravo.Api.Events;
 using Bravo.Api.Security;
 using Bravo.Core.Application;
 using Bravo.Core.Browser;
+using Bravo.Core.Files;
 using Bravo.Core.Network;
 using Bravo.Core.Policies;
 using Bravo.Core.PowerBI.Desktop;
@@ -93,6 +94,8 @@ internal sealed class TestApi : IAsyncDisposable
     public IInstallationReader InstallationReader => _app.Services.GetRequiredService<IInstallationReader>();
 
     public IBrowserLauncher BrowserLauncher => _app.Services.GetRequiredService<IBrowserLauncher>();
+
+    public IFileChooser FileChooser => _app.Services.GetRequiredService<IFileChooser>();
 
     public IDesktopReportSource DesktopReports => _app.Services.GetRequiredService<IDesktopReportSource>();
 
