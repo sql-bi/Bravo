@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.ComponentModel;
+using System.Net;
 using System.Threading.Tasks;
 using Bravo.Core.Errors;
 using Bravo.Core.PowerBI.Desktop;
@@ -19,7 +20,7 @@ namespace Bravo.Platform.Windows.PowerBI.Desktop;
 /// </remarks>
 public sealed partial class DesktopReportSource : IDesktopReportSource
 {
-    private readonly Func<int, DesktopEngineState> _probeEngine;
+    private readonly Func<int, IPAddress?, DesktopEngineState> _probeEngine;
     private readonly ILogger<DesktopReportSource> _logger;
 
     public DesktopReportSource(ILogger<DesktopReportSource> logger)
@@ -27,8 +28,8 @@ public sealed partial class DesktopReportSource : IDesktopReportSource
     {
     }
 
-    // For tests: they pass what a connection to the engine on a port finds, in place of the connection.
-    internal DesktopReportSource(Func<int, DesktopEngineState> probeEngine, ILogger<DesktopReportSource> logger)
+    // For tests: they pass what a connection to the engine on a port of a loopback address finds, in place of the connection.
+    internal DesktopReportSource(Func<int, IPAddress?, DesktopEngineState> probeEngine, ILogger<DesktopReportSource> logger)
     {
         _probeEngine = probeEngine;
         _logger = logger;
@@ -79,7 +80,7 @@ public sealed partial class DesktopReportSource : IDesktopReportSource
             return Unsupported(instance, DesktopReportConnectionMode.UnsupportedAnalysisServicesConnectionNotFound);
         }
 
-        var engine = ProbeEngine(port);
+        var engine = ProbeEngine(port, instance.Address);
         if (engine.ConnectionMode != DesktopReportConnectionMode.Supported)
         {
             return Unsupported(instance, engine.ConnectionMode);
@@ -100,11 +101,11 @@ public sealed partial class DesktopReportSource : IDesktopReportSource
         return new DesktopReport { ProcessId = instance.ProcessId, Name = instance.ReportName, ConnectionMode = connectionMode };
     }
 
-    private DesktopEngineState ProbeEngine(int port)
+    private DesktopEngineState ProbeEngine(int port, IPAddress? address)
     {
         try
         {
-            return _probeEngine(port);
+            return _probeEngine(port, address);
         }
         catch (Exception exception)
         {

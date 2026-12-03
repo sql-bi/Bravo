@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.Sockets;
 using Bravo.Platform.Windows.PowerBIDesktop.Interop;
 
 namespace Bravo.Platform.Windows.PowerBIDesktop;
@@ -75,11 +76,13 @@ internal static class PowerBIDesktopInstanceDiscovery
         foreach (var desktop in desktops)
         {
             var engine = FindEngine(engines, desktop);
+            var listener = engine is null ? null : FindListener(listeners, engine.ProcessId);
             var instance = new PowerBIDesktopInstance
             {
                 ProcessId = desktop.ProcessId,
                 EngineProcessId = engine?.ProcessId,
-                Port = engine is null ? null : FindPort(listeners, engine.ProcessId),
+                Port = listener?.Port,
+                Address = listener?.Address,
             };
             instances.Add(instance);
         }
@@ -115,13 +118,21 @@ internal static class PowerBIDesktopInstanceDiscovery
         return process.StartTime is null || parent.StartTime is null || parent.StartTime <= process.StartTime;
     }
 
-    private static int? FindPort(IReadOnlyList<TcpListenerEntry> listeners, int engineProcessId)
+    /// <summary>
+    /// Returns the loopback listener of the engine, or <see langword="null"/> if the engine has none.
+    /// </summary>
+    private static TcpListenerEntry? FindListener(IReadOnlyList<TcpListenerEntry> listeners, int engineProcessId)
     {
         // The engine listens on 127.0.0.1 and ::1, on one port. With several ports the lowest is taken, so that the
-        // result is the same at every call.
+        // result is the same at every call. With both addresses on that port the IPv4 one is taken: the name
+        // localhost resolves to ::1 first, so an engine that listens on 127.0.0.1 alone is reached at once only
+        // by that address.
         return listeners
             .Where(listener => listener.ProcessId == engineProcessId && IPAddress.IsLoopback(listener.Address))
-            .Min(listener => (int?)listener.Port);
+            .OrderBy(listener => listener.Port)
+            .ThenBy(listener => listener.Address.AddressFamily == AddressFamily.InterNetwork ? 0 : 1)
+            .Cast<TcpListenerEntry?>()
+            .FirstOrDefault();
     }
 
     private static bool HasName(ProcessEntry entry, string name)

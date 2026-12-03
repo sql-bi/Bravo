@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Net;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Platform.Windows.PowerBIDesktop;
 using Bravo.Platform.Windows.PowerBI.Desktop;
@@ -16,8 +17,8 @@ public sealed class DesktopReportSourceTests
     [Fact]
     public void FromInstance_InstanceWhoseEngineHoldsOneDatabase_IsSupportedAtLocalhostAndThePortWithTheDatabase()
     {
-        var source = new DesktopReportSource(port => port == 51000 ? s_oneDatabase : throw new ArgumentOutOfRangeException(nameof(port)), _logger);
-        var instance = new PowerBIDesktopInstance { ProcessId = 9188, ReportName = "Sales", EngineProcessId = 35600, Port = 51000 };
+        var source = new DesktopReportSource((port, address) => port == 51000 && IPAddress.Loopback.Equals(address) ? s_oneDatabase : throw new ArgumentOutOfRangeException(nameof(port)), _logger);
+        var instance = new PowerBIDesktopInstance { ProcessId = 9188, ReportName = "Sales", EngineProcessId = 35600, Port = 51000, Address = IPAddress.Loopback };
 
         var report = source.FromInstance(instance);
 
@@ -36,7 +37,7 @@ public sealed class DesktopReportSourceTests
     [Fact]
     public void FromInstance_InstanceWithoutAName_IsNotReadyWhateverElseItHas()
     {
-        var source = new DesktopReportSource(_ => s_oneDatabase, _logger);
+        var source = new DesktopReportSource((_, _) => s_oneDatabase, _logger);
         var instance = new PowerBIDesktopInstance { ProcessId = 9188, EngineProcessId = 35600, Port = 51000 };
 
         var report = source.FromInstance(instance);
@@ -48,7 +49,7 @@ public sealed class DesktopReportSourceTests
     [Fact]
     public void FromInstance_InstanceWithoutAnEngine_SaysThatTheEngineWasNotFound()
     {
-        var source = new DesktopReportSource(_ => s_oneDatabase, _logger);
+        var source = new DesktopReportSource((_, _) => s_oneDatabase, _logger);
         var instance = new PowerBIDesktopInstance { ProcessId = 9188, ReportName = "Starting" };
 
         var report = source.FromInstance(instance);
@@ -60,7 +61,7 @@ public sealed class DesktopReportSourceTests
     [Fact]
     public void FromInstance_InstanceWhoseEngineHasNoPort_SaysThatTheConnectionWasNotFound()
     {
-        var source = new DesktopReportSource(_ => s_oneDatabase, _logger);
+        var source = new DesktopReportSource((_, _) => s_oneDatabase, _logger);
         var instance = new PowerBIDesktopInstance { ProcessId = 9188, ReportName = "Sales", EngineProcessId = 35600 };
 
         var report = source.FromInstance(instance);
@@ -74,7 +75,7 @@ public sealed class DesktopReportSourceTests
     public void FromInstance_InstanceWhoseEngineHoldsNoDatabase_HasTheModeOfTheEngineAndNoServer()
     {
         var empty = new DesktopEngineState(DesktopReportConnectionMode.UnsupportedDatabaseCollectionEmpty, null);
-        var source = new DesktopReportSource(_ => empty, _logger);
+        var source = new DesktopReportSource((_, _) => empty, _logger);
         var instance = new PowerBIDesktopInstance { ProcessId = 9188, ReportName = "Live", EngineProcessId = 35600, Port = 51000 };
 
         var report = source.FromInstance(instance);
@@ -93,7 +94,7 @@ public sealed class DesktopReportSourceTests
     [Fact]
     public void FromInstance_ConnectionToTheEngineThatFails_IsAModeOfTheReportAndAnInformationLogRecord()
     {
-        var source = new DesktopReportSource(_ => throw new InvalidOperationException("The engine did not answer."), _logger);
+        var source = new DesktopReportSource((_, _) => throw new InvalidOperationException("The engine did not answer."), _logger);
         var instance = new PowerBIDesktopInstance { ProcessId = 9188, ReportName = "Sales", EngineProcessId = 35600, Port = 51000 };
 
         var report = source.FromInstance(instance);

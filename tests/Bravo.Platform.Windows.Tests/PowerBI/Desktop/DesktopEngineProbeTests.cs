@@ -56,7 +56,7 @@ public sealed class DesktopEngineProbeTests
         silent.Start();
         var port = ((IPEndPoint)silent.LocalEndpoint).Port;
 
-        var probing = Task.Run(() => DesktopEngineProbe.Probe(port), TestContext.Current.CancellationToken);
+        var probing = Task.Run(() => DesktopEngineProbe.Probe(port, IPAddress.Loopback), TestContext.Current.CancellationToken);
 
         await Assert.ThrowsAsync<ConnectionException>(() => probing.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
     }

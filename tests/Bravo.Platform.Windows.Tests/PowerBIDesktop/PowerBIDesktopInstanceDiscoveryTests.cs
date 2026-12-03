@@ -16,14 +16,14 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
     private static readonly DateTime s_start = new(2026, 12, 1, 9, 0, 0, DateTimeKind.Utc);
 
     [Fact]
-    public void Match_DesktopWithAnEngineThatListens_ReturnsItsEngineAndPort()
+    public void Match_DesktopWithAnEngineThatListens_ReturnsItsEngineItsPortAndItsIPv4Address()
     {
         TcpListenerEntry[] listeners = [new(200, IPAddress.Loopback, 51000), new(200, IPAddress.IPv6Loopback, 51000)];
 
         var instances = PowerBIDesktopInstanceDiscovery.Match([Desktop(100)], [Engine(200, parent: 100)], listeners);
 
         var instance = Assert.Single(instances);
-        Assert.Equal(new PowerBIDesktopInstance { ProcessId = 100, EngineProcessId = 200, Port = 51000 }, instance);
+        Assert.Equal(new PowerBIDesktopInstance { ProcessId = 100, EngineProcessId = 200, Port = 51000, Address = IPAddress.Loopback }, instance);
     }
 
     [Fact]
@@ -37,13 +37,13 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
 
         PowerBIDesktopInstance[] expected =
         [
-            new() { ProcessId = 100, EngineProcessId = 200, Port = 51000 },
-            new() { ProcessId = 101, EngineProcessId = 201, Port = 52000 },
+            new() { ProcessId = 100, EngineProcessId = 200, Port = 51000, Address = IPAddress.Loopback },
+            new() { ProcessId = 101, EngineProcessId = 201, Port = 52000, Address = IPAddress.Loopback },
         ];
         Assert.Equal(expected, instances);
     }
 
-    // A report with a live connection has no local model, and Power BI Desktop starts no engine for it.
+    // Power BI Desktop has no engine yet while it starts.
     [Fact]
     public void Match_DesktopWithoutAnEngine_ReturnsItWithoutEngineAndPort()
     {
@@ -110,7 +110,20 @@ public sealed class PowerBIDesktopInstanceDiscoveryTests
 
         var instances = PowerBIDesktopInstanceDiscovery.Match([Desktop(100)], [Engine(200, parent: 100)], listeners);
 
-        Assert.Equal(51000, Assert.Single(instances).Port);
+        var instance = Assert.Single(instances);
+        Assert.Equal(51000, instance.Port);
+        Assert.Equal(IPAddress.IPv6Loopback, instance.Address);
+    }
+
+    // The IPv6 listener comes first in the list: the address does not depend on the order.
+    [Fact]
+    public void Match_EngineThatListensOnBothLoopbackAddresses_TakesTheIPv4One()
+    {
+        TcpListenerEntry[] listeners = [new(200, IPAddress.IPv6Loopback, 51000), new(200, IPAddress.Loopback, 51000)];
+
+        var instances = PowerBIDesktopInstanceDiscovery.Match([Desktop(100)], [Engine(200, parent: 100)], listeners);
+
+        Assert.Equal(IPAddress.Loopback, Assert.Single(instances).Address);
     }
 
     [Fact]

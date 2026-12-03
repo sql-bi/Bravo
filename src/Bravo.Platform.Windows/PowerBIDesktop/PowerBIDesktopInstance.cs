@@ -1,5 +1,6 @@
 ﻿using System.Collections.Immutable;
 using System.ComponentModel;
+using System.Net;
 
 namespace Bravo.Platform.Windows.PowerBIDesktop;
 
@@ -39,6 +40,17 @@ public sealed record PowerBIDesktopInstance
     /// <see langword="null"/> if the instance has no engine, or the engine does not listen yet.
     /// </remarks>
     public int? Port { get; init; }
+
+    /// <summary>
+    /// The loopback address on which the engine listens on <see cref="Port"/>: <c>127.0.0.1</c> if the engine
+    /// listens there, otherwise <c>::1</c>.
+    /// </summary>
+    /// <remarks>
+    /// <see langword="null"/> if <see cref="Port"/> is <see langword="null"/>. A client that connects to this
+    /// address, and not to the name <c>localhost</c>, does not first wait for Windows to refuse the loopback
+    /// address on which the engine does not listen.
+    /// </remarks>
+    public IPAddress? Address { get; init; }
 
     /// <summary>
     /// Finds the instances of Power BI Desktop that are running in the Windows session of the caller.

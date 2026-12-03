@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Immutable;
+using System.Net;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Platform.Windows.PowerBI.Tabular;
 using Microsoft.AnalysisServices.Tabular;
@@ -25,15 +26,15 @@ internal static class DesktopEngineProbe
     private static readonly TimeSpan s_connectTimeout = TimeSpan.FromSeconds(1);
 
     /// <summary>
-    /// Connects to the engine that listens on <paramref name="port"/>, reads its compatibility mode and its
-    /// databases, and disconnects.
+    /// Connects to the engine that listens on <paramref name="port"/> of the loopback address
+    /// <paramref name="address"/>, reads its compatibility mode and its databases, and disconnects.
     /// </summary>
     /// <remarks>
     /// It throws the exception of the Analysis Services client library when the connection fails.
     /// </remarks>
-    public static DesktopEngineState Probe(int port)
+    public static DesktopEngineState Probe(int port, IPAddress? address)
     {
-        var dataSource = DesktopReportDataSource.ForEnginePort(port);
+        var dataSource = DesktopReportDataSource.ForEngineEndpoint(port, address);
         var connectionString = TabularConnectionString.Create(dataSource, s_connectTimeout);
 
         using var server = new Server();

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Immutable;
+using System.Net;
 using Bravo.Core.Activation;
 using Bravo.Core.Errors;
 using Bravo.Core.PowerBI.Desktop;
@@ -27,6 +28,36 @@ public sealed class DesktopReportDataSourceTests
         var dataSource = DesktopReportDataSource.Resolve(target, _activatedServers, () => s_instances);
 
         Assert.Equal("localhost:51000", dataSource);
+    }
+
+    // The name localhost resolves to ::1 first: a connection by name to an engine that listens on 127.0.0.1 alone
+    // starts after Windows refused ::1, about two seconds later, which is longer than the time-out of the probe.
+    [Fact]
+    public void Resolve_EngineWithAnIPv4Listener_IsItsAddressAndNotTheNameOfTheRequest()
+    {
+        ImmutableArray<PowerBIDesktopInstance> instances =
+        [
+            new PowerBIDesktopInstance { ProcessId = 9188, EngineProcessId = 35600, Port = 51000, Address = IPAddress.Loopback },
+        ];
+        var target = new DesktopReportTarget { ServerName = "localhost:51000", DatabaseName = "db" };
+
+        var dataSource = DesktopReportDataSource.Resolve(target, _activatedServers, () => instances);
+
+        Assert.Equal("127.0.0.1:51000", dataSource);
+    }
+
+    [Fact]
+    public void ForEngineEndpoint_IPv4Address_IsTheAddressAndThePort()
+    {
+        Assert.Equal("127.0.0.1:51000", DesktopReportDataSource.ForEngineEndpoint(51000, IPAddress.Loopback));
+    }
+
+    // The name reaches ::1 at once, and the library is given no IPv6 address to parse.
+    [Fact]
+    public void ForEngineEndpoint_IPv6AddressOrNone_IsTheNameLocalhostAndThePort()
+    {
+        Assert.Equal("localhost:51000", DesktopReportDataSource.ForEngineEndpoint(51000, IPAddress.IPv6Loopback));
+        Assert.Equal("localhost:51000", DesktopReportDataSource.ForEngineEndpoint(51000, address: null));
     }
 
     // The engine of a report that was closed no longer runs: the answer is that of a connection that fails, and

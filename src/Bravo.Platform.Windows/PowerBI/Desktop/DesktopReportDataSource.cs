@@ -2,6 +2,8 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Linq;
+using System.Net;
+using System.Net.Sockets;
 using Bravo.Core.Activation;
 using Bravo.Core.Errors;
 using Bravo.Core.PowerBI.Desktop;
@@ -33,6 +35,25 @@ internal static class DesktopReportDataSource
     }
 
     /// <summary>
+    /// Returns the data source of a connection to the local engine that listens on <paramref name="port"/> of
+    /// <paramref name="address"/>: the address with the port when the address is an IPv4 one, otherwise the
+    /// server name of <see cref="ForEnginePort"/>.
+    /// </summary>
+    public static string ForEngineEndpoint(int port, IPAddress? address)
+    {
+        // The name localhost resolves to ::1 before 127.0.0.1. Where an engine listens on 127.0.0.1 alone,
+        // Windows takes about two seconds to refuse ::1, and the Analysis Services client library counts them
+        // in its connect time-out, which the connection to 127.0.0.1 can then exceed. An engine that listens on
+        // ::1 is reached by the name without that wait.
+        if (address is { AddressFamily: AddressFamily.InterNetwork })
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"{address}:{port}");
+        }
+
+        return ForEnginePort(port);
+    }
+
+    /// <summary>
     /// Returns the data source for <paramref name="target"/>, if the host connects to its server.
     /// <paramref name="findInstances"/> returns the instances of Power BI Desktop that are running now. It is
     /// called only for the server name of a local engine.
@@ -61,12 +82,11 @@ internal static class DesktopReportDataSource
                     continue;
                 }
 
-                // The name of the request is compared with the name of each engine, and the name of the engine
-                // is returned: no text of the request becomes part of the connection string.
-                var engineName = ForEnginePort(port);
-                if (string.Equals(target.ServerName, engineName, StringComparison.OrdinalIgnoreCase))
+                // The name of the request is compared with the name of each engine, and the data source is
+                // written from the engine: no text of the request becomes part of the connection string.
+                if (string.Equals(target.ServerName, ForEnginePort(port), StringComparison.OrdinalIgnoreCase))
                 {
-                    return engineName;
+                    return ForEngineEndpoint(port, instance.Address);
                 }
             }
         }
