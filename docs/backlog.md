@@ -1,6 +1,6 @@
 # Bravo: backlog
 
-Next ID: B-72
+Next ID: B-73
 
 The open work toward 1.1.0, in the order to take it.
 Status: `[ ]` to do, `[~]` in progress, `[-]` dropped (say why); a done item leaves the backlog.
@@ -304,6 +304,16 @@ After 1.1.0.
 - B-71 The signature of `Bravo.Setup.dll`, the managed assembly inside `Bravo.Setup.CA.dll`. The build signs only
   the packed file (`BuildSetupLibrary` in `installer/Stage.targets`). To decide: whether the assembly is signed
   before DTF packs it.
+- B-72 The WebView2 processes that outlive the application. Sometimes `msedgewebview2.exe` processes of the
+  user data folder of a run are still running after `Bravo.exe` has exited, and the test fails. In the window
+  tests the fixture reports "processes of the webview still ran 10 seconds after Bravo.exe ended": in 1 of 10
+  local runs of the suite, and in three successive tests on one runner of CI run 46933149350. In the package
+  tests the message is "The processes of the webview did not end in 30 seconds", in CI runs 44508953821,
+  44746689289 and 44781322402. Seen once in the package tests, not known to be the same problem: `Bravo.exe`
+  itself did not exit within 15 seconds after its window was closed (run 46935447903). Not known: whether
+  WebView2 or the application keeps the processes alive. Explore which processes they are (browser, renderer,
+  GPU, utility), whether they end later by themselves, and how the application closes its WebView2 control
+  before it exits. Done when the cause is found and removed: a longer wait is not a fix.
 
 ## Open decisions
 
