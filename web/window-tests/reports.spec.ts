@@ -42,16 +42,17 @@ test('a report chosen in the Connect dialog opens in a sheet under its name', as
     await expect(page.locator('.error-scene .message')).toHaveText(featureNotAvailable);
 });
 
-test('a report without an Analysis Services engine opens with the reason why it has no model', async ({ bravo }) => {
+// The engine of a report with a live connection holds no database: the model is on another server
+test('a report with a live connection opens with the reason why it has no model, and with what to do', async ({ bravo }) => {
     const { page } = bravo;
     await bravo.answerReportRequests([
-        { id: 100, reportName: 'Live', connectionMode: 'UnsupportedAnalysisServicesProcessNotFound' }
+        { id: 100, reportName: 'Live', connectionMode: 'UnsupportedDatabaseCollectionEmpty' }
     ]);
 
     await openReport(bravo, 'Live');
 
     await expect(page.locator('.chrome-tab-title')).toHaveText(['Live']);
-    await expect(page.locator('.error-scene .message')).toContainText('Analysis Services');
+    await expect(page.locator('.error-scene .message')).toContainText('does not contain any databases. Try to connect to the report using the Bravo icon');
 });
 
 test('the Connect dialog shows why the reports of Power BI Desktop could not be listed', async ({ bravo }) => {

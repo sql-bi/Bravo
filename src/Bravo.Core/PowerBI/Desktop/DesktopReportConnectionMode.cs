@@ -10,11 +10,12 @@
 /// <c>Supported</c>: the local Analysis Services engine of the report answered, and holds one database.
 /// <c>UnsupportedProcessNotReady</c>: Power BI Desktop has no main window with a title yet, as while it starts.
 /// <c>UnsupportedAnalysisServicesProcessNotFound</c>: Power BI Desktop has not started its Analysis Services
-/// engine, or the report has no local model, as with a live connection.
+/// engine yet.
 /// <c>UnsupportedAnalysisServicesConnectionNotFound</c>: the Analysis Services engine does not listen for
 /// connections yet.
 /// <c>UnsupportedAnalysisServicesCompatibilityMode</c>: the engine is not in the compatibility mode of Power BI.
-/// <c>UnsupportedDatabaseCollectionEmpty</c>: the engine holds no database.
+/// <c>UnsupportedDatabaseCollectionEmpty</c>: the engine holds no database, as for a report with a live
+/// connection, whose model is on another server.
 /// <c>UnsupportedDatabaseCollectionUnexpectedCount</c>: the engine holds more than one database.
 /// <c>UnsupportedConnectionException</c>: the connection to the engine failed.
 /// </summary>

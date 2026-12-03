@@ -13,7 +13,7 @@ public sealed class DesktopReportDataSourceTests
     private static readonly ImmutableArray<PowerBIDesktopInstance> s_instances =
     [
         new PowerBIDesktopInstance { ProcessId = 9188, ReportName = "Sales", EngineProcessId = 35600, Port = 51000 },
-        new PowerBIDesktopInstance { ProcessId = 9200, ReportName = "Live" },
+        new PowerBIDesktopInstance { ProcessId = 9200, ReportName = "Starting" },
     ];
 
     private readonly ActivatedServers _activatedServers = new();

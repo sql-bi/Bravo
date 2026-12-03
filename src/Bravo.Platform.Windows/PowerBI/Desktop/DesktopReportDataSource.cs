@@ -53,10 +53,10 @@ internal static class DesktopReportDataSource
             return ForEnginePort(port);
         }
 
-        // A report with a live connection has no local engine: Power BI Desktop names the remote server that
-        // the report is connected to. A server of the Power BI service or of Azure Analysis Services is refused
-        // all the same: a connection to it needs an access token of a signed-in user, which this target does
-        // not carry.
+        // The local engine of a report with a live connection holds no model: Power BI Desktop names the remote
+        // server that the report is connected to. A server of the Power BI service or of Azure Analysis Services
+        // is refused all the same: a connection to it needs an access token of a signed-in user, which this
+        // target does not carry.
         if (activatedServers.Contains(target.ServerName, target.DatabaseName) && !IsServiceServer(target.ServerName))
         {
             return target.ServerName;

@@ -33,7 +33,7 @@ public sealed class DesktopReportsEndpointsTests
             new()
             {
                 ProcessId = 5000,
-                Name = "Live",
+                Name = "NoEngine",
                 ConnectionMode = DesktopReportConnectionMode.UnsupportedAnalysisServicesProcessNotFound,
             },
             new()
@@ -43,7 +43,7 @@ public sealed class DesktopReportsEndpointsTests
                 ConnectionMode = DesktopReportConnectionMode.UnsupportedAnalysisServicesConnectionNotFound,
             },
             new() { ProcessId = 7000, Name = "Other", ConnectionMode = DesktopReportConnectionMode.UnsupportedAnalysisServicesCompatibilityMode },
-            new() { ProcessId = 7001, Name = "Empty", ConnectionMode = DesktopReportConnectionMode.UnsupportedDatabaseCollectionEmpty },
+            new() { ProcessId = 7001, Name = "Live", ConnectionMode = DesktopReportConnectionMode.UnsupportedDatabaseCollectionEmpty },
             new() { ProcessId = 7002, Name = "Two", ConnectionMode = DesktopReportConnectionMode.UnsupportedDatabaseCollectionUnexpectedCount },
             new() { ProcessId = 7003, Name = "Failed", ConnectionMode = DesktopReportConnectionMode.UnsupportedConnectionException },
         ];
@@ -61,10 +61,10 @@ public sealed class DesktopReportsEndpointsTests
                 "connectionMode": "Supported"
               },
               { "id": 4242, "connectionMode": "UnsupportedProcessNotReady" },
-              { "id": 5000, "reportName": "Live", "connectionMode": "UnsupportedAnalysisServicesProcessNotFound" },
+              { "id": 5000, "reportName": "NoEngine", "connectionMode": "UnsupportedAnalysisServicesProcessNotFound" },
               { "id": 6000, "reportName": "Starting", "connectionMode": "UnsupportedAnalysisServicesConnectionNotFound" },
               { "id": 7000, "reportName": "Other", "connectionMode": "UnsupportedAnalysisServicesCompatibilityMode" },
-              { "id": 7001, "reportName": "Empty", "connectionMode": "UnsupportedDatabaseCollectionEmpty" },
+              { "id": 7001, "reportName": "Live", "connectionMode": "UnsupportedDatabaseCollectionEmpty" },
               { "id": 7002, "reportName": "Two", "connectionMode": "UnsupportedDatabaseCollectionUnexpectedCount" },
               { "id": 7003, "reportName": "Failed", "connectionMode": "UnsupportedConnectionException" }
             ]

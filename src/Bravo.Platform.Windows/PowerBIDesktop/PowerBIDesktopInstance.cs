@@ -26,8 +26,8 @@ public sealed record PowerBIDesktopInstance
     /// The ID of the <c>msmdsrv</c> process that the instance started, its Analysis Services engine.
     /// </summary>
     /// <remarks>
-    /// <see langword="null"/> if the instance has no engine, as while it starts or when its report has no local
-    /// model, or has more than one.
+    /// <see langword="null"/> if the instance has no engine, as while it starts, or has more than one. An
+    /// instance whose report has a live connection has an engine, which holds no database.
     /// </remarks>
     public int? EngineProcessId { get; init; }
 

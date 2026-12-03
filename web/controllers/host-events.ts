@@ -126,8 +126,8 @@ export class HostEvents {
      * host.listReports() has is opened as the list gives it, with the database that its engine holds now and
      * not the one of --database: its document then has the id (Doc.getId) of the same report opened from the
      * Connect dialog. When the list fails or does not contain the server, the report opens under the server
-     * name with the database of --database: a report with a live connection has no local engine, and its
-     * server is the remote one that Power BI Desktop named.
+     * name with the database of --database: the local engine of a report with a live connection holds no
+     * model, and its server is the remote one that Power BI Desktop named.
      */
     async openReport(serverName: string, databaseName?: string) {
 

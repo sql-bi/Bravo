@@ -9,8 +9,9 @@ import { ASCompatibilityMode } from './tabular'
 
 /**
  * A report of Power BI Desktop in a document: an item of GET /power-bi/desktop/reports, or the report of an
- * activation that the list does not have, such as a report with a live connection. `id` comes from the list
- * only. `serverName` and `databaseName` together identify the document (Doc.getId).
+ * activation whose server no item of the list has, such as the remote server of a report with a live
+ * connection. `id` comes from the list only. `serverName` and `databaseName` together identify the document
+ * (Doc.getId).
  */
 export interface PBIDesktopReport extends Omit<DesktopReportDetails, "id"> {
     id?: number

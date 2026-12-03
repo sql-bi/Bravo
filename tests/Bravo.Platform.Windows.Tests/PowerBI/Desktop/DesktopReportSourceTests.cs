@@ -49,7 +49,7 @@ public sealed class DesktopReportSourceTests
     public void FromInstance_InstanceWithoutAnEngine_SaysThatTheEngineWasNotFound()
     {
         var source = new DesktopReportSource(_ => s_oneDatabase, _logger);
-        var instance = new PowerBIDesktopInstance { ProcessId = 9188, ReportName = "Live" };
+        var instance = new PowerBIDesktopInstance { ProcessId = 9188, ReportName = "Starting" };
 
         var report = source.FromInstance(instance);
 
@@ -69,6 +69,7 @@ public sealed class DesktopReportSourceTests
         Assert.Null(report.ServerName);
     }
 
+    // The engine of a report with a live connection holds no database: the model is on another server.
     [Fact]
     public void FromInstance_InstanceWhoseEngineHoldsNoDatabase_HasTheModeOfTheEngineAndNoServer()
     {
