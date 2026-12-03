@@ -20,6 +20,10 @@ public sealed class DesktopReportsEndpointsTests
 
     private const string OpenRoute = "/power-bi/desktop/reports/open";
 
+    // A full path on Windows and on Linux alike: on Linux, the backslash of C:\Reports\Sales.pbix is not a
+    // separator.
+    private static readonly string s_filePath = Path.Join(Path.GetTempPath(), "Sales.pbix");
+
     // A member that has no value is omitted from the JSON, never written as null, and the connection mode is
     // written as its name.
     [Fact]
@@ -126,7 +130,6 @@ public sealed class DesktopReportsEndpointsTests
     public async Task OpenDesktopReport_FileThatPowerBIDesktopLoads_OpensItAndAnswersItsReport()
     {
         await using var api = await TestApi.StartAsync();
-        var path = Path.Join(Path.GetTempPath(), "Sales.pbix");
         var loaded = new DesktopReport
         {
             ProcessId = 9188,
@@ -137,7 +140,7 @@ public sealed class DesktopReportsEndpointsTests
         };
         api.DesktopReports.GetReports().Returns([], [loaded]);
 
-        using var response = await OpenWhileTheClockMovesAsync(api, new JsonObject { ["path"] = path });
+        using var response = await OpenWhileTheClockMovesAsync(api, new JsonObject { ["path"] = s_filePath });
 
         var expected = """
             {
@@ -154,19 +157,17 @@ public sealed class DesktopReportsEndpointsTests
         using var expectedDocument = JsonDocument.Parse(expected);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.True(JsonElement.DeepEquals(expectedDocument.RootElement, actual), actual.GetRawText());
-        api.DesktopFileLauncher.Received(1).Open(path);
+        api.DesktopFileLauncher.Received(1).Open(s_filePath);
     }
 
-    // The user closed Power BI Desktop while it loaded the file: no error, and no report
     [Fact]
     public async Task OpenDesktopReport_PowerBIDesktopThatClosesBeforeTheReport_AnswersWithoutAReport()
     {
         await using var api = await TestApi.StartAsync();
-        var path = Path.Join(Path.GetTempPath(), "Sales.pbix");
         var starting = new DesktopReport { ProcessId = 9188, ConnectionMode = DesktopReportConnectionMode.UnsupportedProcessNotReady };
         api.DesktopReports.GetReports().Returns([], [starting], []);
 
-        using var response = await OpenWhileTheClockMovesAsync(api, new JsonObject { ["path"] = path });
+        using var response = await OpenWhileTheClockMovesAsync(api, new JsonObject { ["path"] = s_filePath });
 
         var actual = await response.ReadJsonAsync();
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -177,12 +178,11 @@ public sealed class DesktopReportsEndpointsTests
     public async Task OpenDesktopReport_FileThatWindowsDoesNotOpen_IsAnswered409WithItsCode()
     {
         await using var api = await TestApi.StartAsync();
-        var path = Path.Join(Path.GetTempPath(), "Sales.pbix");
         var failure = new BravoException(ErrorCode.DesktopReportOpenFailed, "The file does not exist.");
         api.DesktopReports.GetReports().Returns([]);
-        api.DesktopFileLauncher.When(launcher => launcher.Open(path)).Do(_ => throw failure);
+        api.DesktopFileLauncher.When(launcher => launcher.Open(s_filePath)).Do(_ => throw failure);
 
-        using var response = await PostOpenAsync(api, new JsonObject { ["path"] = path });
+        using var response = await PostOpenAsync(api, new JsonObject { ["path"] = s_filePath });
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal(nameof(ErrorCode.DesktopReportOpenFailed), await response.ReadProblemCodeAsync());

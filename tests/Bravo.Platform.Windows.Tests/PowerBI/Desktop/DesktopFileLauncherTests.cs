@@ -23,9 +23,9 @@ public sealed class DesktopFileLauncherTests
     [Fact]
     public void Open_FileThatDoesNotExist_FailsWithDesktopReportOpenFailed()
     {
-        var path = Path.Join(Path.GetTempPath(), $"{Guid.NewGuid():N}.pbix");
+        using var folder = new TemporaryFolder();
 
-        var exception = Assert.Throws<BravoException>(() => _launcher.Open(path));
+        var exception = Assert.Throws<BravoException>(() => _launcher.Open(folder.Combine("Sales.pbix")));
 
         Assert.Equal(ErrorCode.DesktopReportOpenFailed, exception.Code);
     }
@@ -33,18 +33,11 @@ public sealed class DesktopFileLauncherTests
     [Fact]
     public void Open_FolderWhoseNameEndsWithPbix_FailsWithDesktopReportOpenFailedAndOpensNoFileExplorer()
     {
-        var folder = Directory.CreateTempSubdirectory();
-        try
-        {
-            var path = Directory.CreateDirectory(Path.Join(folder.FullName, "Sales.pbix")).FullName;
+        using var folder = new TemporaryFolder();
+        var path = Directory.CreateDirectory(folder.Combine("Sales.pbix")).FullName;
 
-            var exception = Assert.Throws<BravoException>(() => _launcher.Open(path));
+        var exception = Assert.Throws<BravoException>(() => _launcher.Open(path));
 
-            Assert.Equal(ErrorCode.DesktopReportOpenFailed, exception.Code);
-        }
-        finally
-        {
-            folder.Delete(recursive: true);
-        }
+        Assert.Equal(ErrorCode.DesktopReportOpenFailed, exception.Code);
     }
 }

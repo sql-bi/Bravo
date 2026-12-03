@@ -11,11 +11,13 @@ namespace Bravo.Api.PowerBI.Desktop;
 
 internal static class DesktopReportsEndpoints
 {
+    private const string Tag = "Power BI Desktop";
+
     public static void MapDesktopReports(this IEndpointRouteBuilder routes)
     {
         routes.MapGet("/power-bi/desktop/reports", ListDesktopReports)
             .WithName(nameof(ListDesktopReports))
-            .WithTags("Power BI Desktop")
+            .WithTags(Tag)
             .WithSummary(
                 "Lists the reports that are open now in Power BI Desktop on this computer, one for each running "
                 + "instance of the Windows session of the application. The list is read again at every request, "
@@ -26,7 +28,7 @@ internal static class DesktopReportsEndpoints
 
         routes.MapPost("/power-bi/desktop/reports/open", OpenDesktopReportAsync)
             .WithName("OpenDesktopReport")
-            .WithTags("Power BI Desktop")
+            .WithTags(Tag)
             .WithSummary(
                 "Opens a Power BI Desktop file with the program that Windows associates with .pbix, and answers "
                 + "with the report of the file, as the list of the reports gives it, once Power BI Desktop has "

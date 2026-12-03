@@ -27,7 +27,7 @@ internal sealed class FileChooserDialog(MainWindowDispatcher dispatcher) : IFile
     /// Returns the filter of the dialog for <paramref name="type"/>, in the format of
     /// <see cref="FileDialog.Filter"/>.
     /// </summary>
-    internal static string GetFilter(FileType type)
+    private static string GetFilter(FileType type)
     {
         // The text of the filter is the one of 1.0.x. It is not localized: the dialog shows it in English whatever
         // the language of the user interface.

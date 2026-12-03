@@ -8,10 +8,7 @@ namespace Bravo.Core.PowerBI.Desktop;
 /// </summary>
 public static class DesktopFilePath
 {
-    /// <summary>
-    /// The extension of a Power BI Desktop file, <c>.pbix</c>.
-    /// </summary>
-    public const string Extension = ".pbix";
+    private const string Extension = ".pbix";
 
     /// <summary>
     /// Returns whether <paramref name="path"/> is a fully qualified path, such as <c>C:\Reports\Sales.pbix</c>,
