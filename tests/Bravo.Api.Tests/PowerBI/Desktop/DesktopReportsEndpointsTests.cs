@@ -1,5 +1,10 @@
-﻿using System.Net;
+﻿using System;
+using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Bravo.Core.Errors;
 using Bravo.Core.PowerBI.Desktop;
@@ -12,6 +17,8 @@ namespace Bravo.Api.Tests.PowerBI.Desktop;
 public sealed class DesktopReportsEndpointsTests
 {
     private const string Route = "/power-bi/desktop/reports";
+
+    private const string OpenRoute = "/power-bi/desktop/reports/open";
 
     // A member that has no value is omitted from the JSON, never written as null, and the connection mode is
     // written as its name.
@@ -113,5 +120,97 @@ public sealed class DesktopReportsEndpointsTests
         using var second = await api.Client.GetAsync(Route, TestContext.Current.CancellationToken);
 
         _ = api.DesktopReports.Received(2).GetReports();
+    }
+
+    [Fact]
+    public async Task OpenDesktopReport_FileThatPowerBIDesktopLoads_OpensItAndAnswersItsReport()
+    {
+        await using var api = await TestApi.StartAsync();
+        var path = Path.Join(Path.GetTempPath(), "Sales.pbix");
+        var loaded = new DesktopReport
+        {
+            ProcessId = 9188,
+            Name = "Sales",
+            ServerName = "localhost:51000",
+            DatabaseName = "8f3c1d2e",
+            ConnectionMode = DesktopReportConnectionMode.Supported,
+        };
+        api.DesktopReports.GetReports().Returns([], [loaded]);
+
+        using var response = await OpenWhileTheClockMovesAsync(api, new JsonObject { ["path"] = path });
+
+        var expected = """
+            {
+              "id": 9188,
+              "reportName": "Sales",
+              "serverName": "localhost:51000",
+              "databaseName": "8f3c1d2e",
+              "connectionMode": "Supported"
+            }
+            """;
+        var actual = await response.ReadJsonAsync();
+        using var expectedDocument = JsonDocument.Parse(expected);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(JsonElement.DeepEquals(expectedDocument.RootElement, actual), actual.GetRawText());
+        api.DesktopFileLauncher.Received(1).Open(path);
+    }
+
+    [Fact]
+    public async Task OpenDesktopReport_FileThatWindowsDoesNotOpen_IsAnswered409WithItsCode()
+    {
+        await using var api = await TestApi.StartAsync();
+        var path = Path.Join(Path.GetTempPath(), "Sales.pbix");
+        var failure = new BravoException(ErrorCode.DesktopReportOpenFailed, "The file does not exist.");
+        api.DesktopReports.GetReports().Returns([]);
+        api.DesktopFileLauncher.When(launcher => launcher.Open(path)).Do(_ => throw failure);
+
+        using var response = await PostOpenAsync(api, new JsonObject { ["path"] = path });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(nameof(ErrorCode.DesktopReportOpenFailed), await response.ReadProblemCodeAsync());
+    }
+
+    [Theory]
+    [MemberData(nameof(PathsThatAreNotTheFullPathOfAPowerBIDesktopFile))]
+    public async Task OpenDesktopReport_PathThatIsNotTheFullPathOfAPowerBIDesktopFile_IsAnswered400AndOpensNothing(
+        string path)
+    {
+        await using var api = await TestApi.StartAsync();
+
+        using var response = await PostOpenAsync(api, new JsonObject { ["path"] = path });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        api.DesktopFileLauncher.DidNotReceiveWithAnyArgs().Open(default!);
+    }
+
+    public static TheoryData<string> PathsThatAreNotTheFullPathOfAPowerBIDesktopFile => new()
+    {
+        "Sales.pbix",
+        Path.Join(Path.GetTempPath(), "Sales.xlsx"),
+        Path.Join(Path.GetTempPath(), "Sales.pbix.exe"),
+        string.Empty,
+    };
+
+    private static Task<HttpResponseMessage> PostOpenAsync(TestApi api, JsonObject body)
+    {
+        return api.Client.PostAsJsonAsync(OpenRoute, body, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Sends the request and moves the clock of the host one second at a time until it is answered, so that the
+    /// host reads the list of the reports again.
+    /// </summary>
+    private static async Task<HttpResponseMessage> OpenWhileTheClockMovesAsync(TestApi api, JsonObject body)
+    {
+        // The test server runs the request on another thread, and its wait may not have started yet when the clock
+        // moves: the clock moves again until the answer comes.
+        var sending = PostOpenAsync(api, body);
+        while (!sending.IsCompleted)
+        {
+            api.Time.Advance(TimeSpan.FromSeconds(1));
+            await Task.WhenAny(sending, Task.Delay(TimeSpan.FromMilliseconds(10), TestContext.Current.CancellationToken));
+        }
+
+        return await sending;
     }
 }

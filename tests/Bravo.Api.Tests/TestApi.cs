@@ -99,6 +99,8 @@ internal sealed class TestApi : IAsyncDisposable
 
     public IDesktopReportSource DesktopReports => _app.Services.GetRequiredService<IDesktopReportSource>();
 
+    public IDesktopFileLauncher DesktopFileLauncher => _app.Services.GetRequiredService<IDesktopFileLauncher>();
+
     public IExceptionTelemetry ExceptionTelemetry => _app.Services.GetRequiredService<IExceptionTelemetry>();
 
     public IProxyCredentialDialog ProxyCredentialDialog => _app.Services.GetRequiredService<IProxyCredentialDialog>();

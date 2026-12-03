@@ -32,7 +32,9 @@ export const problemTexts: Record<ProblemCode, strings> = {
     DesktopReportsListFailed: strings.errorDesktopReportsListFailed,
     ModelServerNotAllowed: strings.errorConnectionUnsupported,
     ModelConnectionFailed: strings.errorAnalysisServicesConnectionFailed,
-    ModelDatabaseNotFound: strings.errorTOMDatabaseDatabaseNotFound
+    ModelDatabaseNotFound: strings.errorTOMDatabaseDatabaseNotFound,
+    DesktopReportOpenFailed: strings.errorDesktopReportOpenFailed,
+    DesktopReportOpenTimedOut: strings.errorDesktopReportOpenTimedOut
 };
 
 /**

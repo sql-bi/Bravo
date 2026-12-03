@@ -57,6 +57,11 @@ Dependency rules:
 - Code opens a web page only through `IBrowserLauncher`. `DefaultBrowserLauncher` refuses a URL that
   `TrustedSites` does not contain, and no other code starts a process with a URL. The web UI opens a link, and
   the download of an update, through `POST /browser/open`. No tool enforces it.
+- Code opens a Power BI Desktop file only through `IDesktopFileLauncher`. `DesktopFileLauncher` refuses a path
+  that `DesktopFilePath.IsValid` rejects, and a path that is not an existing file. `DefaultBrowserLauncher` and
+  `DesktopFileLauncher` are the only code that starts a process with `UseShellExecute`. The web UI opens the
+  file that the user chose with `POST /files/choose` through `POST /power-bi/desktop/reports/open`. No tool
+  enforces it.
 - A use case connects to an Analysis Services engine only through `ITabularSessionFactory`, and the host
   connects only to a server that it knows from a source other than the request: the engine of a Power BI
   Desktop instance that runs at that moment, or a server that an activation request named (`ActivatedServers`,
@@ -319,6 +324,11 @@ Dependency rules:
   the processes and publishes a host event, which nothing needs while the web UI polls; the report resolved by
   the host from the parent process of the started process, as in 1.0.x, which the single-instance owner cannot
   read for a start that was handed over to it.
+- One exception to the previous choice: `POST /power-bi/desktop/reports/open` reads the list in the host,
+  every second within the request, until the report of the file appears (`DesktopReportOpening`). The rule
+  that recognizes that report is then in one place, which the route of the Visual Studio Code extension
+  (backlog B-17) also needs. Set aside: a route that only starts the file and a web UI that polls the list,
+  which puts the rule in the web UI and a second copy of it in the host for the extension.
 - `src/Bravo.Platform.Windows/PowerBIDesktop/` is an independent component, as
   [AGENTS.md](../AGENTS.md#code) defines one: it references no type of the application outside its folder.
   `DesktopReportSource`, which maps its result to the types of `Bravo.Core`, and the code that opens a tabular

@@ -17,7 +17,7 @@ internal static class UseCasesServiceCollectionExtensions
 {
     /// <summary>
     /// Registers the use cases that the routes call, as the application registers them, with substitutes for
-    /// everything outside the process: no HTTP request is sent, no sound is played, no browser or dialog is
+    /// everything outside the process: no HTTP request is sent, no sound is played, no browser, dialog or file is
     /// opened, no credentials are stored, no telemetry is sent, and the processes of the computer are not read.
     /// </summary>
     /// <param name="services">The services of the API.</param>
@@ -53,6 +53,8 @@ internal static class UseCasesServiceCollectionExtensions
         services.AddSingleton(Substitute.For<IFileChooser>());
 
         services.AddSingleton(Substitute.For<IDesktopReportSource>());
+        services.AddSingleton(Substitute.For<IDesktopFileLauncher>());
+        services.AddTransient<DesktopReportOpening>();
 
         services.AddSingleton(Substitute.For<IExceptionTelemetry>());
         services.AddSingleton(telemetry ?? TestApi.PageTelemetry);

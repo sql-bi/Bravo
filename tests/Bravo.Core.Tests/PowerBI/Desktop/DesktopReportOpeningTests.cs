@@ -1,0 +1,217 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Bravo.Core.Errors;
+using Bravo.Core.PowerBI.Desktop;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using Xunit;
+
+namespace Bravo.Core.Tests.PowerBI.Desktop;
+
+public sealed class DesktopReportOpeningTests
+{
+    private const string FilePath = @"C:\Reports\Sales.pbix";
+
+    // Longer than the five minutes that the opening waits.
+    private static readonly TimeSpan s_longerThanTheWait = TimeSpan.FromMinutes(6);
+
+    private static readonly DesktopReport s_otherReport = Report(1, "Budget");
+
+    private readonly IDesktopReportSource _source = Substitute.For<IDesktopReportSource>();
+    private readonly IDesktopFileLauncher _launcher = Substitute.For<IDesktopFileLauncher>();
+    private readonly FakeTimeProvider _time = new();
+    private readonly DesktopReportOpening _opening;
+
+    public DesktopReportOpeningTests()
+    {
+        _opening = new DesktopReportOpening(_source, _launcher, _time);
+    }
+
+    [Fact]
+    public async Task OpenAsync_InstanceThatLoadsTheFile_OpensTheFileAndReturnsTheReportOnceLoaded()
+    {
+        var loaded = Report(2, "Sales");
+        GivenTheLists(
+            [s_otherReport],
+            [s_otherReport, Report(2, null, DesktopReportConnectionMode.UnsupportedProcessNotReady)],
+            [s_otherReport, loaded]);
+
+        var report = await OpenAsync();
+
+        Assert.Equal(loaded, report);
+        _launcher.Received(1).Open(FilePath);
+    }
+
+    [Fact]
+    public async Task OpenAsync_InstanceThatHadTheFileOpenBefore_IsNotTheReport()
+    {
+        var before = Report(1, "Sales");
+        var loaded = Report(2, "Sales");
+        GivenTheLists([before], [before], [before, loaded]);
+
+        var report = await OpenAsync();
+
+        Assert.Equal(loaded, report);
+    }
+
+    [Theory]
+    [InlineData("Sales")]
+    [InlineData("SALES")]
+    [InlineData("Sales [Read-Only]")]
+    public async Task OpenAsync_ReportWhoseNameIsTheFileNameOrStartsWithItAndASpace_IsTheReport(string name)
+    {
+        var loaded = Report(2, name);
+        GivenTheLists([], [loaded]);
+
+        var report = await OpenAsync();
+
+        Assert.Equal(loaded, report);
+    }
+
+    [Theory]
+    [InlineData("Untitled")]
+    [InlineData("Sale")]
+    [InlineData("Sales2")]
+    public async Task OpenAsync_ReportOfAnotherName_IsWaitedPast(string name)
+    {
+        var loaded = Report(3, "Sales");
+        GivenTheLists([], [Report(2, name)], [Report(2, name), loaded]);
+
+        var report = await OpenAsync();
+
+        Assert.Equal(loaded, report);
+    }
+
+    [Theory]
+    [InlineData(DesktopReportConnectionMode.UnsupportedAnalysisServicesProcessNotFound)]
+    [InlineData(DesktopReportConnectionMode.UnsupportedAnalysisServicesConnectionNotFound)]
+    public async Task OpenAsync_ReportWhoseEngineIsNotReady_IsWaitedFor(DesktopReportConnectionMode notReady)
+    {
+        var loaded = Report(2, "Sales");
+        GivenTheLists([], [Report(2, "Sales", notReady)], [loaded]);
+
+        var report = await OpenAsync();
+
+        Assert.Equal(loaded, report);
+    }
+
+    [Fact]
+    public async Task OpenAsync_ReportWithALiveConnection_IsReturnedWithItsConnectionMode()
+    {
+        var live = Report(2, "Sales", DesktopReportConnectionMode.UnsupportedDatabaseCollectionEmpty);
+        GivenTheLists([], [live]);
+
+        var report = await OpenAsync();
+
+        Assert.Equal(live, report);
+    }
+
+    [Fact]
+    public async Task OpenAsync_InstanceThatClosesBeforeTheReport_FailsWithDesktopReportOpenFailed()
+    {
+        GivenTheLists(
+            [s_otherReport],
+            [s_otherReport, Report(2, null, DesktopReportConnectionMode.UnsupportedProcessNotReady)],
+            [s_otherReport]);
+
+        var exception = await Assert.ThrowsAsync<BravoException>(OpenAsync);
+
+        Assert.Equal(ErrorCode.DesktopReportOpenFailed, exception.Code);
+    }
+
+    [Fact]
+    public async Task OpenAsync_LauncherThatFails_FailsWithItsErrorAndDoesNotWait()
+    {
+        GivenTheLists([s_otherReport]);
+        var failure = new BravoException(ErrorCode.DesktopReportOpenFailed, "The file does not exist.");
+        _launcher.When(launcher => launcher.Open(FilePath)).Do(_ => throw failure);
+
+        var exception = await Assert.ThrowsAsync<BravoException>(OpenAsync);
+
+        Assert.Same(failure, exception);
+        _source.Received(1).GetReports();
+    }
+
+    [Fact]
+    public async Task OpenAsync_ListThatFails_FailsWithDesktopReportsListFailed()
+    {
+        var failure = new BravoException(ErrorCode.DesktopReportsListFailed, "Windows did not list the processes.");
+        _source.GetReports().Returns(_ => Array.Empty<DesktopReport>(), _ => throw failure);
+
+        var exception = await Assert.ThrowsAsync<BravoException>(OpenAsync);
+
+        Assert.Same(failure, exception);
+    }
+
+    [Fact]
+    public async Task OpenAsync_ReportThatDoesNotAppear_FailsWithDesktopReportOpenTimedOutAfterFiveMinutes()
+    {
+        GivenTheLists([s_otherReport], [s_otherReport, Report(2, "Untitled")]);
+
+        var opening = _opening.OpenAsync(FilePath, TestContext.Current.CancellationToken);
+        Advance(TimeSpan.FromMinutes(5) - TimeSpan.FromSeconds(1));
+        Assert.False(opening.IsCompleted);
+        Advance(TimeSpan.FromSeconds(1));
+
+        var exception = await Assert.ThrowsAsync<BravoException>(() => opening);
+        Assert.Equal(ErrorCode.DesktopReportOpenTimedOut, exception.Code);
+    }
+
+    [Fact]
+    public async Task OpenAsync_Cancelled_StopsWaiting()
+    {
+        GivenTheLists([s_otherReport]);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+
+        var opening = _opening.OpenAsync(FilePath, cancellation.Token);
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => opening);
+    }
+
+    private static DesktopReport Report(
+        int processId,
+        string? name,
+        DesktopReportConnectionMode connectionMode = DesktopReportConnectionMode.Supported)
+    {
+        return new DesktopReport { ProcessId = processId, Name = name, ConnectionMode = connectionMode };
+    }
+
+    /// <summary>
+    /// Gives the source the list before the file is opened, then one list for each time that it is read again;
+    /// the last list is repeated.
+    /// </summary>
+    private void GivenTheLists(IReadOnlyList<DesktopReport> before, params IReadOnlyList<DesktopReport>[] after)
+    {
+        _source.GetReports().Returns(before, after);
+    }
+
+    /// <summary>
+    /// Opens <see cref="FilePath"/>, moves the clock until the opening ends, and returns its result.
+    /// </summary>
+    private async Task<DesktopReport> OpenAsync()
+    {
+        var opening = _opening.OpenAsync(FilePath, TestContext.Current.CancellationToken);
+        Advance(s_longerThanTheWait, until: opening);
+
+        return await opening;
+    }
+
+    private void Advance(TimeSpan duration, Task? until = null)
+    {
+        // One second at a time: a timer that the opening creates while the clock moves fires only at a later call
+        // of Advance.
+        var step = TimeSpan.FromSeconds(1);
+        for (var elapsed = TimeSpan.Zero; elapsed < duration; elapsed += step)
+        {
+            if (until is { IsCompleted: true })
+            {
+                return;
+            }
+
+            _time.Advance(step);
+        }
+    }
+}

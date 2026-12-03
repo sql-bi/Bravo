@@ -95,4 +95,18 @@ public enum ErrorCode
     /// The Analysis Services engine has no database with the name that the request gives.
     /// </summary>
     ModelDatabaseNotFound = 12,
+
+    /// <summary>
+    /// Power BI Desktop did not open the file: the file does not exist, Windows could not start the program that
+    /// opens it, or Power BI Desktop closed before it showed the report.
+    /// </summary>
+    DesktopReportOpenFailed = 13,
+
+    /// <summary>
+    /// Power BI Desktop did not show the report of the file within the time that the host waits for it.
+    /// </summary>
+    /// <remarks>
+    /// Power BI Desktop may still be loading the file: once it has, the report is in the list of the reports.
+    /// </remarks>
+    DesktopReportOpenTimedOut = 14,
 }
