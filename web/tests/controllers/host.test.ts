@@ -38,6 +38,13 @@ function failureOf(call: Promise<unknown>): Promise<AppError> {
     return call.then(() => { throw new Error("The call did not fail."); }, error => error);
 }
 
+// A fetch that never answers, and fails as fetch does once its request is aborted
+function answerNothingUntilAborted(_input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+    return new Promise((_, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new DOMException("The request was aborted.", "AbortError")));
+    });
+}
+
 describe("Host", () => {
 
     const fetchMock = vi.fn<typeof fetch>();
@@ -123,9 +130,7 @@ describe("Host", () => {
         });
 
         it("is aborted by the name of its operation", async () => {
-            fetchMock.mockImplementation((_, init) => new Promise((_, reject) => {
-                init?.signal?.addEventListener("abort", () => reject(new DOMException("The request was aborted.", "AbortError")));
-            }));
+            fetchMock.mockImplementation(answerNothingUntilAborted);
             const call = failureOf(host.getOptions());
 
             host.apiAbortByAction("GetOptions");
@@ -287,9 +292,7 @@ describe("Host", () => {
         });
 
         it("is no longer waited for once the wait is aborted", async () => {
-            fetchMock.mockImplementation((_, init) => new Promise((_, reject) => {
-                init?.signal?.addEventListener("abort", () => reject(new DOMException("The request was aborted.", "AbortError")));
-            }));
+            fetchMock.mockImplementation(answerNothingUntilAborted);
             const call = failureOf(host.openDesktopReport(path));
 
             host.abortOpenDesktopReport();
