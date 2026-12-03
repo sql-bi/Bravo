@@ -1,6 +1,6 @@
 # Bravo: backlog
 
-Next ID: B-74
+Next ID: B-76
 
 The open work toward 1.1.0, in the order to take it.
 Status: `[ ]` to do, `[~]` in progress, `[-]` dropped (say why); a done item leaves the backlog.
@@ -16,9 +16,9 @@ criterion can be checked on `develop-vnext`.
 
 ## Now
 
-As of 2026-12-02: the items of stages T3 Distribution and T4 Cross-cutting services are done. Open toward 1.1.0, in
+As of 2026-12-03: the items of stages T3 Distribution and T4 Cross-cutting services are done. Open toward 1.1.0, in
 the order of this file: the three items left of T2, which concern the build and the tests of the web UI, then T5
-from B-11, T6 and T7. The first signed preview, the exit of T3 and the place where the exit of T4 is checked, waits
+from B-66, T6 and T7. The first signed preview, the exit of T3 and the place where the exit of T4 is checked, waits
 for the maintainer: the identity that signs and the four variables of the repository. Telemetry sends to the
 instrumentation key of 1.0.x until the maintainer gives the connection string of its resource.
 
@@ -73,21 +73,6 @@ No item is left.
 
 Exit: sign-in, the lists of reports and datasets, a model opened from Power BI Desktop and from the service.
 
-- [ ] B-11 (was M-02) Model connections. Hypothesis: a tabular session behind a port, with an in-memory model
-  for tests. Also, from B-6: the Analysis Services client libraries take no proxy from the application.
-  Hypothesis: they read the default proxy of the process
-  ([`HttpClient.DefaultProxy`](https://learn.microsoft.com/dotnet/api/system.net.http.httpclient.defaultproxy)),
-  which the host and the reporter of a crash set from the settings before they send; to prove with a proxy of
-  a test. Also, from B-10: `GET /power-bi/desktop/reports` connects to no Analysis Services engine. A report
-  of the list has no database name, and its connection mode is `Supported` when its engine listens. In 1.0.x
-  a connection to the engine gave the database name and four more connection modes, which the web UI still
-  has texts for: the compatibility mode is not the one of Power BI, the engine has no database, as for a
-  report with a live connection, it has more than one, the connection failed. The web UI identifies the
-  document of a report by its server name and its database name (`Doc.getId`): until the list has the
-  database name, a report that an activation opened, which has the one of the command line, and the same
-  report of the list are two documents. The page sends a report back to the host with every operation on it:
-  to decide, what the host trusts of it. The names of its types, namespaces and routes follow the scheme of
-  `Bravo.Core.PowerBI.Desktop`, and are decided with the design.
 - [ ] B-66 The link "Browse..." of the Connect dialog: the user chooses a `.pbix` file, Power BI Desktop opens
   it, and the web UI opens its report. The page calls `api/PBIDesktopOpenPBIX`, which has no route. In 1.0.x
   one request showed the file dialog, started Power BI Desktop and waited up to five minutes for the title of
@@ -116,12 +101,33 @@ Exit: sign-in, the lists of reports and datasets, a model opened from Power BI D
   the published Visual Studio Code extension expects. The names of the web UI, such as `PBICloudDataset` and
   `listDatasets`, change when the feature moves to the generated client. The text "Datasets on powerbi.com"
   of the Connect dialog is a change that the user sees: the maintainer decides it with the design.
+  Also, from B-11: a semantic model gets a `TabularSessionTarget` of its own, and `TabularSessionFactory` a rule
+  for it. The server of that target comes from the semantic models that the host lists, not from the request.
+  The access token goes to the Analysis Services client library as `Server.AccessToken` with
+  `OnAccessTokenExpired`, not as `Password`, which the library cannot refresh
+  ([connection string properties](https://learn.microsoft.com/analysis-services/instances/connection-string-properties-analysis-services)).
+  Until then `DesktopReportDataSource` refuses a server of the Power BI service or of Azure Analysis Services
+  that an activation named, and the web UI only logs such an activation. A request of the library that fails
+  over HTTP is a `ConnectionException` with the `HttpRequestException` inside: to map to the error codes of
+  `NetworkFailure`. To weigh: a pool of connections behind the factory, if a connection to the XMLA endpoint is
+  slow to open.
 
 ### T6 Features
 
 Exit, for each feature: the same results as `main` on the sample models; its row of the manual checks ticked.
 
-- [ ] B-13 (was F-01) Analyze Model.
+- [ ] B-13 (was F-01) Analyze Model. From B-11: its route is the first that opens a model, which the exit of T5
+  names. A use case opens a tabular session on the `DesktopReportTarget` that the web UI sends, the server name
+  and the database name of its document, and disposes it; its test reads an `InMemoryTabularSession`. The
+  session gets what a feature needs beyond the Tabular Object Model: a connection for queries, with the package
+  `Microsoft.AnalysisServices.AdomdClient` in the version of `Microsoft.AnalysisServices`; the cancellation of a
+  running command, which the library does on a second connection (`Server.CancelCommand`,
+  `AdomdCommand.Cancel`); a way to save that a test can replace, because on a model without an engine
+  `Model.SaveChanges` throws and `Model.HasLocalChanges` stays false. The orphan check of
+  `web/controllers/sheet.ts` compares `model.compatibilityMode` with the number 2, and the host writes an enum
+  as its name. With the route, the proxy of the library is proven through `Bravo.exe` too: an activation with
+  `--server=http://...` and a proxy in the settings file (`BravoWithApi`). The window tests need a model
+  without an engine.
 - [ ] B-14 (was F-02) Format DAX. From B-6: its requests go through a client of `IHttpClientFactory`, which has
   the proxy and the codes of a failure.
 - [ ] B-15 (was F-03) Export Data. The export is the first operation that reports progress: a resource of its
@@ -156,6 +162,9 @@ Exit, for each feature: the same results as `main` on the sample models; its row
     fallback policy of the API names only the scheme of the user interface. To decide, which token the routes
     that the user interface also calls accept, and the status of an error that a use case foresaw, 409
     elsewhere.
+  - From B-11: `GetModel` and `GetPreviewChanges` receive a report from the extension. The host opens its model
+    only through `ITabularSessionFactory`, which connects to the server of a report only while an instance of
+    Power BI Desktop has its engine on that port.
 - [ ] B-36 The videos of the help dialog. The dialog of a feature shows its video in a frame of the Vimeo
   player (`player.vimeo.com`, `web/view/help-dialog.ts`), as 1.0.x does; the webview cancels a navigation of a
   frame outside the origin of the page (`WebViewHost.OnFrameNavigationStarting`), so the video does not start.
@@ -313,6 +322,18 @@ After 1.1.0.
   page in `Bravo.exe` opens about a million connections to servers on the loopback address, each closed after
   its response, and counts those that fail. The removal needs no more failures with the feature than without it.
   The test of the client ports in `WebViewHostTests` goes with the argument.
+- B-74 The list of the reports while an Analysis Services engine accepts a connection and then stops answering.
+  `DesktopEngineProbe` connects with a connect time-out of one second, which ends the wait for a listener that
+  accepts the TCP connection and never answers (`DesktopEngineProbeTests`). Not verified: whether a read has a
+  limit once the connection is open. Without one, the request for the list does not end, and the web UI sends
+  no other while it waits. 1.0.x reads the engines the same way.
+  Explore: the `Timeout` property of the connection string, and a list that leaves out an engine after a time
+  of its own.
+- B-75 The documents of the reports that the application cannot connect to. The web UI identifies the document
+  of a report by its server name and its database name (`Doc.getId`), and a report whose connection mode is not
+  `Supported` has neither: all such reports have the same document identifier. To verify in the window:
+  whether the Connect dialog leaves out every such report once one is open, as its filter by identifier says.
+  1.0.x builds the identifier the same way.
 
 ## Open decisions
 
