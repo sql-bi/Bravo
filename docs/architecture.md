@@ -246,6 +246,8 @@ Dependency rules:
   does not create, such as the one of a library, which `DesktopHost.Run` and the reporter of a crash set before
   any request; the browser arguments of the webview (`WebViewProxy`). So the proxy does not change while the
   application runs: a change of the proxy options applies at the next start, as the options tell the user.
+  The Analysis Services client library takes the second way: `TabularSessionFactoryProxyTests` sets the
+  default proxy of its test process, and finds the request of the library at the test proxy.
   Set aside: a proxy that changes while the application runs. It would replace the handlers under the requests
   in flight, and a library's own client, which takes the default proxy at its first request and keeps it, would
   not follow.
