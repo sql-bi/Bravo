@@ -117,17 +117,16 @@ Exit: sign-in, the lists of reports and datasets, a model opened from Power BI D
 Exit, for each feature: the same results as `main` on the sample models; its row of the manual checks ticked.
 
 - [ ] B-13 (was F-01) Analyze Model. From B-11: its route is the first that opens a model, which the exit of T5
-  names. A use case opens a tabular session on the `DesktopReportTarget` that the web UI sends, the server name
-  and the database name of its document, and disposes it; its test reads an `InMemoryTabularSession`. The
-  session gets what a feature needs beyond the Tabular Object Model: a connection for queries, with the package
-  `Microsoft.AnalysisServices.AdomdClient` in the version of `Microsoft.AnalysisServices`; the cancellation of a
-  running command, which the library does on a second connection (`Server.CancelCommand`,
-  `AdomdCommand.Cancel`); a way to save that a test can replace, because on a model without an engine
-  `Model.SaveChanges` throws and `Model.HasLocalChanges` stays false. The orphan check of
-  `web/controllers/sheet.ts` compares `model.compatibilityMode` with the number 2, and the host writes an enum
-  as its name. With the route, the proxy of the library is proven through `Bravo.exe` too: an activation with
-  `--server=http://...` and a proxy in the settings file (`BravoWithApi`). The window tests need a model
-  without an engine.
+  names. Its use case opens the tabular session on a `DesktopReportTarget` with the server name and the
+  database name of the document of the web UI. The session gets what a feature needs beyond the Tabular Object
+  Model: a connection for queries, with the package `Microsoft.AnalysisServices.AdomdClient` in the version of
+  `Microsoft.AnalysisServices`; the cancellation of a running command, which the library does on a second
+  connection (`Server.CancelCommand`, `AdomdCommand.Cancel`); a way to save that a test can replace, because on
+  a model without an engine `Model.SaveChanges` throws and `Model.HasLocalChanges` stays false. The orphan
+  check of `web/controllers/sheet.ts` compares `model.compatibilityMode` with the number 2, and the host writes
+  an enum as its name. With the route, the proxy of the library is proven through `Bravo.exe` too: an
+  activation with `--server=http://...` and a proxy in the settings file (`BravoWithApi`). The window tests
+  need a model without an engine.
 - [ ] B-14 (was F-02) Format DAX. From B-6: its requests go through a client of `IHttpClientFactory`, which has
   the proxy and the codes of a failure.
 - [ ] B-15 (was F-03) Export Data. The export is the first operation that reports progress: a resource of its
@@ -162,9 +161,9 @@ Exit, for each feature: the same results as `main` on the sample models; its row
     fallback policy of the API names only the scheme of the user interface. To decide, which token the routes
     that the user interface also calls accept, and the status of an error that a use case foresaw, 409
     elsewhere.
-  - From B-11: `GetModel` and `GetPreviewChanges` receive a report from the extension. The host opens its model
-    only through `ITabularSessionFactory`, which connects to the server of a report only while an instance of
-    Power BI Desktop has its engine on that port.
+  - From B-11: `GetModel` and `GetPreviewChanges` receive a report from the extension, and open its model
+    through `ITabularSessionFactory`, which refuses a server that the host does not know
+    (`DesktopReportDataSource.Resolve`).
 - [ ] B-36 The videos of the help dialog. The dialog of a feature shows its video in a frame of the Vimeo
   player (`player.vimeo.com`, `web/view/help-dialog.ts`), as 1.0.x does; the webview cancels a navigation of a
   frame outside the origin of the page (`WebViewHost.OnFrameNavigationStarting`), so the video does not start.

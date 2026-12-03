@@ -60,9 +60,9 @@ Dependency rules:
 - A use case connects to an Analysis Services engine only through `ITabularSessionFactory`, and the host
   connects only to a server that it knows from a source other than the request: the engine of a Power BI
   Desktop instance that runs at that moment, or a server that an activation request named (`ActivatedServers`,
-  which `ActivationPump` fills). The server name of a request comes from the web UI, and the connection uses
-  the Windows identity of the user. `DesktopReportDataSource.Resolve` applies the rule, pinned by
-  `DesktopReportDataSourceTests`. No tool enforces that no other code connects.
+  which `ActivationPump` fills). `DesktopReportDataSource.Resolve` has the rule and its reason, pinned by
+  `DesktopReportDataSourceTests`. The list of the reports connects only to the engines that the host itself
+  finds (`DesktopEngineProbe`). No tool enforces that no other code connects.
 - No test of the network under `tests/` reaches a server outside the machine, asks a name server for a name, or
   depends on the proxy that its machine has when the test starts. Its proxy is `TestProxy`, a proxy server on
   the loopback address that answers every request itself. The test names it in the settings of the
@@ -316,14 +316,16 @@ Dependency rules:
   read for a start that was handed over to it.
 - `src/Bravo.Platform.Windows/PowerBIDesktop/` is an independent component, as
   [AGENTS.md](../AGENTS.md#code) defines one: it references no type of the application outside its folder.
-  `DesktopReportSource`, which maps its result to the types of `Bravo.Core`, and `TabularSessionFactory` are
-  the only code that uses it. No tool enforces it.
+  `DesktopReportSource`, which maps its result to the types of `Bravo.Core`, and the code that opens a tabular
+  session (`TabularSessionFactory`, `DesktopReportDataSource`) are the only code that uses it. No tool enforces
+  it.
 - `Bravo.Core` references the Analysis Services client library, and a use case reads and changes a model
   through its Tabular Object Model, on the `ITabularSession` that it opens for one operation. Only the TCP
-  transport of the library needs Windows: `TabularSessionFactory` in `Bravo.Platform.Windows` is the only code
-  that connects. A test of a use case gets a model without an engine from `InMemoryTabularSession`, whose
-  tests also prove on the `build-and-test-linux` job that the library builds a model there. Set aside: the
-  library in `Bravo.Platform.Windows` alone, which moves every use case that reads a model out of `Bravo.Core`.
+  transport of the library needs Windows: the code that connects is in `Bravo.Platform.Windows`
+  (`TabularSessionFactory`, and `DesktopEngineProbe` for the list of the reports). A test of a use case gets a
+  model without an engine from `InMemoryTabularSession`, whose tests also prove on the `build-and-test-linux`
+  job that the library builds a model there. Set aside: the library in `Bravo.Platform.Windows` alone, which
+  moves every use case that reads a model out of `Bravo.Core`.
 - The web UI has two kinds of tests. The Vitest unit tests (`web/tests/`) run one module in jsdom, with mocks
   in place of `main.ts` and of the host (`fetch` or the generated API client): they prove the logic of the
   module, and nothing about rendering, CSS or a real request. The window tests
