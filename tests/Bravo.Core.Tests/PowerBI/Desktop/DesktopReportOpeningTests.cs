@@ -22,6 +22,9 @@ public sealed class DesktopReportOpeningTests
 
     private static readonly DesktopReport s_otherReport = Report(1, "Budget");
 
+    private static readonly BravoException s_listFailure =
+        new(ErrorCode.DesktopReportsListFailed, "Windows did not list the processes.");
+
     private readonly IDesktopReportSource _source = Substitute.For<IDesktopReportSource>();
     private readonly IDesktopFileLauncher _launcher = Substitute.For<IDesktopFileLauncher>();
     private readonly FakeTimeProvider _time = new();
@@ -169,14 +172,36 @@ public sealed class DesktopReportOpeningTests
     }
 
     [Fact]
-    public async Task OpenAsync_ListThatFails_FailsWithDesktopReportsListFailed()
+    public async Task OpenAsync_ListThatFailsBeforeTheFileIsOpened_FailsWithItsErrorAndOpensNothing()
     {
-        var failure = new BravoException(ErrorCode.DesktopReportsListFailed, "Windows did not list the processes.");
-        _source.GetReports().Returns(_ => Array.Empty<DesktopReport>(), _ => throw failure);
+        _source.GetReports().Returns(_ => throw s_listFailure);
 
         var exception = await Assert.ThrowsAsync<BravoException>(OpenAsync);
 
-        Assert.Same(failure, exception);
+        Assert.Same(s_listFailure, exception);
+        _launcher.DidNotReceiveWithAnyArgs().Open(default!);
+    }
+
+    [Fact]
+    public async Task OpenAsync_ListThatFailsWhileTheFileLoads_IsReadAgain()
+    {
+        var loaded = Report(2, "Sales");
+        _source.GetReports().Returns(_ => [], _ => throw s_listFailure, _ => [loaded]);
+
+        var report = await OpenAsync();
+
+        Assert.Equal(loaded, report);
+    }
+
+    [Fact]
+    public async Task OpenAsync_ListThatFailsUntilTheLimit_FailsWithDesktopReportOpenTimedOutAndTheLastFailure()
+    {
+        _source.GetReports().Returns(_ => [], _ => throw s_listFailure);
+
+        var exception = await Assert.ThrowsAsync<BravoException>(OpenAsync);
+
+        Assert.Equal(ErrorCode.DesktopReportOpenTimedOut, exception.Code);
+        Assert.Same(s_listFailure, exception.InnerException);
     }
 
     [Fact]

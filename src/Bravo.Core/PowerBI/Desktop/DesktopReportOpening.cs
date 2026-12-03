@@ -31,7 +31,8 @@ public sealed class DesktopReportOpening(IDesktopReportSource source, IDesktopFi
     /// </summary>
     /// <remarks>
     /// The report has the connection mode that it has once loaded: for a report with a live connection, it is
-    /// <see cref="DesktopReportConnectionMode.UnsupportedDatabaseCollectionEmpty"/>.
+    /// <see cref="DesktopReportConnectionMode.UnsupportedDatabaseCollectionEmpty"/>. A failure to list the reports
+    /// while Power BI Desktop loads the file does not end the wait.
     /// </remarks>
     /// <returns>
     /// The report, or <see langword="null"/> if Power BI Desktop closed before it showed the report, as when the
@@ -42,7 +43,7 @@ public sealed class DesktopReportOpening(IDesktopReportSource source, IDesktopFi
     /// Stops the wait, not Power BI Desktop, which goes on opening the file.
     /// </param>
     /// <exception cref="BravoException">
-    /// <see cref="ErrorCode.DesktopReportsListFailed"/>: the reports could not be listed.
+    /// <see cref="ErrorCode.DesktopReportsListFailed"/>: the reports could not be listed before the file was opened.
     /// <see cref="ErrorCode.DesktopReportOpenFailed"/>: the file does not exist, or Windows could not start the
     /// program that opens it.
     /// <see cref="ErrorCode.DesktopReportOpenTimedOut"/>: Power BI Desktop did not show the report within five
@@ -62,11 +63,25 @@ public sealed class DesktopReportOpening(IDesktopReportSource source, IDesktopFi
         var start = _time.GetTimestamp();
         var candidates = new HashSet<int>();
         DesktopReport? previous = null;
+        BravoException? listFailure = null;
         while (_time.GetElapsedTime(start) < s_waitLimit)
         {
             await Task.Delay(s_pollInterval, _time, cancellationToken).ConfigureAwait(false);
 
-            var started = _source.GetReports().Where(report => !running.Contains(report.ProcessId)).ToList();
+            IReadOnlyList<DesktopReport> reports;
+            try
+            {
+                reports = _source.GetReports();
+            }
+            catch (BravoException exception) when (exception.Code == ErrorCode.DesktopReportsListFailed)
+            {
+                // Power BI Desktop goes on loading the file: the list is read again at the next poll.
+                listFailure = exception;
+                continue;
+            }
+
+            listFailure = null;
+            var started = reports.Where(report => !running.Contains(report.ProcessId)).ToList();
             var report = started.Find(report => IsLoaded(report, fileName));
             if (report is not null && IsConfirmed(report, previous))
             {
@@ -83,7 +98,9 @@ public sealed class DesktopReportOpening(IDesktopReportSource source, IDesktopFi
             }
         }
 
-        throw new BravoException(ErrorCode.DesktopReportOpenTimedOut, "Power BI Desktop did not show the report in time.");
+        // A list that could not be read since the last failure is the likely reason why no report was seen.
+        throw new BravoException(
+            ErrorCode.DesktopReportOpenTimedOut, "Power BI Desktop did not show the report in time.", listFailure);
     }
 
     private static bool IsLoaded(DesktopReport report, string fileName)
