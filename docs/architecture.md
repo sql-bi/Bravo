@@ -3,8 +3,9 @@
 Facts that hold across several files of the system and that no single file shows. This file covers the network
 (the connections of the host and of WebView2, their proxy and its credentials), the user settings, the
 administrator policies, the diagnostics (the log, the crash reports and the crash reporter), telemetry, the
-update check, the startup sequence, the single instance, the reports of Power BI Desktop, the main window with
-WebView2, the HTTP API between the web UI and the host, the tests and the build of the web UI, the installer
+update check, the startup sequence, the single instance, the reports of Power BI Desktop, the connections to
+the Analysis Services engine of a model (tabular sessions), the main window with WebView2, the HTTP API
+between the web UI and the host, the tests and the build of the web UI, the installer
 (the MSI packages and their custom action library), the projects and the repository layout, the build rules,
 CI and the release workflow.
 
