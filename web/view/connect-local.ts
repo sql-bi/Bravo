@@ -159,21 +159,21 @@ export class ConnectLocal extends ConnectMenuItem {
 
         host.chooseFile(FileType.PowerBIDesktopFile)
             .then(path => {
-                // No path: the user cancelled the dialog
-                if (!path) return;
+                // No path: the user cancelled the Windows dialog. No Connect dialog: the user closed it meanwhile
+                if (!path || !this.dialog) return;
 
                 this.showOpening();
-                return host.openDesktopReport(path)
-                    .then(report => {
-                        // No report: the user closed Power BI Desktop while it loaded the file, and the Connect
-                        // dialog stays as it was
-                        if (!report || !this.dialog) return;
+                return host.openDesktopReport(path);
+            })
+            .then(report => {
+                // No report: no file was opened, or the user closed Power BI Desktop while it loaded the file, and
+                // the Connect dialog stays as it was
+                if (!report || !this.dialog) return;
 
-                        // The report of the list, in any connection mode: the document of a report that Bravo
-                        // cannot connect to shows the reason, as when the user chooses it in the list
-                        this.dialog.data.doc = new Doc(report.reportName, DocType.pbix, report);
-                        this.dialog.trigger("action", "ok");
-                    });
+                // The report of the list, in any connection mode: the document of a report that Bravo cannot
+                // connect to shows the reason, as when the user chooses it in the list
+                this.dialog.data.doc = new Doc(report.reportName, DocType.pbix, report);
+                this.dialog.trigger("action", "ok");
             })
             .catch((error: AppError) => {
                 if (error.requestAborted) return;
@@ -210,7 +210,7 @@ export class ConnectLocal extends ConnectMenuItem {
 
     hideOpening() {
         if (this.element)
-            _(".observing", this.element)?.remove();
+            _(".observing", this.element).remove();
     }
 
     destroyTable() {
