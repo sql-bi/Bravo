@@ -39,6 +39,31 @@ internal sealed partial class WebViewHost(
     // https://learn.microsoft.com/dotnet/api/microsoft.web.webview2.winforms.webview2.ensurecorewebview2async
     private const int DataFolderInUse = unchecked((int)0x8007139F);
 
+    // Turns off the Chromium feature TcpPortRandomizationWin, on by default since Chromium 141 on Windows 11 22H2
+    // and later, Windows Server 2025 included. With the feature, Chromium sets the socket option SO_RANDOMIZE_PORT
+    // before each TCP connect(), and Windows gives the connection a random client port. About one connection in
+    // 17,000 to a server on the loopback address, such as the host API, then fails at once with WSAENOBUFS, which
+    // Chromium reports as net::ERR_NO_BUFFER_SPACE and does not retry: fetch() rejects with "Failed to fetch", and
+    // when the request is one of those that start the web UI, the user sees the start failure page. Measured in
+    // Bravo.exe with connections from the web UI to servers on the loopback address, on Windows 11 and Windows
+    // Server 2025, with the WebView2 Runtime 157 and 158: 59 connections out of 1,020,000 failed with the feature,
+    // 7 out of 3,060,000 without it. Playwright turns the feature off for the same reason:
+    // https://github.com/microsoft/playwright/pull/43605
+    //
+    // Without the feature, Windows chooses the client port of each connection of WebView2 as it did before
+    // Chromium 141. The only server outside the machine that the web UI calls is the telemetry ingestion endpoint,
+    // over HTTPS. Microsoft advises against browser arguments in production, because a later WebView2 Runtime may
+    // change or remove them (https://learn.microsoft.com/microsoft-edge/webview2/concepts/webview-features-flags);
+    // this one is used anyway. WebView2 appends the arguments of the WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
+    // environment variable and of the AdditionalBrowserArguments policy to those of the application, and merges
+    // their --enable-features and --disable-features lists, where a disabled feature wins:
+    // https://learn.microsoft.com/dotnet/api/microsoft.web.webview2.core.corewebview2environmentoptions.additionalbrowserarguments
+    //
+    // Remove the argument once the WebView2 Runtime that the application supports has a fix for
+    // https://issues.chromium.org/issues/572515601. Chromium defines the feature in net/base/features.cc
+    // (https://crbug.com/40744069) and sets the socket option in net/socket/tcp_socket_win.cc.
+    private const string DisableTcpPortRandomization = "--disable-features=TcpPortRandomizationWin";
+
     /// <summary>
     /// How long <c>CreateEngineAsync</c> keeps retrying while the browser process of the previous run exits and
     /// releases the user data folder.
@@ -241,7 +266,7 @@ internal sealed partial class WebViewHost(
     /// </summary>
     private async Task<CoreWebView2?> CreateEngineAsync()
     {
-        var options = new CoreWebView2EnvironmentOptions { AdditionalBrowserArguments = _proxy.BrowserArguments };
+        var options = new CoreWebView2EnvironmentOptions { AdditionalBrowserArguments = GetBrowserArguments() };
         var started = _timeProvider.GetTimestamp();
         while (true)
         {
@@ -293,6 +318,16 @@ internal sealed partial class WebViewHost(
                 }
             }
         }
+    }
+
+    private string GetBrowserArguments()
+    {
+        if (_proxy.BrowserArguments is not { } proxyArguments)
+        {
+            return DisableTcpPortRandomization;
+        }
+
+        return $"{DisableTcpPortRandomization} {proxyArguments}";
     }
 
     private static CoreWebView2PreferredColorScheme ToColorScheme(Theme theme)

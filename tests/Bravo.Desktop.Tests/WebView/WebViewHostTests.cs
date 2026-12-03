@@ -49,6 +49,8 @@ public sealed class WebViewHostTests : IAsyncLifetime
           .then(result => { document.title = "ingestion:" + JSON.stringify({ result }); });
         """;
 
+    private const int SequentialConnections = 20;
+
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(60);
 
     // A host name that no server has: only a test proxy responds for it.
@@ -341,6 +343,25 @@ public sealed class WebViewHostTests : IAsyncLifetime
         Assert.Contains("127.0.0.1", record.Message, StringComparison.Ordinal);
     }
 
+    // WebViewHost turns off the random client ports of Chromium, which make some connections to the loopback address
+    // fail (WebViewHost.DisableTcpPortRandomization). The page opens one connection after the other to the same
+    // server. With random ports, a client port is almost never 1 to 16 above the previous one. Without them, most
+    // are: the ports grow by one, or by a few more when other processes open connections in between.
+    [Fact]
+    public async Task Page_SuccessiveConnectionsToTheLoopbackAddress_TakeClientPortsInSequence()
+    {
+        await using var server = new ClientPortServer();
+        await StartAndReadReportAsync();
+
+        var result = await RunInPageAsync("connections:", ConnectSequentiallyScript(server.Address));
+
+        var ports = server.ClientPorts;
+        var steps = ports.Zip(ports.Skip(1), (previous, next) => next - previous);
+        var increments = steps.Count(step => step is > 0 and <= 16);
+        var message = $"The client ports: {string.Join(", ", ports)}. The page: {result}.";
+        Assert.True(increments >= SequentialConnections / 2, message);
+    }
+
     // The browser process of an earlier run, started with another proxy, still holds the user data folder.
     // WebViewHost creates the WebView2 again after that process has exited.
     [Fact]
@@ -397,6 +418,21 @@ public sealed class WebViewHostTests : IAsyncLifetime
         // HRESULT_FROM_WIN32(ERROR_INVALID_STATE): the folder is still in use.
         Assert.Equal(unchecked((int)0x8007139F), Assert.IsType<COMException>(ended.Error).HResult);
         telemetry.Received(1).Track(ended.Error);
+    }
+
+    // The page sends SequentialConnections requests to the server, each after the response to the previous one,
+    // and reports how many failed in the document title.
+    private static string ConnectSequentiallyScript(Uri server)
+    {
+        return $$"""
+            (async () => {
+              let failed = 0;
+              for (let i = 0; i < {{SequentialConnections}}; i++) {
+                try { await fetch("{{server}}" + i, { cache: "no-store" }); } catch { failed++; }
+              }
+              document.title = "connections:" + JSON.stringify({ failed });
+            })();
+            """;
     }
 
     // Creates the WebViewHost as the application does, with the folders of the test in place of those of the

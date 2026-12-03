@@ -1,6 +1,6 @@
 # Bravo: backlog
 
-Next ID: B-73
+Next ID: B-74
 
 The open work toward 1.1.0, in the order to take it.
 Status: `[ ]` to do, `[~]` in progress, `[-]` dropped (say why); a done item leaves the backlog.
@@ -17,7 +17,7 @@ criterion can be checked on `develop-vnext`.
 ## Now
 
 As of 2026-12-02: the items of stages T3 Distribution and T4 Cross-cutting services are done. Open toward 1.1.0, in
-the order of this file: the five items left of T2, which concern the build and the tests of the web UI, then T5
+the order of this file: the three items left of T2, which concern the build and the tests of the web UI, then T5
 from B-11, T6 and T7. The first signed preview, the exit of T3 and the place where the exit of T4 is checked, waits
 for the maintainer: the identity that signs and the four variables of the repository. Telemetry sends to the
 instrumentation key of 1.0.x until the maintainer gives the connection string of its resource.
@@ -36,17 +36,6 @@ opens the options through the new API and the generated client.
   a development build no longer runs the minimizer and the release bundle is byte for byte the same. Also: the
   rules with `extractSourceMap: true` for `.js` files and with `fullySpecified: false` for `.mjs` files have no
   stated purpose. Find what needs each one, then state it in a comment or remove the rule.
-- [ ] B-59 The intermittent start failure of the web UI in the window tests. Three tests have failed with "The
-  page did not start" and passed in the next run: one test of `telemetry.spec.ts`, more than once, the test
-  of `proxy.spec.ts` with a proxy server that asks for credentials, once, and the first test of
-  `updates.spec.ts` without an update feed, once. In the second case the page
-  showed the start failure page with "Failed to fetch": a request of the web UI to the host API failed during
-  startup. The application kept running, and closed with exit code 0 when the fixture closed its window. Not
-  known: which request failed, and whether the cause is in the fixture or in the application, where a user
-  would see the same page. The next start failure in CI attaches `page-start` to the test result: it names
-  each request of the page that failed, with its network error, even when the request came before the trace
-  started. The trace has the requests of the first start only when they come after the trace starts. Done
-  when the cause is found and removed: a retry is not a fix.
 - [ ] B-60 The assumptions about Playwright in the window test fixture, checked on the installed version.
   `web/window-tests/bravo.ts` has code for three behaviors that the documentation of Playwright does not
   state, listed below; the source of Playwright 1.65.1 puts the first two in doubt. Hypothesis: a probe for
@@ -314,6 +303,16 @@ After 1.1.0.
   WebView2 or the application keeps the processes alive. Explore which processes they are (browser, renderer,
   GPU, utility), whether they end later by themselves, and how the application closes its WebView2 control
   before it exits. Done when the cause is found and removed: a longer wait is not a fix.
+- B-73 The browser argument `--disable-features=TcpPortRandomizationWin` of the webview (`WebViewHost`), removed
+  once the WebView2 Runtime that the application supports has a fix for [Chromium issue
+  572515601](https://issues.chromium.org/issues/572515601). With the Chromium feature TcpPortRandomizationWin,
+  about one TCP connection in 17,000 from the page to the loopback address fails with
+  `net::ERR_NO_BUFFER_SPACE`, and a failed start request shows the start failure page. To watch: that issue, and
+  whether Playwright removes the same argument ([PR 43605](https://github.com/microsoft/playwright/pull/43605)).
+  Before the removal, the failures are measured again on the new runtime, with the feature and without it: the
+  page in `Bravo.exe` opens about a million connections to servers on the loopback address, each closed after
+  its response, and counts those that fail. The removal needs no more failures with the feature than without it.
+  The test of the client ports in `WebViewHostTests` goes with the argument.
 
 ## Open decisions
 
