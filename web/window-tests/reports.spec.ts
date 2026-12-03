@@ -126,7 +126,7 @@ test('a file chosen with Browse opens in Power BI Desktop, and its report opens 
 test('Cancel stops the wait for the report of a file, and the Connect dialog stays open', async ({ bravo }) => {
     const { page } = bravo;
     await bravo.answerFileRequests(chosenFile);
-    await bravo.answerOpenReportRequests();
+    await bravo.leaveOpenReportRequestsPending();
 
     await browse(bravo);
     await expect(page.locator(waitingForTheFile)).toContainText('Waiting for file opening in Power BI Desktop...');
@@ -142,7 +142,7 @@ test('Cancel stops the wait for the report of a file, and the Connect dialog sta
 test('a file that Power BI Desktop does not open shows why, and the Connect dialog stays open', async ({ bravo }) => {
     const { page } = bravo;
     await bravo.answerFileRequests(chosenFile);
-    await bravo.answerOpenReportRequests('DesktopReportOpenFailed');
+    await bravo.answerOpenReportRequestsWithProblem('DesktopReportOpenFailed');
 
     await browse(bravo);
 
@@ -173,7 +173,7 @@ test('a Power BI Desktop closed while it loads the file leaves the Connect dialo
 test('a Windows dialog closed without a file opens nothing', async ({ bravo }) => {
     const { page } = bravo;
     await bravo.answerFileRequests(null);
-    await bravo.answerOpenReportRequests();
+    await bravo.leaveOpenReportRequestsPending();
     bravo.clear();
 
     await browse(bravo);

@@ -160,10 +160,10 @@ The tests of the window are in `web/window-tests`, one file `*.spec.ts` for each
   first calls `bravo.answerProxyCredentialRequests(entered)`, which answers both requests, the first as a user
   who entered credentials or who did not. A test that needs a known list of reports, or a failed one, first
   calls `bravo.answerReportRequests(reports)` or `bravo.answerReportRequestsWithProblem(code)`: the host lists
-  what Power BI Desktop has open on its computer. A test that clicks Browse first calls
-  `bravo.answerFileRequests(path)` and `bravo.answerOpenReportRequests(report)`: the host would show the Windows
-  dialog that opens a file and start Power BI Desktop. No other test sets a route: while the page has one,
-  Playwright answers every CORS preflight and turns off the cache.
+  what Power BI Desktop has open on its computer. A test that clicks Browse first calls `bravo.answerFileRequests(path)`
+  and a method for `POST /power-bi/desktop/reports/open`, such as `bravo.answerOpenReportRequests(report)`: the host
+  would show the Windows dialog that opens a file and start Power BI Desktop. No other test sets a route: while the
+  page has one, Playwright answers every CORS preflight and turns off the cache.
 - A test waits for an event or a state of the page, never for a time. Two tests wait, to say that nothing
   else happens: the test of the start, 12 seconds, longer than the 10 seconds of the timer of the reports of
   Power BI Desktop, and the test of the policy that turns telemetry off, 20 seconds, longer than the 15
