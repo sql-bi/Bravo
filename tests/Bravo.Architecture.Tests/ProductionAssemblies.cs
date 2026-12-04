@@ -6,8 +6,8 @@ using System.Linq;
 namespace Bravo.Architecture.Tests;
 
 /// <summary>
-/// The assemblies built from the projects in <c>src/</c>. The build of the test project writes their paths to a
-/// file, because the test project cannot reference the projects that target Windows.
+/// The assemblies built from the projects in <c>src/</c>. The test project build writes their paths to a file
+/// because the test project can't reference the projects that target Windows.
 /// </summary>
 internal static class ProductionAssemblies
 {
@@ -33,7 +33,7 @@ internal static class ProductionAssemblies
         return MetadataAssemblies.Read(paths);
     }
 
-    // A line reads "path of the project file|path of its assembly".
+    // Each line has the form "project file path|assembly path".
     private static Dictionary<string, string> ReadBuiltAssemblies()
     {
         return File.ReadLines(Path.Combine(AppContext.BaseDirectory, ListFileName))

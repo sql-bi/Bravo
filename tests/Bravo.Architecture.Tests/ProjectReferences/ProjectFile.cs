@@ -7,8 +7,8 @@ using System.Xml.Linq;
 namespace Bravo.Architecture.Tests.ProjectReferences;
 
 /// <summary>
-/// A project file as it is written: the target framework and the references are the declared ones, MSBuild
-/// does not evaluate them.
+/// Represents a project file as it's written on disk. The target framework and the references are the declared
+/// values, not the ones that MSBuild would evaluate.
 /// </summary>
 internal sealed record ProjectFile(string Name, string TargetFramework, IReadOnlyList<string> References)
 {
@@ -43,7 +43,7 @@ internal sealed record ProjectFile(string Name, string TargetFramework, IReadOnl
 
     private static string GetProjectName(string path)
     {
-        // Project files use the backslash as the directory separator, which Path does not recognize on other
+        // Project files use the backslash as the directory separator, which Path doesn't recognize on other
         // operating systems.
         return Path.GetFileNameWithoutExtension(path.Trim().Replace('\\', '/'));
     }

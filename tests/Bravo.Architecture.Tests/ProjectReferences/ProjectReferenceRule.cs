@@ -6,8 +6,8 @@ using System.Linq;
 namespace Bravo.Architecture.Tests.ProjectReferences;
 
 /// <summary>
-/// The dependencies between the projects are decided in one table: a project references only the projects the
-/// table allows, and a project that the table does not know is a violation.
+/// A single table defines the dependencies between projects. A project can reference only the projects that
+/// the table allows, and a project that isn't in the table is a violation.
 /// </summary>
 internal static class ProjectReferenceRule
 {

@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- The declarations that CsWin32 generates from NativeMethods.txt use pointers. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <PackageReference Include="Microsoft.Windows.CsWin32" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Bravo.Api\Bravo.Api.csproj" />
+    <ProjectReference Include="..\..\src\Bravo.Core\Bravo.Core.csproj" />
+    <ProjectReference Include="..\..\src\Bravo.Desktop\Bravo.Desktop.csproj" />
+    <ProjectReference Include="..\..\src\Bravo.Platform.Windows\Bravo.Platform.Windows.csproj" />
+  </ItemGroup>
+
+  <!-- Source files owned by another test project. Each file is compiled into both test assemblies. -->
+  <ItemGroup>
+    <Compile Include="..\Bravo.Api.Tests\RecordingLoggerProvider.cs" Link="RecordingLoggerProvider.cs" />
+  </ItemGroup>
+
+  <!--
+    The process tests start Bravo.exe from the output directory of its own project, which contains every file
+    the application loads. This target writes the path of the executable to BravoExecutable.txt, which the tests
+    read.
+  -->
+  <Target Name="WriteExecutablePath" AfterTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <DesktopAssembly Include="@(ReferencePath)" Condition="'%(ReferencePath.ReferenceSourceTarget)' == 'ProjectReference' and '%(ReferencePath.Filename)' == 'Bravo'" />
+      <FileWrites Include="$(OutDir)BravoExecutable.txt" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(OutDir)BravoExecutable.txt" Lines="@(DesktopAssembly->'%(RootDir)%(Directory)Bravo.exe')" Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+
+</Project>

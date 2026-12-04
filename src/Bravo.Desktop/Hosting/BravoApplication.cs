@@ -1,0 +1,285 @@
+﻿using System;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.ExceptionServices;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
+using Bravo.Api.Events;
+using Bravo.Core.Hosting;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace Bravo.Desktop.Hosting;
+
+/// <summary>
+/// The Bravo application. It hosts the API server and the application's services, and runs the main form.
+/// </summary>
+internal sealed partial class BravoApplication : IHost, IAsyncDisposable
+{
+    /// <summary>
+    /// The assembly metadata key for the semantic version of the build, such as <c>1.1.0</c> or
+    /// <c>1.1.0-beta.1</c>.
+    /// </summary>
+    internal const string VersionMetadataName = "BravoVersion";
+
+    /// <summary>
+    /// The assembly metadata key that marks a self-contained build. The project sets it to <c>true</c>
+    /// when the <c>SelfContained</c> property is <c>true</c>.
+    /// </summary>
+    internal const string SelfContainedMetadataName = "BravoSelfContained";
+
+    private const string UnknownVersion = "0.0.0";
+
+    private readonly WebApplication _app;
+    private readonly ILogger<BravoApplication> _logger;
+
+    internal BravoApplication(WebApplication app)
+    {
+        _app = app;
+        _logger = app.Services.GetRequiredService<ILogger<BravoApplication>>();
+    }
+
+    public IServiceProvider Services => _app.Services;
+
+    /// <summary>
+    /// Creates the environment for the current process from the specified options and the assembly metadata
+    /// written at build time. This method performs no file I/O.
+    /// </summary>
+    public static BravoHostEnvironment CreateEnvironment(BravoApplicationOptions options)
+    {
+        return CreateEnvironment(options, typeof(BravoApplication).Assembly);
+    }
+
+    /// <summary>
+    /// Creates a builder with all module services already registered.
+    /// </summary>
+    public static BravoApplicationBuilder CreateBuilder(
+        BravoApplicationOptions options,
+        BravoHostEnvironment environment)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(environment);
+
+        return new BravoApplicationBuilder(options, environment);
+    }
+
+    public Task StartAsync(CancellationToken cancellationToken = default)
+    {
+        return _app.StartAsync(cancellationToken);
+    }
+
+    public Task StopAsync(CancellationToken cancellationToken = default)
+    {
+        return _app.StopAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Starts the host, runs the main form's message loop on the calling thread, and stops the host after
+    /// the form closes.
+    /// </summary>
+    /// <remarks>
+    /// This method must be called on the STA thread.
+    /// </remarks>
+    /// <returns>The process exit code.</returns>
+    public int Run()
+    {
+        var options = Services.GetRequiredService<BravoApplicationOptions>();
+        Log.Started(_logger, Services.GetRequiredService<BravoHostEnvironment>());
+
+        // Publish the activation before the host starts so that it's the first event the web UI reads.
+        Services.GetRequiredService<IHostEventPublisher>().PublishActivation(options.ActivationArguments);
+
+        Start();
+        try
+        {
+            RunMainForm();
+        }
+        catch (Exception exception)
+        {
+            // Stop the host, and then let the exception from the message loop propagate. If the host fails to
+            // stop as well, throw both exceptions so that neither one is lost.
+            try
+            {
+                Stop();
+            }
+            catch (Exception stopException)
+            {
+                throw new AggregateException(exception, stopException);
+            }
+
+            throw;
+        }
+
+        Stop();
+        ThrowIfBackgroundServiceFailed(Services);
+        Log.Ended(_logger, ExitCode.Success);
+
+        return ExitCode.Success;
+    }
+
+    public void Dispose()
+    {
+        ((IDisposable)_app).Dispose();
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        return _app.DisposeAsync();
+    }
+
+    internal static BravoHostEnvironment CreateEnvironment(BravoApplicationOptions options, Assembly assembly)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(assembly);
+
+        var metadata = assembly.GetCustomAttributes<AssemblyMetadataAttribute>().ToList();
+        var version = metadata.Find(entry => entry.Key == VersionMetadataName)?.Value;
+        var fileVersion = assembly.GetCustomAttribute<AssemblyFileVersionAttribute>()?.Version;
+        var environmentName = options.EnvironmentName;
+        var isDevelopment = string.Equals(environmentName, Environments.Development, StringComparison.OrdinalIgnoreCase);
+
+        return new BravoHostEnvironment
+        {
+            EnvironmentName = environmentName,
+
+            // Every build of the project sets the version. Only an assembly from another source, such as a test,
+            // lacks it.
+            ApplicationVersion = string.IsNullOrWhiteSpace(version) ? UnknownVersion : version,
+            FileVersion = Version.TryParse(fileVersion, out var parsed) ? parsed : new Version(0, 0, 0, 0),
+            IsSelfContained = metadata.Exists(entry => entry.Key == SelfContainedMetadataName
+                && string.Equals(entry.Value, bool.TrueString, StringComparison.OrdinalIgnoreCase)),
+            ContentRootPath = AppContext.BaseDirectory,
+            AppDataDirectory = options.AppDataDirectory ?? GetDefaultAppDataDirectory(isDevelopment),
+        };
+    }
+
+    /// <summary>
+    /// Throws the exception that caused a <see cref="BackgroundService"/> to fail. If more than one service
+    /// failed, throws an <see cref="AggregateException"/> that contains all the exceptions.
+    /// </summary>
+    /// <remarks>
+    /// By the time this method is called, the failure has already stopped the host and closed the main form.
+    /// The exception is left unhandled so that the process terminates as it does for any other unhandled
+    /// exception.
+    /// </remarks>
+    internal static void ThrowIfBackgroundServiceFailed(IServiceProvider services)
+    {
+        // On .NET 10, StopAsync completes without an exception when the host stopped because a BackgroundService
+        // failed. .NET 11 throws from StopAsync, which makes the call that follows StopAsync in Run redundant.
+        // https://learn.microsoft.com/dotnet/core/compatibility/extensions/11/ihost-runasync-stopasync-throw-backgroundservice-failure
+        var failures = services.GetServices<IHostedService>()
+            .OfType<BackgroundService>()
+            .Select(service => service.ExecuteTask)
+            .OfType<Task>()
+            .Where(task => task.IsFaulted)
+            .SelectMany(task => task.Exception!.InnerExceptions)
+            .ToList();
+
+        if (failures.Count == 1)
+        {
+            // Rethrow the original exception with its stack trace instead of the task's AggregateException.
+            ExceptionDispatchInfo.Throw(failures[0]);
+        }
+
+        if (failures.Count > 1)
+        {
+            throw new AggregateException("More than one background service failed.", failures);
+        }
+    }
+
+    // A development build uses a separate data directory so that it can run side by side with the installed
+    // application.
+    private static string GetDefaultAppDataDirectory(bool isDevelopment)
+    {
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+
+        return Path.Combine(localAppData, isDevelopment ? "Bravo.Development" : "Bravo");
+    }
+
+    private void Start()
+    {
+        try
+        {
+            _app.Start();
+        }
+        catch (OperationCanceledException)
+        {
+            // When a BackgroundService fails during startup, the host stops and cancels the hosted services that
+            // haven't started yet. Report the service failure rather than the cancellation.
+            ThrowIfBackgroundServiceFailed(Services);
+            throw;
+        }
+    }
+
+    private void Stop()
+    {
+        try
+        {
+            // Stop the host on a thread-pool thread. This thread no longer pumps messages and is blocked here, so
+            // an await in a hosted service must not resume on it.
+            Task.Run(() => _app.StopAsync()).GetAwaiter().GetResult();
+        }
+        catch (Exception)
+        {
+            // A BackgroundService that failed is the reason the host is stopping. Report that failure rather than
+            // the failure to stop.
+            ThrowIfBackgroundServiceFailed(Services);
+            throw;
+        }
+    }
+
+    // Tie the main form's lifetime to the host. If the host stops first, close the form. If the form closes
+    // first, Run stops the host.
+    private void RunMainForm()
+    {
+        var lifetime = Services.GetRequiredService<IHostApplicationLifetime>();
+        if (lifetime.ApplicationStopping.IsCancellationRequested)
+        {
+            return;
+        }
+
+        var mainForm = Services.GetRequiredService<IMainForm>();
+        using (lifetime.ApplicationStopping.Register(mainForm.RequestClose))
+        {
+            mainForm.RunMessageLoop();
+        }
+    }
+
+    private static partial class Log
+    {
+        public static void Started(ILogger logger, BravoHostEnvironment environment)
+        {
+            var isDevelopmentBuild = environment.IsDevelopment();
+            Started(
+                logger,
+                environment.ApplicationVersion,
+                isDevelopmentBuild,
+                RuntimeInformation.FrameworkDescription,
+                environment.IsSelfContained,
+                RuntimeInformation.ProcessArchitecture,
+                RuntimeInformation.OSDescription,
+                logFile: "none");
+        }
+
+        [LoggerMessage(
+            EventId = 1,
+            Level = LogLevel.Information,
+            Message = "Bravo {Version} started. Development build: {IsDevelopmentBuild}. Runtime: {Runtime}. Self-contained: {IsSelfContained}. Process architecture: {Architecture}. OS: {OperatingSystem}. Log file: {LogFile}.")]
+        private static partial void Started(
+            ILogger logger,
+            string version,
+            bool isDevelopmentBuild,
+            string runtime,
+            bool isSelfContained,
+            Architecture architecture,
+            string operatingSystem,
+            string logFile);
+
+        [LoggerMessage(EventId = 3, Level = LogLevel.Information, Message = "Bravo exited with exit code {ExitCode}.")]
+        public static partial void Ended(ILogger logger, int exitCode);
+    }
+}

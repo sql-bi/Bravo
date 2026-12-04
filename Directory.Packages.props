@@ -2,47 +2,47 @@
 
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
-    <!-- Transitive pinning: a PackageVersion of this file also applies to a transitive dependency. -->
+    <!-- Transitive pinning: a PackageVersion in this file also applies to transitive dependencies. -->
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
 
-  <!-- The analyzer package of every project. It reports a use of an API that BannedSymbols.txt lists (RS0030). -->
+  <!-- The analyzer package for every project. It reports uses of the APIs listed in BannedSymbols.txt (RS0030). -->
   <ItemGroup>
     <GlobalPackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" />
   </ItemGroup>
 
   <!--
-    Nerdbank.GitVersioning computes the version of every build from version.json and from the git history.
-    version.json holds the only value that is edited by hand: "1.1.0-beta.1" for a preview of 1.1.0, "1.1.0"
-    for the stable release. From it the package computes, among others:
+    Nerdbank.GitVersioning computes the version of every build from version.json and the git history.
+    version.json contains the only value that is edited by hand: "1.1.0-beta.1" for a preview of 1.1.0, or
+    "1.1.0" for the stable release. From this value the package computes, among other things:
 
-    - the file version, such as 1.1.0.185: the ProductVersion of the MSI packages and the version in the update
-      feed. The fourth number is the version height: the number of commits from the commit that last changed
-      the major, minor or patch number in version.json to the commit that is built, both included. A change of
-      the prerelease tag alone does not reset it, so a stable release has a higher file version than its
-      previews.
-    - the semantic version (the NuGetPackageVersion property), such as 1.1.0-beta.1: the version that the
-      application shows and that is in the release file names. In a build that is not a public release it ends
-      with the commit ID, as in 1.1.0-beta.1.g4497d5d308.
+    - The file version, such as 1.1.0.185. It's the ProductVersion of the MSI packages and the version in the
+      update feed. The fourth number is the version height, which is the number of commits from the commit
+      that last changed the major, minor, or patch number in version.json up to and including the commit being
+      built. Changing only the prerelease tag doesn't reset the height, so a stable release has a higher file
+      version than its previews.
+    - The semantic version (the NuGetPackageVersion property), such as 1.1.0-beta.1. It's the version that the
+      application displays and that appears in the release file names. In a build that isn't a public release,
+      it ends with the commit ID, as in 1.1.0-beta.1.g4497d5d308.
 
-    A build needs the git history back to the commit that last reset the height, and fails in a shallow clone
-    without it: a CI job that builds a .NET project checks out with fetch-depth: 0.
+    A build needs the git history back to the commit that last reset the height and fails in a shallow clone
+    that doesn't have it. For this reason, CI jobs that build a .NET project check out with fetch-depth: 0.
 
-    No project sets Version, FileVersion or AssemblyVersion: the package overwrites them in its GetBuildVersion
-    target.
+    No project sets Version, FileVersion, or AssemblyVersion, because the package overwrites them in its
+    GetBuildVersion target.
 
-    version.json cannot contain comments. Its settings:
+    version.json can't contain comments, so its settings are described here:
 
-    - publicReleaseRefSpec: a build of the main branch is a public release. The release workflow does not rely
-      on it and passes the PublicRelease property.
-    - pathFilters ":/", the root of the repository: a commit to any path increases the height. With a narrower
-      filter, a commit that changes only files outside the filter would have the file version of the commit
-      before it, and the update check cannot order two builds with the same file version.
-    - cloudBuild.setVersionVariables false: on GitHub Actions the package would otherwise write the version to
-      environment variables of the job at every project build, and nothing reads them.
+    - publicReleaseRefSpec: A build of the main branch is a public release. The release workflow doesn't rely
+      on this setting and passes the PublicRelease property instead.
+    - pathFilters ":/" (the repository root): A commit to any path increases the height. With a narrower
+      filter, a commit that changes only files outside the filter would get the same file version as the
+      commit before it, and the update check can't order two builds that have the same file version.
+    - cloudBuild.setVersionVariables false: On GitHub Actions, the package would otherwise write the version
+      to job environment variables on every project build, and nothing reads them.
 
-    Not used: a version computed from the release tag, which would give a preview and its stable release the
-    same file version.
+    A version computed from the release tag isn't used because it would give a preview and its stable release
+    the same file version.
   -->
   <ItemGroup>
     <GlobalPackageReference Include="Nerdbank.GitVersioning" Version="3.10.94" />
@@ -50,8 +50,8 @@
 
   <!--
     Test packages. The test projects run xUnit v3 on Microsoft.Testing.Platform, the test runner that
-    global.json selects for dotnet test. They therefore need neither xunit.runner.visualstudio nor
-    Microsoft.NET.Test.Sdk, which xUnit requires only to run tests through VSTest.
+    global.json selects for dotnet test. They therefore don't need xunit.runner.visualstudio or
+    Microsoft.NET.Test.Sdk, which xUnit requires only for running tests through VSTest.
   -->
   <ItemGroup>
     <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.0" />
@@ -61,10 +61,10 @@
   </ItemGroup>
 
   <!--
-    Packages that are released with each .NET 10 patch release: update them together. ASP.NET Core
-    and the .NET Generic Host have no PackageVersion: they are in the Microsoft.AspNetCore.App shared framework,
-    which a project references with a FrameworkReference. NuGet reports a PackageReference to a package that
-    such a framework already contains as NU1510, a build error here
+    Packages that ship with each .NET 10 patch release. Update them together. ASP.NET Core and the .NET Generic
+    Host have no PackageVersion because they're part of the Microsoft.AspNetCore.App shared framework, which a
+    project references with a FrameworkReference. NuGet reports a PackageReference to a package that the
+    shared framework already contains as NU1510, which is a build error here
     (https://learn.microsoft.com/nuget/reference/errors-and-warnings/nu1510).
   -->
   <ItemGroup>
@@ -75,15 +75,15 @@
     <PackageVersion Include="System.Reflection.MetadataLoadContext" Version="10.0.15" />
   </ItemGroup>
 
-  <!-- The WebView2 SDK: the Windows Forms control of the main window and the loader of the WebView2 Runtime. -->
+  <!-- The WebView2 SDK: the Windows Forms control for the main window and the WebView2 Runtime loader. -->
   <ItemGroup>
     <PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
   </ItemGroup>
 
   <!--
-    The telemetry of the host and of the installer: the classic Application Insights SDK for .NET, which 1.0.x
-    also uses. The second package has ServerTelemetryChannel, which saves the items that it could not send in a
-    folder and sends them later. Microsoft retires this SDK on 2027-03-31
+    Telemetry for the host and the installer uses the classic Application Insights SDK for .NET. The second
+    package provides ServerTelemetryChannel, which stores the items it couldn't send in a folder and sends
+    them later. Microsoft retires this SDK on 2027-03-31
     (https://learn.microsoft.com/previous-versions/azure/azure-monitor/app/classic-api). The test platform also
     references the first package, in the same version.
   -->
@@ -93,11 +93,11 @@
   </ItemGroup>
 
   <!--
-    The Analysis Services client library with the Tabular Object Model (TOM): the application connects with it
-    to the Analysis Services engine that holds a model, and reads and changes the metadata of the model
-    (https://learn.microsoft.com/analysis-services/client-libraries). The package depends on
-    Microsoft.Identity.Client and its broker, with which the library signs a user in when a connection string
-    asks for it.
+    The Analysis Services client library, which includes the Tabular Object Model (TOM). The application uses
+    it to connect to the Analysis Services instance that hosts a model and to read and change the model
+    metadata (https://learn.microsoft.com/analysis-services/client-libraries). The package depends on
+    Microsoft.Identity.Client and its broker, which the library uses to sign a user in when a connection
+    string requires it.
   -->
   <ItemGroup>
     <PackageVersion Include="Microsoft.AnalysisServices" Version="19.120.1" />
@@ -105,12 +105,12 @@
 
   <!--
     The Microsoft Authentication Library (MSAL), which signs users in to Microsoft Entra ID for the Power BI
-    service. The three packages are released together, so keep them on the same version. The second package is
-    the Windows broker (Web Account Manager). The third persists the token cache in a file that Windows
+    service. The three packages are released together, so keep them on the same version. The second package
+    is the Windows broker (Web Account Manager). The third persists the token cache in a file that Windows
     encrypts for the user
     (https://learn.microsoft.com/entra/msal/dotnet/how-to/token-cache-serialization).
-    Microsoft.AnalysisServices depends on the first two. With transitive pinning it runs on the version set
-    here, which must not be lower than the version that it requires.
+    Microsoft.AnalysisServices depends on the first two. With transitive pinning, it runs on the version set
+    here, which must not be lower than the version it requires.
   -->
   <ItemGroup>
     <PackageVersion Include="Microsoft.Identity.Client" Version="4.93.0" />
@@ -118,21 +118,21 @@
     <PackageVersion Include="Microsoft.Identity.Client.Extensions.Msal" Version="4.93.0" />
   </ItemGroup>
 
-  <!-- CsWin32 generates the P/Invoke declarations of the Windows functions listed in the NativeMethods.txt of a project. -->
+  <!-- CsWin32 generates P/Invoke declarations for the Windows functions listed in a project's NativeMethods.txt. -->
   <ItemGroup>
     <PackageVersion Include="Microsoft.Windows.CsWin32" Version="0.3.371" />
   </ItemGroup>
 
   <!--
-    The WiX packages, in the version of the WiX SDK that installer/Bravo.Installer.wixproj names in its Sdk
-    attribute: change them together. WixToolset.UI.wixext has the WixUI dialog sets of the MSI packages. The
-    two DTF (Deployment Tools Foundation) packages make Bravo.Setup a managed custom action library:
-    WixToolset.Dtf.CustomAction packs the library into the DLL that Windows Installer loads, and
-    WixToolset.Dtf.WindowsInstaller is the managed API of an installation session.
+    The WiX packages. Their version must match the WiX SDK version that installer/Bravo.Installer.wixproj
+    specifies in its Sdk attribute, so change them together. WixToolset.UI.wixext provides the WixUI dialog
+    sets for the MSI packages. The two DTF (Deployment Tools Foundation) packages make Bravo.Setup a managed
+    custom action library. WixToolset.Dtf.CustomAction packs the library into the DLL that Windows Installer
+    loads, and WixToolset.Dtf.WindowsInstaller is the managed API for an installation session.
 
-    The version stays 5.0.2: from version 6, WiX requires the Open Source Maintenance Fee of an organization
-    that uses it to generate revenue (https://docs.firegiant.com/wix/osmf/). WiX 5 is out of community
-    support.
+    The version stays at 5.0.2. Starting with version 6, WiX requires organizations that use it to generate
+    revenue to pay the Open Source Maintenance Fee (https://docs.firegiant.com/wix/osmf/). WiX 5 is no longer
+    supported by the community.
   -->
   <ItemGroup>
     <PackageVersion Include="WixToolset.UI.wixext" Version="5.0.2" />

@@ -6,8 +6,8 @@ using System.Collections.Immutable;
 namespace Bravo.Architecture.Tests;
 
 /// <summary>
-/// The projects of <c>src/</c>, each with the projects it may reference. A project that is not here fails the
-/// tests.
+/// The projects in <c>src/</c>, each with the projects it's allowed to reference. A project that isn't listed
+/// here fails the tests.
 /// </summary>
 internal static class ProductionProjects
 {

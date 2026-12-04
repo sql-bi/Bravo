@@ -1,17 +1,17 @@
 <Project>
 
   <!--
-    Warnings are errors, on a developer's machine as in CI. The C# compiler, with the analyzers that it runs, and
-    NuGet treat their warnings as errors when TreatWarningsAsErrors is true; the warnings of the other MSBuild
-    tasks need MSBuildTreatWarningsAsErrors. EnforceCodeStyleInBuild runs the code style rules (IDExxxx) in the
-    build, with the severities of .editorconfig.
+    Warnings are treated as errors, both on developer machines and in CI. TreatWarningsAsErrors covers the C#
+    compiler, the analyzers it runs, and NuGet. Warnings from other MSBuild tasks require
+    MSBuildTreatWarningsAsErrors. EnforceCodeStyleInBuild runs the code style rules (IDExxxx) during the build,
+    with the severities set in .editorconfig.
 
     AnalysisLevel latest-recommended enables the recommended rules of the analyzers in the installed .NET SDK.
-    global.json pins the SDK feature band, so a new feature band, with its new rules, arrives only with a commit
-    that changes global.json.
+    global.json pins the SDK feature band, so the rules of a new feature band arrive only with a commit that
+    changes global.json.
 
-    No project sets LangVersion: the C# version is the default of the target framework, and a newer one is not
-    supported (https://learn.microsoft.com/dotnet/csharp/language-reference/configure-language-version).
+    No project sets LangVersion. The C# version is the default for the target framework, and newer versions
+    aren't supported (https://learn.microsoft.com/dotnet/csharp/language-reference/configure-language-version).
   -->
   <PropertyGroup>
     <Nullable>enable</Nullable>
@@ -23,10 +23,10 @@
   </PropertyGroup>
 
   <!--
-    The build reports an unnecessary using directive (IDE0005) only when GenerateDocumentationFile is true
-    (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0005). With the documentation
-    file the compiler also reports CS1591 for every public type or member without an XML documentation comment.
-    CS1591 is suppressed: the repository does not require a documentation comment on every public member.
+    The build reports unnecessary using directives (IDE0005) only when GenerateDocumentationFile is true
+    (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0005). With a documentation
+    file, the compiler also reports CS1591 for every public type or member that has no XML documentation
+    comment. CS1591 is suppressed because the repository doesn't require a comment on every public member.
   -->
   <PropertyGroup>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
@@ -34,8 +34,8 @@
   </PropertyGroup>
 
   <!--
-    A project can use only the projects that it references itself, not the ones that those projects reference.
-    The ProjectReference items of the project files are therefore the whole dependency graph, which
+    A project can use only the projects it references directly, not the ones those projects reference. The
+    ProjectReference items in the project files are therefore the complete dependency graph, which
     ProjectReferenceRule (tests/Bravo.Architecture.Tests) compares with the allowed references.
   -->
   <PropertyGroup>
@@ -43,9 +43,9 @@
   </PropertyGroup>
 
   <!--
-    The artifacts output layout (https://learn.microsoft.com/dotnet/core/sdk/artifacts-output): the build and
-    publish output of every project goes to the artifacts folder at the root of the repository. Setting
-    ArtifactsPath turns the layout on. UseArtifactsOutput alone would put the folder next to the nearest
+    Use the artifacts output layout (https://learn.microsoft.com/dotnet/core/sdk/artifacts-output), which puts
+    the build and publish output of every project in the artifacts folder at the repository root. Setting
+    ArtifactsPath enables the layout. UseArtifactsOutput alone would put the folder next to the nearest
     Directory.Build.props, which for the test projects is tests/Directory.Build.props.
   -->
   <PropertyGroup>
@@ -55,12 +55,13 @@
   <!--
     Every project has a NuGet lock file, packages.lock.json, which is committed.
 
-    NuGet audit. NuGetAuditMode "all" audits the transitive packages of every project; it is the default only
-    for a project that targets .NET 10 or later. NuGetAuditCodes, a property of this file, lists the audit
-    warnings: a package with a known vulnerability (NU1901 to NU1904, by severity) and vulnerability data that
-    NuGet could not get (NU1900, NU1905). They stay warnings although warnings are errors: an advisory published
-    after a commit must not break the build of that commit. A restore with AuditPipeline=true turns them into
-    errors, and only the audit job of .github/workflows/ci.yml passes it. Microsoft documents this setup:
+    NuGet audit. NuGetAuditMode "all" also audits the transitive packages of every project. It's the default
+    only for projects that target .NET 10 or later. NuGetAuditCodes, a property defined in this file, lists the
+    audit warnings: packages with a known vulnerability (NU1901 to NU1904, by severity) and vulnerability data
+    that NuGet couldn't retrieve (NU1900, NU1905). These remain warnings even though warnings are treated as
+    errors, because an advisory published after a commit must not break the build of that commit. A restore
+    with AuditPipeline=true turns them into errors, and only the audit job in .github/workflows/ci.yml passes
+    that property. Microsoft documents this setup:
     https://learn.microsoft.com/nuget/concepts/auditing-packages#running-nuget-audit-in-ci
   -->
   <PropertyGroup>
@@ -72,9 +73,9 @@
   </PropertyGroup>
 
   <!--
-    On a GitHub Actions runner, where GITHUB_ACTIONS is "true": a restore fails when a lock file does not match
-    its project (locked mode), and ContinuousIntegrationBuild normalizes the source file paths stored in the
-    assemblies and PDB files, so the output does not depend on the checkout folder.
+    On a GitHub Actions runner, where GITHUB_ACTIONS is "true", a restore fails if a lock file doesn't match
+    its project (locked mode). ContinuousIntegrationBuild normalizes the source file paths stored in the
+    assemblies and PDB files, so the output doesn't depend on the checkout folder.
   -->
   <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true'">
     <RestoreLockedMode>true</RestoreLockedMode>
@@ -82,17 +83,17 @@
   </PropertyGroup>
 
   <!--
-    The global AnalyzerConfig file of every project. It is not named .globalconfig, and is passed explicitly: the
-    build applies a file with that name from every folder above a project, so a git worktree inside another
-    checkout of this repository would get two of them.
+    The global AnalyzerConfig file for every project. It isn't named .globalconfig and is passed explicitly
+    because the build applies a file with that name from every folder above a project. A git worktree inside
+    another checkout of this repository would otherwise get two of them.
   -->
   <ItemGroup>
     <GlobalAnalyzerConfigFiles Include="$(MSBuildThisFileDirectory)CodeAnalysis.globalconfig" />
   </ItemGroup>
 
   <!--
-    BannedSymbols.txt lists the APIs that no project may use. Microsoft.CodeAnalysis.BannedApiAnalyzers, which
-    Directory.Packages.props adds to every project, reads it as an additional file.
+    BannedSymbols.txt lists the APIs that no project is allowed to use. Microsoft.CodeAnalysis.BannedApiAnalyzers,
+    which Directory.Packages.props adds to every project, reads it as an additional file.
   -->
   <ItemGroup>
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" Link="BannedSymbols.txt" />

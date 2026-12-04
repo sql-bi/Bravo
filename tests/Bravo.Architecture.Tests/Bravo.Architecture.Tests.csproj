@@ -5,22 +5,22 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- For the fixture with a [LoggerMessage] method, which the rule on static state must not report. -->
+    <!-- Used by the fixture that has a [LoggerMessage] method, which the static state rule must not report. -->
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
-    <!-- Reads the assemblies of src/ as metadata, without loading them. -->
+    <!-- Reads the assemblies in src/ as metadata, without loading them. -->
     <PackageReference Include="System.Reflection.MetadataLoadContext" />
   </ItemGroup>
 
-  <!-- The portable projects of src/. -->
+  <!-- The portable projects in src/. -->
   <ItemGroup>
     <ProjectReference Include="..\..\src\Bravo.Api\Bravo.Api.csproj" />
     <ProjectReference Include="..\..\src\Bravo.Core\Bravo.Core.csproj" />
   </ItemGroup>
 
   <!--
-    The projects of src/ that target Windows. This project is portable and cannot reference their assemblies:
-    on Windows, these references only build the projects before this one. NuGet does not treat them as
-    dependencies, so the lock file is the same on every operating system.
+    The projects in src/ that target Windows. This project is portable and can't reference their assemblies.
+    On Windows, these references only make sure that those projects are built before this one. NuGet doesn't
+    treat them as dependencies, so the lock file is the same on every operating system.
   -->
   <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
     <WindowsProject Include="..\..\src\Bravo.Desktop\Bravo.Desktop.csproj" />
@@ -28,7 +28,7 @@
     <ProjectReference Include="@(WindowsProject)" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" OutputItemType="ProductionAssembly" />
   </ItemGroup>
 
-  <!-- The tests find the assemblies of src/ through this file: see ProductionAssemblies.cs. -->
+  <!-- The tests use this file to find the assemblies in src/. See ProductionAssemblies.cs. -->
   <Target Name="WriteProductionAssemblies" AfterTargets="ResolveAssemblyReferences">
     <ItemGroup>
       <ProductionAssembly Include="@(ReferencePath)" Condition="'%(ReferencePath.ReferenceSourceTarget)' == 'ProjectReference'" />

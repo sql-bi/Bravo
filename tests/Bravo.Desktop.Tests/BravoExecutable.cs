@@ -1,0 +1,92 @@
+﻿using System;
+using System.Diagnostics;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using Xunit;
+
+namespace Bravo.Desktop.Tests;
+
+/// <summary>
+/// Provides access to the executable that the test project build produces, which is a development
+/// build. The test classes that start it belong to one xUnit collection, so they run one at a time.
+/// </summary>
+internal static class BravoExecutable
+{
+    public const string Collection = "Bravo.exe";
+
+    public static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(60);
+
+    // This is the host shutdown timeout. The process must exit within this time after its window closes.
+    public static readonly TimeSpan ShutdownTimeout = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// Creates the start information for an application that stores its data in the specified directory.
+    /// </summary>
+    public static ProcessStartInfo CreateStartInfo(string appDataDirectory, params string[] arguments)
+    {
+        string[] allArguments = [$"--dev-data-folder={appDataDirectory}", .. arguments];
+
+        return new ProcessStartInfo(ReadPath(), allArguments) { UseShellExecute = false };
+    }
+
+    public static async Task WaitForMainWindowAsync(Process process)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var start = Stopwatch.GetTimestamp();
+        while (!HasMainWindow(process))
+        {
+            Assert.False(process.HasExited, "Bravo ended before it showed its window.");
+            Assert.True(Stopwatch.GetElapsedTime(start) < StartTimeout, "Bravo did not show its window in time.");
+            await Task.Delay(TimeSpan.FromMilliseconds(100), cancellationToken);
+        }
+    }
+
+    public static async Task<int> WaitForExitAsync(Process process, TimeSpan timeout)
+    {
+        using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        timeoutSource.CancelAfter(timeout);
+        try
+        {
+            await process.WaitForExitAsync(timeoutSource.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            Assert.Fail($"The process {process.Id} did not end within {timeout}.");
+        }
+
+        return process.ExitCode;
+    }
+
+    public static void Kill(Process process)
+    {
+        try
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+
+                // Wait for the exit. The test deletes its data directory next, and the application must have
+                // released it.
+                process.WaitForExit(ShutdownTimeout);
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            // The process was never started.
+        }
+    }
+
+    // The test project build records the executable path in this file.
+    private static string ReadPath()
+    {
+        return File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "BravoExecutable.txt")).Trim();
+    }
+
+    private static bool HasMainWindow(Process process)
+    {
+        process.Refresh();
+
+        return process.MainWindowHandle != nint.Zero;
+    }
+}

@@ -1,0 +1,110 @@
+﻿using System;
+using System.Globalization;
+using System.IO;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Threading.Tasks;
+using Bravo.Api.Events;
+using Bravo.Api.Security;
+using Bravo.Core.Hosting;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Bravo.Api.Tests;
+
+/// <summary>
+/// Runs the API on an in-memory test server, with the same services and middleware pipeline that the
+/// application configures, a <see cref="FakeTimeProvider"/> that the test controls, and one allowed CORS
+/// origin.
+/// </summary>
+internal sealed class TestApi : IAsyncDisposable
+{
+    public const string AllowedOrigin = "https://ui.bravo.test";
+
+    private readonly WebApplication _app;
+
+    private TestApi(WebApplication app, FakeTimeProvider time, RecordingLoggerProvider logs)
+    {
+        _app = app;
+        Time = time;
+        Logs = logs;
+
+        // The test server's default host name is "localhost", which host filtering rejects.
+        app.GetTestServer().BaseAddress = new Uri($"http://{SecurityServiceCollectionExtensions.AllowedHost}/");
+
+        Client = CreateAnonymousClient();
+        Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token.Value);
+    }
+
+    /// <summary>
+    /// Gets the environment that the test host reports.
+    /// </summary>
+    public static BravoHostEnvironment Environment { get; } = new()
+    {
+        EnvironmentName = "Development",
+        ApplicationVersion = "1.2.3-test.4",
+        ContentRootPath = AppContext.BaseDirectory,
+        AppDataDirectory = Path.Combine(Path.GetTempPath(), "Bravo.Api.Tests"),
+        Culture = CultureInfo.GetCultureInfo("it-IT"),
+    };
+
+    public FakeTimeProvider Time { get; }
+
+    public RecordingLoggerProvider Logs { get; }
+
+    /// <summary>
+    /// Gets a client that sends the API token with every request.
+    /// </summary>
+    public HttpClient Client { get; }
+
+    public ApiToken Token => _app.Services.GetRequiredService<ApiToken>();
+
+    public IHostEventPublisher Events => _app.Services.GetRequiredService<IHostEventPublisher>();
+
+    /// <param name="mapRoutes">Maps routes that exist only for the test, after the API routes.</param>
+    /// <param name="environmentName">The host environment name. The default is Production.</param>
+    public static async Task<TestApi> StartAsync(
+        Action<IEndpointRouteBuilder>? mapRoutes = null,
+        string? environmentName = null)
+    {
+        var time = new FakeTimeProvider();
+        var logs = new RecordingLoggerProvider();
+        var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions { EnvironmentName = environmentName });
+        builder.WebHost.UseTestServer();
+        builder.Logging.AddProvider(logs);
+        builder.Services.AddSingleton<TimeProvider>(time);
+        builder.Services.AddTestHostServices();
+        builder.Services.AddApi();
+        builder.Services.Configure<ApiOptions>(options => options.AllowedOrigins.Add(AllowedOrigin));
+
+        var app = builder.Build();
+        app.UseApi();
+        mapRoutes?.Invoke(app);
+        await app.StartAsync();
+
+        return new TestApi(app, time, logs);
+    }
+
+    /// <summary>
+    /// Creates a client that doesn't send the token.
+    /// </summary>
+    public HttpClient CreateAnonymousClient()
+    {
+        return _app.GetTestServer().CreateClient();
+    }
+
+    public Task StopAsync()
+    {
+        return _app.StopAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Client.Dispose();
+        await _app.DisposeAsync();
+    }
+}

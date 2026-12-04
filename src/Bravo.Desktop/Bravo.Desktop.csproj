@@ -1,19 +1,26 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- AssemblyName makes the executable Bravo.exe, the file name that it has in 1.0.x. -->
+  <!-- The assembly name makes the executable Bravo.exe. -->
   <PropertyGroup>
+    <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <AssemblyName>Bravo</AssemblyName>
+    <ApplicationIcon>Assets\bravo.ico</ApplicationIcon>
   </PropertyGroup>
 
   <!--
-    The installer build publishes the application for the win-x64 runtime identifier (installer/Stage.targets).
-    Declaring the runtime identifier here adds its runtime-specific packages to packages.lock.json, so a restore
-    of this project is enough for that publish, in locked mode too.
+    The installer build publishes the application for the win-x64 runtime identifier.
+    Declaring the runtime identifier here adds its runtime-specific packages to packages.lock.json, so restoring
+    this project is enough for that publish, even in locked mode.
   -->
   <PropertyGroup>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
   </PropertyGroup>
+
+  <!-- The application icon is also embedded as a resource so that the main form can load it from the assembly. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\bravo.ico" LogicalName="Bravo.ico" />
+  </ItemGroup>
 
   <!-- Windows Forms. ApplicationConfiguration.Initialize is generated from these properties. -->
   <PropertyGroup>
@@ -21,7 +28,49 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
 
-  <!-- The ASP.NET Core shared framework, which contains the .NET Generic Host and Kestrel, the server of the API. -->
+  <!--
+    A build is a development build unless it's built with -p:BravoReleaseBuild=true, which only the installer
+    build passes. This is independent of the configuration, so a Release configuration built on a developer
+    machine is still a development build. The application reads this metadata at startup to determine the type
+    of build and whether the build is self-contained. The update check uses the latter to choose the release
+    file to offer.
+  -->
+  <ItemGroup>
+    <AssemblyMetadata Include="BravoReleaseBuild" Value="$(BravoReleaseBuild)" Condition="'$(BravoReleaseBuild)' == 'true'" />
+    <AssemblyMetadata Include="BravoSelfContained" Value="$(SelfContained)" Condition="'$(SelfContained)' == 'true'" />
+  </ItemGroup>
+
+  <!--
+    The version shown to the user is the semantic version of the build, such as 1.1.0-beta.1, which the
+    application reads from the BravoVersion assembly metadata. Nerdbank.GitVersioning computes the version in
+    its GetBuildVersion target, after MSBuild has evaluated the properties in this file, so this target adds
+    the metadata just before the assembly attributes are generated. The informational version of the assembly
+    isn't used because the value that Nerdbank.GitVersioning assigns to it includes the version height.
+  -->
+  <Target Name="AddVersionToAssemblyMetadata" DependsOnTargets="GetBuildVersion" BeforeTargets="GetAssemblyAttributes">
+    <ItemGroup>
+      <AssemblyMetadata Include="BravoVersion" Value="$(NuGetPackageVersion)" />
+    </ItemGroup>
+  </Target>
+
+  <!--
+    The web UI goes in the wwwroot folder next to the executable. The .NET build never runs npm. A development
+    build copies web/wwwroot as is, so the folder contains the bundle (js/main.js and css/main.css) only after
+    you run "npm run build:UI" in web/. Without the bundle, the main window shows an empty page. A release build
+    copies nothing, because the installer build assembles the folder from the static files and the release
+    bundle.
+  -->
+  <ItemGroup Condition="'$(BravoReleaseBuild)' != 'true'">
+    <None Include="..\..\web\wwwroot\**" LinkBase="wwwroot" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
+  <!-- NSubstitute generates substitutes for internal interfaces in the DynamicProxyGenAssembly2 assembly. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Bravo.Desktop.Tests" />
+    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
+  </ItemGroup>
+
+  <!-- The ASP.NET Core shared framework, which includes the .NET Generic Host and Kestrel, the API server. -->
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>

@@ -1,0 +1,105 @@
+# Application host
+
+The application host is the code that starts Bravo. It parses the command line, builds the host, runs the main
+form, and returns the process exit code. It also provides the information that other modules need about
+the running application: whether it's a development or a release build, its version, its directories, and the
+`--dev-*` command-line options.
+
+The design follows two Microsoft patterns: `WebApplication` with its builder and options
+([source](https://github.com/dotnet/aspnetcore/tree/main/src/DefaultBuilder/src)), and the .NET Generic Host in
+a Windows Forms app
+([Microsoft Learn](https://learn.microsoft.com/dotnet/desktop/winforms/advanced/how-to-use-host-builder)).
+
+## How it works
+
+`Program.Main` contains the entire startup sequence:
+
+1. `BravoApplicationOptions.Parse(args)` parses the command line and determines the build type.
+2. `BravoApplication.CreateEnvironment(options)` creates the `BravoHostEnvironment`.
+3. `BravoApplication.CreateBuilder(options, environment)` registers the services for every module.
+4. `builder.Build()` builds the host and configures the API middleware pipeline.
+5. `app.Run()` starts the host, runs the main form's message loop until the form closes, stops the host,
+   and returns the exit code.
+
+| Type | Project | Description |
+| --- | --- | --- |
+| `BravoApplicationOptions` | `Bravo.Desktop` | The options that come from the build and the command line |
+| `BravoHostEnvironment` | `Bravo.Core` | Information about the running application. It's a singleton that any service can depend on |
+| `BravoApplicationBuilder` | `Bravo.Desktop` | The composition root, built on `WebApplication.CreateEmptyBuilder` |
+| `BravoApplication` | `Bravo.Desktop` | The host and the main form. `Run()` is defined here |
+| `IMainForm`, `MainForm` | `Bravo.Desktop` | The main window, which displays the web UI in WebView2 |
+| `IInstallationReader` | `Bravo.Core`, `Bravo.Platform.Windows` | Reads the information that the MSI package recorded in the registry when it installed the application |
+| `ExitCode` | `Bravo.Desktop` | The process exit codes |
+
+### Build types
+
+A build is a release build only if it's built with `-p:BravoReleaseBuild=true`. Any other build is a development
+build, including a Release configuration built on a developer machine. The project writes this property, the
+semantic version, and whether the build is self-contained to the assembly metadata, and the application reads
+them at startup.
+
+A development build can run side by side with the installed application because it has its own `ApplicationId`
+and its own data directory, `%LOCALAPPDATA%\Bravo.Development`. A release build stores its data in
+`%LOCALAPPDATA%\Bravo`.
+
+The host's `IHostEnvironment` has the same environment name (`Development` or `Production`), application
+name, and content root as `BravoHostEnvironment`.
+
+### Command line
+
+`Parse` never fails. If it can't read an argument, it adds an error message to
+`AppActivationArguments.CommandLineErrors`, and the application starts with the values that are valid. `Run()`
+publishes the activation arguments as the first host event, so the web UI can display the errors.
+
+Power BI Desktop passes `--server`, `--database`, and `--ppid` when it starts Bravo as an external tool. The
+`--dev-*` options are available only in a development build. A release build reports them as unknown arguments.
+
+| Option | Effect |
+| --- | --- |
+| `--dev-data-folder` | Sets the data directory, `BravoHostEnvironment.AppDataDirectory` |
+| `--dev-origin` | Adds an origin to the API's CORS policy |
+| `--dev-connection-file` | Makes `ConnectionFileWriter` write the API address and token to this file while the host is running. If the file can't be written, the host logs a warning and starts anyway |
+| `--dev-update-feed`, `--dev-policy-key`, `--dev-telemetry-endpoint`, `--dev-crash` | Parsed here. Each one takes effect in the module it belongs to |
+
+### Host and main form
+
+The builder starts from `WebApplication.CreateEmptyBuilder`, which adds no configuration sources, logging
+providers, or server. The builder then adds Kestrel on the loopback address, a host lifetime that does nothing,
+and the services for every module.
+
+`Run()` ties the main form's lifetime to the host. If the host stops first, the form closes. If the form
+closes first, `Run()` stops the host. When a `BackgroundService` fails, the host stops and `Run()` throws the
+exception from the service, so the process terminates as it does for any other unhandled exception.
+
+`Main` sets the Windows Forms unhandled exception mode to `ThrowException`. An exception on the UI thread
+therefore propagates out of the message loop and `Run()`, instead of opening the Windows Forms error dialog
+that lets the user continue. `Run()` stops the host before the exception leaves it.
+
+## Rules
+
+- Keep `Main` synchronous. `[STAThread]` has no effect on an async `Main`, and Windows Forms and WebView2
+  require an STA thread.
+- Don't read or write files when you create the options or the environment.
+- Use `BravoHostEnvironment.IsDevelopment()` to check the build type. Don't use `#if DEBUG` or the build
+  configuration for this purpose.
+- Never change `BravoHostEnvironment.ApplicationId`. An instance can find a running instance of a different
+  version only if both use the same identifier.
+- Register services only through the builder constructor, which is the single composition root. Each
+  module registers its services in an extension method on `IServiceCollection`, and the constructor calls that
+  method.
+- If a service needs the data directory, the version, or the build type, inject `BravoHostEnvironment`. If only
+  one module needs a value, make it an option of that module and set it in the builder.
+- Don't let configuration files or environment variables change how the host behaves.
+- To add a `--dev-*` option, add a property to `BravoApplicationOptions`, parse it in `Parse`, and apply it in
+  the builder inside the check for a development build.
+- Define exit codes in `ExitCode`. Never change the meaning of an existing value.
+- Let the main form close when Windows asks it to. Restart Manager closes the application this way to replace
+  its files during an installation, so a `FormClosing` handler must not cancel the close or wait
+  ([Microsoft Learn](https://learn.microsoft.com/windows/win32/rstmgr/guidelines-for-applications)).
+- Make sure hosted services can stop within 5 seconds after the main form closes. That's the shutdown timeout.
+
+## Tests
+
+The tests in `tests/Bravo.Desktop.Tests/Hosting` build the application the same way `Main` does, with a data
+directory that belongs to the test. Tests that call `Run()` use a `FakeMainForm`. `BravoProcessTests` starts the
+real `Bravo.exe`, always with `--dev-data-folder`.

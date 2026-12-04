@@ -7,8 +7,8 @@ using System.Reflection;
 namespace Bravo.Architecture.Tests.StaticState;
 
 /// <summary>
-/// Mutable static state is shared by every user of a type and outlives a test. The rule: a static field is a
-/// constant, or a read-only field whose value cannot be mutated in place.
+/// Mutable static state is shared by every user of a type and outlives a test. This rule requires a static
+/// field to be either a constant or a read-only field whose value can't be mutated in place.
 /// </summary>
 internal static class StaticMutableStateRule
 {
@@ -57,7 +57,7 @@ internal static class StaticMutableStateRule
         return null;
     }
 
-    // The value of an auto-property is in a field that the compiler names "<Property>k__BackingField".
+    // The compiler stores the value of an auto-property in a field named "<Property>k__BackingField".
     private static string GetSourceName(FieldInfo field)
     {
         var name = field.Name;
@@ -84,15 +84,15 @@ internal static class StaticMutableStateRule
             return false;
         }
 
-        // IEnumerable, IReadOnlyList, ReadOnlyCollection and the like offer no member that changes the collection.
+        // IEnumerable, IReadOnlyList, ReadOnlyCollection, and similar types can't change the collection.
         var name = type.Name;
         return !name.StartsWith("IEnumerable", StringComparison.Ordinal)
             && !name.StartsWith("IReadOnly", StringComparison.Ordinal)
             && !name.StartsWith("ReadOnly", StringComparison.Ordinal);
     }
 
-    // Compared by name: a type loaded into a MetadataLoadContext is not assignable to the IEnumerable type of this
-    // process.
+    // Compare by name, because a type loaded into a MetadataLoadContext isn't assignable to the IEnumerable
+    // type of this process.
     private static bool IsEnumerable(Type type)
     {
         return type.GetInterfaces().Append(type).Any(candidate => candidate.FullName == typeof(IEnumerable).FullName);

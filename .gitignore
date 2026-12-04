@@ -358,7 +358,7 @@ Thumbs.db
 # Debug wwwroot
 web/wwwroot/js
 web/wwwroot/css
-# The client of the host API, generated from src/Bravo.Api/openapi.json by every build of web/
+# The host API client, generated from src/Bravo.Api/openapi.json on every build of web/
 web/generated/
-# Where a development host writes the address and the token of its API for the development server
+# The folder where a development host writes its API address and token for the development server
 web/.dev/

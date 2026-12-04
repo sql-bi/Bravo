@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <!--
+    Microsoft.AspNetCore.OpenApi is referenced here rather than in Bravo.Api because only tests generate the
+    OpenAPI document, so the application doesn't need to ship the package. The package takes the descriptions
+    in the document from the XML documentation comments of the referenced projects.
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Bravo.Api\Bravo.Api.csproj" />
+    <ProjectReference Include="..\..\src\Bravo.Core\Bravo.Core.csproj" />
+  </ItemGroup>
+
+</Project>

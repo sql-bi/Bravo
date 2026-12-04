@@ -1,13 +1,14 @@
-// APIs that no project may use. Microsoft.CodeAnalysis.BannedApiAnalyzers reports a use as RS0030, a build error.
+// APIs that no project is allowed to use. Microsoft.CodeAnalysis.BannedApiAnalyzers reports each use as RS0030,
+// which is a build error.
 // Line format: {documentation comment ID of the symbol};{message}
 
-// The system clock: code takes the time from the injected TimeProvider, so that a test controls it.
+// The system clock. Code gets the time from the injected TimeProvider so that tests can control it.
 P:System.DateTime.Now;Use the injected TimeProvider.
 P:System.DateTime.UtcNow;Use the injected TimeProvider.
 P:System.DateTimeOffset.Now;Use the injected TimeProvider.
 P:System.DateTimeOffset.UtcNow;Use the injected TimeProvider.
 
-// P/Invoke declarations: CsWin32 generates them. CodeAnalysis.globalconfig excludes generated code from this
-// analyzer, so only a hand-written declaration is reported.
+// P/Invoke declarations, which CsWin32 generates. CodeAnalysis.globalconfig excludes generated code from this
+// analyzer, so only hand-written declarations are reported.
 T:System.Runtime.InteropServices.DllImportAttribute;Declare the function in NativeMethods.txt: CsWin32 generates it.
 T:System.Runtime.InteropServices.LibraryImportAttribute;Declare the function in NativeMethods.txt: CsWin32 generates it.

@@ -6,9 +6,9 @@ using Bravo.Architecture.Tests.ProjectReferences;
 namespace Bravo.Architecture.Tests.Solution;
 
 /// <summary>
-/// A project that no solution lists is never built or tested, and nothing fails. The rule: every project is
-/// listed in the solution, and the solution filter that is built on Linux lists the projects that do not target
-/// Windows, and only those.
+/// A project that isn't listed in any solution is never built or tested, and nothing fails. This rule requires
+/// every project to be in the solution, and requires the solution filter that is built on Linux to list
+/// exactly the projects that don't target Windows.
 /// </summary>
 internal static class SolutionMembershipRule
 {

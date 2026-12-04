@@ -1,4 +1,4 @@
-# The categories of the release notes that GitHub generates: a merged pull request is listed under the first
+# The categories for the release notes that GitHub generates. A merged pull request is listed under the first
 # category that has one of its labels. The release workflow (workflows/release.yml) requests these notes for
 # the draft release, and the maintainer edits them in the draft before publishing.
 changelog:
