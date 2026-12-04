@@ -85,6 +85,7 @@ internal static class DesktopHost
         builder.Services.AddUpdates(identity, development.UpdateFeedAddress);
         builder.Services.AddNetwork(identity);
         builder.Services.AddPowerBIDesktop();
+        builder.Services.AddPowerBIService(dataFolder);
         builder.Services.AddTabularSessions();
         builder.Services.AddApi();
 

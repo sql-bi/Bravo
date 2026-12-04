@@ -25,21 +25,45 @@ internal static class TabularConnectionString
     /// </param>
     public static string Create(string dataSource, TimeSpan connectTimeout)
     {
+        return Create(dataSource, connectTimeout, tokenConnectionCatalog: null);
+    }
+
+    /// <summary>
+    /// Returns the connection string for <paramref name="connection"/>: with the user's Windows identity, or
+    /// with no identity for a connection that authenticates with an access token.
+    /// </summary>
+    public static string Create(TabularConnection connection)
+    {
+        // A connection with an access token goes to a server that hosts many databases, so it names its own.
+        var tokenConnectionCatalog = connection.Credential is null ? null : connection.DatabaseName;
+
+        return Create(connection.DataSource, connection.ConnectTimeout, tokenConnectionCatalog);
+    }
+
+    private static string Create(string dataSource, TimeSpan connectTimeout, string? tokenConnectionCatalog)
+    {
         // DbConnectionStringBuilder quotes a value that contains a separator: a data source such as
         // "server;Password=x", which can come from a command line, stays one value and adds no property.
-        var builder = new DbConnectionStringBuilder
-        {
-            { "Data Source", dataSource },
+        var builder = new DbConnectionStringBuilder { { "Data Source", dataSource } };
 
+        if (tokenConnectionCatalog is null)
+        {
             // The Windows identity of the user, which is also the default for a TCP connection. It is stated so
             // that the library never shows a sign-in window of its own.
-            { "Integrated Security", "SSPI" },
+            builder.Add("Integrated Security", "SSPI");
+        }
 
-            // Never omitted: without it the library waits without limit for an engine that accepts the TCP
-            // connection and then does not answer.
-            { "Connect Timeout", ((int)connectTimeout.TotalSeconds).ToString(CultureInfo.InvariantCulture) },
-            { "Application Name", ApplicationName },
-        };
+        // Never omitted: without it the library waits without limit for an engine that accepts the TCP
+        // connection and then does not answer.
+        builder.Add("Connect Timeout", ((int)connectTimeout.TotalSeconds).ToString(CultureInfo.InvariantCulture));
+        builder.Add("Application Name", ApplicationName);
+
+        if (tokenConnectionCatalog is not null)
+        {
+            // The access token is set on the connection (TabularAccessToken), so this string contains no
+            // secret, and a library message that echoes the string leaks none.
+            builder.Add("Initial Catalog", tokenConnectionCatalog);
+        }
 
         return builder.ConnectionString;
     }

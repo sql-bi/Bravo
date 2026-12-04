@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Bravo.Core.Activation;
 using Bravo.Core.Errors;
 using Bravo.Core.PowerBI.Desktop;
+using Bravo.Core.PowerBI.Service;
 using Bravo.Core.PowerBI.Tabular;
 using Bravo.Platform.Windows.PowerBI.Desktop;
 using Bravo.Platform.Windows.PowerBIDesktop;
@@ -21,19 +22,25 @@ public sealed class TabularSessionFactory : ITabularSessionFactory
     private static readonly TimeSpan s_connectTimeout = TimeSpan.FromSeconds(15);
 
     private readonly ActivatedServers _activatedServers;
+    private readonly ServiceSessionStore _sessions;
+    private readonly SemanticModelCatalog _catalog;
     private readonly Func<ImmutableArray<PowerBIDesktopInstance>> _findInstances;
 
-    public TabularSessionFactory(ActivatedServers activatedServers)
-        : this(activatedServers, PowerBIDesktopInstance.GetInstances)
+    public TabularSessionFactory(ActivatedServers activatedServers, ServiceSessionStore sessions, SemanticModelCatalog catalog)
+        : this(activatedServers, sessions, catalog, PowerBIDesktopInstance.GetInstances)
     {
     }
 
     // For tests: they pass the instances of Power BI Desktop as data, in place of the ones that are running.
     internal TabularSessionFactory(
         ActivatedServers activatedServers,
+        ServiceSessionStore sessions,
+        SemanticModelCatalog catalog,
         Func<ImmutableArray<PowerBIDesktopInstance>> findInstances)
     {
         _activatedServers = activatedServers;
+        _sessions = sessions;
+        _catalog = catalog;
         _findInstances = findInstances;
     }
 
@@ -42,13 +49,18 @@ public sealed class TabularSessionFactory : ITabularSessionFactory
         ArgumentNullException.ThrowIfNull(target);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var (dataSource, databaseName) = Resolve(target);
-        var connectionString = TabularConnectionString.Create(dataSource, s_connectTimeout);
+        var connection = await ResolveAsync(target, cancellationToken).ConfigureAwait(false);
+
+        // Get the token here, while the request can still be canceled. The credential refreshes it silently, or
+        // fails with the error that asks the user to sign in again.
+        var accessToken = connection.Credential is { } credential
+            ? await credential.GetAccessTokenAsync(cancellationToken).ConfigureAwait(false)
+            : null;
 
         // The client library has no asynchronous API and cannot cancel a connection attempt, which blocks its
         // thread for as long as the server does not answer. The attempt therefore runs on a thread of its own,
         // and a caller that cancels stops waiting for it.
-        var opening = Task.Run(() => Open(connectionString, databaseName), CancellationToken.None);
+        var opening = Task.Run(() => Open(connection, accessToken), CancellationToken.None);
         try
         {
             return await opening.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -60,13 +72,29 @@ public sealed class TabularSessionFactory : ITabularSessionFactory
         }
     }
 
-    private (string DataSource, string DatabaseName) Resolve(TabularSessionTarget target)
+    private async Task<TabularConnection> ResolveAsync(TabularSessionTarget target, CancellationToken cancellationToken)
     {
-        return target switch
+        switch (target)
         {
-            DesktopReportTarget report => (DesktopReportDataSource.Resolve(report, _activatedServers, FindInstances), report.DatabaseName),
-            _ => throw new ArgumentOutOfRangeException(nameof(target), target, "No rule for the kind of target."),
-        };
+            case DesktopReportTarget report:
+                return new TabularConnection
+                {
+                    DataSource = DesktopReportDataSource.Resolve(report, _activatedServers, FindInstances),
+                    DatabaseName = report.DatabaseName,
+                    ConnectTimeout = s_connectTimeout,
+                };
+
+            case SemanticModelTarget semanticModel:
+                // Read the session once, so that the model, the cluster, and the credential all belong to the
+                // same sign-in even if another account signs in meanwhile.
+                var session = _sessions.GetRequiredSession();
+                var model = await _catalog.GetAsync(session, semanticModel.SemanticModelId, cancellationToken).ConfigureAwait(false);
+
+                return SemanticModelConnection.Create(model, session);
+
+            default:
+                throw new ArgumentOutOfRangeException(nameof(target), target, "No rule for the kind of target.");
+        }
     }
 
     private ImmutableArray<PowerBIDesktopInstance> FindInstances()
@@ -84,12 +112,17 @@ public sealed class TabularSessionFactory : ITabularSessionFactory
         }
     }
 
-    private static TabularSession Open(string connectionString, string databaseName)
+    private static TabularSession Open(TabularConnection connection, ServiceAccessToken? accessToken)
     {
         var server = new Server();
         try
         {
-            var database = FindDatabase(server, connectionString, databaseName);
+            if (accessToken is not null && connection.Credential is { } credential)
+            {
+                TabularAccessToken.Attach(server, accessToken, credential);
+            }
+
+            var database = FindDatabase(server, connection);
 
             return new TabularSession(server, database);
         }
@@ -100,20 +133,23 @@ public sealed class TabularSessionFactory : ITabularSessionFactory
         }
     }
 
-    private static Database FindDatabase(Server server, string connectionString, string databaseName)
+    private static Database FindDatabase(Server server, TabularConnection connection)
     {
         Database? database;
         try
         {
-            server.Connect(connectionString);
-            database = server.Databases.FindByName(databaseName);
+            server.Connect(TabularConnectionString.Create(connection));
+
+            // On a Power BI XMLA endpoint, a model's database ID is the model ID assigned by the service, which
+            // a rename doesn't change. Other engines are searched by database name.
+            database = connection.DatabaseId is { } id ? server.Databases.Find(id) : null;
+            database ??= server.Databases.FindByName(connection.DatabaseName);
         }
         catch (Microsoft.AnalysisServices.AsClientException exception)
         {
             // AsClientException is the base class of the exceptions of the client library. A port that nothing
             // listens on, as after the report was closed, is a ConnectionException with a SocketException inside.
-            throw new BravoException(
-                ErrorCode.ModelConnectionFailed, "The connection to the Analysis Services engine failed.", exception);
+            throw TabularConnectionFailure.ToBravoException(exception, connection.DataSource);
         }
 
         // The message does not repeat the database name: the web UI shows the message, and the name is a text of

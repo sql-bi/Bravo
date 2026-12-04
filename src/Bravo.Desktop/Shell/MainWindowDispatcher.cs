@@ -33,6 +33,21 @@ internal sealed class MainWindowDispatcher
         return window.RunOnWindowAsync(action, cancellationToken);
     }
 
+    /// <summary>
+    /// Returns the main window's handle, for a window that the main window must own, such as a sign-in window.
+    /// </summary>
+    /// <returns>
+    /// The handle, or <see langword="null"/> if no window is attached or the window has no handle.
+    /// </returns>
+    public async Task<nint?> GetWindowHandleAsync(CancellationToken cancellationToken)
+    {
+        // Windows Forms requires reading the handle on the UI thread. It can also recreate the handle later, so
+        // callers must read it each time they need it instead of caching it.
+        var handle = await RunAsync<object>(windowHandle => windowHandle, cancellationToken).ConfigureAwait(false);
+
+        return handle is nint value ? value : null;
+    }
+
     public void Attach(IMainWindow window)
     {
         _window = window;

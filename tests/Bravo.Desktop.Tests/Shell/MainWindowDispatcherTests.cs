@@ -47,6 +47,24 @@ public sealed class MainWindowDispatcherTests : IDisposable
         Assert.Null(result);
     }
 
+    [Fact]
+    public async Task GetWindowHandleAsync_AttachedWindow_ReturnsWindowHandle()
+    {
+        _dispatcher.Attach(_window);
+
+        var handle = await _dispatcher.GetWindowHandleAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(FakeMainWindow.Handle, handle);
+    }
+
+    [Fact]
+    public async Task GetWindowHandleAsync_NoWindow_ReturnsNull()
+    {
+        var handle = await _dispatcher.GetWindowHandleAsync(TestContext.Current.CancellationToken);
+
+        Assert.Null(handle);
+    }
+
     private static string Record(ref bool hasRun)
     {
         hasRun = true;
