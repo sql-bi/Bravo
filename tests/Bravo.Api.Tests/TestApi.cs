@@ -13,6 +13,7 @@ using Bravo.Core.Files;
 using Bravo.Core.Network;
 using Bravo.Core.Policies;
 using Bravo.Core.PowerBI.Desktop;
+using Bravo.Core.PowerBI.Service;
 using Bravo.Core.Telemetry;
 using Bravo.Core.Updates;
 using Microsoft.AspNetCore.Builder;
@@ -100,6 +101,14 @@ internal sealed class TestApi : IAsyncDisposable
     public IDesktopReportSource DesktopReports => _app.Services.GetRequiredService<IDesktopReportSource>();
 
     public IDesktopFileLauncher DesktopFileLauncher => _app.Services.GetRequiredService<IDesktopFileLauncher>();
+
+    public IServiceDiscovery ServiceDiscovery => _app.Services.GetRequiredService<IServiceDiscovery>();
+
+    public IEntraSignInClient EntraSignInClient => _app.Services.GetRequiredService<IEntraSignInClient>();
+
+    public ISemanticModelSource SemanticModelSource => _app.Services.GetRequiredService<ISemanticModelSource>();
+
+    public IAccountPictureSource AccountPictureSource => _app.Services.GetRequiredService<IAccountPictureSource>();
 
     public IExceptionTelemetry ExceptionTelemetry => _app.Services.GetRequiredService<IExceptionTelemetry>();
 

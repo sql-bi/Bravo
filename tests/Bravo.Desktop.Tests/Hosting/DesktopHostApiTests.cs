@@ -15,12 +15,14 @@ using Bravo.Core.Activation;
 using Bravo.Core.Errors;
 using Bravo.Core.Policies;
 using Bravo.Core.PowerBI.Desktop;
+using Bravo.Core.PowerBI.Service;
 using Bravo.Desktop.Activation;
 using Bravo.Desktop.Development;
 using Bravo.Desktop.Hosting;
 using Bravo.Desktop.Telemetry;
 using Bravo.Desktop.Tests.Shell;
 using Bravo.Desktop.Tests.SingleInstance;
+using Bravo.Platform.Windows.PowerBI.Service.Entra;
 using Bravo.Platform.Windows.SingleInstance;
 using Bravo.Platform.Windows.Tests;
 using Microsoft.AspNetCore.Builder;
@@ -124,6 +126,28 @@ public sealed class DesktopHostApiTests : IAsyncLifetime
             Assert.True(report.GetProperty("id").GetInt32() > 0, report.GetRawText());
             Assert.True(Enum.TryParse<DesktopReportConnectionMode>(report.GetProperty("connectionMode").GetString(), out _), report.GetRawText());
         });
+    }
+
+    // No test signs in, because a sign-in needs a real account and a request to Microsoft Entra ID. Without a
+    // signed-in account, the host responds to a Power BI service route without sending any request.
+    [Fact]
+    public async Task ListSemanticModels_NoSignedInAccount_Returns409SignInRequired()
+    {
+        using var response = await _client.GetAsync("/power-bi/service/semantic-models", TestContext.Current.CancellationToken);
+
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(nameof(ErrorCode.SignInRequired), problem.GetProperty("code").GetString());
+    }
+
+    // Service validation at startup doesn't create the sign-in client: a factory creates it at the first
+    // sign-in.
+    [Fact]
+    public void Start_Host_RegistersMsalSignInClient()
+    {
+        var client = _host.Services.GetRequiredService<IEntraSignInClient>();
+
+        Assert.IsType<MsalSignInClient>(client);
     }
 
     [Fact]

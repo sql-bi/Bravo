@@ -5,6 +5,7 @@ using Bravo.Core.Files;
 using Bravo.Core.Network;
 using Bravo.Core.Policies;
 using Bravo.Core.PowerBI.Desktop;
+using Bravo.Core.PowerBI.Service;
 using Bravo.Core.Settings;
 using Bravo.Core.Telemetry;
 using Bravo.Core.Updates;
@@ -18,7 +19,8 @@ internal static class UseCasesServiceCollectionExtensions
     /// <summary>
     /// Registers the use cases that the routes call, as the application registers them, with substitutes for
     /// everything outside the process: no HTTP request is sent, no sound is played, no browser, dialog or file is
-    /// opened, no credentials are stored, no telemetry is sent, and the processes of the computer are not read.
+    /// opened, no credentials are stored, no telemetry is sent, the processes of the computer are not read, and no
+    /// account signs in.
     /// </summary>
     /// <param name="services">The services of the API.</param>
     /// <param name="policies">
@@ -55,6 +57,17 @@ internal static class UseCasesServiceCollectionExtensions
         services.AddSingleton(Substitute.For<IDesktopReportSource>());
         services.AddSingleton(Substitute.For<IDesktopFileLauncher>());
         services.AddTransient<DesktopReportOpening>();
+
+        services.AddSingleton(Substitute.For<IServiceDiscovery>());
+        services.AddSingleton(Substitute.For<IEntraSignInClient>());
+        services.AddSingleton(Substitute.For<ISemanticModelSource>());
+        services.AddSingleton(Substitute.For<IAccountPictureSource>());
+        services.AddSingleton<ServiceSessionStore>();
+        services.AddSingleton<SignInMethodSelector>();
+        services.AddSingleton<SemanticModelCatalog>();
+        services.AddTransient<ServiceSignIn>();
+        services.AddTransient<ServiceSignOut>();
+        services.AddTransient<AccountPicture>();
 
         services.AddSingleton(Substitute.For<IExceptionTelemetry>());
         services.AddSingleton(telemetry ?? TestApi.PageTelemetry);

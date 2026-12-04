@@ -8,6 +8,7 @@ using Bravo.Api.Network;
 using Bravo.Api.Options;
 using Bravo.Api.Policies;
 using Bravo.Api.PowerBI.Desktop;
+using Bravo.Api.PowerBI.Service;
 using Bravo.Api.Releases;
 using Bravo.Api.Telemetry;
 using Microsoft.AspNetCore.Builder;
@@ -63,5 +64,7 @@ public static class ApiApplicationExtensions
         routes.MapFiles();
         routes.MapTelemetry();
         routes.MapDesktopReports();
+        routes.MapServiceAccount();
+        routes.MapSemanticModels();
     }
 }

@@ -754,10 +754,385 @@
           }
         }
       }
+    },
+    "/power-bi/service/environments/discover": {
+      "post": {
+        "tags": [
+          "Power BI service"
+        ],
+        "summary": "Returns the Power BI environments of the account with the given email address: usually one, more for an account that belongs to several clouds, none if the service doesn't know the account. Requires no sign-in. Errors: ServiceRequestFailed if the service returns an unexpected response; a network error code, such as ServerUnreachable or ProxyAuthenticationRequired, if the request doesn't reach the service.",
+        "operationId": "DiscoverServiceEnvironments",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscoverServiceEnvironmentsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ServiceEnvironmentDetails"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/power-bi/service/account/sign-in": {
+      "post": {
+        "tags": [
+          "Power BI service"
+        ],
+        "summary": "Signs an account in to the Power BI service in one of its environments and makes it the application's account. An account with a valid cached sign-in signs in immediately. Otherwise the host shows the Windows sign-in window or, if the UseSystemBrowserForAuthentication option or policy is set, opens the sign-in page in the system browser. The response arrives when the user signs in or closes the window, which can take minutes, and contains no account if the user closed the window. Aborting the request stops the wait. Errors: SignInFailed if Microsoft Entra ID rejects the sign-in or the account doesn't have the environment; SignInTimedOut after five minutes; SignInInProgress while another sign-in or sign-out is running or its window is still open; ServiceRequestFailed; a network error code if a request doesn't reach its server.",
+        "operationId": "SignIn",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/power-bi/service/account/sign-in-silently": {
+      "post": {
+        "tags": [
+          "Power BI service"
+        ],
+        "summary": "Signs an account in to the Power BI service silently, using the tokens cached by a previous session, and makes it the application's account. The response contains no account if user interaction is required; the current account is then left unchanged. Errors: SignInFailed if the account doesn't have the environment; SignInInProgress while another sign-in or sign-out is running; ServiceRequestFailed; a network error code if a request doesn't reach its server.",
+        "operationId": "SignInSilently",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/power-bi/service/account/sign-out": {
+      "post": {
+        "tags": [
+          "Power BI service"
+        ],
+        "summary": "Signs the application's account out of the Power BI service, so that the next sign-in shows a window. Does nothing if no account is signed in. Errors: SignInInProgress while a sign-in is running or its window is still open.",
+        "operationId": "SignOut",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/power-bi/service/account/picture": {
+      "get": {
+        "tags": [
+          "Power BI service"
+        ],
+        "summary": "Returns the signed-in account's picture. The response contains no picture if the account has none. Errors: SignInRequired if no account is signed in.",
+        "operationId": "GetAccountPicture",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountPictureDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/power-bi/service/semantic-models": {
+      "get": {
+        "tags": [
+          "Power BI service"
+        ],
+        "summary": "Lists the Power BI semantic models that the signed-in account can access, in no particular order. Every request reads the list from the service. Errors: SignInRequired if no account is signed in or its sign-in can't be refreshed without user interaction; ServiceRequestFailed if the service returns an unexpected response; a network error code if a request doesn't reach its server.",
+        "operationId": "ListSemanticModels",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SemanticModelDetails"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AccountPictureDetails": {
+        "type": "object",
+        "properties": {
+          "picture": {
+            "type": "string",
+            "description": "The picture as a `data:` URL of a JPEG, PNG, GIF, or BMP image, ready to use as the source of an image element. Omitted if the account has no picture."
+          }
+        },
+        "description": "The picture of the account signed in to the Power BI service."
+      },
       "ActivationEvent": {
         "required": [
           "errors"
@@ -899,6 +1274,21 @@
         ],
         "type": "string",
         "description": "How much the diagnostics pane of the web UI shows. `None`: the pane is hidden. `Basic`: the main messages of the web UI, and the warnings and errors of the host log. `Verbose`: every message, including the host log records below the warning level."
+      },
+      "DiscoverServiceEnvironmentsRequest": {
+        "required": [
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "type": "string",
+            "description": "The account's email address, such as `user@contoso.com`."
+          }
+        },
+        "description": "A request for the Power BI environments of an account."
       },
       "EventBatch": {
         "required": [
@@ -1301,6 +1691,131 @@
         "type": "string",
         "description": "Which proxy the HTTP connections of the application use. `None`: no proxy, even if the system is configured with one. `System`: the proxy that the system is configured with. `Custom`: the proxy server of the `address` proxy option, with the `bypassOnLocal` and `bypassList` rules."
       },
+      "SemanticModelConnectionMode": {
+        "enum": [
+          "Supported",
+          "UnsupportedAzureAnalysisServices"
+        ],
+        "type": "string",
+        "description": "Whether the application can open a semantic model. `Supported`: it can. `UnsupportedAzureAnalysisServices`: the model is a live connection to Azure Analysis Services, which the application doesn't support."
+      },
+      "SemanticModelDetails": {
+        "required": [
+          "id",
+          "name",
+          "endorsement",
+          "connectionMode"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The model ID assigned by the Power BI service. It doesn't change when the model is renamed. Requests identify a model by this ID."
+          },
+          "name": {
+            "type": "string",
+            "description": "The model name."
+          },
+          "workspaceName": {
+            "type": "string",
+            "description": "The workspace name. Omitted for a personal workspace that the service doesn't name."
+          },
+          "owner": {
+            "type": "string",
+            "description": "The name of the user who created the model. Omitted if the service returns none."
+          },
+          "endorsement": {
+            "description": "The model's endorsement in the Power BI service.",
+            "$ref": "#/components/schemas/SemanticModelEndorsement"
+          },
+          "connectionMode": {
+            "description": "Whether the application can open the model and, if not, why.",
+            "$ref": "#/components/schemas/SemanticModelConnectionMode"
+          }
+        },
+        "description": "A Power BI semantic model that the signed-in account can access."
+      },
+      "SemanticModelEndorsement": {
+        "enum": [
+          "None",
+          "Promoted",
+          "Certified"
+        ],
+        "type": "string",
+        "description": "The endorsement of a semantic model in the Power BI service. `None`: not endorsed. `Promoted`: promoted by its owner. `Certified`: certified by the organization."
+      },
+      "ServiceEnvironmentDetails": {
+        "required": [
+          "name",
+          "description"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The environment name, such as `GlobalCloud`. A sign-in request identifies the environment by this name."
+          },
+          "description": {
+            "type": "string",
+            "description": "The display text for a user who chooses between environments, such as `Power BI for US Government`."
+          }
+        },
+        "description": "A Power BI cloud environment that an account belongs to, such as the commercial cloud or a US Government cloud."
+      },
+      "SignedInAccountDetails": {
+        "required": [
+          "id",
+          "userPrincipalName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The account ID in Microsoft Entra ID. It doesn't change when the user principal name changes."
+          },
+          "userPrincipalName": {
+            "type": "string",
+            "description": "The user principal name of the signed-in account, such as `user@contoso.com`. It differs from the `email` in the request if the user picked another account in the sign-in window."
+          },
+          "displayName": {
+            "type": "string",
+            "description": "The user's display name, such as `Ada Lovelace`. Omitted if Microsoft Entra ID returns none."
+          }
+        },
+        "description": "The account signed in to the Power BI service."
+      },
+      "SignInRequest": {
+        "required": [
+          "email",
+          "environmentName"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "type": "string",
+            "description": "The account's email address, such as `user@contoso.com`. The sign-in window suggests this account, but the user can pick another one."
+          },
+          "environmentName": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string",
+            "description": "The `name` of one of the account's environments, as returned by `DiscoverServiceEnvironments`, such as `GlobalCloud`."
+          }
+        },
+        "description": "A request to sign an account in to the Power BI service."
+      },
+      "SignInResult": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "description": "The account that is now signed in. Omitted if nobody signed in and nothing failed: the user closed the sign-in window, or a silent sign-in requires user interaction.",
+            "$ref": "#/components/schemas/SignedInAccountDetails"
+          }
+        },
+        "description": "The result of a sign-in to the Power BI service."
+      },
       "TelemetryDetails": {
         "required": [
           "userId",
@@ -1426,6 +1941,9 @@
     },
     {
       "name": "Power BI Desktop"
+    },
+    {
+      "name": "Power BI service"
     }
   ]
 }
