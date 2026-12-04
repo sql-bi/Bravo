@@ -34,7 +34,14 @@ export const problemTexts: Record<ProblemCode, strings> = {
     ModelConnectionFailed: strings.errorAnalysisServicesConnectionFailed,
     ModelDatabaseNotFound: strings.errorTOMDatabaseDatabaseNotFound,
     DesktopReportOpenFailed: strings.errorDesktopReportOpenFailed,
-    DesktopReportOpenTimedOut: strings.errorDesktopReportOpenTimedOut
+    DesktopReportOpenTimedOut: strings.errorDesktopReportOpenTimedOut,
+    SignInRequired: strings.errorNotConnected,
+    SignInFailed: strings.errorSignInMsalExceptionOccurred,
+    SignInTimedOut: strings.errorSignInTimedOut,
+    SignInInProgress: strings.errorSignInInProgress,
+    ServiceRequestFailed: strings.errorServiceRequestFailed,
+    SemanticModelNotFound: strings.errorDatasetNotFound,
+    SemanticModelConnectionNotSupported: strings.errorConnectionUnsupported
 };
 
 /**

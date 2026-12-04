@@ -21,6 +21,13 @@ public interface ITabularSessionFactory
     /// <see cref="ErrorCode.ModelConnectionFailed"/>: the connection failed, or the engine of the target no
     /// longer runs.
     /// <see cref="ErrorCode.ModelDatabaseNotFound"/>: the engine has no database with the name of the target.
+    /// For a Power BI semantic model, also:
+    /// <see cref="ErrorCode.SignInRequired"/>: no account is signed in, or its access token can't be refreshed
+    /// without user interaction.
+    /// <see cref="ErrorCode.SemanticModelNotFound"/>: the service doesn't list the model for the account.
+    /// <see cref="ErrorCode.SemanticModelConnectionNotSupported"/>: the application can't open a tabular
+    /// session on the model.
+    /// A <see cref="Network.NetworkFailure"/> error code: a request didn't reach its server.
     /// </exception>
     /// <exception cref="OperationCanceledException">
     /// <paramref name="cancellationToken"/> was canceled before the session was open.

@@ -109,4 +109,50 @@ public enum ErrorCode
     /// Power BI Desktop may still be loading the file: once it has, the report is in the list of the reports.
     /// </remarks>
     DesktopReportOpenTimedOut = 14,
+
+    /// <summary>
+    /// No account is signed in to the Power BI service, or the signed-in account's access token can't be
+    /// refreshed without user interaction.
+    /// </summary>
+    /// <remarks>
+    /// The web UI responds by showing its sign-in dialog. Only the interactive sign-in route shows a sign-in
+    /// window.
+    /// </remarks>
+    SignInRequired = 15,
+
+    /// <summary>
+    /// Microsoft Entra ID or the Windows broker rejected the sign-in. Network failures and a sign-in window that
+    /// the user closed have their own outcomes.
+    /// </summary>
+    SignInFailed = 16,
+
+    /// <summary>
+    /// The user didn't complete the interactive sign-in before the host's timeout.
+    /// </summary>
+    SignInTimedOut = 17,
+
+    /// <summary>
+    /// A sign-in window is already open, or a sign-in or sign-out is still running.
+    /// </summary>
+    /// <remarks>
+    /// A sign-in window can stay open after its request was aborted. The next request succeeds once the user
+    /// finishes signing in or closes that window.
+    /// </remarks>
+    SignInInProgress = 18,
+
+    /// <summary>
+    /// The Power BI service returned an unexpected status, or a body that the host can't read.
+    /// </summary>
+    ServiceRequestFailed = 19,
+
+    /// <summary>
+    /// The Power BI service doesn't list the requested semantic model for the signed-in account.
+    /// </summary>
+    SemanticModelNotFound = 20,
+
+    /// <summary>
+    /// The host can't open a tabular session on the semantic model, because the model has a live connection to
+    /// Azure Analysis Services or its workspace has no XMLA endpoint.
+    /// </summary>
+    SemanticModelConnectionNotSupported = 21,
 }

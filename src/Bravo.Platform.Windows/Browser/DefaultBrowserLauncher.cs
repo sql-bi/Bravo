@@ -23,6 +23,26 @@ public sealed class DefaultBrowserLauncher : IBrowserLauncher
             throw new ArgumentException("The address is not the one of a page on a trusted site.", nameof(address));
         }
 
+        Start(address);
+    }
+
+    public void OpenSignInPage(Uri address, Uri authority)
+    {
+        ArgumentNullException.ThrowIfNull(address);
+        ArgumentNullException.ThrowIfNull(authority);
+
+        // The sign-in library builds the address from the authority that the Power BI service returned. Check it
+        // anyway, for the reason given in Open.
+        if (!EntraSignInSites.Contains(address, authority))
+        {
+            throw new ArgumentException("The address is not a Microsoft Entra ID sign-in page.", nameof(address));
+        }
+
+        Start(address);
+    }
+
+    private static void Start(Uri address)
+    {
         var startInfo = new ProcessStartInfo(address.AbsoluteUri) { UseShellExecute = true };
         Process.Start(startInfo)?.Dispose();
     }
