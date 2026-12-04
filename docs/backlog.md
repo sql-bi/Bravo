@@ -323,11 +323,16 @@ After 1.1.0.
 - B-72 WebView2 processes that outlive the application. Sometimes `msedgewebview2.exe` processes of a run's
   user data folder are still running after `Bravo.exe` has exited, and the test fails.
   - Window tests: the fixture reports "processes of the webview still ran 10 seconds after Bravo.exe ended",
-    in 1 of 10 local runs of the suite and in three consecutive tests on one runner of CI run 46933149350.
+    in 1 of 10 local runs of the suite, in three consecutive tests on one runner of CI run 46933149350, and
+    in one test each of CI runs 47334603375 and 47347999371.
   - Package tests: the message is "The processes of the webview did not end in 30 seconds", in CI runs
-    44508953821, 44746689289 and 44781322402.
+    44508953821, 44746689289, 44781322402 and 47358472417.
   - Seen once in the package tests, and not known to be the same problem: `Bravo.exe` itself did not exit
     within 15 seconds after its window was closed (run 46935447903).
+  - Seen once in the package tests, and not known to be the same problem: the installed `Bravo.exe` kept
+    running but did not show its window within 60 seconds on its first start (run 47355911502). The next
+    run of the same commit started it normally, and the same package files start in under a second on a
+    development computer.
 
   Not known: whether WebView2 or the application keeps the processes alive. Explore: which processes they are
   (browser, renderer, GPU, utility), whether they end later by themselves, and how the application closes its
