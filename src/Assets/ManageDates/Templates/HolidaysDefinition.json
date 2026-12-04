@@ -2322,6 +2322,17 @@
     },
     {
       "IsoCountry": "IS",
+      "MonthNumber": 99,
+      "DayNumber": 50,
+      "WeekDayNumber": 0,
+      "OffsetWeek": 0,
+      "OffsetDays": 0,
+      "HolidayName": "Annar í hvítasunnu",
+      "SubstituteHoliday": "NoSubstituteHoliday",
+      "ConflictPriority": 50
+    },
+    {
+      "IsoCountry": "IS",
       "MonthNumber": 5,
       "DayNumber": 1,
       "WeekDayNumber": 0,
@@ -2399,7 +2410,7 @@
     },
     {
       "IsoCountry": "IS",
-      "MonthNumber": 98,
+      "MonthNumber": 95,
       "DayNumber": 0,
       "WeekDayNumber": 0,
       "OffsetWeek": 0,
