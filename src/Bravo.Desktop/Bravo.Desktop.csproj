@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- AssemblyName makes the executable Bravo.exe, the file name that it has in 1.0.x. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AssemblyName>Bravo</AssemblyName>
+  </PropertyGroup>
+
+  <!--
+    The installer build publishes the application for the win-x64 runtime identifier (installer/Stage.targets).
+    Declaring the runtime identifier here adds its runtime-specific packages to packages.lock.json, so a restore
+    of this project is enough for that publish, in locked mode too.
+  -->
+  <PropertyGroup>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+  </PropertyGroup>
+
+  <!-- Windows Forms. ApplicationConfiguration.Initialize is generated from these properties. -->
+  <PropertyGroup>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+  </PropertyGroup>
+
+  <!-- The ASP.NET Core shared framework, which contains the .NET Generic Host and Kestrel, the server of the API. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.ApplicationInsights" />
+    <PackageReference Include="Microsoft.ApplicationInsights.WindowsServer.TelemetryChannel" />
+    <PackageReference Include="Microsoft.Web.WebView2" />
+    <PackageReference Include="Microsoft.Windows.CsWin32" PrivateAssets="all" />
+    <PackageReference Include="System.CommandLine" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Bravo.Api\Bravo.Api.csproj" />
+    <ProjectReference Include="..\Bravo.Core\Bravo.Core.csproj" />
+    <ProjectReference Include="..\Bravo.Platform.Windows\Bravo.Platform.Windows.csproj" />
+  </ItemGroup>
+
+</Project>

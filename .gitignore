@@ -19,8 +19,6 @@ mono_crash.*
 # Build results
 [Dd]ebug/
 [Dd]ebugPublic/
-[Rr]elease/
-[Rr]eleases/
 x64/
 x86/
 [Aa][Rr][Mm]/
@@ -358,5 +356,9 @@ MigrationBackup/
 Thumbs.db
 
 # Debug wwwroot
-src/wwwroot/js
-src/wwwroot/css
+web/wwwroot/js
+web/wwwroot/css
+# The client of the host API, generated from src/Bravo.Api/openapi.json by every build of web/
+web/generated/
+# Where a development host writes the address and the token of its API for the development server
+web/.dev/

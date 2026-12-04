@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- For the fixture with a [LoggerMessage] method, which the rule on static state must not report. -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <!-- Reads the assemblies of src/ as metadata, without loading them. -->
+    <PackageReference Include="System.Reflection.MetadataLoadContext" />
+  </ItemGroup>
+
+  <!-- The portable projects of src/. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Bravo.Api\Bravo.Api.csproj" />
+    <ProjectReference Include="..\..\src\Bravo.Core\Bravo.Core.csproj" />
+  </ItemGroup>
+
+  <!--
+    The projects of src/ that target Windows. This project is portable and cannot reference their assemblies:
+    on Windows, these references only build the projects before this one. NuGet does not treat them as
+    dependencies, so the lock file is the same on every operating system.
+  -->
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <WindowsProject Include="..\..\src\Bravo.Desktop\Bravo.Desktop.csproj" />
+    <WindowsProject Include="..\..\src\Bravo.Platform.Windows\Bravo.Platform.Windows.csproj" />
+    <ProjectReference Include="@(WindowsProject)" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" OutputItemType="ProductionAssembly" />
+  </ItemGroup>
+
+  <!-- The tests find the assemblies of src/ through this file: see ProductionAssemblies.cs. -->
+  <Target Name="WriteProductionAssemblies" AfterTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <ProductionAssembly Include="@(ReferencePath)" Condition="'%(ReferencePath.ReferenceSourceTarget)' == 'ProjectReference'" />
+      <FileWrites Include="$(OutDir)ProductionAssemblies.txt" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(OutDir)ProductionAssemblies.txt" Lines="@(ProductionAssembly->'%(MSBuildSourceProjectFile)|%(FullPath)')" Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+
+</Project>

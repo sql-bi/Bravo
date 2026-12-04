@@ -1,0 +1,111 @@
+name: CI
+
+# The CI workflow. It signs nothing and publishes nothing.
+#
+# A push event runs the workflow file of the pushed commit, so the workflow runs on a branch other than the
+# default branch. A manual run (workflow_dispatch) requires this file on the default branch.
+#
+# Every action is pinned to the full commit SHA of a release, with the release tag in a comment on the same
+# line: a tag can be moved to another commit, a SHA cannot.
+on:
+  push:
+    branches:
+      - main
+      - develop-vnext-v2
+      - 'v2/**'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+# One run at a time for each work branch or pull request: a new push cancels the run in progress. On main and
+# on develop-vnext-v2 the concurrency group contains the run ID, so each run is a group of its own: every pushed
+# commit is built and no run is cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ (github.ref_name == 'main' || github.ref_name == 'develop-vnext-v2') && github.run_id || github.ref }}
+  cancel-in-progress: true
+
+# The GITHUB_TOKEN of every job can only read the repository contents.
+permissions:
+  contents: read
+
+# The .NET CLI and Microsoft.Testing.Platform send no telemetry.
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  TESTINGPLATFORM_TELEMETRY_OPTOUT: 1
+
+jobs:
+
+  # The branch protection of main requires the status check "build-and-test", the ID of this job. Do not rename
+  # the job, and give it neither a name nor a matrix, so that the name of the check stays the same.
+  build-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      # persist-credentials: false, in every job: the checkout does not keep the GITHUB_TOKEN for later steps.
+      # fetch-depth: 0 fetches the full history, here and in every job that builds a .NET project:
+      # Nerdbank.GitVersioning computes the version from the number of commits and fails in a shallow clone.
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Set up the .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+      - name: Restore
+        run: dotnet restore Bravo.slnx --locked-mode
+      # Directory.Build.props already turns the warnings of a project into errors. -warnaserror does the same
+      # for the warnings that MSBuild logs outside a project, for the solution.
+      - name: Build
+        run: dotnet build Bravo.slnx -c Release --no-restore -warnaserror
+      - name: Test
+        run: dotnet test --solution Bravo.slnx -c Release --no-build
+
+  # The same steps on Linux, for the projects of the solution filter Bravo.Portable.slnf: the ones that do not
+  # target Windows. Bravo.Core and Bravo.Api must build and pass their tests without Windows.
+  build-and-test-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Set up the .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+      - name: Restore
+        run: dotnet restore Bravo.Portable.slnf --locked-mode
+      - name: Build
+        run: dotnet build Bravo.Portable.slnf -c Release --no-restore -warnaserror
+      - name: Test
+        run: dotnet test --solution Bravo.Portable.slnf -c Release --no-build
+
+  # NuGet packages with a known vulnerability. An advisory published after a commit fails this job at
+  # the next push, and never the build of that commit. The job runs on Windows, where a restore covers every
+  # project of the solution.
+  audit:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up the .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      # AuditPipeline=true turns the NuGet audit warnings into errors (Directory.Build.props): a direct or
+      # transitive package with a known vulnerability of any severity, and vulnerability data that NuGet could
+      # not read.
+      - name: Audit the NuGet packages
+        run: dotnet restore Bravo.slnx --locked-mode -p:AuditPipeline=true

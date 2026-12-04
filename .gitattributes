@@ -1,0 +1,10 @@
+# Git detects text files by content and normalizes their line endings to LF when they are committed.
+* text=auto
+
+# C# files are checked out with CRLF line endings on every operating system, as .editorconfig requires: a build
+# on Linux reads the same bytes as a build on Windows.
+*.cs text eol=crlf
+
+# A test writes the OpenAPI document with LF line endings on every operating system. The file is checked out
+# with LF too, so that writing it again when the API has not changed leaves the working tree clean.
+src/Bravo.Api/openapi.json text eol=lf

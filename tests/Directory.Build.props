@@ -1,0 +1,25 @@
+<Project>
+
+  <!--
+    MSBuild imports only the first Directory.Build.props that it finds above a project, so this file imports
+    the one at the root of the repository.
+  -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <!--
+    An xUnit v3 test project is an executable, which dotnet test runs on Microsoft.Testing.Platform. Create a
+    test project together with its first test: a test project that runs no test exits with code 8, and
+    dotnet test fails.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NSubstitute" />
+    <PackageReference Include="NSubstitute.Analyzers.CSharp" PrivateAssets="all" />
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+
+</Project>
