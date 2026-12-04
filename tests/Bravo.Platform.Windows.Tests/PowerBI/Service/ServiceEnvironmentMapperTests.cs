@@ -4,16 +4,17 @@ using System.Text.Json;
 using Bravo.Core.Errors;
 using Bravo.Core.PowerBI.Service;
 using Bravo.Platform.Windows.PowerBI.Service;
+using Bravo.Platform.Windows.PowerBI.Service.Contracts;
 using Xunit;
 
 namespace Bravo.Platform.Windows.Tests.PowerBI.Service;
 
-public sealed class ServiceEnvironmentParserTests
+public sealed class ServiceEnvironmentMapperTests
 {
     [Fact]
-    public void Parse_ServiceEnvironment_ReturnsAuthorityClientIdResourceAndServiceAddress()
+    public void Map_ServiceEnvironment_ReturnsAuthorityClientIdResourceAndServiceAddress()
     {
-        var environments = Parse(CreateDiscoveryJson(CreateEnvironmentJson("GlobalCloud")));
+        var environments = Map(CreateDiscoveryJson(CreateEnvironmentJson("GlobalCloud")));
 
         var environment = Assert.Single(environments);
         Assert.Equal("GlobalCloud", environment.Name);
@@ -31,9 +32,9 @@ public sealed class ServiceEnvironmentParserTests
     [InlineData("USGovDoDL4Cloud", "Power BI for US Government (L4)")]
     [InlineData("USGovDoDL5Cloud", "Power BI for US Government (L5)")]
     [InlineData("FutureCloud", "FutureCloud")]
-    public void Parse_CloudName_MapsToDescriptionShownToUser(string cloudName, string description)
+    public void Map_CloudName_MapsToDescriptionShownToUser(string cloudName, string description)
     {
-        var environment = Assert.Single(Parse(CreateDiscoveryJson(CreateEnvironmentJson(cloudName))));
+        var environment = Assert.Single(Map(CreateDiscoveryJson(CreateEnvironmentJson(cloudName))));
 
         Assert.Equal(description, environment.Description);
     }
@@ -46,9 +47,9 @@ public sealed class ServiceEnvironmentParserTests
     [InlineData("PpeCloud")]
     [InlineData("ppecloud")]
     [InlineData("DXT")]
-    public void Parse_MicrosoftInternalCloud_SkipsIt(string cloudName)
+    public void Map_MicrosoftInternalCloud_SkipsIt(string cloudName)
     {
-        var environments = Parse(CreateDiscoveryJson(CreateEnvironmentJson(cloudName), CreateEnvironmentJson("GlobalCloud")));
+        var environments = Map(CreateDiscoveryJson(CreateEnvironmentJson(cloudName), CreateEnvironmentJson("GlobalCloud")));
 
         Assert.Equal("GlobalCloud", Assert.Single(environments).Name);
     }
@@ -57,11 +58,11 @@ public sealed class ServiceEnvironmentParserTests
     [InlineData("aad")]
     [InlineData("powerbi-backend")]
     [InlineData("powerbi-desktop")]
-    public void Parse_EnvironmentMissingServiceOrSignInClient_SkipsIt(string missing)
+    public void Map_EnvironmentMissingServiceOrSignInClient_SkipsIt(string missing)
     {
         var incomplete = CreateEnvironmentJson("USGovCloud").Replace($"\"{missing}\"", "\"another-name\"", StringComparison.Ordinal);
 
-        var environments = Parse(CreateDiscoveryJson(incomplete, CreateEnvironmentJson("GlobalCloud")));
+        var environments = Map(CreateDiscoveryJson(incomplete, CreateEnvironmentJson("GlobalCloud")));
 
         Assert.Equal("GlobalCloud", Assert.Single(environments).Name);
     }
@@ -72,20 +73,20 @@ public sealed class ServiceEnvironmentParserTests
     [InlineData("https://login.bravo.test/common", "http://login.bravo.test/common")]
     [InlineData("https://api.bravo.test", "http://api.bravo.test")]
     [InlineData("https://api.bravo.test", "api.bravo.test")]
-    public void Parse_AuthorityOrServiceAddressNotHttps_SkipsEnvironment(string address, string replacement)
+    public void Map_AuthorityOrServiceAddressNotHttps_SkipsEnvironment(string address, string replacement)
     {
         var insecure = CreateEnvironmentJson("GlobalCloud").Replace($"\"{address}\"", $"\"{replacement}\"", StringComparison.Ordinal);
 
-        Assert.Empty(Parse(CreateDiscoveryJson(insecure)));
+        Assert.Empty(Map(CreateDiscoveryJson(insecure)));
     }
 
     [Theory]
     [InlineData("{}")]
-    [InlineData("[]")]
-    [InlineData("""{ "environments": "none" }""")]
-    public void Parse_ResponseWithoutEnvironmentsArray_ThrowsServiceRequestFailed(string json)
+    [InlineData("null")]
+    [InlineData("""{ "environments": null }""")]
+    public void Map_ResponseWithoutEnvironments_ThrowsServiceRequestFailed(string json)
     {
-        var exception = Assert.Throws<BravoException>(() => Parse(json));
+        var exception = Assert.Throws<BravoException>(() => Map(json));
 
         Assert.Equal(ErrorCode.ServiceRequestFailed, exception.Code);
     }
@@ -112,10 +113,10 @@ public sealed class ServiceEnvironmentParserTests
             """;
     }
 
-    private static List<ServiceEnvironment> Parse(string json)
+    // Deserializes the response as HttpServiceDiscovery does, so the tests also cover the member names of the
+    // contract types.
+    private static List<ServiceEnvironment> Map(string json)
     {
-        using var document = JsonDocument.Parse(json);
-
-        return ServiceEnvironmentParser.Parse(document.RootElement);
+        return ServiceEnvironmentMapper.Map(JsonSerializer.Deserialize<DiscoveryResponse>(json));
     }
 }

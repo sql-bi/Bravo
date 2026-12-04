@@ -1,6 +1,6 @@
 # Bravo: backlog
 
-Next ID: B-93
+Next ID: B-94
 
 The open work toward 1.1.0, in the order to take it.
 Status: `[ ]` to do, `[~]` in progress, `[-]` dropped (say why). A finished item is removed.
@@ -390,7 +390,7 @@ After 1.1.0.
   ([rename](https://learn.microsoft.com/power-bi/connect-data/service-datasets-rename)), and so does the code
   since B-12. Remove `errorDatasetConnectionUnknown` with them: no connection mode produces that key anymore,
   and it is still in `strings.ts` and the 16 language files.
-- B-85 Semantic models that the application lists but cannot use. `SemanticModelListParser` keeps the 1.0.x
+- B-85 Semantic models that the application lists but cannot use. `SemanticModelMapper` keeps the 1.0.x
   rules: it lists the model that a datamart generates (#490), and a model in DirectQuery mode, on which an
   application query fails (#491). To decide: which of them the list leaves out or marks, and with what reason.
 - B-86 A second start with an XMLA endpoint address. The web UI finds the semantic model of a second start by
@@ -425,6 +425,20 @@ After 1.1.0.
   imports a view. Hypothesis: `Auth` gets one method that returns whether the user signed in, and
   `Host.callWithSignIn` keeps the wait and the single retry. Best done before B-13 to B-15 move more calls to
   `callWithSignIn`.
+- B-93 Code-review findings left open when B-66 (Browse a `.pbix`) was integrated:
+  - The `DesktopReportsListFailed` text says "Bravo tries again every few seconds". That is true for the
+    Connect dialog's report list, but Browse doesn't retry: it fails on the list read before it starts Power
+    BI Desktop.
+  - The OpenAPI summary of `POST /power-bi/desktop/reports/open` doesn't mention `DesktopReportsListFailed`.
+  - The first paragraph of `web/AGENTS.md` doesn't list Browse among the calls made through the generated
+    client.
+  - While it waits for the file, each poll probes the engines of the reports that were already open and
+    discards the results. Skipping them changes `IDesktopReportSource`; to decide.
+  - After a canceled Browse, a second Browse of the same file can't match the instance that is still loading
+    it. 1.0.x behaves the same way.
+  - Not yet checked by hand: a large model, where the title appears while the engine is still busy and a
+    report with no database needs two reads; and an unrelated instance that closes on its splash screen
+    during the wait, which ends the wait with no report.
 
 ## Open decisions
 

@@ -1,10 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Net.Http;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Bravo.Core.PowerBI.Service;
+using Bravo.Platform.Windows.PowerBI.Service.Contracts;
 using Microsoft.Extensions.Logging;
 
 namespace Bravo.Platform.Windows.PowerBI.Service;
@@ -28,29 +28,28 @@ public sealed partial class HttpSemanticModelSource(HttpClient httpClient, ILogg
         var accessToken = await session.Credential.GetAccessTokenAsync(cancellationToken).ConfigureAwait(false);
 
         // Neither request needs the other's result, so they run concurrently.
-        var workspaces = GetJsonAsync(session, "powerbi/databases/v201606/workspaces", accessToken, cancellationToken);
-        var sharedModels = GetJsonAsync(session, "metadata/v201901/gallery/sharedDatasets", accessToken, cancellationToken);
+        var workspaces = GetAsync<Workspace[]>(session, "powerbi/databases/v201606/workspaces", accessToken, cancellationToken);
+        var sharedModels = GetAsync<SharedModel[]>(session, "metadata/v201901/gallery/sharedDatasets", accessToken, cancellationToken);
         await Task.WhenAll(workspaces, sharedModels).ConfigureAwait(false);
 
-        var (models, skippedCount) = SemanticModelListParser.Parse(
-            await workspaces.ConfigureAwait(false),
-            await sharedModels.ConfigureAwait(false));
+        var (models, skippedCount) = SemanticModelMapper.Map(
+            await workspaces.ConfigureAwait(false) ?? [],
+            await sharedModels.ConfigureAwait(false) ?? []);
         LogModelsListed(models.Count, skippedCount);
 
         return models;
     }
 
-    private async Task<JsonElement> GetJsonAsync(
+    private async Task<T?> GetAsync<T>(
         ServiceSession session,
         string path,
         ServiceAccessToken accessToken,
         CancellationToken cancellationToken)
+        where T : class
     {
         using var request = ServiceRequest.Create(HttpMethod.Get, new Uri(session.ClusterAddress, path), accessToken);
         using var response = await ServiceRequest.SendAsync(_httpClient, request, cancellationToken).ConfigureAwait(false);
-        using var document = await ServiceRequest.ReadJsonAsync(response, cancellationToken).ConfigureAwait(false);
 
-        // A clone outlives the document, so no caller has to dispose anything when the other request fails.
-        return document.RootElement.Clone();
+        return await ServiceRequest.ReadJsonAsync<T>(response, cancellationToken).ConfigureAwait(false);
     }
 }

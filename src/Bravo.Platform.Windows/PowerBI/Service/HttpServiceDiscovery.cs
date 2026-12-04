@@ -4,11 +4,11 @@ using System.Collections.Immutable;
 using System.Net;
 using System.Net.Http;
 using System.Text;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Bravo.Core.Errors;
 using Bravo.Core.PowerBI.Service;
+using Bravo.Platform.Windows.PowerBI.Service.Contracts;
 
 namespace Bravo.Platform.Windows.PowerBI.Service;
 
@@ -57,9 +57,11 @@ public sealed class HttpServiceDiscovery : IServiceDiscovery
                 continue;
             }
 
-            using var document = await ServiceRequest.ReadJsonAsync(response, cancellationToken).ConfigureAwait(false);
+            var discovered = await ServiceRequest
+                .ReadJsonAsync<DiscoveryResponse>(response, cancellationToken)
+                .ConfigureAwait(false);
 
-            return ServiceEnvironmentParser.Parse(document.RootElement);
+            return ServiceEnvironmentMapper.Map(discovered);
         }
 
         return [];
@@ -80,17 +82,12 @@ public sealed class HttpServiceDiscovery : IServiceDiscovery
 
         // 401 and 403 fail like any other unexpected status. They don't mean a missing sign-in: an account without
         // a Power BI license gets them too, and prompting it to sign in again would loop forever.
-        using var document = await ServiceRequest.ReadJsonAsync(response, cancellationToken).ConfigureAwait(false);
+        var cluster = await ServiceRequest.ReadJsonAsync<TenantCluster>(response, cancellationToken).ConfigureAwait(false);
 
-        return ParseClusterAddress(document.RootElement);
-    }
-
-    private static Uri ParseClusterAddress(JsonElement root)
-    {
         // Every later request sends the account's access token to this address, so it must use https.
-        var address = ServiceRequest.ParseHttpsUri(ServiceRequest.GetString(root, "FixedClusterUri"));
+        var clusterAddress = ServiceRequest.ParseHttpsUri(cluster?.FixedClusterUri);
 
-        return address ?? throw new BravoException(
+        return clusterAddress ?? throw new BravoException(
             ErrorCode.ServiceRequestFailed,
             "The Power BI service did not return the cluster address of the tenant.");
     }

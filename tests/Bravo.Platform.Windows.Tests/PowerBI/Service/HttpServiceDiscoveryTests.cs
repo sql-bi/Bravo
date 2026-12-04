@@ -20,7 +20,7 @@ public sealed class HttpServiceDiscoveryTests
     private const string ResponseBodyMarker = "body-marker-7f3a";
 
     private static readonly string s_discoveryJson =
-        ServiceEnvironmentParserTests.CreateDiscoveryJson(ServiceEnvironmentParserTests.CreateEnvironmentJson("GlobalCloud"));
+        ServiceEnvironmentMapperTests.CreateDiscoveryJson(ServiceEnvironmentMapperTests.CreateEnvironmentJson("GlobalCloud"));
 
     private static readonly ServiceAccessToken s_accessToken = new("test-access-token", DateTimeOffset.UnixEpoch.AddHours(1));
 
@@ -108,6 +108,20 @@ public sealed class HttpServiceDiscoveryTests
     public async Task DiscoverEnvironmentsAsync_ResponseNotJson_ThrowsServiceRequestFailedWithoutBody()
     {
         var discovery = CreateDiscovery(new ServiceHandler(_ => ServiceHandler.Json($"<html>{ResponseBodyMarker}</html>")));
+
+        var exception = await Assert.ThrowsAsync<BravoException>(
+            () => discovery.DiscoverEnvironmentsAsync(Email, TestContext.Current.CancellationToken));
+
+        Assert.Equal(ErrorCode.ServiceRequestFailed, exception.Code);
+        Assert.DoesNotContain(ResponseBodyMarker, exception.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("""{ "environments": "body-marker-7f3a" }""")]
+    public async Task DiscoverEnvironmentsAsync_ResponseDoesNotMatchContract_ThrowsServiceRequestFailedWithoutBody(string json)
+    {
+        var discovery = CreateDiscovery(new ServiceHandler(_ => ServiceHandler.Json(json)));
 
         var exception = await Assert.ThrowsAsync<BravoException>(
             () => discovery.DiscoverEnvironmentsAsync(Email, TestContext.Current.CancellationToken));

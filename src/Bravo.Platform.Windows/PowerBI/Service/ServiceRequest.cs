@@ -76,13 +76,18 @@ internal static class ServiceRequest
     }
 
     /// <summary>
-    /// Reads the body of a successful response as JSON.
+    /// Deserializes the JSON body of a successful response into <typeparamref name="T"/>. Returns
+    /// <see langword="null"/> if the body is the JSON value <c>null</c>.
     /// </summary>
     /// <exception cref="BravoException">
-    /// <see cref="ErrorCode.ServiceRequestFailed"/>: the status isn't a success status, or the body isn't JSON.
+    /// <see cref="ErrorCode.ServiceRequestFailed"/>: the status isn't a success status, the body isn't JSON, or a
+    /// member that <typeparamref name="T"/> declares has another JSON type.
     /// </exception>
-    public static async Task<JsonDocument> ReadJsonAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    public static async Task<T?> ReadJsonAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
+        where T : class
     {
+        // The service doesn't document its responses. The types in the Contracts folder declare only the members
+        // that the application reads, all nullable, so a member that is missing or unknown never fails the read.
         if (!response.IsSuccessStatusCode)
         {
             // The message contains only the status. The body of an error response can echo request text.
@@ -96,28 +101,17 @@ internal static class ServiceRequest
         {
             try
             {
-                return await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
+                return await JsonSerializer.DeserializeAsync<T>(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
             }
-            catch (JsonException)
+            catch (JsonException exception)
             {
-                // Drop the parser's exception: its message quotes the text that it couldn't read.
-                throw new BravoException(ErrorCode.ServiceRequestFailed, "The Power BI service returned a response that is not JSON.");
+                // Drop the serializer's exception: its message can quote the text that it couldn't read. The path
+                // names only the member, such as "$[3].model.dbName", which is enough to find the mismatch.
+                throw new BravoException(
+                    ErrorCode.ServiceRequestFailed,
+                    $"The Power BI service returned a response that the application cannot read, at {exception.Path ?? "$"}.");
             }
         }
-    }
-
-    /// <summary>
-    /// Returns the <paramref name="name"/> property of <paramref name="item"/> if it's a string; otherwise,
-    /// <see langword="null"/>.
-    /// </summary>
-    public static string? GetString(JsonElement item, string name)
-    {
-        if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty(name, out var value))
-        {
-            return null;
-        }
-
-        return value.ValueKind == JsonValueKind.String ? value.GetString() : null;
     }
 
     /// <summary>

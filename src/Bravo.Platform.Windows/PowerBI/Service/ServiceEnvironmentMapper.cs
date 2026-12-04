@@ -1,18 +1,16 @@
 ﻿using System;
 using System.Collections.Frozen;
 using System.Collections.Generic;
-using System.Text.Json;
 using Bravo.Core.Errors;
 using Bravo.Core.PowerBI.Service;
+using Bravo.Platform.Windows.PowerBI.Service.Contracts;
 
 namespace Bravo.Platform.Windows.PowerBI.Service;
 
-// The Power BI service doesn't document this response. The members read here are the ones that 1.0.x reads.
 /// <summary>
-/// Parses the Power BI service's response to a discovery request: a JSON object whose <c>environments</c> array
-/// lists, for each cloud, its <c>cloudName</c>, <c>services</c>, and <c>clients</c>.
+/// Builds the environments that an account can sign in to from the Power BI service's discovery response.
 /// </summary>
-internal static class ServiceEnvironmentParser
+internal static class ServiceEnvironmentMapper
 {
     // Clouds that Microsoft uses to develop and test the service. The response also lists them for a Microsoft
     // account, but no user of the application signs in to them.
@@ -20,28 +18,26 @@ internal static class ServiceEnvironmentParser
         FrozenSet.ToFrozenSet(["OneBox", "DAILY", "Int3", "PpeCloud", "DXT"], StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Returns the environments in <paramref name="root"/>.
+    /// Returns the environments in <paramref name="response"/>.
     /// </summary>
     /// <remarks>
     /// An environment without the Microsoft Entra ID service, the Power BI service, or the Power BI Desktop
     /// client is skipped, because an account can't sign in to it.
     /// </remarks>
     /// <exception cref="BravoException">
-    /// <see cref="ErrorCode.ServiceRequestFailed"/>: <paramref name="root"/> has no <c>environments</c> array.
+    /// <see cref="ErrorCode.ServiceRequestFailed"/>: <paramref name="response"/> has no list of environments.
     /// </exception>
-    public static List<ServiceEnvironment> Parse(JsonElement root)
+    public static List<ServiceEnvironment> Map(DiscoveryResponse? response)
     {
-        if (root.ValueKind != JsonValueKind.Object
-            || !root.TryGetProperty("environments", out var items)
-            || items.ValueKind != JsonValueKind.Array)
+        if (response?.Environments is not { } clouds)
         {
             throw new BravoException(ErrorCode.ServiceRequestFailed, "The Power BI service returned no list of environments.");
         }
 
         var environments = new List<ServiceEnvironment>();
-        foreach (var item in items.EnumerateArray())
+        foreach (var cloud in clouds)
         {
-            if (TryParseEnvironment(item) is { } environment)
+            if (TryCreateEnvironment(cloud) is { } environment)
             {
                 environments.Add(environment);
             }
@@ -50,24 +46,24 @@ internal static class ServiceEnvironmentParser
         return environments;
     }
 
-    private static ServiceEnvironment? TryParseEnvironment(JsonElement item)
+    private static ServiceEnvironment? TryCreateEnvironment(CloudEnvironment cloud)
     {
-        if (ServiceRequest.GetString(item, "cloudName") is not { Length: > 0 } name || s_internalClouds.Contains(name))
+        if (cloud.CloudName is not { Length: > 0 } name || s_internalClouds.Contains(name))
         {
             return null;
         }
 
-        var entra = FindByName(item, "services", "aad");
-        var service = FindByName(item, "services", "powerbi-backend");
+        var entra = cloud.FindService("aad");
+        var service = cloud.FindService("powerbi-backend");
 
         // Sign in with the Power BI Desktop app registration, as 1.0.x does. It already has the permissions on
         // the Power BI service and needs no administrator consent in each tenant.
-        var client = FindByName(item, "clients", "powerbi-desktop");
+        var client = cloud.FindClient("powerbi-desktop");
 
-        var authority = ServiceRequest.ParseHttpsUri(ServiceRequest.GetString(entra, "endpoint"));
-        var serviceAddress = ServiceRequest.ParseHttpsUri(ServiceRequest.GetString(service, "endpoint"));
-        var resource = ServiceRequest.GetString(service, "resourceId");
-        var clientId = ServiceRequest.GetString(client, "appId");
+        var authority = ServiceRequest.ParseHttpsUri(entra?.Endpoint);
+        var serviceAddress = ServiceRequest.ParseHttpsUri(service?.Endpoint);
+        var resource = service?.ResourceId;
+        var clientId = client?.AppId;
         if (authority is null || serviceAddress is null || string.IsNullOrEmpty(resource) || string.IsNullOrEmpty(clientId))
         {
             return null;
@@ -82,28 +78,6 @@ internal static class ServiceEnvironmentParser
             Resource = resource,
             ServiceAddress = serviceAddress,
         };
-    }
-
-    /// <summary>
-    /// Returns the item of the <paramref name="arrayName"/> array whose <c>name</c> is <paramref name="name"/>,
-    /// or an undefined element.
-    /// </summary>
-    private static JsonElement FindByName(JsonElement environment, string arrayName, string name)
-    {
-        if (!environment.TryGetProperty(arrayName, out var array) || array.ValueKind != JsonValueKind.Array)
-        {
-            return default;
-        }
-
-        foreach (var item in array.EnumerateArray())
-        {
-            if (string.Equals(ServiceRequest.GetString(item, "name"), name, StringComparison.OrdinalIgnoreCase))
-            {
-                return item;
-            }
-        }
-
-        return default;
     }
 
     private static string GetDescription(string cloudName)
