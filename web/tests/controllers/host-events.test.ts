@@ -6,12 +6,12 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// main.ts is mocked, so the web UI does not start: HostEvents gets the logger and the notification center of the
-// mock, a host that lists the reports that the test gives it, and an application that records the report that it
-// is asked to open. getEvents, the function of the generated API client that HostEvents calls, is mocked as well.
+// main.ts is mocked so that the web UI doesn't start. HostEvents gets the mock logger and notification center, a
+// host that returns the reports and semantic models the test sets, and an app that records what it is asked to
+// open. getEvents, the generated client function that HostEvents calls, is mocked too.
 vi.mock("../../main", async () => (await import("../main-mock")).createMainMock({
-    app: { openReport: vi.fn() },
-    host: { listReports: vi.fn() }
+    app: { openReport: vi.fn(), openSemanticModel: vi.fn() },
+    host: { listReports: vi.fn(), listSemanticModels: vi.fn() }
 }));
 vi.mock("../../generated/bravo", async importOriginal => ({
     ...(await importOriginal<typeof import('../../generated/bravo')>()),
@@ -19,8 +19,10 @@ vi.mock("../../generated/bravo", async importOriginal => ({
 }));
 
 import { HostEvents } from '../../controllers/host-events';
-import { EventBatch, getEvents, HostEvent, DesktopReportDetails } from '../../generated/bravo';
+import { HostProblem } from '../../controllers/host-fetch';
+import { EventBatch, getEvents, HostEvent, DesktopReportDetails, SemanticModelDetails } from '../../generated/bravo';
 import { app, host, logger, notificationCenter } from '../../main';
+import { AppError } from '../../model/exceptions';
 
 const address = "http://127.0.0.1:50000";
 
@@ -46,6 +48,8 @@ describe("HostEvents", () => {
         vi.mocked(notificationCenter.add).mockReset();
         vi.mocked(app.openReport).mockReset();
         vi.mocked(host.listReports).mockReset().mockResolvedValue([]);
+        vi.mocked(app.openSemanticModel).mockReset();
+        vi.mocked(host.listSemanticModels).mockReset().mockResolvedValue([]);
 
         requests = [];
         vi.mocked(getEvents).mockReset().mockImplementation((params, options) =>
@@ -302,13 +306,69 @@ describe("HostEvents", () => {
         it.each(["powerbi://api.powerbi.com/v1.0/myorg/Sales", "pbiazure://api.powerbi.com", "asazure://westeurope.asazure.windows.net/sales"])(
             "with the server of a service is logged and opens no report: %s", async server => {
                 start();
-                requests[0].answer({ events: [activation(1, server, [], "Sales")], next: 1 });
+                requests[0].answer({ events: [activation(1, server, [], "8f3c1d2e-0001")], next: 1 });
                 await elapse();
 
                 expect(logger.log).toHaveBeenCalledTimes(1);
                 expect(host.listReports).not.toHaveBeenCalled();
                 expect(app.openReport).not.toHaveBeenCalled();
             });
+
+        // The listed model has the name that the sheet shows
+        it("with a Power BI service server opens the listed semantic model whose ID matches --database", async () => {
+            const listed: SemanticModelDetails[] = [
+                { id: "8f3c1d2e-0002", name: "Budget", endorsement: "None", connectionMode: "Supported" },
+                { id: "8F3C1D2E-0001", name: "Sales", workspaceName: "Finance", endorsement: "Certified", connectionMode: "Supported" }
+            ];
+            vi.mocked(host.listSemanticModels).mockResolvedValue(listed);
+            start();
+            requests[0].answer({ events: [activation(1, "pbiazure://api.powerbi.com", [], "8f3c1d2e-0001")], next: 1 });
+            await elapse();
+
+            expect(app.openSemanticModel).toHaveBeenCalledTimes(1);
+            expect(app.openSemanticModel).toHaveBeenCalledWith(listed[1]);
+        });
+
+        it("with a --database that matches no listed model opens a placeholder model with only that ID", async () => {
+            start();
+            requests[0].answer({ events: [activation(1, "pbiazure://api.powerbi.com", [], "8f3c1d2e-0001")], next: 1 });
+            await elapse();
+
+            expect(app.openSemanticModel).toHaveBeenCalledWith({ id: "8f3c1d2e-0001", name: "", endorsement: "None", connectionMode: "Supported" });
+        });
+
+        // The document then shows why the model can't be read
+        it("with a Power BI service server still opens the model when the list request fails, and logs the error", async () => {
+            const failure = new Error("The Power BI service did not answer.");
+            vi.mocked(host.listSemanticModels).mockRejectedValue(failure);
+            start();
+            requests[0].answer({ events: [activation(1, "pbiazure://api.powerbi.com", [], "8f3c1d2e-0001")], next: 1 });
+            await elapse();
+
+            expect(logger.logError).toHaveBeenCalledWith(failure);
+            expect(vi.mocked(app.openSemanticModel).mock.calls[0][0].id).toBe("8f3c1d2e-0001");
+        });
+
+        // The document would immediately prompt again
+        it("with a Power BI service server opens nothing when the user doesn't sign in", async () => {
+            const problem = new HostProblem(409, { status: 409, code: "SignInRequired" });
+            vi.mocked(host.listSemanticModels).mockRejectedValue(AppError.InitFromHostProblem(problem));
+            start();
+            requests[0].answer({ events: [activation(1, "pbiazure://api.powerbi.com", [], "8f3c1d2e-0001")], next: 1 });
+            await elapse();
+
+            expect(logger.logError).toHaveBeenCalledOnce();
+            expect(app.openSemanticModel).not.toHaveBeenCalled();
+        });
+
+        it("with a Power BI service server and no --database opens nothing", async () => {
+            start();
+            requests[0].answer({ events: [activation(1, "pbiazure://api.powerbi.com", [])], next: 1 });
+            await elapse();
+
+            expect(host.listSemanticModels).not.toHaveBeenCalled();
+            expect(app.openSemanticModel).not.toHaveBeenCalled();
+        });
 
         it("with errors of the command line opens no report", async () => {
             start();

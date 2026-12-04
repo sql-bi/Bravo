@@ -19,7 +19,7 @@ import { i18n } from '../model/i18n';
 import { Notify } from './notifications';
 import { NotificationSidebar } from '../view/notification-sidebar';
 import { PBIDesktopReport } from '../model/pbi-report';
-import { PBICloudDataset } from '../model/pbi-dataset';
+import { SemanticModel } from '../model/semantic-model';
 import { ErrorAlert } from '../view/error-alert';
 import { AppError } from '../model/exceptions';
 import { DiagnosticPane } from '../view/diagnostic-pane';
@@ -373,8 +373,8 @@ export class App {
         this.openDoc(new Doc(report.reportName, DocType.pbix, report));
     }
 
-    openDataset(dataset: PBICloudDataset) {
-        this.openDoc(new Doc(dataset.name, DocType.dataset, dataset));
+    openSemanticModel(model: SemanticModel) {
+        this.openDoc(new Doc(model.name, DocType.semanticModel, model));
     }
 
     openDoc(doc: Doc) {

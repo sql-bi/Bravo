@@ -9,7 +9,7 @@ import { Utils, _, __ } from '../helpers/utils';
 import { host } from '../main';
 import { Doc } from '../model/doc';
 import { I18n, i18n } from '../model/i18n';
-import { PBICloudDataset } from '../model/pbi-dataset';
+import { SemanticModel } from '../model/semantic-model';
 import { PBIDesktopReport } from '../model/pbi-report';
 import { strings } from '../model/strings';
 import { LoaderScene } from './scene-loader';
@@ -36,7 +36,7 @@ export class ExportingScene extends LoaderScene {
     }
 
     poll() {
-        host.queryExportData(<PBICloudDataset|PBIDesktopReport>this.doc.sourceData, this.doc.type)
+        host.queryExportData(<SemanticModel|PBIDesktopReport>this.doc.sourceData, this.doc.type)
             .then(job => {
                 if (job) {
                     if (job.status == ExportDataStatus.Running) {

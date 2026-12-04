@@ -82,7 +82,7 @@ export class OptionsDialogGeneral {
                 customHtml: () => `
                     <p>
                         ${auth.signedIn ? 
-                            `${i18n(strings.signedInCtrlTitle, {name: auth.account.username})} 
+                            `${i18n(strings.signedInCtrlTitle, {name: auth.accountName})} 
                                 <br><span class="link signout">${i18n(strings.signOut)}</span>` :
                             `<div class="button signin">${i18n(strings.signIn)}</div>`
                         }
@@ -111,7 +111,7 @@ export class OptionsDialogGeneral {
                 .then((response: DialogResponse) => { 
                     if (response.action == "signin")
                         _element.parentElement.innerHTML = `
-                            ${i18n(strings.signedInCtrlTitle, {name: auth.account.username})} 
+                            ${i18n(strings.signedInCtrlTitle, {name: auth.accountName})} 
                             <span class="link signout">${i18n(strings.signOut)}</span>
                         `;
                 })

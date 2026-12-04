@@ -9,7 +9,9 @@
 const userPii = [
     "email",
     "username",
-    "emailAddress"
+    "emailAddress",
+    "userPrincipalName",
+    "displayName"
 ];
 
 const databasePii = [

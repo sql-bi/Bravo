@@ -8,7 +8,7 @@ import { host } from "../main";
 import { Dic, Utils } from '../helpers/utils';
 import { daxName, FormattedMeasure, TabularDatabase, TabularDatabaseFeature, TabularDatabaseFeatureUnsupportedReason, TabularDatabaseInfo, TabularMeasure } from './tabular';
 import { deepEqual } from 'fast-equals';
-import { PBICloudDataset } from './pbi-dataset';
+import { SemanticModel } from './semantic-model';
 import { PBIDesktopReport } from './pbi-report';
 import { AppError } from '../model/exceptions';
 import sanitizeHtml from 'sanitize-html';
@@ -20,7 +20,7 @@ import { Page, PageType } from '../controllers/page';
 export enum DocType {
     vpax,
     pbix,
-    dataset,
+    semanticModel,
 }
 export enum MeasureStatus {
     NotAnalyzed,
@@ -32,7 +32,7 @@ export class Doc {
     id: string;
     name: string;
     type: DocType;
-    sourceData: File | PBICloudDataset | PBIDesktopReport;
+    sourceData: File | SemanticModel | PBIDesktopReport;
     model: TabularDatabaseInfo;
     measures: TabularMeasure[];
     features: [TabularDatabaseFeature, TabularDatabaseFeatureUnsupportedReason];
@@ -48,7 +48,7 @@ export class Doc {
         return (!this.model || (!this.model.columns.length && !this.measures.length));
     }
 
-    constructor(name: string, type: DocType, sourceData: File | PBICloudDataset | PBIDesktopReport) {
+    constructor(name: string, type: DocType, sourceData: File | SemanticModel | PBIDesktopReport) {
         this.name = (name ? sanitizeHtml(name, { allowedTags: [], allowedAttributes: {} }) : i18n(strings.defaultTabName));
         this.type = type;
         this.sourceData = sourceData;
@@ -57,7 +57,7 @@ export class Doc {
         this.orphan = false;
     }
 
-    static getId(type: DocType, sourceData: File | PBICloudDataset | PBIDesktopReport): string {
+    static getId(type: DocType, sourceData: File | SemanticModel | PBIDesktopReport): string {
         if (sourceData) {
             switch (type) {
                 case DocType.vpax:
@@ -66,10 +66,9 @@ export class Doc {
                     let hash = Md5.hashStr(file.name + file.lastModified + file.size);
                     return `${type}_${hash}`;
 
-                case DocType.dataset:
-                    let dataset = (<PBICloudDataset>sourceData);
-                    return `${type}_${dataset.serverName}_${dataset.databaseName}`;
-                    //return `${type}_${dataset.databaseName}`;
+                case DocType.semanticModel:
+                    let model = (<SemanticModel>sourceData);
+                    return `${type}_${model.id.toLowerCase()}`;
 
                 case DocType.pbix:
                     let report = (<PBIDesktopReport>sourceData);
@@ -116,11 +115,11 @@ export class Doc {
                 return host.getModelFromVpax(<File>this.sourceData)
                     .then(response => processResponse(response));
                 
-            } else if (this.type == DocType.dataset) {
-                return host.getModelFromDataset(<PBICloudDataset>this.sourceData)
+            } else if (this.type == DocType.semanticModel) {
+                return host.getModelFromSemanticModel(<SemanticModel>this.sourceData)
                     .then(response => {
 
-                        // Update the source dataset as it may have changed
+                        // Update the source model as it may have changed
                         this.sourceData = response[1]; 
                         this.name = sanitizeHtml(this.sourceData.name, { allowedTags: [], allowedAttributes: {} });
 

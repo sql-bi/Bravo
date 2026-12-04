@@ -8,13 +8,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock("../../main", async () => (await import("../main-mock")).createMainMock());
 
+// The sign-in dialog is mocked: each test sets whether the user signs in or closes it
+const signInDialog = vi.hoisted(() => ({ show: vi.fn() }));
+vi.mock("../../view/powerbi-signin", () => ({ PowerBISignin: vi.fn(function () { return signInDialog; }) }));
+
 import { Host } from '../../controllers/host';
 import { Options } from '../../controllers/options';
-import { DesktopReportDetails, FileType } from '../../generated/bravo';
-import { logger, notificationCenter } from '../../main';
+import { Account } from '../../controllers/auth';
+import { DesktopReportDetails, FileType, SemanticModelDetails } from '../../generated/bravo';
+import { auth, logger, notificationCenter } from '../../main';
 import { AppError, AppErrorType } from '../../model/exceptions';
 import en from '../../model/i18n/en';
 import { strings } from '../../model/strings';
+import { PowerBISignin } from '../../view/powerbi-signin';
 
 const address = "http://127.0.0.1:50000";
 
@@ -38,10 +44,16 @@ function failureOf(call: Promise<unknown>): Promise<AppError> {
     return call.then(() => { throw new Error("The call did not fail."); }, error => error);
 }
 
-// A fetch that never answers, and fails as fetch does once its request is aborted
+// A fetch that never answers, and fails as fetch does once its request is aborted, or at once if the request was
+// aborted before the call
 function answerNothingUntilAborted(_input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
     return new Promise((_, reject) => {
-        init?.signal?.addEventListener("abort", () => reject(new DOMException("The request was aborted.", "AbortError")));
+        const abort = () => reject(new DOMException("The request was aborted.", "AbortError"));
+
+        if (init?.signal?.aborted)
+            abort();
+        else
+            init?.signal?.addEventListener("abort", abort);
     });
 }
 
@@ -331,13 +343,13 @@ describe("Host", () => {
     describe("a call that has no route in the host yet", () => {
 
         it("sends nothing", async () => {
-            await failureOf(host.listDatasets());
+            await failureOf(host.getDateConfigurations());
 
             expect(fetchMock).not.toHaveBeenCalled();
         });
 
         it("fails at once with an error that says that the feature is not available yet", async () => {
-            const error = await failureOf(host.listDatasets());
+            const error = await failureOf(host.getDateConfigurations());
 
             expect(error).toBeInstanceOf(AppError);
             expect(error.type).toBe(AppErrorType.Generic);
@@ -350,7 +362,7 @@ describe("Host", () => {
             vi.useFakeTimers();
             try {
                 let failed = false;
-                host.listDatasets().catch(() => { failed = true; });
+                host.getDateConfigurations().catch(() => { failed = true; });
 
                 await Promise.resolve();
                 await Promise.resolve();
@@ -368,6 +380,278 @@ describe("Host", () => {
 
             expect(error.requestAborted).toBe(false);
             expect(error.code).toBeUndefined();
+        });
+    });
+
+    describe("sign-in", () => {
+
+        const account = { id: "account-id", userPrincipalName: "user@contoso.com", displayName: "Ada Lovelace" };
+
+        beforeEach(() => {
+            auth.startupSignIn = Promise.resolve();
+        });
+
+        it("discoverServiceEnvironments posts the email address and returns the environments", async () => {
+            const environments = [{ name: "GlobalCloud", description: "Power BI" }];
+            fetchMock.mockResolvedValue(answer(200, environments));
+
+            const discovered = await host.discoverServiceEnvironments("user@contoso.com");
+
+            const [url, init] = fetchMock.mock.calls[0];
+            expect([url, init?.method]).toEqual([`${address}/power-bi/service/environments/discover`, "POST"]);
+            expect(JSON.parse(<string>init?.body)).toEqual({ email: "user@contoso.com" });
+            expect(discovered).toEqual(environments);
+        });
+
+        it("signIn posts the email address and the environment name, and returns the signed-in account", async () => {
+            fetchMock.mockResolvedValue(answer(200, { account: account }));
+
+            const signedIn = await host.signIn({ email: "user@contoso.com", environmentName: "GlobalCloud" });
+
+            const [url, init] = fetchMock.mock.calls[0];
+            expect([url, init?.method]).toEqual([`${address}/power-bi/service/account/sign-in`, "POST"]);
+            expect(JSON.parse(<string>init?.body)).toEqual({ email: "user@contoso.com", environmentName: "GlobalCloud" });
+            expect(signedIn).toEqual(account);
+        });
+
+        it("signIn returns undefined when the user closes the sign-in window", async () => {
+            fetchMock.mockResolvedValue(answer(200, {}));
+
+            const signedIn = await host.signIn({ email: "user@contoso.com", environmentName: "GlobalCloud" });
+
+            expect(signedIn).toBeUndefined();
+        });
+
+        it("signIn rejects with the localized text for the host's error code", async () => {
+            fetchMock.mockResolvedValue(answer(409, { status: 409, code: "SignInTimedOut" }, "application/problem+json"));
+
+            const error = await failureOf(host.signIn({ email: "user@contoso.com", environmentName: "GlobalCloud" }));
+
+            expect([error.type, error.code]).toEqual([AppErrorType.Managed, "SignInTimedOut"]);
+            expect(error.message).toBe(en.strings[strings.errorSignInTimedOut]);
+        });
+
+        it("abortSignIn aborts a pending sign-in", async () => {
+            fetchMock.mockImplementation(answerNothingUntilAborted);
+            const call = failureOf(host.signIn({ email: "user@contoso.com", environmentName: "GlobalCloud" }));
+            await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+
+            host.abortSignIn();
+
+            const error = await call;
+            expect(error.requestAborted).toBe(true);
+        });
+
+        it("signIn waits for the startup sign-in", async () => {
+            let completeStartupSignIn: () => void;
+            auth.startupSignIn = new Promise(resolve => { completeStartupSignIn = resolve; });
+            fetchMock.mockResolvedValue(answer(200, { account: account }));
+
+            const call = host.signIn({ email: "user@contoso.com", environmentName: "GlobalCloud" });
+            await Promise.resolve();
+            expect(fetchMock).not.toHaveBeenCalled();
+
+            completeStartupSignIn();
+            expect(await call).toEqual(account);
+            expect(fetchMock).toHaveBeenCalledOnce();
+        });
+
+        it("abortSignIn during the startup sign-in aborts the request before it is sent", async () => {
+            let completeStartupSignIn: () => void;
+            auth.startupSignIn = new Promise(resolve => { completeStartupSignIn = resolve; });
+
+            // fetch sends nothing for a signal that is already aborted, so record the signal state at the call
+            const abortedAtCall: boolean[] = [];
+            fetchMock.mockImplementation((input, init) => {
+                abortedAtCall.push(init?.signal?.aborted ?? false);
+                return answerNothingUntilAborted(input, init);
+            });
+            const call = failureOf(host.signIn({ email: "user@contoso.com", environmentName: "GlobalCloud" }));
+
+            host.abortSignIn();
+            completeStartupSignIn();
+
+            const error = await call;
+            expect(error.requestAborted).toBe(true);
+            expect(abortedAtCall).toEqual([true]);
+        });
+
+        it("signInSilently posts to the silent sign-in route", async () => {
+            fetchMock.mockResolvedValue(answer(200, { account: account }));
+
+            const signedIn = await host.signInSilently({ email: "user@contoso.com", environmentName: "GlobalCloud" });
+
+            const [url, init] = fetchMock.mock.calls[0];
+            expect([url, init?.method]).toEqual([`${address}/power-bi/service/account/sign-in-silently`, "POST"]);
+            expect(signedIn).toEqual(account);
+        });
+
+        it("signOut posts to the sign-out route", async () => {
+            fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+
+            await host.signOut();
+
+            const [url, init] = fetchMock.mock.calls[0];
+            expect([url, init?.method]).toEqual([`${address}/power-bi/service/account/sign-out`, "POST"]);
+        });
+
+        it("getAccountPicture returns the picture, or undefined when the account has none", async () => {
+            fetchMock.mockResolvedValueOnce(answer(200, { picture: "data:image/png;base64,AAAA" }));
+            fetchMock.mockResolvedValueOnce(answer(200, {}));
+
+            const pictures = [await host.getAccountPicture(), await host.getAccountPicture()];
+
+            expect(pictures).toEqual(["data:image/png;base64,AAAA", undefined]);
+        });
+    });
+
+    describe("semantic models", () => {
+
+        const sales: SemanticModelDetails = { id: "8F3C1D2E-0001", name: "Sales", workspaceName: "Finance", owner: "Ada Lovelace", endorsement: "Certified", connectionMode: "Supported" };
+        const azure: SemanticModelDetails = { id: "8f3c1d2e-0002", name: "Azure", endorsement: "None", connectionMode: "UnsupportedAzureAnalysisServices" };
+        const signInRequiredResponse = () => answer(409, { status: 409, code: "SignInRequired" }, "application/problem+json");
+
+        beforeEach(() => {
+            signInDialog.show.mockReset();
+            vi.mocked(PowerBISignin).mockClear();
+            vi.mocked(auth.signIn).mockReset();
+            vi.mocked(auth.markSignedOut).mockReset();
+            auth.account = null;
+            auth.startupSignIn = Promise.resolve();
+        });
+
+        it("listSemanticModels returns the models as the host sent them", async () => {
+            fetchMock.mockResolvedValue(answer(200, [sales, azure]));
+
+            const models = await host.listSemanticModels();
+
+            const [url, init] = fetchMock.mock.calls[0];
+            expect([url, init?.method]).toEqual([`${address}/power-bi/service/semantic-models`, "GET"]);
+            expect(models).toEqual([sales, azure]);
+            expect(PowerBISignin).not.toHaveBeenCalled();
+        });
+
+        it("listSemanticModels waits for the startup sign-in", async () => {
+            let completeStartupSignIn: () => void;
+            auth.startupSignIn = new Promise(resolve => { completeStartupSignIn = resolve; });
+            fetchMock.mockResolvedValue(answer(200, []));
+
+            const call = host.listSemanticModels();
+            await Promise.resolve();
+            expect(fetchMock).not.toHaveBeenCalled();
+
+            completeStartupSignIn();
+            await call;
+            expect(fetchMock).toHaveBeenCalledOnce();
+        });
+
+        it("listSemanticModels retries after the user signs in from the dialog", async () => {
+            fetchMock.mockResolvedValueOnce(signInRequiredResponse());
+            fetchMock.mockResolvedValueOnce(answer(200, [sales]));
+            signInDialog.show.mockResolvedValue({ action: "signin" });
+
+            const models = await host.listSemanticModels();
+
+            expect(models).toEqual([sales]);
+            expect(PowerBISignin).toHaveBeenCalledOnce();
+            expect(fetchMock).toHaveBeenCalledTimes(2);
+        });
+
+        it("listSemanticModels rejects with SignInRequired and doesn't retry when the user closes the dialog", async () => {
+            fetchMock.mockResolvedValue(signInRequiredResponse());
+            signInDialog.show.mockResolvedValue({ action: "cancel" });
+
+            const error = await failureOf(host.listSemanticModels());
+
+            expect(error.code).toBe("SignInRequired");
+            expect(error.message).toBe(en.strings[strings.errorNotConnected]);
+            expect(fetchMock).toHaveBeenCalledOnce();
+        });
+
+        // Retrying again would reopen the dialog right after the user signed in
+        it("listSemanticModels retries only once and rejects with a second SignInRequired", async () => {
+            fetchMock.mockImplementation(async () => signInRequiredResponse());
+            signInDialog.show.mockResolvedValue({ action: "signin" });
+
+            const error = await failureOf(host.listSemanticModels());
+
+            expect(error.code).toBe("SignInRequired");
+            expect(PowerBISignin).toHaveBeenCalledOnce();
+            expect(fetchMock).toHaveBeenCalledTimes(2);
+        });
+
+        it("two concurrent calls that get SignInRequired share one sign-in dialog", async () => {
+            fetchMock.mockResolvedValueOnce(signInRequiredResponse());
+            fetchMock.mockResolvedValueOnce(signInRequiredResponse());
+            fetchMock.mockImplementation(async () => answer(200, [sales]));
+            signInDialog.show.mockResolvedValue({ action: "signin" });
+
+            const lists = await Promise.all([host.listSemanticModels(), host.listSemanticModels()]);
+
+            expect(lists).toEqual([[sales], [sales]]);
+            expect(PowerBISignin).toHaveBeenCalledOnce();
+        });
+
+        it("listSemanticModels doesn't prompt for any other error", async () => {
+            fetchMock.mockResolvedValue(answer(409, { status: 409, code: "ServiceRequestFailed" }, "application/problem+json"));
+
+            const error = await failureOf(host.listSemanticModels());
+
+            expect(error.code).toBe("ServiceRequestFailed");
+            expect(PowerBISignin).not.toHaveBeenCalled();
+        });
+
+        // The host can lose the session while the web UI still shows the account, for example after a
+        // password change
+        it("listSemanticModels signs the displayed account in again without the dialog", async () => {
+            auth.account = <Account>{ id: "account-id", userPrincipalName: "user@contoso.com", environmentName: "GlobalCloud", environments: [] };
+            fetchMock.mockResolvedValueOnce(signInRequiredResponse());
+            fetchMock.mockResolvedValueOnce(answer(200, [sales]));
+            vi.mocked(auth.signIn).mockResolvedValue(true);
+
+            const models = await host.listSemanticModels();
+
+            expect(models).toEqual([sales]);
+            expect(auth.markSignedOut).toHaveBeenCalledOnce();
+            expect(auth.signIn).toHaveBeenCalledWith({ email: "user@contoso.com", environmentName: "GlobalCloud", environments: [] });
+            expect(PowerBISignin).not.toHaveBeenCalled();
+        });
+
+        it("listSemanticModels rejects with SignInRequired when the user closes the sign-in window of the displayed account", async () => {
+            auth.account = <Account>{ id: "account-id", userPrincipalName: "user@contoso.com", environmentName: "GlobalCloud", environments: [] };
+            fetchMock.mockResolvedValue(signInRequiredResponse());
+            vi.mocked(auth.signIn).mockResolvedValue(false);
+
+            const error = await failureOf(host.listSemanticModels());
+
+            expect(error.code).toBe("SignInRequired");
+            expect(fetchMock).toHaveBeenCalledOnce();
+        });
+
+        // A document keeps the model it was opened with; a model opened by an activation has only its ID
+        it("validateSemanticModelConnection returns the model as currently listed, matching the ID case-insensitively", async () => {
+            fetchMock.mockResolvedValue(answer(200, [azure, sales]));
+
+            const model = await host.validateSemanticModelConnection({ id: "8f3c1d2e-0001", name: "", endorsement: "None", connectionMode: "Supported" });
+
+            expect(model).toEqual(sales);
+        });
+
+        it("validateSemanticModelConnection rejects an unsupported model with the reason", async () => {
+            fetchMock.mockResolvedValue(answer(200, [azure, sales]));
+
+            const error = await failureOf(host.validateSemanticModelConnection({ ...azure, connectionMode: "Supported" }));
+
+            expect(error.type).toBe(AppErrorType.Managed);
+            expect(error.message).toBe(en.strings[strings.errorDatasetConnectionUnsupportedAzureAnalysisServices]);
+        });
+
+        it("validateSemanticModelConnection rejects a model that is no longer listed", async () => {
+            fetchMock.mockResolvedValue(answer(200, [sales]));
+
+            const error = await failureOf(host.validateSemanticModelConnection(azure));
+
+            expect(error.message).toBe(en.strings[strings.errorDatasetNotFound]);
         });
     });
 

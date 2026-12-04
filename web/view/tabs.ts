@@ -24,6 +24,14 @@ export interface RemovedTabInfo {
 
 export class Tabs extends View {
 
+    // The icon CSS class for each document type. Semantic models keep the class name that the stylesheet
+    // already has, icon-dataset
+    static IconClasses: Record<DocType, string> = {
+        [DocType.vpax]: "icon-vpax",
+        [DocType.pbix]: "icon-pbix",
+        [DocType.semanticModel]: "icon-dataset"
+    };
+
     tabs: Dic<string> = {};
     tabIncremental = 0;
     currentTab: string;
@@ -113,7 +121,7 @@ export class Tabs extends View {
         this.chromeTabs.addTab({
             title: name,
             id: id,
-            favicon: `icon-${DocType[doc.type]}`
+            favicon: Tabs.IconClasses[doc.type]
         });
     }
 

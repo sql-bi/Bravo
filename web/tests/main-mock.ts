@@ -26,7 +26,7 @@ export function createMainMock(parts: Record<string, unknown> = {}) {
         debug: { enabled: false, catchApiCall: (): null => null, logTelemetry: vi.fn() },
         logger: { log: vi.fn(), updateLog: vi.fn(), logError: vi.fn() },
         telemetry: { enabled: false, track: vi.fn(), trackError: vi.fn() },
-        auth: { signedIn: false, on: vi.fn() },
+        auth: { signedIn: false, account: <unknown>null, startupSignIn: Promise.resolve(), on: vi.fn(), signIn: vi.fn(), markSignedOut: vi.fn() },
         host: {},
         themeController: { on: vi.fn() },
         pbiDesktop: {},

@@ -20,8 +20,9 @@ internal static class DesktopReportDataSource
     private const string LocalEnginePrefix = "localhost:";
 
     // The servers of the Power BI service and of Azure Analysis Services, which Power BI Desktop names for a
-    // report with a live connection to one of them. The web UI has the same list, and opens no report for an
-    // activation with such a server (HostEvents.ServiceSchemes in web/controllers/host-events.ts).
+    // report with a live connection to one of them. The web UI has the same list and, for an activation with
+    // such a server, opens a semantic model instead of a report (HostEvents.ServiceSchemes in
+    // web/controllers/host-events.ts).
     private static readonly ImmutableArray<string> s_serviceSchemes = ["powerbi://", "pbiazure://", "asazure://"];
 
     /// <summary>

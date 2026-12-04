@@ -6,12 +6,11 @@
 
 import { Dispatchable } from '../helpers/dispatchable';
 import { Dic, Utils } from '../helpers/utils';
-import { debug, logger, notificationCenter } from '../main';
+import { auth, debug, logger, notificationCenter } from '../main';
 import { DocType } from '../model/doc';
 import { AppError, AppProblem } from '../model/exceptions';
-import { PBICloudDataset, PBICloudDatasetConnectionMode } from '../model/pbi-dataset';
+import { findSemanticModel, SemanticModel } from '../model/semantic-model';
 import { FormattedMeasure, TabularDatabase, TabularDatabaseServer, TabularMeasure, TabularTable } from '../model/tabular';
-import { Account } from './auth';
 import * as hostApi from '../generated/bravo';
 import { connectHost } from './host-fetch';
 import { FormatDaxOptions, Options } from './options';
@@ -22,23 +21,14 @@ import { strings } from '../model/strings';
 import { LogMessageObj } from './logger';
 import { DateConfiguration, DateTemplate, sanitizeTemplates, TableValidation } from '../model/dates';
 import { ModelChanges } from '../model/model-changes';
-import { CloudEnvironment } from '../model/pbi-cloud';
+import { PowerBISignin } from '../view/powerbi-signin';
+import { DialogResponse } from '../view/dialog';
 
 interface ApiRequest {
     action: string
     controller: AbortController
 }
 
-export interface HostSignInRequest {
-    email: string
-    environment: CloudEnvironment
-}
-export interface HostGetEnvironmentsResponse {
-    environments: CloudEnvironment[]
-}
-export interface HostSignInResponse {
-    account: Account
-}
 export interface FormatDaxRequest {
     options: FormatDaxRequestOptions
     measures: TabularMeasure[]
@@ -53,8 +43,8 @@ export interface UpdatePBIDesktopReportRequest{
     measures: FormattedMeasure[]
 }
 
-export interface UpdatePBICloudDatasetRequest{
-    dataset: PBICloudDataset
+export interface UpdateSemanticModelRequest{
+    semanticModel: SemanticModel
     measures: FormattedMeasure[]
 }
 
@@ -102,9 +92,9 @@ export interface ExportDelimitedTextFromPBIReportRequest{
     settings: ExportDelimitedTextSettings
     report: PBIDesktopReport
 }
-export interface ExportDelimitedTextFromPBICloudDatasetRequest{
+export interface ExportDelimitedTextFromSemanticModelRequest{
     settings: ExportDelimitedTextSettings
-    dataset: PBICloudDataset
+    semanticModel: SemanticModel
 }
 
 export interface ExportExcelFromPBIReportRequest{
@@ -112,9 +102,9 @@ export interface ExportExcelFromPBIReportRequest{
     report:	PBIDesktopReport
 }
 
-export interface ExportExcelFromPBICloudDatasetRequest{
+export interface ExportExcelFromSemanticModelRequest{
     settings: ExportExcelSettings
-    dataset: PBICloudDataset
+    semanticModel: SemanticModel
 }
 
 export interface ManageDatesPBIDesktopReportConfigurationRequest {
@@ -146,6 +136,10 @@ export class Host extends Dispatchable {
     address: string;
     token: string;
     requests: Dic<ApiRequest>;
+
+    // The pending sign-in prompt, if any. Calls that get SignInRequired while it is pending share it, so only
+    // one sign-in dialog opens
+    signInPrompt: Promise<boolean> = null;
 
     constructor(address: string, token: string) {
         super();
@@ -197,6 +191,55 @@ export class Host extends Dispatchable {
             });
     }
 
+    /**
+     * Calls a generated client function that requires a signed-in Power BI account. Waits for the startup
+     * sign-in first. If the host responds with SignInRequired, prompts the user to sign in and retries once.
+     * If the user doesn't sign in, rejects with the original error. This is the only place where a missing
+     * sign-in opens the sign-in dialog.
+     */
+    callWithSignIn<T>(operation: string, call: (init: RequestInit) => Promise<T>): Promise<T> {
+
+        return auth.startupSignIn
+            .then(() => this.apiClientCall(operation, call))
+            .catch((error: AppError) => {
+                if (error.code !== hostApi.ProblemCode.SignInRequired)
+                    throw error;
+
+                return this.promptSignIn().then(signedIn => {
+                    if (!signedIn)
+                        throw error;
+
+                    return this.apiClientCall(operation, call);
+                });
+            });
+    }
+
+    /**
+     * Signs in after the host responded with SignInRequired. If the web UI still showed an account, signs that
+     * account in again, and the host shows its sign-in window. Otherwise shows the sign-in dialog. Resolves
+     * with false if the user closed the window or the dialog.
+     */
+    promptSignIn(): Promise<boolean> {
+
+        if (!this.signInPrompt) {
+
+            const account = auth.account;
+            auth.markSignedOut();
+
+            const prompt = (account ?
+                auth.signIn({ email: account.userPrincipalName, environmentName: account.environmentName, environments: account.environments }) :
+                new PowerBISignin().show()
+                    .then((response: DialogResponse) => response.action == "signin")
+            );
+
+            this.signInPrompt = prompt.finally(() => {
+                this.signInPrompt = null;
+            });
+        }
+
+        return this.signInPrompt;
+    }
+
     apiCallCompleted(requestId: string) {
         delete this.requests[requestId];
     }
@@ -246,36 +289,45 @@ export class Host extends Dispatchable {
 
     /**** APIs ****/
 
-    /* Authentication */
-    getEnvironments(email: string) {
-        return (<Promise<HostGetEnvironmentsResponse>>this.apiCall("auth/GetEnvironments", { email: email }, {}, false))
-            .then(response => response.environments);
+    /* Sign-in */
+
+    // Returns the Power BI environments of the account with this email address, or an empty list if the
+    // service doesn't know the account
+    discoverServiceEnvironments(email: string) {
+        return this.apiClientCall("DiscoverServiceEnvironments", init => hostApi.discoverServiceEnvironments({ email: email }, init));
     }
 
-    signIn(request?: HostSignInRequest) {
-        const logSettings: ApiLogSettings = {};
+    // The host shows the Windows sign-in window, or opens the sign-in page in the system browser, and responds
+    // once the user signs in or closes the window, which can take minutes. The result is the account, or
+    // undefined if the user closed the window. abortSignIn stops waiting
+    signIn(request: hostApi.SignInRequest) {
 
-        return (<Promise<HostSignInResponse>>this.apiCall("auth/SignIn", request || {}, { method: "POST" }, false, logSettings))
-            .then(response => response?.account);
+        // The host runs one sign-in at a time and rejects a second one with SignInInProgress, so the request
+        // waits for the startup sign-in. The wait is inside the registered call: if abortSignIn runs meanwhile,
+        // fetch gets an aborted signal and sends nothing
+        return this.apiClientCall("SignIn", init => auth.startupSignIn.then(() => hostApi.signIn(request, init)))
+            .then(result => result.account);
+    }
+    abortSignIn() {
+        this.apiAbortByAction("SignIn");
     }
 
-    /*signIn(email?: string) {
-        const logSettings: ApiLogSettings = {};
-
-        return <Promise<Account>>this.apiCall("auth/SignIn", email ? { email: email } : {}, {}, false, logSettings);
-    }*/
+    // Signs in silently with the tokens that the host cached. The result is undefined if the sign-in needs user
+    // interaction
+    signInSilently(request: hostApi.SignInRequest) {
+        return this.apiClientCall("SignInSilently", init => hostApi.signInSilently(request, init))
+            .then(result => result.account);
+    }
 
     signOut() {
-        const logSettings: ApiLogSettings = {};
-
-        return this.apiCall("auth/SignOut", {}, {}, false, logSettings);
+        return this.apiClientCall("SignOut", init => hostApi.signOut(init));
     }
 
-    getUserAvatar() {
-        return <Promise<string>>this.apiCall("auth/GetUserAvatar", {}, {}, false);
+    // Returns the picture of the signed-in account as a data URL, or undefined if the account has no picture
+    getAccountPicture() {
+        return this.apiClientCall("GetAccountPicture", init => hostApi.getAccountPicture(init))
+            .then(result => result.picture);
     }
-
-
 
     /* Analyze Model */
 
@@ -321,66 +373,56 @@ export class Host extends Dispatchable {
         });
     }
 
-    getModelFromDataset(dataset: PBICloudDataset) {
+    getModelFromSemanticModel(model: SemanticModel) {
         const logSettings: ApiLogSettings = {};
 
-        return this.validateDatasetConnection(dataset)
-            .then(dataset => {
-                return this.apiCall("api/GetModelFromDataset", dataset, { method: "POST" }, true, logSettings)
-                    .then(database => <[TabularDatabase, PBICloudDataset]>[database, dataset]);
+        return this.validateSemanticModelConnection(model)
+            .then(model => {
+                return this.apiCall("api/GetModelFromDataset", model, { method: "POST" }, true, logSettings)
+                    .then(database => <[TabularDatabase, SemanticModel]>[database, model]);
             });
     }
-    validateDatasetConnection(dataset: PBICloudDataset): Promise<PBICloudDataset> {
+
+    /**
+     * Returns the model as the host currently lists it. A document keeps the model it was opened with, whose
+     * name and connection mode may be stale; a model opened by an activation has only its ID. Rejects with the
+     * reason if the host no longer lists the model or the application can't open it.
+     */
+    validateSemanticModelConnection(model: SemanticModel): Promise<SemanticModel> {
         const logSettings: ApiLogSettings = {};
 
-        const connectionError = (connectionMode: PBICloudDatasetConnectionMode, diagnostic?: any) => {
-            let errorKey = `errorDatasetConnection${PBICloudDatasetConnectionMode[connectionMode]}`;
-            let message = i18n(errorKey in strings ? (<any>strings)[errorKey] : strings.errorConnectionUnsupported);
-            let details = (diagnostic ? JSON.stringify(diagnostic) : null);
+        return this.listSemanticModels()
+            .then(models => {
+                const listed = findSemanticModel(models, model.id);
+                if (listed && listed.connectionMode == hostApi.SemanticModelConnectionMode.Supported)
+                    return listed;
 
-            return AppError.InitFromProblemCode(AppProblem.ConnectionUnsupported, message, details);
-        };
+                this.apiLog("api/GetModelFromDataset", listed ?? model, logSettings);
 
-        return new Promise((resolve, reject) => {
-            this.listDatasets()
-                .then((datasets: PBICloudDataset[]) => {
-                    let foundDataset = dataset;
-                    for (let i = 0; i < datasets.length; i++) {
-                        if (datasets[i].serverName == dataset.serverName && datasets[i].databaseName == dataset.databaseName) {
-                            foundDataset = datasets[i];
-                            if (foundDataset.connectionMode == PBICloudDatasetConnectionMode.Supported) {
-                                resolve(foundDataset);
-                                return;
-                            }
-                            break;
-                        }
-                    }
+                // The string key is errorDatasetConnection followed by the host's SemanticModelConnectionMode name
+                const errorKey = (listed ? `errorDatasetConnection${listed.connectionMode}` : "errorDatasetNotFound");
+                const message = i18n(errorKey in strings ? (<any>strings)[errorKey] : strings.errorConnectionUnsupported);
 
-                    this.apiLog("api/GetModelFromDataset", foundDataset, logSettings);
-                    reject(connectionError(foundDataset.connectionMode, foundDataset.diagnostic));
-                })
-                .catch(error => {
-                    reject(error);
-                });
-        });
+                throw AppError.InitFromProblemCode(AppProblem.ConnectionUnsupported, message);
+            });
     }
 
     listReports() {
         return this.apiClientCall("ListDesktopReports", init => hostApi.listDesktopReports(init));
     }
 
-    listDatasets() {
-        const logSettings: ApiLogSettings = {}; 
-
-        return <Promise<PBICloudDataset[]>>this.apiCall("api/ListDatasets", {}, {}, true, logSettings);
+    // Returns the semantic models of the signed-in account. The host reads them from the Power BI service on
+    // every call. Prompts the user to sign in if no account is signed in
+    listSemanticModels() {
+        return this.callWithSignIn("ListSemanticModels", init => hostApi.listSemanticModels(init));
     }
 
-    exportVpax(datasource: PBIDesktopReport | PBICloudDataset, type: DocType) {
-        return <Promise<boolean>>this.apiCall(`api/ExportVpaxFrom${type == DocType.dataset ? "Dataset" : "Report"}`, datasource, { method: "POST" })
+    exportVpax(datasource: PBIDesktopReport | SemanticModel, type: DocType) {
+        return <Promise<boolean>>this.apiCall(`api/ExportVpaxFrom${type == DocType.semanticModel ? "Dataset" : "Report"}`, datasource, { method: "POST" })
             .then(response => (response !== null));
     }
     abortExportVpax(type: DocType) {
-        this.apiAbortByAction(`api/ExportVpaxFrom${type == DocType.dataset ? "Dataset" : "Report"}`);
+        this.apiAbortByAction(`api/ExportVpaxFrom${type == DocType.semanticModel ? "Dataset" : "Report"}`);
     }
 
     /* Format DAX */
@@ -391,30 +433,30 @@ export class Host extends Dispatchable {
         return <Promise<FormattedMeasure[]>>this.apiCall("api/FormatDax", request, { method: "POST" }, true, logSettings);
     }
     abortFormatDax(type: DocType) {
-        this.apiAbortByAction(["api/FormatDax", `api/Update${type == DocType.dataset ? "Dataset" : "Report"}`]);
+        this.apiAbortByAction(["api/FormatDax", `api/Update${type == DocType.semanticModel ? "Dataset" : "Report"}`]);
     }
 
-    updateModel(request: UpdatePBIDesktopReportRequest | UpdatePBICloudDatasetRequest, type: DocType) {
+    updateModel(request: UpdatePBIDesktopReportRequest | UpdateSemanticModelRequest, type: DocType) {
         const logSettings: ApiLogSettings = {};
         
-        return <Promise<DatabaseUpdateResult>>this.apiCall(`api/Update${type == DocType.dataset ? "Dataset" : "Report"}`, request, { method: "POST" }, true, logSettings);
+        return <Promise<DatabaseUpdateResult>>this.apiCall(`api/Update${type == DocType.semanticModel ? "Dataset" : "Report"}`, request, { method: "POST" }, true, logSettings);
     }
 
     /* Export Data */
 
-    exportData(request: ExportDelimitedTextFromPBIReportRequest | ExportDelimitedTextFromPBICloudDatasetRequest | ExportExcelFromPBIReportRequest | ExportExcelFromPBICloudDatasetRequest, format: ExportDataFormat, type: DocType) {
-        return <Promise<ExportDataJob>>this.apiCall(`api/Export${format}From${type == DocType.dataset ? "Dataset" : "Report"}`, request, { method: "POST" }, true, null, 0);
+    exportData(request: ExportDelimitedTextFromPBIReportRequest | ExportDelimitedTextFromSemanticModelRequest | ExportExcelFromPBIReportRequest | ExportExcelFromSemanticModelRequest, format: ExportDataFormat, type: DocType) {
+        return <Promise<ExportDataJob>>this.apiCall(`api/Export${format}From${type == DocType.semanticModel ? "Dataset" : "Report"}`, request, { method: "POST" }, true, null, 0);
     }
 
-    queryExportData(datasource: PBIDesktopReport | PBICloudDataset, type: DocType) {
-        return <Promise<ExportDataJob>>this.apiCall(`api/QueryExportFrom${type == DocType.dataset ? "Dataset" : "Report"}`, datasource, { method: "POST" });
+    queryExportData(datasource: PBIDesktopReport | SemanticModel, type: DocType) {
+        return <Promise<ExportDataJob>>this.apiCall(`api/QueryExportFrom${type == DocType.semanticModel ? "Dataset" : "Report"}`, datasource, { method: "POST" });
     }
 
     abortExportData(type: DocType) {
 
         let actions: string[] = [];
         Object.values(ExportDataFormat).forEach(format => {
-            actions.push(`api/Export${format}From${type == DocType.dataset ? "Dataset" : "Report"}`);
+            actions.push(`api/Export${format}From${type == DocType.semanticModel ? "Dataset" : "Report"}`);
         });
         this.apiAbortByAction(actions);
     }

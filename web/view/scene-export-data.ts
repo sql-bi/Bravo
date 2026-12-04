@@ -6,7 +6,7 @@
 
 import sanitizeHtml from 'sanitize-html';
 import { Tabulator } from 'tabulator-tables';
-import { ExportDataFormat, ExportDataStatus, ExportDelimitedTextFromPBICloudDatasetRequest, ExportDelimitedTextFromPBIReportRequest, ExportDelimitedTextSettings, ExportExcelFromPBICloudDatasetRequest, ExportExcelFromPBIReportRequest, ExportExcelSettings } from '../controllers/host';
+import { ExportDataFormat, ExportDataStatus, ExportDelimitedTextFromSemanticModelRequest, ExportDelimitedTextFromPBIReportRequest, ExportDelimitedTextSettings, ExportExcelFromSemanticModelRequest, ExportExcelFromPBIReportRequest, ExportExcelSettings } from '../controllers/host';
 import { OptionsStore } from '../controllers/options';
 import { PageType } from '../controllers/page';
 import { ContextMenu } from '../helpers/contextmenu';
@@ -463,10 +463,10 @@ export class ExportDataScene extends DocScene {
                 quoteStringFields: this.config.options.quoteStringFields
             };
 
-            if (this.doc.type == DocType.dataset) {
-                exportRequest = <ExportDelimitedTextFromPBICloudDatasetRequest>{
+            if (this.doc.type == DocType.semanticModel) {
+                exportRequest = <ExportDelimitedTextFromSemanticModelRequest>{
                     settings: settings,
-                    dataset: this.doc.sourceData
+                    semanticModel: this.doc.sourceData
                 };
             } else {
                 exportRequest = <ExportDelimitedTextFromPBIReportRequest>{
@@ -480,10 +480,10 @@ export class ExportDataScene extends DocScene {
                 tables: tables,
                 createExportSummary: this.config.options.createExportSummary
             };
-            if (this.doc.type == DocType.dataset) {
-                exportRequest = <ExportExcelFromPBICloudDatasetRequest>{
+            if (this.doc.type == DocType.semanticModel) {
+                exportRequest = <ExportExcelFromSemanticModelRequest>{
                     settings: settings,
-                    dataset: this.doc.sourceData
+                    semanticModel: this.doc.sourceData
                 };
             } else {
                 exportRequest = <ExportExcelFromPBIReportRequest>{

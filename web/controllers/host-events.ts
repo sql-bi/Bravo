@@ -4,8 +4,10 @@
  * https://www.sqlbi.com
 */
 
-import { ActivationEvent, DiagnosticLevel, getEvents, HostEvent, DesktopReportConnectionMode, DesktopReportDetails } from '../generated/bravo';
+import { ActivationEvent, DiagnosticLevel, getEvents, HostEvent, DesktopReportConnectionMode, DesktopReportDetails, ProblemCode, SemanticModelConnectionMode, SemanticModelDetails, SemanticModelEndorsement } from '../generated/bravo';
 import { app, host, logger, notificationCenter } from '../main';
+import { AppError } from '../model/exceptions';
+import { findSemanticModel } from '../model/semantic-model';
 import { i18n } from '../model/i18n';
 import { strings } from '../model/strings';
 import { Notify } from './notifications';
@@ -27,9 +29,10 @@ export class HostEvents {
     static FirstRetrySeconds = 1;
     static MaxRetrySeconds = 30;
 
-    // Server name prefixes of the Power BI service and of Azure Analysis Services, which Power BI Desktop passes
-    // in --server for a report with a live connection. The host has the same list, and refuses a tabular session
-    // on such a server (DesktopReportDataSource in src/Bravo.Platform.Windows/PowerBI/Desktop)
+    // Server name prefixes of the Power BI service and Azure Analysis Services. Power BI Desktop passes such a
+    // server in --server for a report with a live connection, whose model is a semantic model of the service,
+    // not a report. The host has the same list and refuses a tabular session when a report names such a server
+    // (DesktopReportDataSource in src/Bravo.Platform.Windows/PowerBI/Desktop)
     static ServiceSchemes = ["powerbi://", "pbiazure://", "asazure://"];
 
     address: string;
@@ -106,8 +109,8 @@ export class HostEvents {
     /**
      * Handles an Activation event. The host publishes one for each start of the application, the first one
      * included. An event without serverName needs no action. With serverName, Power BI Desktop started the
-     * application as an external tool: the activation is logged and its report is opened. For a server of the
-     * Power BI service the activation is only logged: the host API has no route for a semantic model yet.
+     * application as an external tool: the activation is logged and its report is opened, or its semantic model
+     * if the server is a Power BI service server.
      */
     activated(activation: ActivationEvent) {
 
@@ -119,6 +122,8 @@ export class HostEvents {
             const server = activation.serverName.toLowerCase();
             if (!HostEvents.ServiceSchemes.some(scheme => server.startsWith(scheme)))
                 this.openReport(activation.serverName, activation.databaseName);
+            else if (activation.databaseName)
+                this.openSemanticModel(activation.databaseName);
         }
     }
 
@@ -148,6 +153,39 @@ export class HostEvents {
         };
 
         app.openReport(report);
+    }
+
+    /**
+     * Opens the semantic model behind a report with a live connection to the Power BI service. Power BI Desktop
+     * passes the service-assigned model ID in --database, which matches the `id` of a model returned by
+     * host.listSemanticModels().
+     *
+     * - If the user isn't signed in, listSemanticModels prompts for sign-in. If the user doesn't sign in,
+     *   nothing opens: the document would immediately prompt again.
+     * - If the list contains the model, it opens as listed, so its sheet shows the model's name.
+     * - If the list fails for another reason or doesn't contain the model, the model opens with only its ID.
+     *   Its document shows why the model can't be read, and reads the list again when the user retries.
+     */
+    async openSemanticModel(id: string) {
+
+        let models: SemanticModelDetails[] = [];
+        try {
+            models = await host.listSemanticModels();
+        } catch (error) {
+            logger.logError(error);
+
+            if (error instanceof AppError && error.code === ProblemCode.SignInRequired)
+                return;
+        }
+
+        const model = findSemanticModel(models, id) ?? {
+            id: id,
+            name: "",
+            endorsement: SemanticModelEndorsement.None,
+            connectionMode: SemanticModelConnectionMode.Supported
+        };
+
+        app.openSemanticModel(model);
     }
 
     /**

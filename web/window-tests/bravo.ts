@@ -34,6 +34,12 @@ const pageOrigin = 'https://bravo.invalid';
 const settingsFileName = 'usersettings.json';
 const reportsPath = '/power-bi/desktop/reports';
 const openReportPath = '/power-bi/desktop/reports/open';
+const environmentsPath = '/power-bi/service/environments/discover';
+const signInPath = '/power-bi/service/account/sign-in';
+const signInSilentlyPath = '/power-bi/service/account/sign-in-silently';
+const signOutPath = '/power-bi/service/account/sign-out';
+const accountPicturePath = '/power-bi/service/account/picture';
+const semanticModelsPath = '/power-bi/service/semantic-models';
 
 /** The prefix of the name of the data folder that the fixture creates for each test in the temporary folder. */
 const dataFolderPrefix = 'bravo-window-test-';
@@ -83,6 +89,8 @@ export class Bravo {
     readonly openedInBrowser: string[] = [];
     /** The paths of the POST /power-bi/desktop/reports/open requests that the test took in place of the host. */
     readonly openedFiles: string[] = [];
+    /** The bodies of the interactive and silent sign-in requests that the test intercepted. */
+    readonly signInRequests: { email: string, environmentName: string }[] = [];
     private readonly answers = new Map<string, HostAnswerer>();
 
     /**
@@ -113,6 +121,7 @@ export class Bravo {
         this.pageErrors.length = 0;
         this.openedInBrowser.length = 0;
         this.openedFiles.length = 0;
+        this.signInRequests.length = 0;
     }
 
     /**
@@ -194,6 +203,50 @@ export class Bravo {
             this.openedFiles.push((<{ path: string }>request.postDataJSON()).path);
             return answer;
         });
+    }
+
+    /**
+     * Mocks the host's sign-in routes for an account in a single environment, GlobalCloud. Environment discovery
+     * returns that environment. Both sign-in routes return `account`, or no account if `account` is null, as
+     * when the user closes the sign-in window. Sign-out succeeds, and the account has no picture.
+     *
+     * A test that signs in must call this method or mockSignInFailure first. Otherwise the host would call the
+     * Power BI service and Microsoft Entra ID and show the Windows sign-in window. Both methods record the body
+     * of each sign-in request in `signInRequests`.
+     */
+    async mockSignIn(account: object | null) {
+        await this.mockSignInWith({ status: 200, json: (account === null ? {} : { account }) });
+    }
+
+    /** Like mockSignIn, but both sign-in routes fail with status 409 and the problem code `code`. */
+    async mockSignInFailure(code: string) {
+        await this.mockSignInWith(problemAnswer(code));
+    }
+
+    private async mockSignInWith(answer: HostAnswer) {
+        const recordAndAnswer: HostAnswerer = request => {
+            this.signInRequests.push(<{ email: string, environmentName: string }>request.postDataJSON());
+            return answer;
+        };
+
+        await this.answerInPlaceOfHost(environmentsPath, () => ({ status: 200, json: [{ name: 'GlobalCloud', description: 'Power BI' }] }));
+        await this.answerInPlaceOfHost(signInPath, recordAndAnswer);
+        await this.answerInPlaceOfHost(signInSilentlyPath, recordAndAnswer);
+        await this.answerInPlaceOfHost(signOutPath, () => ({ status: 204 }));
+        await this.answerInPlaceOfHost(accountPicturePath, () => ({ status: 200, json: {} }));
+    }
+
+    /**
+     * Mocks GET /power-bi/service/semantic-models to return `models`. Without a mock, the test host has no
+     * signed-in account and responds with SignInRequired.
+     */
+    async mockSemanticModels(models: unknown[]) {
+        await this.answerInPlaceOfHost(semanticModelsPath, () => ({ status: 200, json: models }));
+    }
+
+    /** Mocks GET /power-bi/service/semantic-models to fail with status 409 and the problem code `code`. */
+    async mockSemanticModelsFailure(code: string) {
+        await this.answerInPlaceOfHost(semanticModelsPath, () => problemAnswer(code));
     }
 
     /** The requests of the web UI for the reports of Power BI Desktop, whether the host or the test fulfilled them. */

@@ -100,7 +100,7 @@ export class Sidebar extends View {
                 new ContextMenu({
                     width: "auto",
                     items: [
-                        { label: i18n(strings.signedInCtrlTitle, {name: auth.account.username}), cssIcon: "icon-user", type: ContextMenuItemType.label},
+                        { label: i18n(strings.signedInCtrlTitle, {name: auth.accountName}), cssIcon: "icon-user", type: ContextMenuItemType.label},
                         { label: "-", type: ContextMenuItemType.separator },
                         { label: i18n(strings.signOut), onClick: () => { auth.signOut(); } },
                     ]
@@ -112,8 +112,8 @@ export class Sidebar extends View {
             }
         });
 
-        auth.on(["signedIn", "avatarUpdated"], (account: Account) => {
-            this.changeProfilePicture(i18n(strings.signedInCtrlTitle, {name: account.username}), account.avatar);
+        auth.on(["signedIn", "pictureUpdated"], (account: Account) => {
+            this.changeProfilePicture(i18n(strings.signedInCtrlTitle, {name: auth.accountName}), account.picture);
         });
 
         auth.on("signedOut", () => {
