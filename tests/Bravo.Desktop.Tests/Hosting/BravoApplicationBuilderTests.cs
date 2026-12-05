@@ -1,14 +1,18 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Bravo.Core.Hosting;
 using Bravo.Desktop.Hosting;
+using Bravo.Desktop.Logging;
+using Bravo.Desktop.Tests.Logging;
 using Bravo.Platform.Windows.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.EventLog;
 using Microsoft.Extensions.Options;
 using Xunit;
 
@@ -16,6 +20,9 @@ namespace Bravo.Desktop.Tests.Hosting;
 
 public sealed class BravoApplicationBuilderTests : IDisposable
 {
+    private const string ApplicationCategory = "Bravo.Desktop.Tests.Hosting";
+    private const string LibraryCategory = "Microsoft.AspNetCore.Tests";
+
     private readonly TemporaryDirectory _appData = new();
     private readonly BravoApplicationOptions _options = new() { EnvironmentName = Environments.Development };
     private readonly BravoApplicationBuilder _builder;
@@ -49,12 +56,65 @@ public sealed class BravoApplicationBuilderTests : IDisposable
         Assert.Equal(TimeSpan.FromSeconds(5), options.ShutdownTimeout);
     }
 
+    // A development build has no Event Log provider, so the tests leave no entries in the Windows Event Log.
     [Fact]
-    public void Build_Logging_HasNoProviderThatTheBuilderDidNotAdd()
+    public void Build_Logging_HasOnlyTheProvidersThatTheBuilderAdds()
     {
         var providers = _app.Services.GetServices<ILoggerProvider>();
 
-        Assert.Empty(providers);
+        Assert.Equal(
+            ["Bravo.Api.Logging.MemoryLoggerProvider", "Bravo.Desktop.Logging.FileLoggerProvider"],
+            providers.Select(provider => provider.GetType().FullName).Order());
+    }
+
+    [Fact]
+    public void Build_LogFile_IsCreatedInTheLogsDirectoryOfTheDataDirectory()
+    {
+        var logFilePath = _app.Services.GetRequiredService<FileLoggerProvider>().LogFilePath;
+
+        Assert.Equal(_appData.Combine("Logs"), Path.GetDirectoryName(logFilePath));
+        Assert.True(File.Exists(logFilePath));
+    }
+
+    [Fact]
+    public void Build_InformationFromTheApplication_IsLogged()
+    {
+        Log(ApplicationCategory, LogLevel.Information, "What the application did.");
+
+        Assert.Contains($" Information - {ApplicationCategory}[0] What the application did.", ReadLogFile(), StringComparison.Ordinal);
+    }
+
+    // At the Information level, a library such as ASP.NET Core logs every request with its URL.
+    [Fact]
+    public void Build_InformationFromALibrary_IsNotLogged()
+    {
+        Log(LibraryCategory, LogLevel.Information, "A request started.");
+
+        Assert.DoesNotContain("A request started.", ReadLogFile(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Build_WarningFromALibrary_IsLogged()
+    {
+        Log(LibraryCategory, LogLevel.Warning, "Something went wrong in a library.");
+
+        Assert.Contains($" Warning - {LibraryCategory}[0] Something went wrong in a library.", ReadLogFile(), StringComparison.Ordinal);
+    }
+
+    // The builder isn't built, because a release build writes its warnings to the Windows Event Log on the
+    // machine that runs the test.
+    [Fact]
+    public void CreateBuilder_ReleaseBuild_AddsTheEventLogProviderForWarningsAndErrors()
+    {
+        var builder = TestHost.CreateReleaseBuilder(_appData);
+
+        using var services = builder.Services.BuildServiceProvider();
+        var filter = services.GetRequiredService<IOptions<LoggerFilterOptions>>().Value;
+        var factory = services.GetRequiredService<IOptions<LoggerFactoryOptions>>().Value;
+        var rule = Assert.Single(filter.Rules, rule => rule.ProviderName == typeof(EventLogLoggerProvider).FullName);
+        Assert.Contains(builder.Services, service => service.ImplementationType == typeof(EventLogLoggerProvider));
+        Assert.Equal((null, LogLevel.Warning), (rule.CategoryName, rule.LogLevel));
+        Assert.Equal(ActivityTrackingOptions.TraceId, factory.ActivityTrackingOptions);
     }
 
     [Fact]
@@ -91,6 +151,17 @@ public sealed class BravoApplicationBuilderTests : IDisposable
         var reader = _app.Services.GetRequiredService<IInstallationReader>();
 
         Assert.IsType<RegistryInstallationReader>(reader);
+    }
+
+    private void Log(string category, LogLevel level, string message)
+    {
+        var logger = _app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(category);
+        logger.Log(level, default, message, null, (state, _) => state);
+    }
+
+    private string ReadLogFile()
+    {
+        return LogFile.ReadAllText(_app.Services.GetRequiredService<FileLoggerProvider>().LogFilePath!);
     }
 
     // The web host configuration is a chained source in the application configuration.

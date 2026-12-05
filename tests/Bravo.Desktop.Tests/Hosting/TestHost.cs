@@ -13,11 +13,11 @@ internal static class TestHost
 {
     public const string Version = "1.1.0";
 
-    public static BravoHostEnvironment CreateEnvironment(TemporaryDirectory appData)
+    public static BravoHostEnvironment CreateEnvironment(TemporaryDirectory appData, string? environmentName = null)
     {
         return new BravoHostEnvironment
         {
-            EnvironmentName = Environments.Development,
+            EnvironmentName = environmentName ?? Environments.Development,
             ApplicationVersion = Version,
             ContentRootPath = AppContext.BaseDirectory,
             AppDataDirectory = appData.Path,
@@ -29,5 +29,16 @@ internal static class TestHost
         options ??= new BravoApplicationOptions { EnvironmentName = Environments.Development };
 
         return BravoApplication.CreateBuilder(options, CreateEnvironment(appData));
+    }
+
+    /// <summary>
+    /// Creates the builder of a release build. Don't build it in a test that runs on a developer machine. A
+    /// release build writes its warnings to the Windows Event Log.
+    /// </summary>
+    public static BravoApplicationBuilder CreateReleaseBuilder(TemporaryDirectory appData)
+    {
+        var options = new BravoApplicationOptions { EnvironmentName = Environments.Production };
+
+        return BravoApplication.CreateBuilder(options, CreateEnvironment(appData, Environments.Production));
     }
 }

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Diagnostics;
+using System.IO;
 using System.Threading.Tasks;
 using Windows.Win32;
 using Windows.Win32.Foundation;
@@ -28,7 +29,7 @@ public sealed class BravoProcessTests : IDisposable
     }
 
     [Fact]
-    public async Task Start_MainWindowClosed_ExitsWithSuccess()
+    public async Task Start_MainWindowClosed_ExitsWithSuccessAndLeavesALogFile()
     {
         using var bravo = StartBravo();
         try
@@ -39,6 +40,11 @@ public sealed class BravoProcessTests : IDisposable
             var exitCode = await BravoExecutable.WaitForExitAsync(bravo, BravoExecutable.ShutdownTimeout);
 
             Assert.Equal(ExitCode.Success, exitCode);
+            var logFile = Assert.Single(Directory.GetFiles(_appData.Combine("Logs")));
+            var log = await File.ReadAllTextAsync(logFile, TestContext.Current.CancellationToken);
+            Assert.EndsWith($"-{bravo.Id}.log", logFile, StringComparison.Ordinal);
+            Assert.Contains($"Log file: {logFile}.", log, StringComparison.Ordinal);
+            Assert.Contains("Bravo exited with exit code 0.", log, StringComparison.Ordinal);
         }
         finally
         {

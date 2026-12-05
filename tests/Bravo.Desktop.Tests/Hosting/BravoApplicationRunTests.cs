@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -6,9 +8,12 @@ using Bravo.Api.Events;
 using Bravo.Api.Tests;
 using Bravo.Core.Activation;
 using Bravo.Desktop.Hosting;
+using Bravo.Desktop.Logging;
+using Bravo.Desktop.Tests.Logging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Xunit;
 
@@ -103,6 +108,95 @@ public sealed class BravoApplicationRunTests : IDisposable
         Assert.Equal(LogLevel.Information, started.Level);
         Assert.StartsWith($"Bravo {TestHost.Version} started. Development build: True.", started.Message, StringComparison.Ordinal);
         Assert.Equal("Bravo exited with exit code 0.", ended.Message);
+    }
+
+    [Fact]
+    public void Run_LogFileCreated_LogsItsPathAtStartup()
+    {
+        using var app = CreateBuilder().Build();
+        _mainForm.WhileOpen = _mainForm.Close;
+
+        app.Run();
+
+        var logFilePath = app.Services.GetRequiredService<FileLoggerProvider>().LogFilePath;
+        var started = Assert.Single(_logs.Records, record => IsFromTheApplication(record, eventId: 1));
+        Assert.EndsWith($"Log file: {logFilePath}.", started.Message, StringComparison.Ordinal);
+    }
+
+    // A file already has the log directory path, so the directory can't be created.
+    [Fact]
+    public void Run_LogFileNotCreated_LogsAWarningWithTheTraceIdOfTheStartupRecords()
+    {
+        File.WriteAllText(_appData.Combine("Logs"), "Not a directory.");
+        using var app = CreateBuilder().Build();
+        _mainForm.WhileOpen = _mainForm.Close;
+
+        app.Run();
+
+        var warning = Assert.Single(_logs.Records, record => IsFromTheApplication(record, eventId: 4));
+        var started = Assert.Single(_logs.Records, record => IsFromTheApplication(record, eventId: 1));
+        Assert.Equal(LogLevel.Warning, warning.Level);
+        Assert.IsType<IOException>(warning.Exception, exactMatch: false);
+        Assert.NotNull(started.TraceId);
+        Assert.Equal(started.TraceId, warning.TraceId);
+        Assert.EndsWith("Log file: none.", started.Message, StringComparison.Ordinal);
+    }
+
+    // The logger providers are created while the host is built, so a provider that fails then logs under the
+    // startup trace.
+    [Fact]
+    public void Build_WhileTheHostIsBuilt_TheStartupTraceIsCurrentAndEndsWithTheBuild()
+    {
+        string? traceIdDuringBuild = null;
+        var builder = CreateBuilder();
+        builder.Services.AddSingleton<ILoggerProvider>(_ =>
+        {
+            traceIdDuringBuild = Activity.Current?.TraceId.ToHexString();
+            return NullLoggerProvider.Instance;
+        });
+
+        using var app = builder.Build();
+        var activityAfterBuild = Activity.Current;
+        _mainForm.WhileOpen = _mainForm.Close;
+        app.Run();
+
+        var started = Assert.Single(_logs.Records, record => IsFromTheApplication(record, eventId: 1));
+        Assert.NotNull(traceIdDuringBuild);
+        Assert.Equal(traceIdDuringBuild, started.TraceId);
+        Assert.Null(activityAfterBuild);
+    }
+
+    [Fact]
+    public void Build_WriteToTheLogFileFails_LogsAWarning()
+    {
+        using var app = CreateBuilder().Build();
+        var logFilePath = app.Services.GetRequiredService<FileLoggerProvider>().LogFilePath!;
+        var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Bravo.Desktop.Tests.Hosting");
+
+        using (LogFile.Lock(logFilePath))
+        {
+            logger.Log(LogLevel.Warning, default, "Not written to the file.", null, (state, _) => state);
+        }
+
+        var warning = Assert.Single(_logs.Records, record => IsFromTheApplication(record, eventId: 5));
+        Assert.Equal(LogLevel.Warning, warning.Level);
+        Assert.IsType<IOException>(warning.Exception, exactMatch: false);
+    }
+
+    // The startup activity ends before the host starts. Otherwise, every request and hosted service would
+    // inherit its trace ID.
+    [Fact]
+    public void Run_HostedService_DoesNotInheritTheTraceIdOfTheStartupRecords()
+    {
+        var builder = CreateBuilder();
+        builder.Services.AddHostedService<LoggingService>();
+        using var app = builder.Build();
+        _mainForm.WhileOpen = _mainForm.Close;
+
+        app.Run();
+
+        var fromService = Assert.Single(_logs.Records, record => record.Category.EndsWith(nameof(LoggingService), StringComparison.Ordinal));
+        Assert.Null(fromService.TraceId);
     }
 
     // When a hosted service fails, the host stops without reporting an error itself, so the process would exit
@@ -209,6 +303,11 @@ public sealed class BravoApplicationRunTests : IDisposable
         return builder;
     }
 
+    private static bool IsFromTheApplication(RecordedLog record, int eventId)
+    {
+        return record.Category == typeof(BravoApplication).FullName && record.EventId.Id == eventId;
+    }
+
     private static async Task FailAsync(Exception exception)
     {
         // Yield so that the failure happens off the thread that starts the host, as it would in a real hosted
@@ -254,6 +353,22 @@ public sealed class BravoApplicationRunTests : IDisposable
         public Task StartAsync(CancellationToken cancellationToken)
         {
             return Task.Delay(TimeSpan.FromSeconds(30), cancellationToken);
+        }
+
+        public Task StopAsync(CancellationToken cancellationToken)
+        {
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class LoggingService(ILogger<LoggingService> logger) : IHostedService
+    {
+        private readonly ILogger<LoggingService> _logger = logger;
+
+        public Task StartAsync(CancellationToken cancellationToken)
+        {
+            _logger.Log(LogLevel.Warning, default, "The service started.", null, (state, _) => state);
+            return Task.CompletedTask;
         }
 
         public Task StopAsync(CancellationToken cancellationToken)

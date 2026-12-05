@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿using System;
+using System.Diagnostics;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -8,7 +9,13 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Bravo.Api.Security;
 using Bravo.Api.Server;
+using Bravo.Core.Errors;
 using Bravo.Desktop.Hosting;
+using Bravo.Desktop.Logging;
+using Bravo.Desktop.Tests.Logging;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -19,13 +26,18 @@ namespace Bravo.Desktop.Tests.Hosting;
 /// </summary>
 public sealed class BravoApplicationApiTests : IAsyncLifetime
 {
+    private const string FailingRoute = "/test/failure";
+    private const string ExceptionHandlerCategory = "Bravo.Api.Problems.BravoExceptionHandler";
+
     private readonly TemporaryDirectory _appData = new();
     private readonly BravoApplication _app;
     private readonly HttpClient _client = CreateClient();
 
     public BravoApplicationApiTests()
     {
-        _app = TestHost.CreateBuilder(_appData).Build();
+        var builder = TestHost.CreateBuilder(_appData);
+        builder.Services.AddSingleton<IStartupFilter, FailingRouteStartupFilter>();
+        _app = builder.Build();
     }
 
     public async ValueTask InitializeAsync()
@@ -108,10 +120,98 @@ public sealed class BravoApplicationApiTests : IAsyncLifetime
         Assert.Equal(0, batch.GetProperty("events").GetArrayLength());
     }
 
+    // The web UI's diagnostics pane reads the host log through the API.
+    [Fact]
+    public async Task GetLog_AfterARequestFailed_HasItsRecordWithTheTraceIdOfTheProblemDetails()
+    {
+        using var response = await _client.GetAsync(FailingRoute, TestContext.Current.CancellationToken);
+
+        var traceId = await ReadTraceIdAsync(response);
+        var log = await _client.GetFromJsonAsync<JsonElement>("/log", TestContext.Current.CancellationToken);
+        var record = Assert.Single(
+            log.GetProperty("records").EnumerateArray(),
+            record => record.GetProperty("category").GetString() == ExceptionHandlerCategory);
+        Assert.Equal("Warning", record.GetProperty("level").GetString());
+        Assert.Equal(traceId, record.GetProperty("traceId").GetString());
+    }
+
+    [Fact]
+    public async Task Request_ThatFails_IsWrittenToTheLogFileWithTheTraceIdOfTheProblemDetails()
+    {
+        using var response = await _client.GetAsync(FailingRoute, TestContext.Current.CancellationToken);
+
+        var traceId = await ReadTraceIdAsync(response);
+        Assert.Contains(
+            $" Warning {traceId} {ExceptionHandlerCategory}[1] ",
+            ReadLogFile(),
+            StringComparison.Ordinal);
+    }
+
+    // Requests are handled after the host has started, so no request shares a trace ID with the startup records
+    // or with another request.
+    [Fact]
+    public async Task Requests_TwoRequests_HaveDifferentTraceIds()
+    {
+        using var first = await _client.GetAsync(FailingRoute, TestContext.Current.CancellationToken);
+        using var second = await _client.GetAsync(FailingRoute, TestContext.Current.CancellationToken);
+
+        Assert.NotEqual(await ReadTraceIdAsync(first), await ReadTraceIdAsync(second));
+    }
+
+    [Fact]
+    public async Task Log_SecretsInRequests_AreNeverLogged()
+    {
+        const string Secret = "planted-secret-6f1c0b";
+        using var anonymous = CreateClient();
+        anonymous.BaseAddress = _client.BaseAddress;
+        anonymous.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Secret);
+
+        using var unauthorized = await anonymous.GetAsync("/application", TestContext.Current.CancellationToken);
+        using var failed = await _client.GetAsync($"{FailingRoute}?password={Secret}", TestContext.Current.CancellationToken);
+
+        var token = _app.Services.GetRequiredService<ApiToken>().Value;
+        var logged = ReadLogFile() + await _client.GetStringAsync("/log", TestContext.Current.CancellationToken);
+        Assert.Contains(nameof(ErrorCode.UpdateCheckFailed), logged, StringComparison.Ordinal);
+        Assert.DoesNotContain(Secret, logged, StringComparison.Ordinal);
+        Assert.DoesNotContain(token, logged, StringComparison.Ordinal);
+    }
+
+    // A problem details traceId has the form 00-{trace ID}-{span ID}-{flags}.
+    private static async Task<string> ReadTraceIdAsync(HttpResponseMessage response)
+    {
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+
+        return problem.GetProperty("traceId").GetString()!.Split('-')[1];
+    }
+
+    private string ReadLogFile()
+    {
+        return LogFile.ReadAllText(_app.Services.GetRequiredService<FileLoggerProvider>().LogFilePath!);
+    }
+
     // Bypass the proxy so that requests go straight to the host socket, regardless of the machine's proxy
     // settings.
     private static HttpClient CreateClient()
     {
         return new HttpClient(new SocketsHttpHandler { UseProxy = false }, disposeHandler: true);
+    }
+
+    // Adds a route that fails with a BravoException, as a route does when a use case reports an error. The
+    // branch runs after the application's own pipeline, so it handles only a request that matches no route.
+    private sealed class FailingRouteStartupFilter : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next)
+        {
+            return app =>
+            {
+                next(app);
+                app.MapWhen(context => context.Request.Path == FailingRoute, failing => failing.Run(Fail));
+            };
+        }
+
+        private static Task Fail(HttpContext context)
+        {
+            throw new BravoException(ErrorCode.UpdateCheckFailed, "The update feed can't be read.");
+        }
     }
 }

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -8,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Bravo.Api.Events;
 using Bravo.Core.Hosting;
+using Bravo.Desktop.Logging;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -32,15 +34,26 @@ internal sealed partial class BravoApplication : IHost, IAsyncDisposable
     /// </summary>
     internal const string SelfContainedMetadataName = "BravoSelfContained";
 
+    /// <summary>
+    /// The name of the activity that gives the startup log records their trace ID.
+    /// </summary>
+    internal const string StartupActivityName = "Bravo.Startup";
+
     private const string UnknownVersion = "0.0.0";
 
     private readonly WebApplication _app;
     private readonly ILogger<BravoApplication> _logger;
+    private readonly ActivityContext _startupTrace;
 
-    internal BravoApplication(WebApplication app)
+    internal BravoApplication(WebApplication app, ActivityContext startupTrace)
     {
         _app = app;
         _logger = app.Services.GetRequiredService<ILogger<BravoApplication>>();
+        _startupTrace = startupTrace;
+
+        // The file logger provider can't log its own failure, so log it here.
+        var fileLogger = app.Services.GetRequiredService<FileLoggerProvider>();
+        fileLogger.WriteFailed += exception => Log.LogFileWriteFailed(_logger, exception);
     }
 
     public IServiceProvider Services => _app.Services;
@@ -88,7 +101,16 @@ internal sealed partial class BravoApplication : IHost, IAsyncDisposable
     public int Run()
     {
         var options = Services.GetRequiredService<BravoApplicationOptions>();
-        Log.Started(_logger, Services.GetRequiredService<BravoHostEnvironment>());
+
+        // Continue the trace that the builder started, so that every startup log record has the same trace ID.
+        // Stop the activity before the host starts, because requests and hosted services would otherwise
+        // inherit its trace ID.
+        var activity = new Activity(StartupActivityName)
+            .SetParentId(_startupTrace.TraceId, _startupTrace.SpanId, _startupTrace.TraceFlags);
+        using (activity.Start())
+        {
+            LogStartup();
+        }
 
         // Publish the activation before the host starts so that it's the first event the web UI reads.
         Services.GetRequiredService<IHostEventPublisher>().PublishActivation(options.ActivationArguments);
@@ -200,6 +222,17 @@ internal sealed partial class BravoApplication : IHost, IAsyncDisposable
         return Path.Combine(localAppData, isDevelopment ? "Bravo.Development" : "Bravo");
     }
 
+    private void LogStartup()
+    {
+        var fileLogger = Services.GetRequiredService<FileLoggerProvider>();
+        if (fileLogger.LogFileError is { } error)
+        {
+            Log.LogFileNotCreated(_logger, error);
+        }
+
+        Log.Started(_logger, Services.GetRequiredService<BravoHostEnvironment>(), fileLogger.LogFilePath);
+    }
+
     private void Start()
     {
         try
@@ -251,7 +284,7 @@ internal sealed partial class BravoApplication : IHost, IAsyncDisposable
 
     private static partial class Log
     {
-        public static void Started(ILogger logger, BravoHostEnvironment environment)
+        public static void Started(ILogger logger, BravoHostEnvironment environment, string? logFilePath)
         {
             var isDevelopmentBuild = environment.IsDevelopment();
             Started(
@@ -262,7 +295,7 @@ internal sealed partial class BravoApplication : IHost, IAsyncDisposable
                 environment.IsSelfContained,
                 RuntimeInformation.ProcessArchitecture,
                 RuntimeInformation.OSDescription,
-                logFile: "none");
+                logFilePath ?? "none");
         }
 
         [LoggerMessage(
@@ -281,5 +314,17 @@ internal sealed partial class BravoApplication : IHost, IAsyncDisposable
 
         [LoggerMessage(EventId = 3, Level = LogLevel.Information, Message = "Bravo exited with exit code {ExitCode}.")]
         public static partial void Ended(ILogger logger, int exitCode);
+
+        [LoggerMessage(
+            EventId = 4,
+            Level = LogLevel.Warning,
+            Message = "Failed to create the log file. Logging to a file is disabled for this run.")]
+        public static partial void LogFileNotCreated(ILogger logger, Exception exception);
+
+        [LoggerMessage(
+            EventId = 5,
+            Level = LogLevel.Warning,
+            Message = "Failed to write to the log file. Logging to a file is disabled for the rest of this run.")]
+        public static partial void LogFileWriteFailed(ILogger logger, Exception exception);
     }
 }

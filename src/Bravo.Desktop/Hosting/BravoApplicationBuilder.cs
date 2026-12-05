@@ -1,13 +1,17 @@
 ﻿using System;
+using System.Diagnostics;
+using System.IO;
 using Bravo.Api;
 using Bravo.Api.Server;
 using Bravo.Core.Hosting;
 using Bravo.Desktop.Development;
+using Bravo.Desktop.Logging;
 using Bravo.Platform.Windows.Hosting;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.EventLog;
 
 namespace Bravo.Desktop.Hosting;
 
@@ -17,6 +21,9 @@ namespace Bravo.Desktop.Hosting;
 /// </summary>
 internal sealed class BravoApplicationBuilder
 {
+    // The name of the log directory, which is in the data directory.
+    private const string LogDirectoryName = "Logs";
+
     // Windows gives an application the same amount of time to respond to WM_ENDSESSION.
     // https://learn.microsoft.com/windows/win32/shutdown/shutdown-changes-for-windows-vista
     private static readonly TimeSpan s_shutdownTimeout = TimeSpan.FromSeconds(5);
@@ -46,6 +53,7 @@ internal sealed class BravoApplicationBuilder
 
         Services.AddSingleton(options);
         Services.AddSingleton(environment);
+        AddLogging();
 
         // The host uses the last registered IHostLifetime, so this registration replaces the console lifetime.
         Services.AddSingleton<IHostLifetime, NullLifetime>();
@@ -76,10 +84,39 @@ internal sealed class BravoApplicationBuilder
 
     public BravoApplication Build()
     {
+        // Start the startup trace here, so that the log records written while the host is built have the same
+        // trace ID as the records that Run writes before the host starts.
+        using var activity = new Activity(BravoApplication.StartupActivityName).Start();
+
         var app = _innerBuilder.Build();
         app.UseApi();
 
-        return new BravoApplication(app);
+        return new BravoApplication(app, activity.Context);
+    }
+
+    private void AddLogging()
+    {
+        // AddApi sets the log levels, which apply to every provider.
+        Logging.AddFile(file => file.LogDirectory = Path.Combine(Environment.AppDataDirectory, LogDirectoryName));
+
+        // A development build doesn't write to the Windows Event Log, so running the application or its tests
+        // leaves no entries on a developer machine.
+        if (!Environment.IsDevelopment())
+        {
+            // With its default settings, the provider writes to the Application log under the ".NET Runtime"
+            // event source. The application doesn't register its own event source, because that requires
+            // administrator rights, which a per-user installation doesn't have.
+            Logging.AddEventLog();
+
+            // The Event Log isn't a tracing tool, so write only warnings and errors to it.
+            // https://learn.microsoft.com/windows/win32/eventlog/logging-guidelines
+            Logging.AddFilter<EventLogLoggerProvider>(category: null, LogLevel.Warning);
+
+            // An Event Log entry has no field for a trace ID. With this option, the logger factory adds the
+            // current trace ID to the scopes of each log record, and the provider writes the scopes to the entry
+            // text.
+            Logging.Configure(factory => factory.ActivityTrackingOptions = ActivityTrackingOptions.TraceId);
+        }
     }
 
     private void AddDevelopmentOptions(BravoApplicationOptions options)

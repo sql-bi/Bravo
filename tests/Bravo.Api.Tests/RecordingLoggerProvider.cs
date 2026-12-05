@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 
 namespace Bravo.Api.Tests;
@@ -46,9 +47,17 @@ internal sealed class RecordingLoggerProvider : ILoggerProvider
             Exception? exception,
             Func<TState, Exception?, string> formatter)
         {
-            _records.Enqueue(new RecordedLog(logLevel, _category, eventId, formatter(state, exception), exception));
+            var traceId = Activity.Current?.TraceId.ToHexString();
+            _records.Enqueue(new RecordedLog(logLevel, _category, eventId, formatter(state, exception), exception, traceId));
         }
     }
 }
 
-internal sealed record RecordedLog(LogLevel Level, string Category, EventId EventId, string Message, Exception? Exception);
+// TraceId is the current trace ID at the time the entry was logged, or null if no activity was current.
+internal sealed record RecordedLog(
+    LogLevel Level,
+    string Category,
+    EventId EventId,
+    string Message,
+    Exception? Exception,
+    string? TraceId);

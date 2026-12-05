@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Threading.Tasks;
 using Bravo.Api.Events;
+using Bravo.Api.Logging;
 using Bravo.Api.Security;
 using Bravo.Core.Hosting;
 using Microsoft.AspNetCore.Builder;
@@ -64,6 +65,8 @@ internal sealed class TestApi : IAsyncDisposable
     public ApiToken Token => _app.Services.GetRequiredService<ApiToken>();
 
     public IHostEventPublisher Events => _app.Services.GetRequiredService<IHostEventPublisher>();
+
+    public LogBuffer LogBuffer => _app.Services.GetRequiredService<LogBuffer>();
 
     /// <param name="mapRoutes">Maps routes that exist only for the test, after the API routes.</param>
     /// <param name="environmentName">The host environment name. The default is Production.</param>

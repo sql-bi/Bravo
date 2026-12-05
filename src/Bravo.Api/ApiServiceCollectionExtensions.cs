@@ -1,6 +1,7 @@
 ﻿using System;
 using Bravo.Api.Events;
 using Bravo.Api.Json;
+using Bravo.Api.Logging;
 using Bravo.Api.Problems;
 using Bravo.Api.Security;
 using Bravo.Api.Server;
@@ -32,6 +33,7 @@ public static class ApiServiceCollectionExtensions
         services.AddApiProblems();
         services.AddApiSecurity();
         services.AddApiEvents();
+        services.AddApiLogging();
 
         // AddValidation must be called from this assembly. Its source generator produces validation code only
         // for types in the assembly that calls it.

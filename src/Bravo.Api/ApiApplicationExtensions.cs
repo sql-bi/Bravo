@@ -1,6 +1,7 @@
 ﻿using System;
 using Bravo.Api.Application;
 using Bravo.Api.Events;
+using Bravo.Api.Logging;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -44,5 +45,6 @@ public static class ApiApplicationExtensions
 
         routes.MapApplication();
         routes.MapEvents();
+        routes.MapLog();
     }
 }

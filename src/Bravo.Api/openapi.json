@@ -268,13 +268,13 @@
         "tags": [
           "Log"
         ],
-        "summary": "Reads the records of the log of the host after a number, among the last ones that it keeps.",
+        "summary": "Gets the host log records that follow a record number, from the most recent records that the host keeps.",
         "operationId": "GetLog",
         "parameters": [
           {
             "name": "after",
             "in": "query",
-            "description": "The number of the last record already read. Without it, the answer has every record still kept.",
+            "description": "The number of the last record already read. If omitted, the response has every record still held.",
             "schema": {
               "maximum": 2147483647,
               "minimum": 0,
@@ -1430,15 +1430,15 @@
             "items": {
               "$ref": "#/components/schemas/LogRecord"
             },
-            "description": "The records with a number greater than the requested one, oldest first. If the number of the first record is not the requested number plus one, the host no longer holds the records in between."
+            "description": "The records whose number is greater than the requested number, oldest first. If the number of the first record isn't the requested number plus one, the host no longer has the records in between."
           },
           "next": {
             "type": "integer",
-            "description": "The number to pass in the next request: the number of the last record that the host has written.",
+            "description": "The number to pass in the next request, which is the number of the last record the host has written.",
             "format": "int32"
           }
         },
-        "description": "The response to a request for the log records that follow a given record number."
+        "description": "The response to a request for the log records that follow a specified record number."
       },
       "LogRecord": {
         "required": [
@@ -1453,30 +1453,30 @@
         "properties": {
           "number": {
             "type": "integer",
-            "description": "The sequence number of the record. The host numbers its records in the order it writes them, starting at 1 in each process.",
+            "description": "The sequence number of the record. The host numbers records in the order in which it writes them, starting at 1 in each process, without gaps.",
             "format": "int32"
           },
           "time": {
             "type": "string",
-            "description": "The time when the host wrote the record, in UTC.",
+            "description": "The UTC time at which the host wrote the record.",
             "format": "date-time"
           },
           "level": {
-            "description": "The severity of the record.",
+            "description": "The record's severity level.",
             "$ref": "#/components/schemas/LogRecordLevel"
           },
           "category": {
             "type": "string",
-            "description": "The log category of the record: usually the full name of the type, in the host or in a library, that wrote it."
+            "description": "The log category, which is usually the full name of the type that wrote the record."
           },
           "eventId": {
             "type": "integer",
-            "description": "The event ID that identifies the log message within its category, or 0 if the message has none.",
+            "description": "The event ID that identifies the log message within its category, or 0 if the message has no event ID.",
             "format": "int32"
           },
           "eventName": {
             "type": "string",
-            "description": "The event name that identifies the log message within its category, if it has one."
+            "description": "The event name that identifies the log message within its category. Present only when the message has an event name."
           },
           "message": {
             "type": "string",
@@ -1484,14 +1484,14 @@
           },
           "traceId": {
             "type": "string",
-            "description": "The W3C trace ID of the operation that the record belongs to, as 32 hexadecimal digits. For a record written while a request is handled, it is the trace ID inside the `traceId` of that request's problem details response, which has the form `00-{trace ID}-{span ID}-{flags}`."
+            "description": "The W3C trace ID of the operation that the record belongs to, as 32 hexadecimal digits. Present only when the record was written during an operation. For a record written while the host handles a request, this is the trace ID in the `traceId` member of that request's problem details response, which has the form `00-{trace ID}-{span ID}-{flags}`."
           },
           "exception": {
             "type": "string",
-            "description": "The exception attached to the record, as text: its type, its message, its inner exceptions and their stack traces."
+            "description": "The exception that was logged with the record, as text. The text has the exception type, message, and stack trace, followed by the same for each inner exception. Present only when the record has an exception."
           }
         },
-        "description": "A log record of the host, written by the code of the host or by a library that it uses."
+        "description": "A log record written by the host or by a library that the host uses."
       },
       "LogRecordLevel": {
         "enum": [
@@ -1503,7 +1503,7 @@
           "Critical"
         ],
         "type": "string",
-        "description": "The severity of a log record, from the least to the most severe."
+        "description": "The log record severity levels, from least to most severe."
       },
       "OpenDesktopReportRequest": {
         "required": [

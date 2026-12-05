@@ -41,7 +41,7 @@ The modules are listed in dependency order. A module uses only the modules above
 | --- | --- | --- |
 | Application host | Starts the application, builds the host, runs the main form, and returns the exit code. Provides the build type, the data directory, and the `--dev-*` options | [application-host.md](application-host.md) |
 | HTTP API | Kestrel on the loopback address, the API token, CORS, problem details, JSON, and the events that the host raises for the web UI. Each module below adds its own routes | [http-api.md](http-api.md) |
-| Logging | A log file for each run, the buffer behind the diagnostics pane, and the Windows Event Log | `logging.md` |
+| Logging | A log file for each run, the buffer behind the diagnostics pane, and the Windows Event Log | [logging.md](logging.md) |
 | Settings and policies | The user settings file and the administrator policies in the registry | `settings-and-policies.md` |
 | Network and proxy | The configured proxy, the proxy credentials, the shared HTTP handler, and the network error codes | `network-and-proxy.md` |
 | Telemetry | Application Insights with the user's consent, and exception details with personal data redacted | `telemetry.md` |
