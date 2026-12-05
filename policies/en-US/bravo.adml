@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--  (c) SQLBI Corporation  -->
-<policyDefinitionResources revision="1.1" schemaVersion="1.0">
+<policyDefinitionResources revision="1.2" schemaVersion="1.0">
   <displayName></displayName>
   <description></description>
   <resources>
@@ -9,45 +9,81 @@
       <string id="Bravo">Bravo for Power BI</string>
       <string id="OptionSettings_group">Application Options</string>
 
+      <string id="SUPPORTED_Bravo_1_0">At least Bravo for Power BI 1.0</string>
+      <string id="SUPPORTED_Bravo_1_0_Only">Bravo for Power BI 1.0 only</string>
+
       <!-- OptionSettings -->
 
-      <string id="TelemetryEnabled">Configure the application telemetry status</string>
+      <string id="TelemetryEnabled">Allow telemetry</string>
       <string id="TelemetryEnabled_explanation">
-        If the status is set to Not Configured, this setting is configured according to user preferences.
-      
-        If the status is set to Enabled, the application telemetry is forcibly enabled.
-      
-        If the status is set to Disabled, the application telemetry is forcibly disabled.
+        This policy setting controls whether Bravo for Power BI sends telemetry.
+
+        If you enable this policy setting, telemetry is on and users can't turn it off.
+
+        If you disable this policy setting, telemetry is off and users can't turn it on.
+
+        If you don't configure this policy setting, users choose in the application options.
+
+        Bravo for Power BI reads this policy setting when it starts.
       </string>
 
-      <string id="UseSystemBrowserForAuthentication">Configure how the application handles the interactive authentication, using an embedded web browser or the system default browser</string>
+      <string id="UseSystemBrowserForAuthentication">Sign in with the default browser</string>
       <string id="UseSystemBrowserForAuthentication_explanation">
-        If the status is set to Not Configured, this setting is configured according to user preferences.
-      
-        If the status is set to Enabled, the application uses the system default browser for for interactive authentication.
-      
-        If the status is set to Disabled, the application uses an embedded web browser for for interactive authentication.
+        This policy setting controls which browser Bravo for Power BI uses for interactive sign-in.
+
+        If you enable this policy setting, users sign in with the default browser.
+
+        If you disable this policy setting, users sign in with a browser that is embedded in the application.
+
+        If you don't configure this policy setting, users choose in the application options.
+
+        Bravo for Power BI reads this policy setting when it starts.
       </string>
-      
-      <string id="UpdateCheckEnabled">Configure update checking and update notifications</string>
+
+      <string id="UpdateChannel">Update channel (obsolete)</string>
+      <string id="UpdateChannel_Stable">Stable</string>
+      <string id="UpdateChannel_Dev">Dev (internal development builds)</string>
+      <string id="UpdateChannel_explanation">
+        Bravo for Power BI 1.1.0 and later ignore this policy setting and check for stable releases only.
+
+        Set this policy setting to Not Configured to remove the registry value that it wrote.
+      </string>
+
+      <string id="UpdateCheckEnabled">Check for updates</string>
       <string id="UpdateCheckEnabled_explanation">
-        If the status is set to Not Configured, this setting is configured according to user preferences.
+        This policy setting controls whether Bravo for Power BI checks for a newer release and notifies users about it.
 
-        If the status is set to Enabled, update checking and update notifications forcibly enabled.
+        If you enable this policy setting, the application checks for updates and users can't turn the check off.
 
-        If the status is set to Disabled, update checking and update notifications are forcibly disabled.
+        If you disable this policy setting, the application never checks for updates, and users can't turn the check on.
+
+        If you don't configure this policy setting, users choose in the application options.
+
+        Bravo for Power BI reads this policy setting when it starts.
       </string>
-      
-      <string id="CustomTemplatesEnabled">Configure the custom templates status</string>
+
+      <string id="CustomTemplatesEnabled">Allow custom date templates</string>
       <string id="CustomTemplatesEnabled_explanation">
-        If the status is set to Not Configured, this setting is configured according to user preferences.
+        This policy setting controls whether users can use custom date templates.
 
-        If the status is set to Enabled, custom templates usage is forcibly enabled.
+        If you enable this policy setting, custom date templates are available and users can't turn them off.
 
-        If the status is set to Disabled, custom templates usage is forcibly disabled.
+        If you disable this policy setting, custom date templates aren't available.
+
+        If you don't configure this policy setting, users choose in the application options.
+
+        Bravo for Power BI reads this policy setting when it starts.
       </string>
-      
+
     </stringTable>
+
+    <presentationTable>
+
+      <presentation id="UpdateChannel">
+        <dropdownList refId="UpdateChannel" noSort="true">Channel</dropdownList>
+      </presentation>
+
+    </presentationTable>
 
   </resources>
 </policyDefinitionResources>
