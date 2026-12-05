@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Net.Http;
@@ -9,6 +10,7 @@ using Bravo.Api.Logging;
 using Bravo.Api.Security;
 using Bravo.Core.Hosting;
 using Bravo.Core.Network;
+using Bravo.Core.Telemetry;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
@@ -54,6 +56,19 @@ internal sealed class TestApi : IAsyncDisposable
         Culture = CultureInfo.GetCultureInfo("it-IT"),
     };
 
+    /// <summary>
+    /// Gets the common telemetry properties that the test host reports.
+    /// </summary>
+    public static TelemetryCommonProperties TelemetryProperties { get; } = new()
+    {
+        UserId = "user-of-the-test",
+        SessionId = "session-of-the-test",
+        RoleInstance = "computer-of-the-test",
+        OperatingSystem = "Microsoft Windows NT 10.0.26100.0",
+        ApplicationVersion = "1.2.3-test.4",
+        Properties = new Dictionary<string, string> { ["ProductName"] = "Bravo", ["InstallScope"] = "PerUser" },
+    };
+
     public FakeTimeProvider Time { get; }
 
     public RecordingLoggerProvider Logs { get; }
@@ -74,6 +89,8 @@ internal sealed class TestApi : IAsyncDisposable
     public IProxyCredentialPrompt ProxyCredentialPrompt => _app.Services.GetRequiredService<IProxyCredentialPrompt>();
 
     public IProxyCredentialStore ProxyCredentialStore => _app.Services.GetRequiredService<IProxyCredentialStore>();
+
+    public ITelemetryClient Telemetry => _app.Services.GetRequiredService<ITelemetryClient>();
 
     /// <param name="mapRoutes">Maps routes that exist only for the test, after the API routes.</param>
     /// <param name="environmentName">The host environment name. The default is Production.</param>

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Windows.Forms;
+using Bravo.Core.Telemetry;
 using Bravo.Desktop.Hosting;
 
 namespace Bravo.Desktop;
@@ -21,8 +22,9 @@ internal static class Program
 
         var options = BravoApplicationOptions.Parse(args);
         var environment = BravoApplication.CreateEnvironment(options);
+        var session = TelemetrySession.Create();
 
-        var builder = BravoApplication.CreateBuilder(options, environment);
+        var builder = BravoApplication.CreateBuilder(options, environment, session);
         using var app = builder.Build();
 
         return app.Run();

@@ -1,7 +1,11 @@
 // Windows.Win32.Foundation
+MAX_PATH
 WIN32_ERROR
 
 // Windows.Win32.Security.Credentials
 CredPackAuthenticationBufferW
 CredUIPromptForWindowsCredentialsW
 CredUnPackAuthenticationBufferW
+
+// Windows.Win32.Storage.FileSystem
+GetShortPathNameW

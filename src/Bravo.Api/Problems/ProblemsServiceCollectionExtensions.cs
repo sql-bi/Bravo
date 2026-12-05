@@ -18,6 +18,7 @@ internal static class ProblemsServiceCollectionExtensions
         services.AddProblemDetails();
         services.AddOptions<ProblemDetailsOptions>().Configure<IOptions<JsonOptions>>(Configure);
         services.AddExceptionHandler<BravoExceptionHandler>();
+        services.AddExceptionHandler<TelemetryExceptionHandler>();
 
         // In the Development environment, a route handler throws when it can't bind a parameter, and the
         // exception handler turns that exception into a 500. Set the status instead, as in any other environment.

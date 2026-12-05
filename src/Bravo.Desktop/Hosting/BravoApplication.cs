@@ -12,6 +12,7 @@ using Bravo.Api.Events;
 using Bravo.Core.Hosting;
 using Bravo.Core.Network;
 using Bravo.Core.Policies;
+using Bravo.Core.Telemetry;
 using Bravo.Desktop.Logging;
 using Bravo.Platform.Windows.Network;
 using Bravo.Platform.Windows.Policies;
@@ -78,12 +79,14 @@ internal sealed partial class BravoApplication : IHost, IAsyncDisposable
     /// </summary>
     public static BravoApplicationBuilder CreateBuilder(
         BravoApplicationOptions options,
-        BravoHostEnvironment environment)
+        BravoHostEnvironment environment,
+        TelemetrySession session)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(environment);
+        ArgumentNullException.ThrowIfNull(session);
 
-        return new BravoApplicationBuilder(options, environment);
+        return new BravoApplicationBuilder(options, environment, session);
     }
 
     public Task StartAsync(CancellationToken cancellationToken = default)

@@ -103,6 +103,18 @@ it's created. `ApplicationProxy.ApplyToProcess` therefore sets both before the h
   they're asked first, and `ProxyCredentials` answers for any other proxy.
 - The propagator becomes one that writes no header.
 
+A handler keeps the propagator that it finds when it's created, so a client that a library creates earlier,
+or keeps in a static field, would still write the header. The application project therefore also sets the
+`HttpActivityPropagationSupport` property to `false`
+([Microsoft Learn](https://learn.microsoft.com/dotnet/core/deploying/trimming/trimming-options#trim-framework-library-features)).
+The .NET SDK writes it to `Bravo.runtimeconfig.json` as `System.Net.Http.EnableActivityPropagation`
+([Microsoft Learn](https://learn.microsoft.com/dotnet/core/runtime-config/networking#http-activity-propagation)),
+and with it no `HttpClient` in the process starts an activity for a request or adds the headers.
+
+In `Bravo.exe`, that setting is what keeps the headers off every request. The handler setting and the
+process default propagator do the same in a process that doesn't have it, such as a test process, where the
+tests cover them.
+
 ### Proxy credentials
 
 .NET calls `ProxyCredentials.GetCredential` each time a proxy server responds with an authentication
@@ -188,7 +200,9 @@ the exception that `NetworkFailure.CreateTimeout` creates.
   another `ApplicationProxy`.
 - Call `ApplyToProcess` before the host starts and before any code creates an HTTP client. A process of the
   application that sends requests without running the host must call it too.
-- Never send a `traceparent` header or another trace context header on an outgoing request.
+- Never send a `traceparent` header or another trace context header on an outgoing request. Don't remove
+  `HttpActivityPropagationSupport` from the application project, and don't add a library that writes the
+  headers itself, as the Azure SDK client libraries do.
 - Offer the Windows credentials only for Negotiate and NTLM. Never send a password that the user didn't
   store.
 - Never change the target name, the type, or the format of the stored credential.
@@ -231,6 +245,9 @@ only ever sent to a handler that has the test proxy.
   `ProxyCredentialPrompt`.
 - `TestApi` registers substitutes for the prompt and the store, so the route tests show no dialog and don't
   touch Windows Credential Manager.
+
+`RuntimeConfigurationTests` reads `Bravo.runtimeconfig.json` and fails if HTTP activity propagation isn't
+disabled there.
 
 No test changes the Windows proxy settings. The system proxy from those settings and the failover between
 the proxies of a PAC script are therefore not covered by a test.

@@ -4,11 +4,13 @@ using System.IO;
 using Bravo.Api;
 using Bravo.Api.Server;
 using Bravo.Core.Hosting;
+using Bravo.Core.Telemetry;
 using Bravo.Desktop.Development;
 using Bravo.Desktop.Logging;
 using Bravo.Desktop.Network;
 using Bravo.Desktop.Policies;
 using Bravo.Desktop.Settings;
+using Bravo.Desktop.Telemetry;
 using Bravo.Platform.Windows.Hosting;
 using Bravo.Platform.Windows.Network;
 using Bravo.Platform.Windows.Policies;
@@ -36,7 +38,10 @@ internal sealed class BravoApplicationBuilder
 
     private readonly WebApplicationBuilder _innerBuilder;
 
-    internal BravoApplicationBuilder(BravoApplicationOptions options, BravoHostEnvironment environment)
+    internal BravoApplicationBuilder(
+        BravoApplicationOptions options,
+        BravoHostEnvironment environment,
+        TelemetrySession session)
     {
         Environment = environment;
 
@@ -59,6 +64,7 @@ internal sealed class BravoApplicationBuilder
 
         Services.AddSingleton(options);
         Services.AddSingleton(environment);
+        Services.AddSingleton(session);
         AddLogging();
 
         // The host uses the last registered IHostLifetime, so this registration replaces the console lifetime.
@@ -72,6 +78,7 @@ internal sealed class BravoApplicationBuilder
         Services.AddPolicies();
         Services.AddUserSettings();
         Services.AddNetwork();
+        Services.AddTelemetry();
 
         Services.AddSingleton<IMainForm, MainForm>();
         Services.AddSingleton<MainFormDispatcher>();
@@ -148,6 +155,14 @@ internal sealed class BravoApplicationBuilder
 
         Services.Configure<WindowsProxyCredentialStoreOptions>(store =>
             store.TargetName = WindowsProxyCredentialStoreOptions.DevelopmentTargetName);
+
+        // A development build has no built-in connection string. It sends telemetry only to the endpoint that
+        // --dev-telemetry-endpoint specifies.
+        if (options.TelemetryEndpoint is { } telemetryEndpoint)
+        {
+            Services.Configure<TelemetryOptions>(telemetry =>
+                telemetry.ConnectionString = TelemetryOptions.CreateDevelopmentConnectionString(telemetryEndpoint));
+        }
 
         if (options.AllowedOrigin is { } origin)
         {

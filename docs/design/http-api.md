@@ -42,7 +42,7 @@ The codes are a closed set, defined by the `ProblemCode` schema in the contract.
   status.
 
 Any other exception is unexpected. The response has status 500 and the code `Unexpected`, and it contains no
-details about the exception, which is logged as an error. If a problem has a code that isn't in the set, the
+details about the exception, which is logged as an error and sent as [telemetry](telemetry.md). If a problem has a code that isn't in the set, the
 API replaces it with the code for the response status.
 
 ### JSON

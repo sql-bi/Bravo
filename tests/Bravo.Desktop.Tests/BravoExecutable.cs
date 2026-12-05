@@ -87,6 +87,14 @@ internal static class BravoExecutable
         }
     }
 
+    /// <summary>
+    /// Gets the path of the runtime configuration file that the build wrote next to the executable.
+    /// </summary>
+    public static string GetRuntimeConfigurationPath()
+    {
+        return Path.ChangeExtension(ReadPath(), ".runtimeconfig.json");
+    }
+
     // The test project build records the executable path in this file.
     private static string ReadPath()
     {

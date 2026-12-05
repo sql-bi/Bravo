@@ -16,9 +16,10 @@ a Windows Forms app
 
 1. `BravoApplicationOptions.Parse(args)` parses the command line and determines the build type.
 2. `BravoApplication.CreateEnvironment(options)` creates the `BravoHostEnvironment`.
-3. `BravoApplication.CreateBuilder(options, environment)` registers the services for every module.
-4. `builder.Build()` builds the host and configures the API middleware pipeline.
-5. `app.Run()` reads the policies and the user settings, applies the proxy to the process, starts the host,
+3. `TelemetrySession.Create()` creates the ID of this run for [telemetry](telemetry.md).
+4. `BravoApplication.CreateBuilder(options, environment, session)` registers the services for every module.
+5. `builder.Build()` builds the host and configures the API middleware pipeline.
+6. `app.Run()` reads the policies and the user settings, applies the proxy to the process, starts the host,
    runs the main form's message loop until the form closes, stops the host, and returns the exit code.
 
 | Type | Project | Description |
@@ -60,7 +61,8 @@ Power BI Desktop passes `--server`, `--database`, and `--ppid` when it starts Br
 | `--dev-data-folder` | Sets the data directory, `BravoHostEnvironment.AppDataDirectory` |
 | `--dev-origin` | Adds an origin to the API's CORS policy |
 | `--dev-connection-file` | Makes `ConnectionFileWriter` write the API address and token to this file while the host is running. If the file can't be written, the host logs a warning and starts anyway |
-| `--dev-update-feed`, `--dev-policy-key`, `--dev-telemetry-endpoint`, `--dev-crash` | Parsed here. Each one takes effect in the module it belongs to |
+| `--dev-telemetry-endpoint` | Makes a development build send [telemetry](telemetry.md#connection-string) to this endpoint. Without it, a development build sends none |
+| `--dev-update-feed`, `--dev-policy-key`, `--dev-crash` | Parsed here. Each one takes effect in the module it belongs to |
 
 ### Host and main form
 

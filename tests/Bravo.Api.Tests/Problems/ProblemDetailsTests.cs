@@ -14,6 +14,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using NSubstitute;
 using Xunit;
 
 namespace Bravo.Api.Tests.Problems;
@@ -70,6 +71,18 @@ public sealed class ProblemDetailsTests
         Assert.DoesNotContain(api.Logs.Records, record => record.Level >= LogLevel.Error);
     }
 
+    // A use case anticipated the error, and the response says what happened. It isn't a defect to report.
+    [Fact]
+    public async Task BravoException_Handled_IsNotTracked()
+    {
+        await using var api = await TestApi.StartAsync(MapFailingRoutes);
+
+        using var response = await api.Client.GetAsync("/test/expected-with-cause", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        api.Telemetry.DidNotReceiveWithAnyArgs().TrackException(default!);
+    }
+
     [Fact]
     public async Task UnexpectedException_InAHandler_IsLoggedAsAnErrorWithTheException()
     {
@@ -82,16 +95,28 @@ public sealed class ProblemDetailsTests
         Assert.Equal(UnexpectedMessage, record.Exception?.Message);
     }
 
-    // After the response has started, the exception handler can't write a response, so the server closes the
-    // connection.
     [Fact]
-    public async Task UnexpectedException_AfterTheResponseStarted_IsLoggedAsAnError()
+    public async Task UnexpectedException_InAHandler_IsTrackedOnce()
+    {
+        await using var api = await TestApi.StartAsync(MapFailingRoutes);
+
+        using var response = await api.Client.GetAsync("/test/unexpected", TestContext.Current.CancellationToken);
+
+        api.Telemetry.Received(1).TrackException(Arg.Is<Exception>(exception => exception.Message == UnexpectedMessage));
+    }
+
+    // After the response has started, the exception handler can't write a response, so the server closes the
+    // connection. The middleware calls no exception handler, so the exception is only logged. No API route
+    // starts its response before its handler returns.
+    [Fact]
+    public async Task UnexpectedException_AfterTheResponseStarted_IsLoggedAsAnErrorAndNotTracked()
     {
         await using var api = await TestApi.StartAsync(MapFailingRoutes);
 
         await Assert.ThrowsAnyAsync<Exception>(() => api.Client.GetStringAsync("/test/unexpected-after-start", TestContext.Current.CancellationToken));
 
         Assert.Contains(api.Logs.Records, record => record.Level == LogLevel.Error && record.Exception?.Message == UnexpectedMessage);
+        api.Telemetry.DidNotReceiveWithAnyArgs().TrackException(default!);
     }
 
     [Fact]

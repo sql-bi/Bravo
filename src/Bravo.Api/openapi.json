@@ -594,7 +594,7 @@
         "tags": [
           "Telemetry"
         ],
-        "summary": "Reads where the page sends its telemetry and what its items carry. Whether it sends it is the option of the user, or the policy of an administrator.",
+        "summary": "Gets the values that the web UI needs to send its own telemetry. Whether the web UI sends telemetry is determined by the `telemetryEnabled` option, or by the policy with the same name.",
         "operationId": "GetTelemetry",
         "responses": {
           "401": {
@@ -1827,19 +1827,19 @@
         "properties": {
           "connectionString": {
             "type": "string",
-            "description": "The Application Insights connection string. Its ingestion endpoint has no trailing slash. Absent for a build that sends no telemetry, such as a development build started without a telemetry endpoint."
+            "description": "The Application Insights connection string. The ingestion endpoint in it has no trailing slash. Omitted if the build sends no telemetry, such as a development build that was started without a telemetry endpoint."
           },
           "userId": {
             "type": "string",
-            "description": "The anonymous user ID: a hash of the computer name and the user name."
+            "description": "The anonymous user ID, which is a hash of the computer name and the user name."
           },
           "sessionId": {
             "type": "string",
-            "description": "The ID of this run of the application, the same in the telemetry of the host and of the web UI."
+            "description": "The ID of this run of the application. The host and the web UI send the same session ID."
           },
           "version": {
             "type": "string",
-            "description": "The version of the application as a user reads it, such as `1.1.0` or `1.1.0-beta.1`."
+            "description": "The application version as shown to the user, such as `1.1.0` or `1.1.0-beta.1`."
           },
           "properties": {
             "type": "object",
@@ -1849,7 +1849,7 @@
             "description": "The custom properties to add to every telemetry item, by name."
           }
         },
-        "description": "What the web UI needs to send its own telemetry: the connection string, and the context values that its telemetry items share with the items of the host. The web UI sends telemetry only while a policy or the user setting enables it. The values do not change while the application runs."
+        "description": "The values that the web UI needs to send its own telemetry: the connection string, and the values that its telemetry items have in common with the items that the host sends. The web UI sends telemetry only if telemetry is enabled by policy or by the user option. The values don't change while the application is running."
       },
       "Theme": {
         "enum": [

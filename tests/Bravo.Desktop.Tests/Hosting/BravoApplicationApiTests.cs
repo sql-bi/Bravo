@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using Bravo.Api.Security;
 using Bravo.Api.Server;
 using Bravo.Core.Errors;
+using Bravo.Core.Telemetry;
 using Bravo.Desktop.Hosting;
 using Bravo.Desktop.Logging;
 using Bravo.Desktop.Tests.Logging;
@@ -101,6 +102,21 @@ public sealed class BravoApplicationApiTests : IAsyncLifetime
         var application = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
         Assert.Equal(TestHost.Version, application.GetProperty("version").GetString());
         Assert.True(application.GetProperty("isDevelopmentBuild").GetBoolean());
+    }
+
+    // A development build has no connection string unless it's started with a telemetry endpoint, so the web
+    // UI sends no telemetry either.
+    [Fact]
+    public async Task GetTelemetry_DevelopmentBuildWithoutATelemetryEndpoint_ReturnsTheSessionIdAndNoConnectionString()
+    {
+        using var response = await _client.GetAsync("/telemetry", TestContext.Current.CancellationToken);
+
+        var telemetry = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+        var session = _app.Services.GetRequiredService<TelemetrySession>();
+        Assert.False(telemetry.TryGetProperty("connectionString", out _), telemetry.GetRawText());
+        Assert.Equal(session.Id, telemetry.GetProperty("sessionId").GetString());
+        Assert.Equal(TestHost.Version, telemetry.GetProperty("version").GetString());
+        Assert.Equal("None", telemetry.GetProperty("properties").GetProperty("PublishMode").GetString());
     }
 
     // If the host left the request pending, shutdown would be delayed for the entire shutdown timeout and the
