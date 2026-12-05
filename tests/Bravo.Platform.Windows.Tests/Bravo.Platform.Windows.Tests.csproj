@@ -13,4 +13,17 @@
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
   </ItemGroup>
 
+  <!-- Source files owned by another test project. Each file is compiled into both test assemblies. -->
+  <ItemGroup>
+    <Compile Include="..\Bravo.Desktop.Tests\TemporaryDirectory.cs" Link="TemporaryDirectory.cs" />
+  </ItemGroup>
+
+  <!--
+    The ADMX and ADML policy templates, in a policies directory. PolicyTemplateTests reads the files that
+    administrators deploy.
+  -->
+  <ItemGroup>
+    <None Include="..\..\policies\**" LinkBase="policies" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

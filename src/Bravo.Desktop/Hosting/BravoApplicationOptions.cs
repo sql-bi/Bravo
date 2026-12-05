@@ -251,13 +251,15 @@ internal sealed class BravoApplicationOptions
         }
 
         // The key name is relative to a registry hive, so it must not start with a backslash or with a hive name
-        // such as HKEY_CURRENT_USER or HKCU.
+        // such as HKEY_CURRENT_USER or HKCU. The registry limits each key name in the path to 255 characters.
+        // https://learn.microsoft.com/windows/win32/sysinfo/registry-element-size-limits
         var value = result.GetValue(option);
-        var first = value?.Split('\\')[0];
+        var names = value?.Split('\\') ?? [];
         var isKeyName = !string.IsNullOrWhiteSpace(value)
-            && first is { Length: > 0 }
+            && names[0] is { Length: > 0 } first
             && !first.StartsWith("HKEY_", StringComparison.OrdinalIgnoreCase)
-            && !s_hiveAbbreviations.Contains(first, StringComparer.OrdinalIgnoreCase);
+            && !s_hiveAbbreviations.Contains(first, StringComparer.OrdinalIgnoreCase)
+            && names.All(name => name.Length <= 255);
         if (!isKeyName)
         {
             errors.Add($"'{value}' is not a valid key name for '{option.Name}'. Specify a path relative to HKEY_CURRENT_USER.");

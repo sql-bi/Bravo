@@ -10,6 +10,7 @@ using Bravo.Core.Activation;
 using Bravo.Desktop.Hosting;
 using Bravo.Desktop.Logging;
 using Bravo.Desktop.Tests.Logging;
+using Bravo.Platform.Windows.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -92,6 +93,64 @@ public sealed class BravoApplicationRunTests : IDisposable
         app.Run();
 
         events.Received(1).PublishActivation(arguments);
+    }
+
+    [Fact]
+    public void Run_SettingsFileCannotBeRead_PublishesSettingsReadFailedToTheWebUI()
+    {
+        File.WriteAllText(_appData.Combine("usersettings.json"), "not JSON");
+        var events = Substitute.For<IHostEventPublisher>();
+        var builder = CreateBuilder();
+        builder.Services.AddSingleton(events);
+        using var app = builder.Build();
+        _mainForm.WhileOpen = _mainForm.Close;
+
+        app.Run();
+
+        events.Received(1).PublishSettingsReadFailed();
+    }
+
+    [Fact]
+    public void Run_NoSettingsFile_DoesNotPublishSettingsReadFailed()
+    {
+        var events = Substitute.For<IHostEventPublisher>();
+        var builder = CreateBuilder();
+        builder.Services.AddSingleton(events);
+        using var app = builder.Build();
+        _mainForm.WhileOpen = _mainForm.Close;
+
+        app.Run();
+
+        events.DidNotReceive().PublishSettingsReadFailed();
+    }
+
+    // The settings file is read at startup, outside any request, so the warning gets the startup trace ID.
+    [Fact]
+    public void Run_SettingsFileCannotBeRead_LogsAWarningWithTheTraceIdOfTheStartupRecords()
+    {
+        File.WriteAllText(_appData.Combine("usersettings.json"), "not JSON");
+        using var app = CreateBuilder().Build();
+        _mainForm.WhileOpen = _mainForm.Close;
+
+        app.Run();
+
+        var warning = Assert.Single(_logs.Records, record => record.Category == typeof(FileUserSettingsStore).FullName);
+        var started = Assert.Single(_logs.Records, record => IsFromTheApplication(record, eventId: 1));
+        Assert.Equal((LogLevel.Warning, 1), (warning.Level, warning.EventId.Id));
+        Assert.NotNull(started.TraceId);
+        Assert.Equal(started.TraceId, warning.TraceId);
+    }
+
+    // The text names the registry key, so that the administrator who helps the user knows where to look.
+    [Fact]
+    public void GetPoliciesUnreadableMessage_KeyName_SaysThatTheApplicationCannotStartAndNamesTheKey()
+    {
+        const string KeyName = @"HKEY_LOCAL_MACHINE\Software\Policies\SQLBI\Bravo\OptionSettings";
+
+        var message = BravoApplication.GetPoliciesUnreadableMessage(KeyName);
+
+        Assert.StartsWith("Bravo for Power BI can't start", message, StringComparison.Ordinal);
+        Assert.Contains(KeyName, message, StringComparison.Ordinal);
     }
 
     [Fact]

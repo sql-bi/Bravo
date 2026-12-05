@@ -6,12 +6,16 @@ using Bravo.Api.Server;
 using Bravo.Core.Hosting;
 using Bravo.Desktop.Development;
 using Bravo.Desktop.Logging;
+using Bravo.Desktop.Policies;
+using Bravo.Desktop.Settings;
 using Bravo.Platform.Windows.Hosting;
+using Bravo.Platform.Windows.Policies;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.EventLog;
+using Microsoft.Win32;
 
 namespace Bravo.Desktop.Hosting;
 
@@ -60,6 +64,12 @@ internal sealed class BravoApplicationBuilder
         Services.Configure<HostOptions>(host => host.ShutdownTimeout = s_shutdownTimeout);
 
         Services.AddSingleton<IInstallationReader, RegistryInstallationReader>();
+
+        // The policies are read from the registry when they're first resolved, which Run does before the host
+        // starts. Don't resolve them, or a service that depends on them, while the host is built.
+        Services.AddPolicies();
+        Services.AddUserSettings();
+
         Services.AddSingleton<IMainForm, MainForm>();
         Services.AddApi();
 
@@ -121,6 +131,17 @@ internal sealed class BravoApplicationBuilder
 
     private void AddDevelopmentOptions(BravoApplicationOptions options)
     {
+        // A development build ignores the policies that are deployed to the computer and to the user. It reads
+        // only the registry key that --dev-policy-key specifies.
+        Services.Configure<RegistryPolicyReaderOptions>(reader =>
+        {
+            reader.Keys.Clear();
+            if (options.PolicyKeyName is { } keyName)
+            {
+                reader.Keys.Add(new RegistryPolicyKey(Registry.CurrentUser, keyName));
+            }
+        });
+
         if (options.AllowedOrigin is { } origin)
         {
             Services.Configure<ApiOptions>(api => api.AllowedOrigins.Add(origin));

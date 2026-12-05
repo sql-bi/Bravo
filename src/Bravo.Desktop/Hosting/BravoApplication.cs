@@ -7,9 +7,13 @@ using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Forms;
 using Bravo.Api.Events;
 using Bravo.Core.Hosting;
+using Bravo.Core.Policies;
 using Bravo.Desktop.Logging;
+using Bravo.Platform.Windows.Policies;
+using Bravo.Platform.Windows.Settings;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -95,7 +99,9 @@ internal sealed partial class BravoApplication : IHost, IAsyncDisposable
     /// the form closes.
     /// </summary>
     /// <remarks>
-    /// This method must be called on the STA thread.
+    /// This method must be called on the STA thread. Before it starts the host, it reads the administrator
+    /// policies and the user settings. If a policy registry key can't be read, it shows a message and returns
+    /// <see cref="ExitCode.PoliciesUnreadable"/> without starting the host.
     /// </remarks>
     /// <returns>The process exit code.</returns>
     public int Run()
@@ -110,10 +116,32 @@ internal sealed partial class BravoApplication : IHost, IAsyncDisposable
         using (activity.Start())
         {
             LogStartup();
-        }
 
-        // Publish the activation before the host starts so that it's the first event the web UI reads.
-        Services.GetRequiredService<IHostEventPublisher>().PublishActivation(options.ActivationArguments);
+            try
+            {
+                // Resolving the policies for the first time reads them from the registry.
+                _ = Services.GetRequiredService<ApplicationPolicies>();
+            }
+            catch (PolicyReadException exception)
+            {
+                Log.PoliciesUnreadable(_logger, exception, exception.KeyName);
+                ShowPoliciesUnreadableMessage(exception.KeyName);
+                Log.Ended(_logger, ExitCode.PoliciesUnreadable);
+
+                return ExitCode.PoliciesUnreadable;
+            }
+
+            // The settings store reads the settings file when it's created.
+            var settings = Services.GetRequiredService<FileUserSettingsStore>();
+
+            // Publish the activation before the host starts so that it's the first event the web UI reads.
+            var events = Services.GetRequiredService<IHostEventPublisher>();
+            events.PublishActivation(options.ActivationArguments);
+            if (settings.ReadFailed)
+            {
+                events.PublishSettingsReadFailed();
+            }
+        }
 
         Start();
         try
@@ -211,6 +239,27 @@ internal sealed partial class BravoApplication : IHost, IAsyncDisposable
         {
             throw new AggregateException("More than one background service failed.", failures);
         }
+    }
+
+    /// <summary>
+    /// Returns the message that tells the user why the application can't start. The message names the registry
+    /// key so that the administrator who helps the user knows where to look.
+    /// </summary>
+    internal static string GetPoliciesUnreadableMessage(string keyName)
+    {
+        return $"{BravoHostEnvironment.ProductName} can't start because it can't read the policies that your organization set for it."
+            + Environment.NewLine
+            + Environment.NewLine
+            + $"Ask your administrator to check the permissions on the registry key {keyName}.";
+    }
+
+    private static void ShowPoliciesUnreadableMessage(string keyName)
+    {
+        _ = MessageBox.Show(
+            GetPoliciesUnreadableMessage(keyName),
+            BravoHostEnvironment.ProductName,
+            MessageBoxButtons.OK,
+            MessageBoxIcon.Error);
     }
 
     // A development build uses a separate data directory so that it can run side by side with the installed
@@ -311,6 +360,12 @@ internal sealed partial class BravoApplication : IHost, IAsyncDisposable
             Architecture architecture,
             string operatingSystem,
             string logFile);
+
+        [LoggerMessage(
+            EventId = 2,
+            Level = LogLevel.Error,
+            Message = "Failed to read the policies from the registry key '{KeyName}'. Bravo doesn't run without its policies.")]
+        public static partial void PoliciesUnreadable(ILogger logger, Exception exception, string keyName);
 
         [LoggerMessage(EventId = 3, Level = LogLevel.Information, Message = "Bravo exited with exit code {ExitCode}.")]
         public static partial void Ended(ILogger logger, int exitCode);

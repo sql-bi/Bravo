@@ -68,11 +68,17 @@ internal sealed class TestApi : IAsyncDisposable
 
     public LogBuffer LogBuffer => _app.Services.GetRequiredService<LogBuffer>();
 
+    public InMemoryUserSettingsStore Settings => _app.Services.GetRequiredService<InMemoryUserSettingsStore>();
+
     /// <param name="mapRoutes">Maps routes that exist only for the test, after the API routes.</param>
     /// <param name="environmentName">The host environment name. The default is Production.</param>
+    /// <param name="configureServices">
+    /// Adds or replaces services for the test, after the API services and the test host services.
+    /// </param>
     public static async Task<TestApi> StartAsync(
         Action<IEndpointRouteBuilder>? mapRoutes = null,
-        string? environmentName = null)
+        string? environmentName = null,
+        Action<IServiceCollection>? configureServices = null)
     {
         var time = new FakeTimeProvider();
         var logs = new RecordingLoggerProvider();
@@ -83,6 +89,7 @@ internal sealed class TestApi : IAsyncDisposable
         builder.Services.AddTestHostServices();
         builder.Services.AddApi();
         builder.Services.Configure<ApiOptions>(options => options.AllowedOrigins.Add(AllowedOrigin));
+        configureServices?.Invoke(builder.Services);
 
         var app = builder.Build();
         app.UseApi();

@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.IO;
 using Bravo.Api.Logging;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Xunit;
 
@@ -14,7 +13,7 @@ public sealed class MemoryLoggerProviderTests : IDisposable
     private const string Category = "Bravo.Api.Tests.Logging";
 
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 11, 22, 9, 30, 15, TimeSpan.Zero));
-    private readonly LogBuffer _buffer = new(Options.Create(new LogBufferOptions()));
+    private readonly LogBuffer _buffer = new(Microsoft.Extensions.Options.Options.Create(new LogBufferOptions()));
     private readonly MemoryLoggerProvider _provider;
 
     public MemoryLoggerProviderTests()

@@ -2,6 +2,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
+using Bravo.Platform.Windows.Tests;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Xunit;
@@ -77,6 +78,34 @@ public sealed class BravoProcessTests : IDisposable
         }
     }
 
+    // The host hasn't started when the message is shown, so the process has no other window.
+    [Fact]
+    public async Task Start_PolicyKeyCannotBeRead_ShowsAMessageAndExitsWithThePoliciesUnreadableCode()
+    {
+        using var registry = new TemporaryRegistryKey();
+        var keyName = registry.DenyRead("Policies");
+        using var bravo = StartBravo($"--dev-policy-key={keyName}");
+        try
+        {
+            await BravoExecutable.WaitForMainWindowAsync(bravo);
+            var title = bravo.MainWindowTitle;
+
+            bravo.CloseMainWindow();
+            var exitCode = await BravoExecutable.WaitForExitAsync(bravo, BravoExecutable.ShutdownTimeout);
+
+            Assert.Equal("Bravo for Power BI", title);
+            Assert.Equal(ExitCode.PoliciesUnreadable, exitCode);
+            var logFile = Assert.Single(Directory.GetFiles(_appData.Combine("Logs")));
+            var log = await File.ReadAllTextAsync(logFile, TestContext.Current.CancellationToken);
+            Assert.Contains($@"Failed to read the policies from the registry key 'HKEY_CURRENT_USER\{keyName}'.", log, StringComparison.Ordinal);
+            Assert.Contains("Bravo exited with exit code 5.", log, StringComparison.Ordinal);
+        }
+        finally
+        {
+            BravoExecutable.Kill(bravo);
+        }
+    }
+
     // SendMessage returns after the window has processed the message, which never happens if the window hangs.
     // The wait therefore has a timeout, after which the test fails and kills the process.
     private static async Task<nint> SendAsync(HWND window, uint message, WPARAM wParam)
@@ -94,9 +123,9 @@ public sealed class BravoProcessTests : IDisposable
         }
     }
 
-    private Process StartBravo()
+    private Process StartBravo(params string[] arguments)
     {
-        var startInfo = BravoExecutable.CreateStartInfo(_appData.Path);
+        var startInfo = BravoExecutable.CreateStartInfo(_appData.Path, arguments);
 
         return Process.Start(startInfo) ?? throw new InvalidOperationException("Bravo did not start.");
     }

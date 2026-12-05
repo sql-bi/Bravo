@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Linq;
 using Bravo.Api.Logging;
-using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace Bravo.Api.Tests.Logging;
@@ -75,7 +74,7 @@ public sealed class LogBufferTests
 
     private static LogBuffer CreateBuffer(int capacity)
     {
-        return new LogBuffer(Options.Create(new LogBufferOptions { Capacity = capacity }));
+        return new LogBuffer(Microsoft.Extensions.Options.Options.Create(new LogBufferOptions { Capacity = capacity }));
     }
 
     private void Append(int count)

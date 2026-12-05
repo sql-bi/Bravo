@@ -4,7 +4,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Bravo.Api.Events;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Xunit;
@@ -184,7 +183,7 @@ public sealed class HostEventBufferTests : IDisposable
         lifetime.ApplicationStopping.Returns(_hostStopping.Token);
         var options = new HostEventBufferOptions { Capacity = capacity, PollTimeout = s_pollTimeout };
 
-        return new HostEventBuffer(Options.Create(options), _time, lifetime);
+        return new HostEventBuffer(Microsoft.Extensions.Options.Options.Create(options), _time, lifetime);
     }
 
     private void Append(int count)

@@ -261,6 +261,18 @@ public sealed class BravoApplicationOptionsTests
         Assert.Contains(options.ActivationArguments.CommandLineErrors, error => error.Contains("--dev-policy-key"));
     }
 
+    // The registry rejects a key name longer than 255 characters with an exception.
+    [Fact]
+    public void Parse_PolicyKeyWithANameThatIsTooLong_ReturnsNoKeyAndReportsAnError()
+    {
+        var keyName = $@"Software\Bravo.Tests\{new string('k', 256)}";
+
+        var options = ParseDevelopment(["--dev-policy-key", keyName]);
+
+        Assert.Null(options.PolicyKeyName);
+        Assert.Contains(options.ActivationArguments.CommandLineErrors, error => error.Contains("--dev-policy-key"));
+    }
+
     [Theory]
     [InlineData("--dev-crash=window", "Window")]
     [InlineData("--dev-crash=Unobserved", "Unobserved")]

@@ -3,10 +3,15 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Bravo.Core.Hosting;
+using Bravo.Core.Policies;
+using Bravo.Core.Settings;
 using Bravo.Desktop.Hosting;
 using Bravo.Desktop.Logging;
 using Bravo.Desktop.Tests.Logging;
 using Bravo.Platform.Windows.Hosting;
+using Bravo.Platform.Windows.Policies;
+using Bravo.Platform.Windows.Settings;
+using Bravo.Platform.Windows.Tests;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.Memory;
@@ -15,6 +20,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.EventLog;
 using Microsoft.Extensions.Options;
+using Microsoft.Win32;
 using Xunit;
 
 namespace Bravo.Desktop.Tests.Hosting;
@@ -152,6 +158,61 @@ public sealed class BravoApplicationBuilderTests : IDisposable
         var reader = _app.Services.GetRequiredService<IInstallationReader>();
 
         Assert.IsType<RegistryInstallationReader>(reader);
+    }
+
+    // A user who upgrades from an earlier version keeps the settings in this file.
+    [Fact]
+    public void Build_UserSettings_AreReadFromTheSettingsFileInTheDataDirectory()
+    {
+        File.WriteAllText(_appData.Combine("usersettings.json"), """{ "theme": 2 }""");
+
+        var store = _app.Services.GetRequiredService<IUserSettingsStore>();
+
+        Assert.Same(_app.Services.GetRequiredService<FileUserSettingsStore>(), store);
+        Assert.Equal(Theme.Dark, store.Current.Theme);
+    }
+
+    // A test never reads the policies that are deployed to the machine that runs it.
+    [Fact]
+    public void Build_DevelopmentBuildWithoutAPolicyKey_ReadsNoPolicies()
+    {
+        var options = _app.Services.GetRequiredService<IOptions<RegistryPolicyReaderOptions>>().Value;
+
+        Assert.Empty(options.Keys);
+        Assert.Equal(ApplicationPolicies.None, _app.Services.GetRequiredService<ApplicationPolicies>());
+    }
+
+    [Fact]
+    public void Build_DevelopmentBuildWithAPolicyKey_ReadsThePoliciesFromThatKeyInCurrentUser()
+    {
+        using var registry = new TemporaryRegistryKey();
+        using var appData = new TemporaryDirectory();
+        registry.SetValue("Policies", "TelemetryEnabled", 0, RegistryValueKind.DWord);
+        var options = new BravoApplicationOptions
+        {
+            EnvironmentName = Environments.Development,
+            PolicyKeyName = registry.GetSubKeyName("Policies"),
+        };
+        using var app = TestHost.CreateBuilder(appData, options).Build();
+
+        var keys = app.Services.GetRequiredService<IOptions<RegistryPolicyReaderOptions>>().Value.Keys;
+        var policies = app.Services.GetRequiredService<ApplicationPolicies>();
+
+        Assert.Equal([registry.GetPolicyKey("Policies")], keys);
+        Assert.Equal(new ApplicationPolicies { TelemetryEnabled = false }, policies);
+    }
+
+    // The builder isn't built, and the policies aren't resolved, because a release build reads the policies
+    // that are deployed to the machine that runs the test.
+    [Fact]
+    public void CreateBuilder_ReleaseBuild_ReadsThePoliciesFromTheDefaultKeys()
+    {
+        var builder = TestHost.CreateReleaseBuilder(_appData);
+
+        using var services = builder.Services.BuildServiceProvider();
+        var options = services.GetRequiredService<IOptions<RegistryPolicyReaderOptions>>().Value;
+
+        Assert.Equal(new RegistryPolicyReaderOptions().Keys, options.Keys);
     }
 
     // Data Protection loads its key ring when the host starts, which reads a key directory in the user profile

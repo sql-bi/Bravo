@@ -6,6 +6,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Bravo.Api.Security;
 using Bravo.Api.Server;
@@ -166,11 +167,17 @@ public sealed class BravoApplicationApiTests : IAsyncLifetime
         anonymous.BaseAddress = _client.BaseAddress;
         anonymous.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Secret);
 
+        var options = await _client.GetFromJsonAsync<JsonNode>("/options", TestContext.Current.CancellationToken);
+        options!["proxy"]!["type"] = "Custom";
+        options["proxy"]!["address"] = $"http://user:{Secret}@proxy.test";
+
         using var unauthorized = await anonymous.GetAsync("/application", TestContext.Current.CancellationToken);
         using var failed = await _client.GetAsync($"{FailingRoute}?password={Secret}", TestContext.Current.CancellationToken);
+        using var saved = await _client.PutAsJsonAsync("/options", options, TestContext.Current.CancellationToken);
 
         var token = _app.Services.GetRequiredService<ApiToken>().Value;
         var logged = ReadLogFile() + await _client.GetStringAsync("/log", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
         Assert.Contains(nameof(ErrorCode.UpdateCheckFailed), logged, StringComparison.Ordinal);
         Assert.DoesNotContain(Secret, logged, StringComparison.Ordinal);
         Assert.DoesNotContain(token, logged, StringComparison.Ordinal);

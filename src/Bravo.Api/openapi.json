@@ -52,7 +52,7 @@
         "tags": [
           "Options"
         ],
-        "summary": "Reads the options of the user.",
+        "summary": "Gets the user options.",
         "operationId": "GetOptions",
         "responses": {
           "401": {
@@ -91,7 +91,7 @@
         "tags": [
           "Options"
         ],
-        "summary": "Replaces the options of the user, and returns them as they were kept. When they cannot be kept, the ones before stay.",
+        "summary": "Replaces the user options and returns them as saved. If they can't be saved, the previous options remain in effect.",
         "operationId": "UpdateOptions",
         "requestBody": {
           "content": {
@@ -162,7 +162,7 @@
         "tags": [
           "Policies"
         ],
-        "summary": "Reads the policies that an administrator set for the application. They apply over the options of the user, which keep the choices of the user, and do not change while the application runs.",
+        "summary": "Gets the policies that an administrator configured for the application. A configured policy takes precedence over the user option with the same name, and the option keeps the user's choice. The policies don't change while the application is running.",
         "operationId": "GetPolicies",
         "responses": {
           "401": {
@@ -1273,7 +1273,7 @@
           "Verbose"
         ],
         "type": "string",
-        "description": "How much the diagnostics pane of the web UI shows. `None`: the pane is hidden. `Basic`: the main messages of the web UI, and the warnings and errors of the host log. `Verbose`: every message, including the host log records below the warning level."
+        "description": "The amount of detail that the web UI's diagnostics pane shows. `None`: the pane is hidden. `Basic`: the web UI's main messages, and the warnings and errors in the host log. `Verbose`: every message, including the host log records below the warning level."
       },
       "DiscoverServiceEnvironmentsRequest": {
         "required": [
@@ -1551,7 +1551,7 @@
           },
           "updateCheckEnabled": {
             "type": "boolean",
-            "description": "The policy for the `updateCheckEnabled` user option. With `false` the host sends no request to the update feed: `GET /releases/latest` responds with the error `UpdateCheckDisabled`."
+            "description": "The policy for the `updateCheckEnabled` user option. If `false`, the host doesn't contact the update feed, and `GET /releases/latest` returns the `UpdateCheckDisabled` error."
           },
           "useSystemBrowserForAuthentication": {
             "type": "boolean",
@@ -1567,10 +1567,10 @@
           },
           "customTemplatesOrganizationRepositoryPath": {
             "type": "string",
-            "description": "The folder of the date templates of the organization, exactly as the administrator entered it. The host does not expand environment variables in it."
+            "description": "The directory that contains the organization's date templates, exactly as the administrator entered it. The host doesn't expand environment variables in it."
           }
         },
-        "description": "The policies that an administrator set for the application, read when it started. A member that is absent is a policy that is not configured: the option of the user applies. A member that is present is the value of the option, which the user cannot change."
+        "description": "The policies that an administrator configured for the application, as read at startup. If a member is omitted, the policy isn't configured and the user option applies. Otherwise, the member is the option's effective value, and the user can't change it."
       },
       "ProblemCode": {
         "enum": [
@@ -1660,27 +1660,27 @@
         "type": "object",
         "properties": {
           "type": {
-            "description": "Which proxy the application uses.",
+            "description": "The proxy that the application uses.",
             "$ref": "#/components/schemas/ProxyType"
           },
           "useDefaultCredentials": {
             "type": "boolean",
-            "description": "`true` to authenticate to the proxy server as the current Windows user. `false` to use the proxy credentials that the user stored with `POST /network/proxy-credentials/prompt`; if none are stored, the current Windows user is still used."
+            "description": "`true` to authenticate to the proxy server as the current Windows user. `false` to use the proxy credentials that the user stored with `POST /network/proxy-credentials/prompt`, or the current Windows user if none are stored."
           },
           "address": {
             "type": "string",
-            "description": "The address of the proxy server, used only when `type` is `Custom`, such as `proxy.contoso.com:8080`. An address without a scheme is an HTTP proxy. Absent, empty or blank means no address. Any other text that is not a valid address is a validation error."
+            "description": "The address of the proxy server, such as `proxy.contoso.com:8080`. It's used only when `type` is `Custom`. An address without a scheme is treated as an HTTP proxy address. If the member is omitted, empty, or white space, there's no address. Any other text that isn't a valid address is a validation error."
           },
           "bypassOnLocal": {
             "type": "boolean",
-            "description": "`true` to send the requests to local addresses directly, without the proxy server. Used only when `type` is `Custom`."
+            "description": "`true` to send requests to local addresses directly, bypassing the proxy server. It's used only when `type` is `Custom`."
           },
           "bypassList": {
             "type": "string",
-            "description": "The addresses that bypass the proxy server, used only when `type` is `Custom`: regular expressions separated by semicolons, such as `.*\\.contoso\\.com;10\\..*`. Absent, empty or blank means none. An entry that is not a valid regular expression is a validation error."
+            "description": "The addresses that bypass the proxy server, as regular expressions separated by semicolons, such as `.*\\.contoso\\.com;10\\..*`. It's used only when `type` is `Custom`. If the member is omitted, empty, or white space, no address bypasses the proxy server. An entry that isn't a valid regular expression is a validation error."
           }
         },
-        "description": "The proxy options of the user, for the HTTP connections of the application. A change of `type`, `address`, `bypassOnLocal` or `bypassList` takes effect at the next start of the application."
+        "description": "The user's proxy options for the application's HTTP connections. A change to `type`, `address`, `bypassOnLocal`, or `bypassList` takes effect the next time the application starts."
       },
       "ProxyType": {
         "enum": [
@@ -1689,7 +1689,7 @@
           "Custom"
         ],
         "type": "string",
-        "description": "Which proxy the HTTP connections of the application use. `None`: no proxy, even if the system is configured with one. `System`: the proxy that the system is configured with. `Custom`: the proxy server of the `address` proxy option, with the `bypassOnLocal` and `bypassList` rules."
+        "description": "The proxy that the application's HTTP connections use. `None`: no proxy, even if Windows is configured to use one. `System`: the proxy that Windows is configured to use. `Custom`: the proxy server in the `address` proxy option, with the `bypassOnLocal` and `bypassList` rules."
       },
       "SemanticModelConnectionMode": {
         "enum": [
@@ -1858,7 +1858,7 @@
           "Dark"
         ],
         "type": "string",
-        "description": "The color theme of the application. `Auto` follows the app mode of Windows, light or dark. `Light` and `Dark` set the theme whatever the app mode is."
+        "description": "The application's color theme. `Auto` follows the Windows app mode, which is light or dark. `Light` and `Dark` select that theme regardless of the app mode."
       },
       "UserOptions": {
         "required": [
@@ -1873,7 +1873,7 @@
         "type": "object",
         "properties": {
           "theme": {
-            "description": "The color theme of the application.",
+            "description": "The application's color theme.",
             "$ref": "#/components/schemas/Theme"
           },
           "telemetryEnabled": {
@@ -1882,18 +1882,18 @@
           },
           "customTemplatesEnabled": {
             "type": "boolean",
-            "description": "`true` to enable the custom date templates in Manage Dates."
+            "description": "`true` to enable custom date templates in Manage Dates."
           },
           "updateCheckEnabled": {
             "type": "boolean",
-            "description": "`true` to check for a newer release automatically. With `false` the web UI checks only when the user asks."
+            "description": "`true` to check for a newer release automatically. If `false`, the web UI checks only when the user asks."
           },
           "useSystemBrowserForAuthentication": {
             "type": "boolean",
-            "description": "`true` to sign in with the default browser, `false` to sign in with an embedded web browser."
+            "description": "`true` to sign in with the default browser; `false` to sign in with an embedded browser."
           },
           "diagnosticLevel": {
-            "description": "How much the diagnostics pane of the web UI shows.",
+            "description": "The amount of detail that the web UI's diagnostics pane shows.",
             "$ref": "#/components/schemas/DiagnosticLevel"
           },
           "proxy": {
@@ -1904,7 +1904,7 @@
             "description": "The options that only the web UI reads. The host stores this JSON value and returns it unchanged."
           }
         },
-        "description": "The user options: what the user chooses in the options dialog of the web UI. `GET /options` returns them and `PUT /options` replaces all of them. They never include an administrator policy: `GET /policies` returns the policies, and a configured policy overrides the option of the same name."
+        "description": "The user options, which are the choices that the user makes in the web UI's options dialog. `GET /options` returns them, and `PUT /options` replaces all of them. They never include an administrator policy. `GET /policies` returns the policies, and a configured policy takes precedence over the option with the same name."
       }
     }
   },

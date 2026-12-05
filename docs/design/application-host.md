@@ -18,8 +18,8 @@ a Windows Forms app
 2. `BravoApplication.CreateEnvironment(options)` creates the `BravoHostEnvironment`.
 3. `BravoApplication.CreateBuilder(options, environment)` registers the services for every module.
 4. `builder.Build()` builds the host and configures the API middleware pipeline.
-5. `app.Run()` starts the host, runs the main form's message loop until the form closes, stops the host,
-   and returns the exit code.
+5. `app.Run()` reads the policies and the user settings, starts the host, runs the main form's message loop
+   until the form closes, stops the host, and returns the exit code.
 
 | Type | Project | Description |
 | --- | --- | --- |
