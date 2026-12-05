@@ -7,6 +7,7 @@ using Bravo.Desktop.Hosting;
 using Bravo.Desktop.Logging;
 using Bravo.Desktop.Tests.Logging;
 using Bravo.Platform.Windows.Hosting;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.Memory;
 using Microsoft.Extensions.DependencyInjection;
@@ -151,6 +152,14 @@ public sealed class BravoApplicationBuilderTests : IDisposable
         var reader = _app.Services.GetRequiredService<IInstallationReader>();
 
         Assert.IsType<RegistryInstallationReader>(reader);
+    }
+
+    // Data Protection loads its key ring when the host starts, which reads a key directory in the user profile
+    // and creates a key there. The application doesn't protect any data with it.
+    [Fact]
+    public void CreateBuilder_Services_DoNotIncludeDataProtection()
+    {
+        Assert.DoesNotContain(_builder.Services, service => service.ServiceType == typeof(IDataProtectionProvider));
     }
 
     private void Log(string category, LogLevel level, string message)

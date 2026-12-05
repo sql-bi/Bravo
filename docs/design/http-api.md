@@ -60,6 +60,9 @@ no schema in the contract allows `null`.
   for it in a separate request and passes the path to the operation.
 - Run an operation within its request. The web UI cancels an operation by aborting the request, so asynchronous
   handlers must take a `CancellationToken`.
+- Don't register ASP.NET Core Data Protection, which `AddAuthentication` and `AddAntiforgery` add. It reads a
+  key directory in the user profile when the host starts and creates a key there, and the API doesn't protect
+  any data. `AddApiSecurity` registers the authentication services that the token handler needs.
 - Never log the token, and never send it in a URL or a cookie. When the API logs a request, it logs the path
   without the query string, which might contain values that must not be logged.
 - Map each route in its resource's endpoints class, in a `Map...` method that

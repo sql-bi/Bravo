@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
 
@@ -36,7 +37,15 @@ internal static class SecurityServiceCollectionExtensions
     public static IServiceCollection AddApiSecurity(this IServiceCollection services)
     {
         services.AddSingleton<ApiToken>();
-        services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, ApiTokenAuthenticationHandler>(
+
+        // Don't call AddAuthentication. It also calls AddDataProtection, which loads the key ring when the host
+        // starts. Loading the key ring reads a key directory in the user profile and creates a key there, and
+        // the token handler doesn't protect any data. Register only what AddAuthentication adds for a handler.
+        // https://github.com/dotnet/aspnetcore/issues/47410
+        services.AddAuthenticationCore();
+        services.AddWebEncoders();
+        services.TryAddSingleton(TimeProvider.System);
+        new AuthenticationBuilder(services).AddScheme<AuthenticationSchemeOptions, ApiTokenAuthenticationHandler>(
             ApiTokenAuthenticationDefaults.AuthenticationScheme,
             configureOptions: null);
 
