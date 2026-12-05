@@ -1,11 +1,16 @@
-﻿namespace Bravo.Desktop;
+﻿using System;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Bravo.Desktop;
 
 /// <summary>
 /// Defines the operations that the host performs on the main form.
 /// </summary>
 /// <remarks>
 /// A form belongs to the thread that creates it. For this reason, only <c>BravoApplication.Run</c> resolves
-/// this interface from the container, and it does so on the STA thread.
+/// this interface from the container, and it does so on the STA thread. A service that needs the form depends
+/// on <see cref="MainFormDispatcher"/> instead.
 /// </remarks>
 internal interface IMainForm
 {
@@ -19,4 +24,16 @@ internal interface IMainForm
     /// after it has closed.
     /// </summary>
     void RequestClose();
+
+    /// <summary>
+    /// Invokes the specified callback on the form's UI thread, with the window handle as its argument. This
+    /// method is thread-safe.
+    /// </summary>
+    /// <returns>
+    /// The callback result, or <see langword="null"/> without invoking the callback if the form has no
+    /// window handle, because it isn't shown yet or it has closed, or if the form closes before the callback
+    /// runs.
+    /// </returns>
+    Task<T?> InvokeAsync<T>(Func<nint, T?> callback, CancellationToken cancellationToken)
+        where T : class;
 }

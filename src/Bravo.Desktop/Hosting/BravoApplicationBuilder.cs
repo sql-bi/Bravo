@@ -6,9 +6,11 @@ using Bravo.Api.Server;
 using Bravo.Core.Hosting;
 using Bravo.Desktop.Development;
 using Bravo.Desktop.Logging;
+using Bravo.Desktop.Network;
 using Bravo.Desktop.Policies;
 using Bravo.Desktop.Settings;
 using Bravo.Platform.Windows.Hosting;
+using Bravo.Platform.Windows.Network;
 using Bravo.Platform.Windows.Policies;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
@@ -69,8 +71,10 @@ internal sealed class BravoApplicationBuilder
         // starts. Don't resolve them, or a service that depends on them, while the host is built.
         Services.AddPolicies();
         Services.AddUserSettings();
+        Services.AddNetwork();
 
         Services.AddSingleton<IMainForm, MainForm>();
+        Services.AddSingleton<MainFormDispatcher>();
         Services.AddApi();
 
         // The web UI in the main window and the API have different origins, so the API's CORS policy must allow
@@ -141,6 +145,9 @@ internal sealed class BravoApplicationBuilder
                 reader.Keys.Add(new RegistryPolicyKey(Registry.CurrentUser, keyName));
             }
         });
+
+        Services.Configure<WindowsProxyCredentialStoreOptions>(store =>
+            store.TargetName = WindowsProxyCredentialStoreOptions.DevelopmentTargetName);
 
         if (options.AllowedOrigin is { } origin)
         {

@@ -18,8 +18,8 @@ a Windows Forms app
 2. `BravoApplication.CreateEnvironment(options)` creates the `BravoHostEnvironment`.
 3. `BravoApplication.CreateBuilder(options, environment)` registers the services for every module.
 4. `builder.Build()` builds the host and configures the API middleware pipeline.
-5. `app.Run()` reads the policies and the user settings, starts the host, runs the main form's message loop
-   until the form closes, stops the host, and returns the exit code.
+5. `app.Run()` reads the policies and the user settings, applies the proxy to the process, starts the host,
+   runs the main form's message loop until the form closes, stops the host, and returns the exit code.
 
 | Type | Project | Description |
 | --- | --- | --- |
@@ -28,6 +28,7 @@ a Windows Forms app
 | `BravoApplicationBuilder` | `Bravo.Desktop` | The composition root, built on `WebApplication.CreateEmptyBuilder` |
 | `BravoApplication` | `Bravo.Desktop` | The host and the main form. `Run()` is defined here |
 | `IMainForm`, `MainForm` | `Bravo.Desktop` | The main window, which displays the web UI in WebView2 |
+| `MainFormDispatcher` | `Bravo.Desktop` | Invokes a callback on the main form's UI thread, or returns the form's window handle, for a service that runs on another thread |
 | `IInstallationReader` | `Bravo.Core`, `Bravo.Platform.Windows` | Reads the information that the MSI package recorded in the registry when it installed the application |
 | `ExitCode` | `Bravo.Desktop` | The process exit codes |
 
@@ -71,6 +72,14 @@ and the services for every module.
 closes first, `Run()` stops the host. When a `BackgroundService` fails, the host stops and `Run()` throws the
 exception from the service, so the process terminates as it does for any other unhandled exception.
 
+A form belongs to the thread that creates it, so only `Run()` resolves `IMainForm`, on the STA thread. A
+service that needs the main form, for example to show a dialog that the form owns, depends on
+`MainFormDispatcher`. `Run()` attaches the form to the dispatcher while the message loop runs.
+`MainFormDispatcher.InvokeAsync` invokes a callback on the form's UI thread with the form's window handle, and
+it returns `null` without invoking the callback if no form is attached, the form has no window handle, or the
+form closes before the callback runs. `GetWindowHandleAsync` returns the window handle, or `null` in the same
+cases, for a service that shows a window on another thread and makes the form its owner.
+
 `Main` sets the Windows Forms unhandled exception mode to `ThrowException`. An exception on the UI thread
 therefore propagates out of the message loop and `Run()`, instead of opening the Windows Forms error dialog
 that lets the user continue. `Run()` stops the host before the exception leaves it.
@@ -89,6 +98,8 @@ that lets the user continue. `Run()` stops the host before the exception leaves 
   method.
 - If a service needs the data directory, the version, or the build type, inject `BravoHostEnvironment`. If only
   one module needs a value, make it an option of that module and set it in the builder.
+- Don't inject `IMainForm` into a service. Inject `MainFormDispatcher`, and handle a `null` result from
+  `InvokeAsync` or `GetWindowHandleAsync`, which means that the application has no window.
 - Don't let configuration files or environment variables change how the host behaves.
 - To add a `--dev-*` option, add a property to `BravoApplicationOptions`, parse it in `Parse`, and apply it in
   the builder inside the check for a development build.

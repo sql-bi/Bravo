@@ -8,6 +8,7 @@ using Bravo.Api.Events;
 using Bravo.Api.Logging;
 using Bravo.Api.Security;
 using Bravo.Core.Hosting;
+using Bravo.Core.Network;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
@@ -69,6 +70,10 @@ internal sealed class TestApi : IAsyncDisposable
     public LogBuffer LogBuffer => _app.Services.GetRequiredService<LogBuffer>();
 
     public InMemoryUserSettingsStore Settings => _app.Services.GetRequiredService<InMemoryUserSettingsStore>();
+
+    public IProxyCredentialPrompt ProxyCredentialPrompt => _app.Services.GetRequiredService<IProxyCredentialPrompt>();
+
+    public IProxyCredentialStore ProxyCredentialStore => _app.Services.GetRequiredService<IProxyCredentialStore>();
 
     /// <param name="mapRoutes">Maps routes that exist only for the test, after the API routes.</param>
     /// <param name="environmentName">The host environment name. The default is Production.</param>

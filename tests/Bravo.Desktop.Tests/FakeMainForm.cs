@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace Bravo.Desktop.Tests;
 
@@ -8,6 +9,11 @@ namespace Bravo.Desktop.Tests;
 /// </summary>
 internal sealed class FakeMainForm : IMainForm, IDisposable
 {
+    /// <summary>
+    /// The window handle that <see cref="InvokeAsync"/> passes to the callback.
+    /// </summary>
+    public const nint Handle = 0x1234;
+
     private readonly ManualResetEventSlim _closed = new();
     private int _closeRequests;
     private int _messageLoops;
@@ -37,6 +43,12 @@ internal sealed class FakeMainForm : IMainForm, IDisposable
     {
         Interlocked.Increment(ref _closeRequests);
         _closed.Set();
+    }
+
+    public Task<T?> InvokeAsync<T>(Func<nint, T?> callback, CancellationToken cancellationToken)
+        where T : class
+    {
+        return Task.FromResult(callback(Handle));
     }
 
     /// <summary>

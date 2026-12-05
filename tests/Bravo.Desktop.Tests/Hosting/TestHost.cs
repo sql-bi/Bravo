@@ -1,13 +1,17 @@
 ﻿using System;
 using Bravo.Core.Hosting;
+using Bravo.Core.Network;
 using Bravo.Desktop.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using NSubstitute;
 
 namespace Bravo.Desktop.Tests.Hosting;
 
 /// <summary>
 /// Creates the application the same way <c>Program.Main</c> does, as a development build that stores its data
-/// in a directory owned by the test.
+/// in a directory owned by the test. The proxy credential store is a substitute, so that no test reads or
+/// writes Windows Credential Manager on the machine it runs on.
 /// </summary>
 internal static class TestHost
 {
@@ -28,7 +32,7 @@ internal static class TestHost
     {
         options ??= new BravoApplicationOptions { EnvironmentName = Environments.Development };
 
-        return BravoApplication.CreateBuilder(options, CreateEnvironment(appData));
+        return CreateBuilder(options, CreateEnvironment(appData));
     }
 
     /// <summary>
@@ -39,6 +43,14 @@ internal static class TestHost
     {
         var options = new BravoApplicationOptions { EnvironmentName = Environments.Production };
 
-        return BravoApplication.CreateBuilder(options, CreateEnvironment(appData, Environments.Production));
+        return CreateBuilder(options, CreateEnvironment(appData, Environments.Production));
+    }
+
+    private static BravoApplicationBuilder CreateBuilder(BravoApplicationOptions options, BravoHostEnvironment environment)
+    {
+        var builder = BravoApplication.CreateBuilder(options, environment);
+        builder.Services.AddSingleton(Substitute.For<IProxyCredentialStore>());
+
+        return builder;
     }
 }

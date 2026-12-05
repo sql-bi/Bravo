@@ -172,6 +172,7 @@ public sealed class FileUserSettingsStoreTests : IDisposable
 
     [Theory]
     [InlineData("""{ "proxy": { "type": 2, "address": "http://exa mple" } }""")]
+    [InlineData("""{ "proxy": { "type": 2, "address": "ftp://proxy.contoso.com" } }""")]
     [InlineData("""{ "proxy": { "type": 2, "bypassList": "intranet;(unclosed" } }""")]
     public void Current_ProxyThatTheApiWouldReject_IsTheDefaultProxySettingsAndLogsAWarning(string json)
     {

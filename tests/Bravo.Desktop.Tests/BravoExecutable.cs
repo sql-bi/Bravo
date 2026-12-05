@@ -20,14 +20,24 @@ internal static class BravoExecutable
     // This is the host shutdown timeout. The process must exit within this time after its window closes.
     public static readonly TimeSpan ShutdownTimeout = TimeSpan.FromSeconds(5);
 
+    private static readonly string[] s_proxyVariables = ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"];
+
     /// <summary>
     /// Creates the start information for an application that stores its data in the specified directory.
     /// </summary>
     public static ProcessStartInfo CreateStartInfo(string appDataDirectory, params string[] arguments)
     {
         string[] allArguments = [$"--dev-data-folder={appDataDirectory}", .. arguments];
+        var startInfo = new ProcessStartInfo(ReadPath(), allArguments) { UseShellExecute = false };
 
-        return new ProcessStartInfo(ReadPath(), allArguments) { UseShellExecute = false };
+        // .NET reads the proxy from these variables before it reads the Windows proxy settings. Don't pass them
+        // on from the test process, so that no test depends on the proxy of the machine it runs on.
+        foreach (var name in s_proxyVariables)
+        {
+            startInfo.Environment.Remove(name);
+        }
+
+        return startInfo;
     }
 
     public static async Task WaitForMainWindowAsync(Process process)

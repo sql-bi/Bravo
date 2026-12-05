@@ -43,7 +43,7 @@ The modules are listed in dependency order. A module uses only the modules above
 | HTTP API | Kestrel on the loopback address, the API token, CORS, problem details, JSON, and the events that the host raises for the web UI. Each module below adds its own routes | [http-api.md](http-api.md) |
 | Logging | A log file for each run, the buffer behind the diagnostics pane, and the Windows Event Log | [logging.md](logging.md) |
 | Settings and policies | The user settings file and the administrator policies in the registry | [settings-and-policies.md](settings-and-policies.md) |
-| Network and proxy | The configured proxy, the proxy credentials, the shared HTTP handler, and the network error codes | `network-and-proxy.md` |
+| Network and proxy | The configured proxy, the proxy credentials, the shared HTTP handler, and the network error codes | [network-and-proxy.md](network-and-proxy.md) |
 | Telemetry | Application Insights with the user's consent, and exception details with personal data redacted | `telemetry.md` |
 | Main window and WebView2 | The main form, WebView2 and its failure handling, the file picker, and the system browser | `main-window.md` |
 | Crash reporting | Unhandled exceptions, the crash report, and the reporter process | `crash-reporting.md` |

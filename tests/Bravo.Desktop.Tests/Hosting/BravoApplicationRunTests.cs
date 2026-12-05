@@ -10,6 +10,7 @@ using Bravo.Core.Activation;
 using Bravo.Desktop.Hosting;
 using Bravo.Desktop.Logging;
 using Bravo.Desktop.Tests.Logging;
+using Bravo.Desktop.Tests.Network;
 using Bravo.Platform.Windows.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -20,14 +21,17 @@ using Xunit;
 
 namespace Bravo.Desktop.Tests.Hosting;
 
+[Collection(nameof(ProcessNetworkDefaults))]
 public sealed class BravoApplicationRunTests : IDisposable
 {
+    private readonly ProcessNetworkDefaultsScope _networkDefaults = new();
     private readonly TemporaryDirectory _appData = new();
     private readonly FakeMainForm _mainForm = new();
     private readonly RecordingLoggerProvider _logs = new();
 
     public void Dispose()
     {
+        _networkDefaults.Dispose();
         _mainForm.Dispose();
         _appData.Dispose();
     }
@@ -77,6 +81,37 @@ public sealed class BravoApplicationRunTests : IDisposable
         app.Run();
 
         Assert.Equal(0, _mainForm.MessageLoops);
+    }
+
+    [Fact]
+    public async Task Run_WhileTheMainFormIsOpen_TheDispatcherReachesIt()
+    {
+        using var app = CreateBuilder().Build();
+        var dispatcher = app.Services.GetRequiredService<MainFormDispatcher>();
+        Task<string?>? invoking = null;
+        _mainForm.WhileOpen = () =>
+        {
+            invoking = dispatcher.InvokeAsync(_ => "invoked", CancellationToken.None);
+            _mainForm.Close();
+        };
+
+        app.Run();
+
+        Assert.NotNull(invoking);
+        Assert.Equal("invoked", await invoking);
+    }
+
+    [Fact]
+    public async Task Run_MainFormClosed_DetachesItFromTheDispatcher()
+    {
+        using var app = CreateBuilder().Build();
+        var dispatcher = app.Services.GetRequiredService<MainFormDispatcher>();
+        _mainForm.WhileOpen = _mainForm.Close;
+        app.Run();
+
+        var result = await dispatcher.InvokeAsync(_ => "invoked", TestContext.Current.CancellationToken);
+
+        Assert.Null(result);
     }
 
     [Fact]

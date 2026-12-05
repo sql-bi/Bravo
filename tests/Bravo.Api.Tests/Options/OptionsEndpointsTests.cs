@@ -109,6 +109,7 @@ public sealed class OptionsEndpointsTests
 
     [Theory]
     [InlineData("address", "http://exa mple")]
+    [InlineData("address", "ftp://proxy.contoso.com")]
     [InlineData("bypassList", "intranet;(unclosed")]
     public async Task UpdateOptions_ProxyTextIsNotValid_Returns400WithTheMember(string member, string value)
     {

@@ -10,8 +10,10 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using Bravo.Api.Events;
 using Bravo.Core.Hosting;
+using Bravo.Core.Network;
 using Bravo.Core.Policies;
 using Bravo.Desktop.Logging;
+using Bravo.Platform.Windows.Network;
 using Bravo.Platform.Windows.Policies;
 using Bravo.Platform.Windows.Settings;
 using Microsoft.AspNetCore.Builder;
@@ -100,7 +102,8 @@ internal sealed partial class BravoApplication : IHost, IAsyncDisposable
     /// </summary>
     /// <remarks>
     /// This method must be called on the STA thread. Before it starts the host, it reads the administrator
-    /// policies and the user settings. If a policy registry key can't be read, it shows a message and returns
+    /// policies and the user settings, and it applies the proxy that the settings specify to the process. If a
+    /// policy registry key can't be read, it shows a message and returns
     /// <see cref="ExitCode.PoliciesUnreadable"/> without starting the host.
     /// </remarks>
     /// <returns>The process exit code.</returns>
@@ -133,6 +136,12 @@ internal sealed partial class BravoApplication : IHost, IAsyncDisposable
 
             // The settings store reads the settings file when it's created.
             var settings = Services.GetRequiredService<FileUserSettingsStore>();
+
+            // Apply the proxy from the settings to the process before the host starts. An HTTP client that a
+            // library creates has none of the application's handlers, and it keeps the process defaults that
+            // it finds when it's created and when it sends its first request.
+            var proxy = Services.GetRequiredService<ApplicationProxy>();
+            proxy.ApplyToProcess(Services.GetRequiredService<ProxyCredentials>());
 
             // Publish the activation before the host starts so that it's the first event the web UI reads.
             var events = Services.GetRequiredService<IHostEventPublisher>();
@@ -325,9 +334,19 @@ internal sealed partial class BravoApplication : IHost, IAsyncDisposable
         }
 
         var mainForm = Services.GetRequiredService<IMainForm>();
+        var dispatcher = Services.GetRequiredService<MainFormDispatcher>();
         using (lifetime.ApplicationStopping.Register(mainForm.RequestClose))
         {
-            mainForm.RunMessageLoop();
+            // Services reach the form through the dispatcher only while its message loop runs.
+            dispatcher.Attach(mainForm);
+            try
+            {
+                mainForm.RunMessageLoop();
+            }
+            finally
+            {
+                dispatcher.Detach();
+            }
         }
     }
 

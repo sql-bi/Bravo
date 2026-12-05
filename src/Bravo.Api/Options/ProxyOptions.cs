@@ -24,9 +24,10 @@ public sealed record ProxyOptions : IValidatableObject
 
     /// <summary>
     /// The address of the proxy server, such as <c>proxy.contoso.com:8080</c>. It's used only when <c>type</c> is
-    /// <c>Custom</c>. An address without a scheme is treated as an HTTP proxy address. If the member is omitted,
-    /// empty, or white space, there's no address. Any other text that isn't a valid address is a validation
-    /// error.
+    /// <c>Custom</c>. The scheme can be <c>http</c>, <c>https</c>, <c>socks4</c>, <c>socks4a</c>, or
+    /// <c>socks5</c>, and an address without a scheme is treated as an HTTP proxy address. If the member is
+    /// omitted, empty, or white space, there's no address. Any other text that isn't a valid address is a
+    /// validation error.
     /// </summary>
     public string? Address { get; init; }
 

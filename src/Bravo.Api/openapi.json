@@ -333,7 +333,7 @@
         "tags": [
           "Network"
         ],
-        "summary": "Asks the user for the credentials of the proxy server in a dialog of Windows, and keeps what the user enters in the Windows Credential Manager. It answers when the user has closed the dialog.",
+        "summary": "Prompts the user for the proxy credentials in the Windows credential dialog and stores them in Windows Credential Manager. The response is sent after the user closes the dialog. Aborting the request doesn't close the dialog, and the credentials that the user enters are still stored. A request that is sent while the dialog is open gets the same response and opens no other dialog.",
         "operationId": "PromptProxyCredentials",
         "responses": {
           "401": {
@@ -384,7 +384,7 @@
         "tags": [
           "Network"
         ],
-        "summary": "Forgets the credentials of the proxy server that the user entered. With none kept it does nothing.",
+        "summary": "Deletes the stored proxy credentials. Does nothing if none are stored.",
         "operationId": "DeleteProxyCredentials",
         "responses": {
           "401": {
@@ -1646,10 +1646,10 @@
         "properties": {
           "entered": {
             "type": "boolean",
-            "description": "`true` if the user entered credentials: the host stored them in the Windows Credential Manager and uses them from the next authentication challenge of a proxy server. `false` if the user cancelled the dialog or the application has no window to show it in: the stored credentials, if any, are unchanged."
+            "description": "`true` if the user entered credentials. The host stored them in Windows Credential Manager and uses them the next time a proxy server requests authentication. `false` if the user canceled the prompt or the application has no window to show it in. The stored credentials, if any, are then unchanged."
           }
         },
-        "description": "The result of the Windows credential dialog that asks the user for the proxy credentials."
+        "description": "The result of prompting the user for the proxy credentials."
       },
       "ProxyOptions": {
         "required": [
@@ -1669,7 +1669,7 @@
           },
           "address": {
             "type": "string",
-            "description": "The address of the proxy server, such as `proxy.contoso.com:8080`. It's used only when `type` is `Custom`. An address without a scheme is treated as an HTTP proxy address. If the member is omitted, empty, or white space, there's no address. Any other text that isn't a valid address is a validation error."
+            "description": "The address of the proxy server, such as `proxy.contoso.com:8080`. It's used only when `type` is `Custom`. The scheme can be `http`, `https`, `socks4`, `socks4a`, or `socks5`, and an address without a scheme is treated as an HTTP proxy address. If the member is omitted, empty, or white space, there's no address. Any other text that isn't a valid address is a validation error."
           },
           "bypassOnLocal": {
             "type": "boolean",

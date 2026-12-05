@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Bravo.Core.Hosting;
@@ -24,9 +25,12 @@ internal sealed class MainForm : Form, IMainForm
     private const string HostPage = Origin + "/index.html";
 
     private readonly BravoHostEnvironment _environment;
+
+    // Canceled when the form closes or is disposed. The source holds no resource to release, so it's never
+    // disposed and its token can be read at any time.
+    private readonly CancellationTokenSource _closedSource = new();
     private WebView2? _webView;
     private volatile bool _closeRequested;
-    private bool _closed;
 
     public MainForm(BravoHostEnvironment environment)
     {
@@ -60,6 +64,33 @@ internal sealed class MainForm : Form, IMainForm
         catch (InvalidOperationException)
         {
             // The form has already closed.
+        }
+    }
+
+    public async Task<T?> InvokeAsync<T>(Func<nint, T?> callback, CancellationToken cancellationToken)
+        where T : class
+    {
+        if (!IsHandleCreated)
+        {
+            return null;
+        }
+
+        // Windows Forms discards a callback that is still queued when the form closes, and it never completes
+        // the task. Canceling the invocation when the form closes completes the task.
+        using var invocation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _closedSource.Token);
+        try
+        {
+            return await base.InvokeAsync(() => callback(Handle), invocation.Token).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException) when (!IsHandleCreated)
+        {
+            // The form closed after the check.
+            return null;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // The form closed before the callback ran.
+            return null;
         }
     }
 
@@ -99,10 +130,21 @@ internal sealed class MainForm : Form, IMainForm
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         // Dispose the WebView2 control before calling the base method, while the form still has its handle.
-        _closed = true;
+        _closedSource.Cancel();
         _webView?.Dispose();
         _webView = null;
         base.OnFormClosed(e);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            // A form that is disposed without being closed raises no FormClosed event.
+            _closedSource.Cancel();
+        }
+
+        base.Dispose(disposing);
     }
 
     private async Task ShowWebUIAsync()
@@ -122,7 +164,7 @@ internal sealed class MainForm : Form, IMainForm
         {
             await _webView.EnsureCoreWebView2Async(webViewEnvironment).ConfigureAwait(true);
         }
-        catch (COMException) when (_closed)
+        catch (COMException) when (_closedSource.IsCancellationRequested)
         {
             // Closing the form disposes the control, which aborts an initialization that is still in progress.
             return;

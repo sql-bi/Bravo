@@ -3,12 +3,14 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Bravo.Core.Hosting;
+using Bravo.Core.Network;
 using Bravo.Core.Policies;
 using Bravo.Core.Settings;
 using Bravo.Desktop.Hosting;
 using Bravo.Desktop.Logging;
 using Bravo.Desktop.Tests.Logging;
 using Bravo.Platform.Windows.Hosting;
+using Bravo.Platform.Windows.Network;
 using Bravo.Platform.Windows.Policies;
 using Bravo.Platform.Windows.Settings;
 using Bravo.Platform.Windows.Tests;
@@ -213,6 +215,38 @@ public sealed class BravoApplicationBuilderTests : IDisposable
         var options = services.GetRequiredService<IOptions<RegistryPolicyReaderOptions>>().Value;
 
         Assert.Equal(new RegistryPolicyReaderOptions().Keys, options.Keys);
+    }
+
+    // Proxy credentials that a user stored with an earlier version are under this name, so it must never
+    // change. The builder isn't built, as in the previous test.
+    [Fact]
+    public void CreateBuilder_ReleaseBuild_StoresTheProxyCredentialsUnderTheReleasedTargetName()
+    {
+        var builder = TestHost.CreateReleaseBuilder(_appData);
+
+        using var services = builder.Services.BuildServiceProvider();
+        var options = services.GetRequiredService<IOptions<WindowsProxyCredentialStoreOptions>>().Value;
+
+        Assert.Equal("Bravo for Power BI/proxy", options.TargetName);
+    }
+
+    // TestHost adds a substitute for the store, which is the one that services get. The registration that the
+    // application adds is still there. Creating the store doesn't read Windows Credential Manager.
+    [Fact]
+    public void Build_ProxyCredentialStore_IsBackedByWindowsCredentialManager()
+    {
+        var stores = _app.Services.GetServices<IProxyCredentialStore>();
+
+        Assert.Contains(stores, store => store is WindowsProxyCredentialStore);
+    }
+
+    // A development build never reads or replaces the installed application's proxy credentials.
+    [Fact]
+    public void Build_DevelopmentBuild_StoresTheProxyCredentialsUnderItsOwnTargetName()
+    {
+        var options = _app.Services.GetRequiredService<IOptions<WindowsProxyCredentialStoreOptions>>().Value;
+
+        Assert.Equal("Bravo for Power BI (development)/proxy", options.TargetName);
     }
 
     // Data Protection loads its key ring when the host starts, which reads a key directory in the user profile
