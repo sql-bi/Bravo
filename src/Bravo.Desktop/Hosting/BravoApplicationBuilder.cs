@@ -11,6 +11,7 @@ using Bravo.Desktop.Network;
 using Bravo.Desktop.Policies;
 using Bravo.Desktop.Settings;
 using Bravo.Desktop.Telemetry;
+using Bravo.Desktop.WebView;
 using Bravo.Platform.Windows.Hosting;
 using Bravo.Platform.Windows.Network;
 using Bravo.Platform.Windows.Policies;
@@ -80,13 +81,9 @@ internal sealed class BravoApplicationBuilder
         Services.AddNetwork();
         Services.AddTelemetry();
 
-        Services.AddSingleton<IMainForm, MainForm>();
-        Services.AddSingleton<MainFormDispatcher>();
+        Services.AddWebView();
+        Services.AddMainForm();
         Services.AddApi();
-
-        // The web UI in the main window and the API have different origins, so the API's CORS policy must allow
-        // the web UI origin.
-        Services.Configure<ApiOptions>(api => api.AllowedOrigins.Add(MainForm.Origin));
 
         if (environment.IsDevelopment())
         {
@@ -163,6 +160,9 @@ internal sealed class BravoApplicationBuilder
             Services.Configure<TelemetryOptions>(telemetry =>
                 telemetry.ConnectionString = TelemetryOptions.CreateDevelopmentConnectionString(telemetryEndpoint));
         }
+
+        // Only a development build has DevTools and the browser accelerator keys, such as F12 and F5.
+        Services.Configure<WebViewOptions>(webView => webView.AreDevToolsEnabled = true);
 
         if (options.AllowedOrigin is { } origin)
         {

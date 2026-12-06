@@ -9,6 +9,7 @@ using Bravo.Core.Settings;
 using Bravo.Desktop.Hosting;
 using Bravo.Desktop.Logging;
 using Bravo.Desktop.Tests.Logging;
+using Bravo.Desktop.WebView;
 using Bravo.Platform.Windows.Hosting;
 using Bravo.Platform.Windows.Network;
 using Bravo.Platform.Windows.Policies;
@@ -247,6 +248,52 @@ public sealed class BravoApplicationBuilderTests : IDisposable
         var options = _app.Services.GetRequiredService<IOptions<WindowsProxyCredentialStoreOptions>>().Value;
 
         Assert.Equal("Bravo for Power BI (development)/proxy", options.TargetName);
+    }
+
+    [Fact]
+    public void Build_WebView2UserDataFolder_IsInTheDataDirectory()
+    {
+        var options = _app.Services.GetRequiredService<IOptions<WebViewOptions>>().Value;
+
+        Assert.Equal(_appData.Combine("WebView2"), options.UserDataFolder);
+    }
+
+    [Fact]
+    public void Build_HostPage_IsIndexHtmlInTheWwwrootDirectoryOfTheApplication()
+    {
+        var options = _app.Services.GetRequiredService<IOptions<WebViewOptions>>().Value;
+
+        Assert.Equal(Path.Combine(AppContext.BaseDirectory, "wwwroot", "index.html"), options.HostPage);
+    }
+
+    // DevTools and the browser accelerator keys, such as F12, are for developers.
+    [Fact]
+    public void Build_DevelopmentBuild_EnablesTheDeveloperTools()
+    {
+        var options = _app.Services.GetRequiredService<IOptions<WebViewOptions>>().Value;
+
+        Assert.True(options.AreDevToolsEnabled);
+    }
+
+    // The builder isn't built, as in the other release build tests.
+    [Fact]
+    public void CreateBuilder_ReleaseBuild_DisablesTheDeveloperTools()
+    {
+        var builder = TestHost.CreateReleaseBuilder(_appData);
+
+        using var services = builder.Services.BuildServiceProvider();
+        var options = services.GetRequiredService<IOptions<WebViewOptions>>().Value;
+
+        Assert.False(options.AreDevToolsEnabled);
+    }
+
+    // A development build doesn't read the installed application's registry value that hides the version.
+    [Fact]
+    public void Build_DevelopmentBuild_ShowsTheVersionInTheTitle()
+    {
+        var options = _app.Services.GetRequiredService<IOptions<MainFormOptions>>().Value;
+
+        Assert.True(options.ShowVersion);
     }
 
     // Data Protection loads its key ring when the host starts, which reads a key directory in the user profile

@@ -20,7 +20,8 @@ a Windows Forms app
 4. `BravoApplication.CreateBuilder(options, environment, session)` registers the services for every module.
 5. `builder.Build()` builds the host and configures the API middleware pipeline.
 6. `app.Run()` reads the policies and the user settings, applies the proxy to the process, starts the host,
-   runs the main form's message loop until the form closes, stops the host, and returns the exit code.
+   runs the main form's message loop until the form closes, stops the host, and returns the exit code from
+   the message loop.
 
 | Type | Project | Description |
 | --- | --- | --- |
@@ -28,7 +29,7 @@ a Windows Forms app
 | `BravoHostEnvironment` | `Bravo.Core` | Information about the running application. It's a singleton that any service can depend on |
 | `BravoApplicationBuilder` | `Bravo.Desktop` | The composition root, built on `WebApplication.CreateEmptyBuilder` |
 | `BravoApplication` | `Bravo.Desktop` | The host and the main form. `Run()` is defined here |
-| `IMainForm`, `MainForm` | `Bravo.Desktop` | The main window, which displays the web UI in WebView2 |
+| `IMainForm`, `MainForm` | `Bravo.Desktop` | The main window, which displays the web UI in WebView2 ([main window](main-window.md)) |
 | `MainFormDispatcher` | `Bravo.Desktop` | Invokes a callback on the main form's UI thread, or returns the form's window handle, for a service that runs on another thread |
 | `IInstallationReader` | `Bravo.Core`, `Bravo.Platform.Windows` | Reads the information that the MSI package recorded in the registry when it installed the application |
 | `ExitCode` | `Bravo.Desktop` | The process exit codes |
@@ -74,6 +75,9 @@ and the services for every module.
 closes first, `Run()` stops the host. When a `BackgroundService` fails, the host stops and `Run()` throws the
 exception from the service, so the process terminates as it does for any other unhandled exception.
 
+`IMainForm.RunMessageLoop` returns the process exit code, and `Run()` returns it from `Main`. The code is 0
+unless a [WebView2 failure](main-window.md#failures) closed the form.
+
 A form belongs to the thread that creates it, so only `Run()` resolves `IMainForm`, on the STA thread. A
 service that needs the main form, for example to show a dialog that the form owns, depends on
 `MainFormDispatcher`. `Run()` attaches the form to the dispatcher while the message loop runs.
@@ -115,4 +119,5 @@ that lets the user continue. `Run()` stops the host before the exception leaves 
 
 The tests in `tests/Bravo.Desktop.Tests/Hosting` build the application the same way `Main` does, with a data
 directory that belongs to the test. Tests that call `Run()` use a `FakeMainForm`. `BravoProcessTests` starts the
-real `Bravo.exe`, always with `--dev-data-folder`.
+real `Bravo.exe`, always with `--dev-data-folder` and without the `WEBVIEW2_*` environment variables of the
+process that runs the tests.

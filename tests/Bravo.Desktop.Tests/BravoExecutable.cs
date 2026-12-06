@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
@@ -33,6 +34,13 @@ internal static class BravoExecutable
         // .NET reads the proxy from these variables before it reads the Windows proxy settings. Don't pass them
         // on from the test process, so that no test depends on the proxy of the machine it runs on.
         foreach (var name in s_proxyVariables)
+        {
+            startInfo.Environment.Remove(name);
+        }
+
+        // WebView2 reads its executable folder, its user data folder, and additional browser arguments from
+        // WEBVIEW2_* variables. Don't pass them on either.
+        foreach (var name in startInfo.Environment.Keys.Where(IsWebView2Variable).ToList())
         {
             startInfo.Environment.Remove(name);
         }
@@ -99,6 +107,11 @@ internal static class BravoExecutable
     private static string ReadPath()
     {
         return File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "BravoExecutable.txt")).Trim();
+    }
+
+    private static bool IsWebView2Variable(string name)
+    {
+        return name.StartsWith("WEBVIEW2_", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool HasMainWindow(Process process)

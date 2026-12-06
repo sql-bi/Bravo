@@ -72,7 +72,8 @@ a library creates, so a proxy that changed while the application runs would reac
 connections.
 
 `GetProxy` returns the proxy server for a destination, and `IsSystemProxy` tells whether the application uses
-the system proxy. They're for code that configures a network stack other than .NET's.
+the system proxy. They're for code that configures a network stack other than .NET's, such as
+[WebView2](main-window.md#proxy).
 
 ### HTTP clients
 

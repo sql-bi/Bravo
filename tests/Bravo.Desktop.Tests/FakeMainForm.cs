@@ -28,7 +28,12 @@ internal sealed class FakeMainForm : IMainForm, IDisposable
 
     public int MessageLoops => Volatile.Read(ref _messageLoops);
 
-    public void RunMessageLoop()
+    /// <summary>
+    /// Gets or sets the exit code that the message loop returns.
+    /// </summary>
+    public int ExitCode { get; set; } = Desktop.ExitCode.Success;
+
+    public int RunMessageLoop()
     {
         Interlocked.Increment(ref _messageLoops);
         WhileOpen();
@@ -37,6 +42,8 @@ internal sealed class FakeMainForm : IMainForm, IDisposable
         {
             throw new TimeoutException("Nothing closed the form.");
         }
+
+        return ExitCode;
     }
 
     public void RequestClose()

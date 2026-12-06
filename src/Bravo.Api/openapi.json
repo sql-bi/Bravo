@@ -479,7 +479,7 @@
         "tags": [
           "Browser"
         ],
-        "summary": "Opens a page in the default browser of the user: only a page on a site that the application trusts.",
+        "summary": "Opens a web page in the user's default browser. Only a page on one of the application's trusted sites can be opened.",
         "operationId": "OpenInBrowser",
         "requestBody": {
           "content": {
@@ -533,7 +533,7 @@
         "tags": [
           "Files"
         ],
-        "summary": "Asks the user for an existing file of a kind in the Windows dialog that opens a file, and answers with its path when the user has closed the dialog. The dialog only gives the path: nothing opens the file.",
+        "summary": "Shows the Windows Open dialog so that the user can choose an existing file of the specified type, and returns the path of the file. The file isn't opened. The response is sent after the user closes the dialog. Aborting the request doesn't close the dialog. A request that is sent while the dialog is open gets the same response and opens no other dialog.",
         "operationId": "ChooseFile",
         "requestBody": {
           "content": {
@@ -1205,21 +1205,21 @@
         "type": "object",
         "properties": {
           "type": {
-            "description": "The kind of file that the dialog shows: the user can choose only an existing file of this kind.",
+            "description": "The type of file that the dialog shows. The user can choose only an existing file of this type.",
             "$ref": "#/components/schemas/FileType"
           }
         },
-        "description": "A request to ask the user for a file in the Windows dialog that opens a file."
+        "description": "A request to let the user choose a file in the Windows Open dialog."
       },
       "ChosenFile": {
         "type": "object",
         "properties": {
           "path": {
             "type": "string",
-            "description": "The full path of the file. Absent when the user cancelled the dialog, or when the application has no window to show it in."
+            "description": "The full file path. It's omitted if the user canceled the dialog or the application has no window to show it in."
           }
         },
-        "description": "The file that the user chose in the Windows dialog that opens a file."
+        "description": "The file that the user chose in the Windows Open dialog."
       },
       "DesktopReportConnectionMode": {
         "enum": [
@@ -1317,7 +1317,7 @@
           "PowerBIDesktopFile"
         ],
         "type": "string",
-        "description": "The kinds of file that the user can choose in the dialog that opens a file."
+        "description": "The type of file that the user can choose in the Windows Open dialog. `PowerBIDesktopFile` is a Power BI Desktop file, which has the `.pbix` extension."
       },
       "HostEvent": {
         "required": [
@@ -1536,7 +1536,7 @@
         "properties": {
           "address": {
             "type": "string",
-            "description": "The URL of the page: an absolute `https` or `http` URL whose host is one of the trusted sites of the application, or a subdomain of one. The host rejects any other URL with a validation error.",
+            "description": "The page URL. It must be an absolute `https` or `http` URL whose host is one of the application's trusted sites or a subdomain of one. Any other URL is a validation error.",
             "format": "uri"
           }
         },

@@ -8,6 +8,8 @@ using System.Threading.Tasks;
 using Bravo.Api.Events;
 using Bravo.Api.Logging;
 using Bravo.Api.Security;
+using Bravo.Core.Browser;
+using Bravo.Core.Files;
 using Bravo.Core.Hosting;
 using Bravo.Core.Network;
 using Bravo.Core.Telemetry;
@@ -91,6 +93,10 @@ internal sealed class TestApi : IAsyncDisposable
     public IProxyCredentialStore ProxyCredentialStore => _app.Services.GetRequiredService<IProxyCredentialStore>();
 
     public ITelemetryClient Telemetry => _app.Services.GetRequiredService<ITelemetryClient>();
+
+    public IBrowserLauncher BrowserLauncher => _app.Services.GetRequiredService<IBrowserLauncher>();
+
+    public IFilePicker FilePicker => _app.Services.GetRequiredService<IFilePicker>();
 
     /// <param name="mapRoutes">Maps routes that exist only for the test, after the API routes.</param>
     /// <param name="environmentName">The host environment name. The default is Production.</param>

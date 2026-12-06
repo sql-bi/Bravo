@@ -48,6 +48,21 @@ public sealed class BravoApplicationRunTests : IDisposable
         Assert.Equal(1, _mainForm.MessageLoops);
     }
 
+    // The main form returns the exit code for the WebView2 failure that closed it.
+    [Fact]
+    public void Run_MainFormReturnsAnExitCode_ReturnsItAndLogsIt()
+    {
+        using var app = CreateBuilder().Build();
+        _mainForm.ExitCode = ExitCode.WebViewFailed;
+        _mainForm.WhileOpen = _mainForm.Close;
+
+        var exitCode = app.Run();
+
+        Assert.Equal(ExitCode.WebViewFailed, exitCode);
+        var ended = Assert.Single(_logs.Records, record => IsFromTheApplication(record, eventId: 3));
+        Assert.Equal("Bravo exited with exit code 4.", ended.Message);
+    }
+
     [Fact]
     public void Run_HostStopsWhileTheMainFormIsOpen_ClosesTheMainForm()
     {

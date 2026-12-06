@@ -1,6 +1,8 @@
 ﻿using System;
 using Bravo.Api.Application;
+using Bravo.Api.Browser;
 using Bravo.Api.Events;
+using Bravo.Api.Files;
 using Bravo.Api.Logging;
 using Bravo.Api.Network;
 using Bravo.Api.Options;
@@ -48,7 +50,9 @@ public static class ApiApplicationExtensions
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         routes.MapApplication();
+        routes.MapBrowser();
         routes.MapEvents();
+        routes.MapFiles();
         routes.MapLog();
         routes.MapNetwork();
         routes.MapOptions();

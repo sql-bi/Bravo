@@ -1,2 +1,15 @@
 // Windows.Win32.UI.WindowsAndMessaging
+EnumWindows
+GetClassName
+GetForegroundWindow
+GetLastActivePopup
+GetWindow
+GetWindowText
+GetWindowThreadProcessId
+IsWindowEnabled
+IsWindowVisible
 SendMessage
+WM_CLOSE
+WM_ENDSESSION
+WM_NCACTIVATE
+WM_QUERYENDSESSION

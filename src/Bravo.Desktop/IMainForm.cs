@@ -17,7 +17,10 @@ internal interface IMainForm
     /// <summary>
     /// Shows the form and runs its message loop on the calling thread. This method returns after the form closes.
     /// </summary>
-    void RunMessageLoop();
+    /// <returns>
+    /// The process exit code, which is <see cref="ExitCode.Success"/> unless a WebView2 failure closed the form.
+    /// </returns>
+    int RunMessageLoop();
 
     /// <summary>
     /// Requests that the form close. This method is thread-safe and can be called before the form is shown or

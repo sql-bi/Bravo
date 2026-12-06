@@ -109,7 +109,10 @@ internal sealed partial class BravoApplication : IHost, IAsyncDisposable
     /// policy registry key can't be read, it shows a message and returns
     /// <see cref="ExitCode.PoliciesUnreadable"/> without starting the host.
     /// </remarks>
-    /// <returns>The process exit code.</returns>
+    /// <returns>
+    /// The process exit code, which is the one that the main form's message loop returns unless the policies
+    /// can't be read.
+    /// </returns>
     public int Run()
     {
         var options = Services.GetRequiredService<BravoApplicationOptions>();
@@ -156,9 +159,10 @@ internal sealed partial class BravoApplication : IHost, IAsyncDisposable
         }
 
         Start();
+        int exitCode;
         try
         {
-            RunMainForm();
+            exitCode = RunMainForm();
         }
         catch (Exception exception)
         {
@@ -178,9 +182,9 @@ internal sealed partial class BravoApplication : IHost, IAsyncDisposable
 
         Stop();
         ThrowIfBackgroundServiceFailed(Services);
-        Log.Ended(_logger, ExitCode.Success);
+        Log.Ended(_logger, exitCode);
 
-        return ExitCode.Success;
+        return exitCode;
     }
 
     public void Dispose()
@@ -328,12 +332,12 @@ internal sealed partial class BravoApplication : IHost, IAsyncDisposable
 
     // Tie the main form's lifetime to the host. If the host stops first, close the form. If the form closes
     // first, Run stops the host.
-    private void RunMainForm()
+    private int RunMainForm()
     {
         var lifetime = Services.GetRequiredService<IHostApplicationLifetime>();
         if (lifetime.ApplicationStopping.IsCancellationRequested)
         {
-            return;
+            return ExitCode.Success;
         }
 
         var mainForm = Services.GetRequiredService<IMainForm>();
@@ -344,7 +348,7 @@ internal sealed partial class BravoApplication : IHost, IAsyncDisposable
             dispatcher.Attach(mainForm);
             try
             {
-                mainForm.RunMessageLoop();
+                return mainForm.RunMessageLoop();
             }
             finally
             {
