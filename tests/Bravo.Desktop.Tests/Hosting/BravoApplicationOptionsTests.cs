@@ -119,6 +119,7 @@ public sealed class BravoApplicationOptionsTests
     [InlineData(@"--dev-policy-key=Software\Bravo.Tests\Policies")]
     [InlineData("--dev-telemetry-endpoint=http://127.0.0.1:8097")]
     [InlineData("--dev-crash=window")]
+    [InlineData(@"--dev-browser-executable-folder=C:\Tests\runtime")]
     public void Parse_DevelopmentOptionInAReleaseBuild_IsAnUnknownArgument(string argument)
     {
         var options = BravoApplicationOptions.Parse([argument], Environments.Production);
@@ -236,6 +237,15 @@ public sealed class BravoApplicationOptionsTests
     }
 
     [Fact]
+    public void Parse_BrowserExecutableFolderInADevelopmentBuild_ReturnsItsFullPath()
+    {
+        var options = ParseDevelopment(["--dev-browser-executable-folder", "runtime"]);
+
+        Assert.Equal(Path.GetFullPath("runtime"), options.BrowserExecutableFolder);
+        Assert.Same(AppActivationArguments.Empty, options.ActivationArguments);
+    }
+
+    [Fact]
     public void Parse_PolicyKeyInADevelopmentBuild_ReturnsItsName()
     {
         var options = ParseDevelopment([@"--dev-policy-key=Software\Bravo.Tests\Policies"]);
@@ -341,6 +351,7 @@ public sealed class BravoApplicationOptionsTests
         Assert.Null(options.PolicyKeyName);
         Assert.Null(options.TelemetryEndpoint);
         Assert.Null(options.Crash);
+        Assert.Null(options.BrowserExecutableFolder);
     }
 
     private static AssemblyBuilder DefineAssembly(string? releaseBuild)

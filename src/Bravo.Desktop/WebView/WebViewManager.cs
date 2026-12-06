@@ -450,7 +450,7 @@ internal sealed partial class WebViewManager : IDisposable
             try
             {
                 var environment = await CoreWebView2Environment
-                    .CreateAsync(browserExecutableFolder: null, _options.UserDataFolder, environmentOptions)
+                    .CreateAsync(_options.BrowserExecutableFolder, _options.UserDataFolder, environmentOptions)
                     .ConfigureAwait(true);
                 if (!IsCurrent(creation))
                 {

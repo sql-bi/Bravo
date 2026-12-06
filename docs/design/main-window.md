@@ -78,7 +78,8 @@ call to its UI thread.
 The application uses the Evergreen WebView2 Runtime that is installed on the computer. `WebViewManager`
 creates the environment and the control when the form is first shown, and keeps the control hidden until the
 first navigation completes. It then shows the control and selects it, so that the web UI has the keyboard
-focus.
+focus. A development build can use another runtime, in the folder that `--dev-browser-executable-folder`
+specifies.
 
 - **User data folder.** `WebView2` in the data directory, which is `%LOCALAPPDATA%\Bravo\WebView2` for the
   installed application. It holds the browser profile, including what the web UI keeps in `localStorage`.
@@ -274,11 +275,11 @@ a Windows setting.
 
 `BravoProcessTests` starts the real `Bravo.exe`. It sends the two end-session messages as Restart Manager
 does, both to the running application after WebView2 has been created, and while the message for a WebView2
-failure is shown. To make the
-application fail, the test sets the `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER` environment variable of that process
-to an empty directory, which changes nothing on the machine. The tests find the message as the visible window that the
-main form owns. If one of them fails, its message lists the windows of the process, what the process wrote to
-its standard error stream, and its log file, because the test can't be debugged on a CI runner.
+failure is shown. To make the application fail, the test passes an empty directory in
+`--dev-browser-executable-folder`, so WebView2 finds no runtime. The `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER`
+environment variable isn't used for this, because WebView2 ignores the `WEBVIEW2_*` variables in an elevated
+process, and the tests run elevated on a CI runner. The tests find the message as the visible window that the
+main form owns.
 
 `FilePickerTests` passes a function in place of the dialog, and `DefaultBrowserLauncherTests` covers only the
 URLs that the launcher rejects. No test shows the Windows Open dialog or opens a browser, so check both by

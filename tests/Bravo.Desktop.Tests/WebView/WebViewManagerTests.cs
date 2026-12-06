@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Runtime.InteropServices;
@@ -547,6 +548,28 @@ public sealed class WebViewManagerTests : IAsyncLifetime
         Assert.Null(failed.Exception);
         var record = Assert.Single(GetLogRecords());
         Assert.Equal((LogLevel.Error, 4), (record.Level, record.EventId.Id));
+    }
+
+    // The folder has no WebView2 Runtime, as on a computer where none is installed. A missing runtime is
+    // anticipated, so the exception isn't sent as telemetry.
+    [Fact]
+    public async Task Start_WebView2RuntimeNotFound_RaisesFailedWithRuntimeNotFound()
+    {
+        var telemetry = Substitute.For<ITelemetryClient>();
+        var options = new WebViewOptions();
+        _site.Configure(options);
+        options.BrowserExecutableFolder = _appData.Combine("NoWebView2Runtime");
+        Directory.CreateDirectory(options.BrowserExecutableFolder);
+        using var manager = CreateManager(options: options, telemetry: telemetry);
+
+        var failed = await StartUntilFailedAsync(manager);
+
+        Assert.Equal(WebViewFailure.RuntimeNotFound, failed.Failure);
+        _ = Assert.IsType<WebView2RuntimeNotFoundException>(failed.Exception);
+        telemetry.DidNotReceiveWithAnyArgs().TrackException(default!);
+        var record = Assert.Single(GetLogRecords());
+        Assert.Equal((LogLevel.Error, 4), (record.Level, record.EventId.Id));
+        Assert.NotNull(record.TraceId);
     }
 
     // The user data folder is still in use when the timeout elapses, so the control can't be created. A WebView2

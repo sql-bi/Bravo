@@ -1,12 +1,7 @@
 // Windows.Win32.UI.WindowsAndMessaging
 EnumWindows
-GetClassName
-GetForegroundWindow
-GetLastActivePopup
 GetWindow
-GetWindowText
 GetWindowThreadProcessId
-IsWindowEnabled
 IsWindowVisible
 SendMessage
 WM_CLOSE

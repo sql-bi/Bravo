@@ -87,6 +87,12 @@ internal sealed class BravoApplicationOptions
     public DevelopmentCrash? Crash { get; init; }
 
     /// <summary>
+    /// Gets the folder that contains the WebView2 Runtime to use in place of the installed one, as specified by
+    /// <c>--dev-browser-executable-folder</c>.
+    /// </summary>
+    public string? BrowserExecutableFolder { get; init; }
+
+    /// <summary>
     /// Parses the command-line arguments of the current process.
     /// </summary>
     public static BravoApplicationOptions Parse(string[] args)
@@ -124,9 +130,10 @@ internal sealed class BravoApplicationOptions
         var policyKey = new Option<string>("--dev-policy-key");
         var telemetryEndpoint = new Option<string>("--dev-telemetry-endpoint");
         var crash = new Option<DevelopmentCrash>("--dev-crash");
+        var browserExecutableFolder = new Option<string>("--dev-browser-executable-folder");
         var command = new Command("Bravo")
         {
-            origin, connectionFile, updateFeed, dataFolder, policyKey, telemetryEndpoint, crash,
+            origin, connectionFile, updateFeed, dataFolder, policyKey, telemetryEndpoint, crash, browserExecutableFolder,
         };
         command.TreatUnmatchedTokensAsErrors = false;
         var result = command.Parse(args, CreateParserConfiguration());
@@ -143,6 +150,7 @@ internal sealed class BravoApplicationOptions
             PolicyKeyName = GetKeyName(result, policyKey, errors),
             TelemetryEndpoint = GetOrigin(result, telemetryEndpoint, errors),
             Crash = HasValue(result, crash) ? result.GetValue(crash) : null,
+            BrowserExecutableFolder = GetFullPath(result, browserExecutableFolder, errors),
             ActivationArguments = ParseActivationArguments([.. result.UnmatchedTokens], errors),
         };
     }

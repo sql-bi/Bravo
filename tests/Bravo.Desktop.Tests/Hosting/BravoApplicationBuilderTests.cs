@@ -275,6 +275,30 @@ public sealed class BravoApplicationBuilderTests : IDisposable
         Assert.True(options.AreDevToolsEnabled);
     }
 
+    [Fact]
+    public void Build_DevelopmentBuild_UsesTheInstalledWebView2Runtime()
+    {
+        var options = _app.Services.GetRequiredService<IOptions<WebViewOptions>>().Value;
+
+        Assert.Null(options.BrowserExecutableFolder);
+    }
+
+    [Fact]
+    public void Build_BrowserExecutableFolderOption_IsTheFolderOfTheWebView2Runtime()
+    {
+        using var appData = new TemporaryDirectory();
+        var options = new BravoApplicationOptions
+        {
+            EnvironmentName = Environments.Development,
+            BrowserExecutableFolder = @"C:\Tests\runtime",
+        };
+        using var app = TestHost.CreateBuilder(appData, options).Build();
+
+        var webViewOptions = app.Services.GetRequiredService<IOptions<WebViewOptions>>().Value;
+
+        Assert.Equal(@"C:\Tests\runtime", webViewOptions.BrowserExecutableFolder);
+    }
+
     // The builder isn't built, as in the other release build tests.
     [Fact]
     public void CreateBuilder_ReleaseBuild_DisablesTheDeveloperTools()

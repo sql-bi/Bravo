@@ -161,8 +161,13 @@ internal sealed class BravoApplicationBuilder
                 telemetry.ConnectionString = TelemetryOptions.CreateDevelopmentConnectionString(telemetryEndpoint));
         }
 
-        // Only a development build has DevTools and the browser accelerator keys, such as F12 and F5.
-        Services.Configure<WebViewOptions>(webView => webView.AreDevToolsEnabled = true);
+        // Only a development build has DevTools and the browser accelerator keys, such as F12 and F5, and can
+        // use a WebView2 Runtime other than the installed one.
+        Services.Configure<WebViewOptions>(webView =>
+        {
+            webView.AreDevToolsEnabled = true;
+            webView.BrowserExecutableFolder = options.BrowserExecutableFolder;
+        });
 
         if (options.AllowedOrigin is { } origin)
         {

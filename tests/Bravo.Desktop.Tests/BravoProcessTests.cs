@@ -1,17 +1,14 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
 using Bravo.Platform.Windows.Tests;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.UI.WindowsAndMessaging;
 using Xunit;
-using Xunit.Sdk;
 
 namespace Bravo.Desktop.Tests;
 
@@ -26,15 +23,8 @@ public sealed class BravoProcessTests : IDisposable
     // files can be replaced, not because the user session is ending.
     private const int CloseApplication = 0x1;
 
-    // WebView2 looks for its runtime in the directory that this variable specifies, instead of the installed
-    // one. Setting it for the process that the test starts changes nothing on the machine.
-    private const string BrowserExecutableFolderVariable = "WEBVIEW2_BROWSER_EXECUTABLE_FOLDER";
-
     // The tests in which Bravo creates the WebView2 control set WaitForWebView2ToExit.
     private readonly TemporaryDirectory _appData = new();
-
-    // What Bravo wrote to its standard error stream, where .NET reports an unhandled exception.
-    private readonly StringBuilder _standardError = new();
 
     public void Dispose()
     {
@@ -113,11 +103,6 @@ public sealed class BravoProcessTests : IDisposable
             Assert.Contains("because of the failure RuntimeNotFound", log, StringComparison.Ordinal);
             Assert.Contains("Bravo exited with exit code 1223.", log, StringComparison.Ordinal);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            // The test can't be debugged on the machine where it fails, so the message says what happened there.
-            throw new XunitException($"{exception.Message}{Describe(bravo)}", exception);
-        }
         finally
         {
             BravoExecutable.Kill(bravo);
@@ -142,11 +127,6 @@ public sealed class BravoProcessTests : IDisposable
 
             Assert.Equal(1, answer);
             Assert.Equal(ExitCode.WebViewRuntimeMissing, exitCode);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            // The test can't be debugged on the machine where it fails, so the message says what happened there.
-            throw new XunitException($"{exception.Message}{Describe(bravo)}", exception);
         }
         finally
         {
@@ -226,9 +206,8 @@ public sealed class BravoProcessTests : IDisposable
         return reader.ReadToEnd();
     }
 
-    // Waits until the main form has shown a dialog, and returns the dialog. The dialog is the visible window that
-    // the main form owns. The search doesn't depend on which window is active, because Windows doesn't always
-    // activate a window of a process that isn't in the foreground.
+    // Waits until the main form has shown a dialog, and returns the dialog, which is the visible window that the
+    // main form owns.
     private static async Task<HWND> WaitForOwnedDialogAsync(Process process)
     {
         var mainWindow = (HWND)process.MainWindowHandle;
@@ -247,46 +226,6 @@ public sealed class BravoProcessTests : IDisposable
             Assert.True(Stopwatch.GetElapsedTime(start) < BravoExecutable.StartTimeout, "Bravo did not show the dialog in time.");
             await Task.Delay(TimeSpan.FromMilliseconds(100), TestContext.Current.CancellationToken);
         }
-    }
-
-    // Describes the state of the process for the message of a failed test: its windows, what it wrote to its
-    // standard error stream, and its log file.
-    private string Describe(Process process)
-    {
-        var mainWindow = process.HasExited ? default : (HWND)process.MainWindowHandle;
-        var description = new StringBuilder();
-        description.AppendLine();
-        description.AppendLine(
-            CultureInfo.InvariantCulture,
-            $"Main window: {Format(mainWindow)}, last active popup: {Format(TestPInvoke.GetLastActivePopup(mainWindow))}, "
-            + $"foreground window: {Format(TestPInvoke.GetForegroundWindow())}. "
-            + $"Process exited: {process.HasExited}, responding: {!process.HasExited && process.Responding}. "
-            + $"Interactive session: {Environment.UserInteractive}.");
-        description.AppendLine("Top-level windows of the process:");
-        foreach (var window in process.HasExited ? [] : GetTopLevelWindows(process))
-        {
-            description.AppendLine(
-                CultureInfo.InvariantCulture,
-                $"  {Format(window)}, class '{GetClassName(window)}', title '{GetTitle(window)}', "
-                + $"owner {Format(TestPInvoke.GetWindow(window, GET_WINDOW_CMD.GW_OWNER))}, "
-                + $"visible: {(bool)TestPInvoke.IsWindowVisible(window)}, enabled: {(bool)TestPInvoke.IsWindowEnabled(window)}");
-        }
-
-        description.AppendLine("Standard error:");
-        lock (_standardError)
-        {
-            description.Append(_standardError);
-        }
-
-        description.AppendLine("Log file:");
-        description.Append(ReadLog());
-
-        return description.ToString();
-    }
-
-    private static string Format(HWND window)
-    {
-        return $"0x{(nint)window:X}";
     }
 
     private static unsafe List<HWND> GetTopLevelWindows(Process process)
@@ -309,44 +248,14 @@ public sealed class BravoProcessTests : IDisposable
         return windows;
     }
 
-    private static unsafe string GetClassName(HWND window)
-    {
-        const int Capacity = 256;
-        var buffer = stackalloc char[Capacity];
-        var length = TestPInvoke.GetClassName(window, buffer, Capacity);
-
-        return new string(buffer, 0, length);
-    }
-
-    // For a window of another process, GetWindowText reads the title that Windows keeps and sends no message,
-    // so it returns even if that process doesn't respond.
-    private static unsafe string GetTitle(HWND window)
-    {
-        const int Capacity = 256;
-        var buffer = stackalloc char[Capacity];
-        var length = TestPInvoke.GetWindowText(window, buffer, Capacity);
-
-        return new string(buffer, 0, length);
-    }
-
     private Process StartBravoWithoutWebView2Runtime()
     {
+        // With this option, WebView2 looks for its runtime in an empty directory, as on a computer where none is
+        // installed. The WEBVIEW2_BROWSER_EXECUTABLE_FOLDER environment variable would do the same, but WebView2
+        // ignores it in an elevated process, and the tests run elevated on a CI runner.
         var emptyDirectory = Directory.CreateDirectory(_appData.Combine("NoWebView2Runtime"));
-        var startInfo = BravoExecutable.CreateStartInfo(_appData.Path);
-        startInfo.Environment[BrowserExecutableFolderVariable] = emptyDirectory.FullName;
-        startInfo.RedirectStandardError = true;
 
-        var process = Process.Start(startInfo) ?? throw new InvalidOperationException("Bravo did not start.");
-        process.ErrorDataReceived += (_, e) =>
-        {
-            lock (_standardError)
-            {
-                _standardError.AppendLine(e.Data);
-            }
-        };
-        process.BeginErrorReadLine();
-
-        return process;
+        return StartBravo($"--dev-browser-executable-folder={emptyDirectory.FullName}");
     }
 
     private Process StartBravo(params string[] arguments)

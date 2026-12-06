@@ -63,6 +63,7 @@ Power BI Desktop passes `--server`, `--database`, and `--ppid` when it starts Br
 | `--dev-origin` | Adds an origin to the API's CORS policy |
 | `--dev-connection-file` | Makes `ConnectionFileWriter` write the API address and token to this file while the host is running. If the file can't be written, the host logs a warning and starts anyway |
 | `--dev-telemetry-endpoint` | Makes a development build send [telemetry](telemetry.md#connection-string) to this endpoint. Without it, a development build sends none |
+| `--dev-browser-executable-folder` | Makes WebView2 use the runtime in this folder in place of the installed one ([main window](main-window.md#webview2)) |
 | `--dev-update-feed`, `--dev-policy-key`, `--dev-crash` | Parsed here. Each one takes effect in the module it belongs to |
 
 ### Host and main form
