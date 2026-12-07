@@ -474,7 +474,9 @@ public sealed class WebViewManagerTests : IAsyncLifetime
         Assert.Contains("127.0.0.1", record.Message, StringComparison.Ordinal);
     }
 
-    // The user stores other credentials after the proxy server has rejected the first ones.
+    // The user stores other credentials after the proxy server has rejected the first ones. How many tunnels
+    // Chromium then opens with the new credentials varies from run to run, so only the order is asserted: the
+    // old credentials once, then the new ones.
     [Fact]
     public async Task BasicAuthenticationRequested_StoredCredentialsChangedAfterTheProxyRejectedThem_SendsTheNewOnes()
     {
@@ -487,7 +489,10 @@ public sealed class WebViewManagerTests : IAsyncLifetime
 
         await RunInPageAsync("ingestion:", PostToIngestionScript);
 
-        Assert.Equal(2, GetIngestionRequests(proxy).Count(request => request.AuthorizationScheme == "Basic"));
+        var authenticated = GetIngestionRequests(proxy).Where(request => request.AuthorizationScheme == "Basic").ToList();
+        Assert.True(authenticated.Count > 1);
+        Assert.False(authenticated[0].HasAcceptedCredentials);
+        Assert.All(authenticated.Skip(1), request => Assert.True(request.HasAcceptedCredentials));
         Assert.DoesNotContain(GetLogRecords(), record => record.EventId.Id is 5 or 7);
     }
 

@@ -132,17 +132,19 @@ internal sealed class TestProxy : IAsyncDisposable
         var lines = head.Split("\r\n");
         var requestLine = lines[0].Split(' ');
         var authorization = GetHeader(lines, AuthorizationHeader);
+        var hasAcceptedCredentials = IsAccepted(authorization);
         var request = new TestProxyRequest(
             requestLine[0],
             requestLine.ElementAtOrDefault(1) ?? string.Empty,
             authorization?.Split(' ')[0],
-            GetHeader(lines, TraceParentHeader));
+            GetHeader(lines, TraceParentHeader),
+            hasAcceptedCredentials);
         lock (_requests)
         {
             _requests.Add(request);
         }
 
-        if (Challenges.Count > 0 && !IsAccepted(authorization))
+        if (Challenges.Count > 0 && !hasAcceptedCredentials)
         {
             var challenges = string.Concat(Challenges.Select(challenge => $"Proxy-Authenticate: {challenge}\r\n"));
             return FormatResponse("407 Proxy Authentication Required", string.Empty, challenges);

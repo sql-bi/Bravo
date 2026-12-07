@@ -13,4 +13,12 @@
 /// themselves aren't recorded.
 /// </param>
 /// <param name="TraceParent">The <c>traceparent</c> header, if the request has one.</param>
-internal sealed record TestProxyRequest(string Method, string Target, string? AuthorizationScheme, string? TraceParent = null);
+/// <param name="HasAcceptedCredentials">
+/// Whether the <c>Proxy-Authorization</c> header has the credentials in <see cref="TestProxy.Accepts"/>.
+/// </param>
+internal sealed record TestProxyRequest(
+    string Method,
+    string Target,
+    string? AuthorizationScheme,
+    string? TraceParent = null,
+    bool HasAcceptedCredentials = false);
