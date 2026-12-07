@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
@@ -29,8 +30,9 @@ namespace Bravo.Desktop.Telemetry;
 /// </remarks>
 internal sealed partial class ApplicationInsightsTelemetryClient : ITelemetryClient, IHostedLifecycleService, IDisposable
 {
-    // The time limit for the flush when the host has stopped. It's the client's own limit, because the hosted
-    // services share the host shutdown timeout, and the client is the last to use it.
+    // The time limit for the flush when the host has stopped and when the process is about to end. It's the
+    // client's own limit, because the hosted services share the host shutdown timeout, and the client is the
+    // last to use it.
     private static readonly TimeSpan s_flushTimeout = TimeSpan.FromSeconds(3);
 
     private readonly TelemetryOptions _options;
@@ -115,36 +117,14 @@ internal sealed partial class ApplicationInsightsTelemetryClient : ITelemetryCli
     {
         ArgumentNullException.ThrowIfNull(exception);
 
-        try
-        {
-            if (Volatile.Read(ref _pipeline) is null)
-            {
-                return;
-            }
+        Track(exception, isUnhandled: false);
+    }
 
-            // Get the details outside the lock. Reading the debug symbols and redacting the text take time,
-            // and inside the lock they would delay a settings change and the host shutdown.
-            var details = _exceptionDetails.Value.GetDetails(exception);
-            var traceId = Activity.Current is { IdFormat: ActivityIdFormat.W3C } activity
-                ? activity.TraceId.ToHexString()
-                : null;
-            lock (_lock)
-            {
-                _pipeline?.TrackException(details, _properties, traceId);
-            }
-        }
-        catch (Exception failure)
-        {
-            try
-            {
-                Log.TrackExceptionFailed(_logger, failure);
-            }
-            catch (Exception)
-            {
-                // A logger provider can throw to the code that logs. Tracking an exception must never cause
-                // another one, and there's nowhere left to report this failure.
-            }
-        }
+    public void TrackUnhandledException(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+
+        Track(exception, isUnhandled: true);
     }
 
     public Task StoppingAsync(CancellationToken cancellationToken)
@@ -181,6 +161,63 @@ internal sealed partial class ApplicationInsightsTelemetryClient : ITelemetryCli
         {
             _pipeline?.Dispose();
             _pipeline = null;
+        }
+    }
+
+    private void Track(Exception exception, bool isUnhandled)
+    {
+        try
+        {
+            if (Volatile.Read(ref _pipeline) is null)
+            {
+                return;
+            }
+
+            // Get the details outside the lock. Reading the debug symbols and redacting the text take time,
+            // and inside the lock they would delay a settings change and the host shutdown.
+            var details = _exceptionDetails.Value.GetDetails(exception);
+            var traceId = Activity.Current is { IdFormat: ActivityIdFormat.W3C } activity
+                ? activity.TraceId.ToHexString()
+                : null;
+
+            // This custom property tells an exception that ended the process from the others.
+            var properties = isUnhandled
+                ? _properties with
+                {
+                    Properties = new Dictionary<string, string>(_properties.Properties) { ["ExceptionKind"] = "Unhandled" },
+                }
+                : _properties;
+            ITelemetryPipeline? pipeline;
+            lock (_lock)
+            {
+                pipeline = _pipeline;
+                pipeline?.TrackException(details, properties, traceId);
+            }
+
+            // The process is ending, so nothing else would send the item. Flush on a thread-pool thread,
+            // because the calling thread can be the UI thread, and the awaits in the flush must not resume on
+            // it. The wait has the same limit as the flush, because a busy thread pool can start the flush late,
+            // and the flush can block on a lock that the crashing thread still holds.
+            if (isUnhandled && pipeline is not null)
+            {
+                var flush = Task.Run(() => pipeline.FlushAsync(s_flushTimeout, CancellationToken.None));
+                if (!flush.Wait(s_flushTimeout) || !flush.GetAwaiter().GetResult())
+                {
+                    Log.FlushFailed(_logger);
+                }
+            }
+        }
+        catch (Exception failure)
+        {
+            try
+            {
+                Log.TrackExceptionFailed(_logger, failure);
+            }
+            catch (Exception)
+            {
+                // A logger provider can throw to the code that logs. Tracking an exception must never cause
+                // another one, and there's nowhere left to report this failure.
+            }
         }
     }
 

@@ -1,5 +1,9 @@
+// Windows.Win32.System.Diagnostics.Debug
+SetErrorMode
+
 // Windows.Win32.UI.WindowsAndMessaging
 EnumWindows
+GetClassName
 GetWindow
 GetWindowThreadProcessId
 IsWindowVisible

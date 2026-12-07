@@ -125,6 +125,39 @@ public sealed class ApplicationInsightsTelemetryClientTests : IDisposable
         Assert.Equal(activity.TraceId.ToHexString(), tags.GetProperty("ai.operation.id").GetString());
     }
 
+    // The runtime ends the process when the handler of unhandled exceptions returns, so the exception must have
+    // been sent by the time the method returns. An exception on the UI thread reaches the handler after the
+    // application has stopped the host.
+    [Fact]
+    public async Task TrackUnhandledException_AfterHostStopped_SendsExceptionAsUnhandledBeforeItReturns()
+    {
+        await using var ingestion = new TestIngestion();
+        using var client = await StartAsync(ingestion.ConnectionString);
+        await client.StoppedAsync(TestContext.Current.CancellationToken);
+
+        client.TrackUnhandledException(new InvalidOperationException("It crashed."));
+
+        Assert.Single(ingestion.Bodies);
+        var item = await ingestion.WaitForItemAsync();
+        Assert.Equal("It crashed.", GetMessage(item));
+        var properties = item.GetProperty("data").GetProperty("baseData").GetProperty("properties");
+        Assert.Equal("Unhandled", properties.GetProperty("ExceptionKind").GetString());
+        Assert.Equal("PerUser", properties.GetProperty("InstallScope").GetString());
+    }
+
+    [Fact]
+    public async Task TrackUnhandledException_TelemetryDisabled_SendsNothing()
+    {
+        await using var ingestion = new TestIngestion();
+        await SetTelemetryEnabledAsync(false);
+        using var client = await StartAsync(ingestion.ConnectionString);
+
+        client.TrackUnhandledException(new InvalidOperationException("It crashed."));
+
+        Assert.Empty(ingestion.Bodies);
+        Assert.False(Directory.Exists(StorageDirectory));
+    }
+
     [Fact]
     public async Task StartingAsync_NoConnectionString_SendsNothingAndLogsTheReason()
     {

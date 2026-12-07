@@ -178,5 +178,10 @@ internal sealed class BravoApplicationBuilder
         {
             Services.AddHostedService<ConnectionFileWriter>();
         }
+
+        if (options.Crash is not null)
+        {
+            Services.AddHostedService<DevelopmentCrashTrigger>();
+        }
     }
 }

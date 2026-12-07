@@ -14,12 +14,16 @@ a Windows Forms app
 
 `Program.Main` contains the entire startup sequence:
 
-1. `BravoApplicationOptions.Parse(args)` parses the command line and determines the build type.
-2. `BravoApplication.CreateEnvironment(options)` creates the `BravoHostEnvironment`.
-3. `TelemetrySession.Create()` creates the ID of this run for [telemetry](telemetry.md).
-4. `BravoApplication.CreateBuilder(options, environment, session)` registers the services for every module.
-5. `builder.Build()` builds the host and configures the API middleware pipeline.
-6. `app.Run()` reads the policies and the user settings, applies the proxy to the process, starts the host,
+1. `UnhandledExceptionHandler.Install()` installs the handler of unhandled exceptions
+   ([crash reporting](crash-reporting.md)).
+2. `BravoApplicationOptions.Parse(args)` parses the command line and determines the build type.
+3. `BravoApplication.CreateEnvironment(options)` creates the `BravoHostEnvironment`.
+4. `TelemetrySession.Create()` creates the ID of this run for [telemetry](telemetry.md).
+5. `BravoApplication.CreateBuilder(options, environment, session)` registers the services for every module.
+6. `builder.Build()` builds the host and configures the API middleware pipeline, and
+   `exceptionHandler.Attach(app.Services)` gives the exception handler the logger, the log file, and the
+   telemetry client.
+7. `app.Run()` reads the policies and the user settings, applies the proxy to the process, starts the host,
    runs the main form's message loop until the form closes, stops the host, and returns the exit code from
    the message loop.
 
@@ -87,9 +91,8 @@ it returns `null` without invoking the callback if no form is attached, the form
 form closes before the callback runs. `GetWindowHandleAsync` returns the window handle, or `null` in the same
 cases, for a service that shows a window on another thread and makes the form its owner.
 
-`Main` sets the Windows Forms unhandled exception mode to `ThrowException`. An exception on the UI thread
-therefore propagates out of the message loop and `Run()`, instead of opening the Windows Forms error dialog
-that lets the user continue. `Run()` stops the host before the exception leaves it.
+An exception on the UI thread leaves the message loop and `Run()`, which stops the host before the exception
+leaves it ([crash reporting](crash-reporting.md#unhandled-exceptions)).
 
 ## Rules
 

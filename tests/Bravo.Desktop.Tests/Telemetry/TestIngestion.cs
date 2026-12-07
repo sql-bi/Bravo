@@ -25,6 +25,7 @@ internal sealed class TestIngestion : IAsyncDisposable
 {
     private readonly WebApplication _app;
     private readonly List<string> _bodies = [];
+    private readonly List<IReadOnlyDictionary<string, string>> _requestHeaders = [];
     private readonly SemaphoreSlim _received = new(0);
 
     public TestIngestion()
@@ -79,6 +80,21 @@ internal sealed class TestIngestion : IAsyncDisposable
     }
 
     /// <summary>
+    /// Gets the headers of the requests that the endpoint accepted, in the same order as <see cref="Bodies"/>.
+    /// The header names are case-insensitive.
+    /// </summary>
+    public IReadOnlyList<IReadOnlyDictionary<string, string>> RequestHeaders
+    {
+        get
+        {
+            lock (_bodies)
+            {
+                return [.. _requestHeaders];
+            }
+        }
+    }
+
+    /// <summary>
     /// Waits until the endpoint has accepted a telemetry item, and returns the only item it has accepted.
     /// </summary>
     public async Task<JsonElement> WaitForItemAsync()
@@ -110,11 +126,17 @@ internal sealed class TestIngestion : IAsyncDisposable
             return;
         }
 
+        // Copy the headers, because Kestrel reuses the collection for the next request.
+        var headers = context.Request.Headers.ToDictionary(
+            header => header.Key,
+            header => header.Value.ToString(),
+            StringComparer.OrdinalIgnoreCase);
         using var reader = new StreamReader(context.Request.Body);
         var body = await reader.ReadToEndAsync(context.RequestAborted);
         lock (_bodies)
         {
             _bodies.Add(body);
+            _requestHeaders.Add(headers);
         }
 
         _received.Release();

@@ -1,8 +1,6 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Threading.Tasks;
 using Bravo.Platform.Windows.Tests;
 using Windows.Win32;
@@ -72,8 +70,8 @@ public sealed class BravoProcessTests : IDisposable
             await WaitForLogRecordAsync(bravo, "Created the WebView2 control.");
             var window = (HWND)bravo.MainWindowHandle;
 
-            var answer = await SendAsync(window, TestPInvoke.WM_QUERYENDSESSION, default, CloseApplication);
-            await SendAsync(window, TestPInvoke.WM_ENDSESSION, new WPARAM(1), CloseApplication);
+            var answer = await BravoExecutable.SendAsync(window, TestPInvoke.WM_QUERYENDSESSION, default, CloseApplication);
+            await BravoExecutable.SendAsync(window, TestPInvoke.WM_ENDSESSION, new WPARAM(1), CloseApplication);
             var exitCode = await BravoExecutable.WaitForExitAsync(bravo, BravoExecutable.ShutdownTimeout);
 
             Assert.Equal(1, answer);
@@ -94,7 +92,7 @@ public sealed class BravoProcessTests : IDisposable
             await BravoExecutable.WaitForMainWindowAsync(bravo);
             var dialog = await WaitForOwnedDialogAsync(bravo);
 
-            await SendAsync(dialog, TestPInvoke.WM_CLOSE, default, lParam: 0);
+            await BravoExecutable.SendAsync(dialog, TestPInvoke.WM_CLOSE, default, lParam: 0);
             var exitCode = await BravoExecutable.WaitForExitAsync(bravo, BravoExecutable.ShutdownTimeout);
 
             Assert.Equal(1223, exitCode);
@@ -121,8 +119,8 @@ public sealed class BravoProcessTests : IDisposable
             var window = (HWND)bravo.MainWindowHandle;
             _ = await WaitForOwnedDialogAsync(bravo);
 
-            var answer = await SendAsync(window, TestPInvoke.WM_QUERYENDSESSION, default, CloseApplication);
-            await SendAsync(window, TestPInvoke.WM_ENDSESSION, new WPARAM(1), CloseApplication);
+            var answer = await BravoExecutable.SendAsync(window, TestPInvoke.WM_QUERYENDSESSION, default, CloseApplication);
+            await BravoExecutable.SendAsync(window, TestPInvoke.WM_ENDSESSION, new WPARAM(1), CloseApplication);
             var exitCode = await BravoExecutable.WaitForExitAsync(bravo, BravoExecutable.ShutdownTimeout);
 
             Assert.Equal(1, answer);
@@ -162,23 +160,6 @@ public sealed class BravoProcessTests : IDisposable
         }
     }
 
-    // SendMessage returns after the window has processed the message, which never happens if the window hangs.
-    // The wait therefore has a timeout, after which the test fails and kills the process.
-    private static async Task<nint> SendAsync(HWND window, uint message, WPARAM wParam, nint lParam)
-    {
-        var cancellationToken = TestContext.Current.CancellationToken;
-        var answer = Task.Run(() => TestPInvoke.SendMessage(window, message, wParam, new LPARAM(lParam)).Value, cancellationToken);
-        try
-        {
-            return await answer.WaitAsync(BravoExecutable.ShutdownTimeout, cancellationToken);
-        }
-        catch (TimeoutException)
-        {
-            Assert.Fail($"The window did not answer the message 0x{message:X4} within {BravoExecutable.ShutdownTimeout}.");
-            throw;
-        }
-    }
-
     // Waits until the log file of the running application contains the text.
     private async Task WaitForLogRecordAsync(Process process, string text)
     {
@@ -208,44 +189,13 @@ public sealed class BravoProcessTests : IDisposable
 
     // Waits until the main form has shown a dialog, and returns the dialog, which is the visible window that the
     // main form owns.
-    private static async Task<HWND> WaitForOwnedDialogAsync(Process process)
+    private static Task<HWND> WaitForOwnedDialogAsync(Process process)
     {
         var mainWindow = (HWND)process.MainWindowHandle;
-        var start = Stopwatch.GetTimestamp();
-        while (true)
-        {
-            var dialogs = GetTopLevelWindows(process)
-                .Where(window => TestPInvoke.IsWindowVisible(window) && TestPInvoke.GetWindow(window, GET_WINDOW_CMD.GW_OWNER) == mainWindow)
-                .ToList();
-            if (dialogs is [var dialog, ..])
-            {
-                return dialog;
-            }
 
-            Assert.False(process.HasExited, "Bravo ended before it showed the dialog.");
-            Assert.True(Stopwatch.GetElapsedTime(start) < BravoExecutable.StartTimeout, "Bravo did not show the dialog in time.");
-            await Task.Delay(TimeSpan.FromMilliseconds(100), TestContext.Current.CancellationToken);
-        }
-    }
-
-    private static unsafe List<HWND> GetTopLevelWindows(Process process)
-    {
-        var windows = new List<HWND>();
-        _ = TestPInvoke.EnumWindows(
-            (window, lParam) =>
-            {
-                uint processId;
-                _ = TestPInvoke.GetWindowThreadProcessId(window, &processId);
-                if (processId == process.Id)
-                {
-                    windows.Add(window);
-                }
-
-                return true;
-            },
-            default);
-
-        return windows;
+        return BravoExecutable.WaitForWindowAsync(
+            process,
+            window => TestPInvoke.GetWindow(window, GET_WINDOW_CMD.GW_OWNER) == mainWindow);
     }
 
     private Process StartBravoWithoutWebView2Runtime()

@@ -1,6 +1,6 @@
 ﻿using System;
-using System.Windows.Forms;
 using Bravo.Core.Telemetry;
+using Bravo.Desktop.Diagnostics;
 using Bravo.Desktop.Hosting;
 
 namespace Bravo.Desktop;
@@ -13,12 +13,7 @@ internal static class Program
     private static int Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
-
-        // By default, Windows Forms catches an exception thrown on the UI thread and shows a dialog box that lets
-        // the user continue. Rethrow it instead, so that the process terminates as it does for any other unhandled
-        // exception. The mode must be set before the first window is created.
-        // https://learn.microsoft.com/dotnet/api/system.windows.forms.application.setunhandledexceptionmode
-        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException, threadScope: false);
+        var exceptionHandler = UnhandledExceptionHandler.Install();
 
         var options = BravoApplicationOptions.Parse(args);
         var environment = BravoApplication.CreateEnvironment(options);
@@ -26,6 +21,7 @@ internal static class Program
 
         var builder = BravoApplication.CreateBuilder(options, environment, session);
         using var app = builder.Build();
+        exceptionHandler.Attach(app.Services);
 
         return app.Run();
     }

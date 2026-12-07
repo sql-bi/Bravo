@@ -53,14 +53,14 @@ public sealed class FileLoggerProviderTests : IDisposable
             GetFileNames());
     }
 
-    // Crash reports are written to the same directory and have their own limit.
+    // Only the log files count toward the limit.
     [Fact]
     public void Constructor_OtherFilesInTheDirectory_AreNeitherDeletedNorCounted()
     {
         string[] names =
         [
             "Bravo-20261121-010000-1.log",
-            "Bravo-20261121-010000-1.crash.json",
+            "Bravo-20261121-010000-1.txt",
             "Bravo-20261121-020000-1.log",
             "Bravo-20261121-030000-1.log",
         ];
@@ -73,7 +73,7 @@ public sealed class FileLoggerProviderTests : IDisposable
 
         Assert.Equal(
             [
-                "Bravo-20261121-010000-1.crash.json",
+                "Bravo-20261121-010000-1.txt",
                 "Bravo-20261121-020000-1.log",
                 "Bravo-20261121-030000-1.log",
                 Path.GetFileName(provider.LogFilePath),

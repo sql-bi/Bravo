@@ -18,7 +18,7 @@ so moving to one of them is a design change, not a package update.
 
 | Type | Project | Description |
 | --- | --- | --- |
-| `ITelemetryClient` | `Bravo.Core` | `TrackException`, which any module calls for an exception that it didn't anticipate |
+| `ITelemetryClient` | `Bravo.Core` | `TrackException`, which any module calls for an exception that it didn't anticipate, and `TrackUnhandledException`, for an exception that ends the process |
 | `TelemetrySession` | `Bravo.Core` | The ID of this run of the application |
 | `TelemetryCommonProperties` | `Bravo.Core` | The values that every telemetry item of the run has in common |
 | `TelemetryOptions` | `Bravo.Core` | The connection string and the storage directory |
@@ -38,8 +38,16 @@ collects nothing on its own: no requests, dependencies, performance counters, or
 
 Code calls `ITelemetryClient.TrackException` for an exception that it didn't anticipate, next to the code that
 logs it. `TelemetryExceptionHandler` does this for a request that fails with an exception other than a
-`BravoException`, which the API answers with status 500. An error that a use case anticipates isn't sent,
-because the response already tells the user what happened.
+`BravoException`, which the API answers with status 500. `UnhandledExceptionHandler` does it for the
+exception of a task that nothing observed. An error that a use case anticipates isn't sent, because the
+response already tells the user what happened.
+
+For an exception that ends the process, `UnhandledExceptionHandler` calls
+`ITelemetryClient.TrackUnhandledException`. It adds the custom property `ExceptionKind` set to `Unhandled`,
+which tells a crash from the other exceptions, and it waits at most 3 seconds for the item to be sent, because
+nothing sends it once the process has ended. The limit includes the time that the flush waits for a thread
+pool thread. The method works after the host has stopped too, and a crash that isn't sent within that time may
+never be sent ([crash reporting](crash-reporting.md#unhandled-exceptions)).
 
 Queries on the Application Insights resource read the items of every released version together, so the names
 and the formats of these values never change:
@@ -52,7 +60,7 @@ and the formats of these values never change:
 | `ai.device.osVersion` | The Windows version, as `Environment.OSVersion` formats it |
 | `ai.application.ver` | The semantic version of the build |
 | `ai.operation.id` | The trace ID of the operation that failed, which is also in its [log records](logging.md#trace-ids) |
-| Custom properties | `ProductName` (`Bravo`), `Version`, `Build` (the file version), `PublishMode` (`SelfContained`, `FrameworkDependent`, or `None` for a development build), `InstallScope` (`PerMachine`, `PerUser`, or `Portable` for a copy that no MSI package installed), and `WebView2Version` |
+| Custom properties | `ProductName` (`Bravo`), `Version`, `Build` (the file version), `PublishMode` (`SelfContained`, `FrameworkDependent`, or `None` for a development build), `InstallScope` (`PerMachine`, `PerUser`, or `Portable` for a copy that no MSI package installed), `WebView2Version`, and, only for an exception that ended the process, `ExceptionKind` (`Unhandled`) |
 | Exceptions | For each exception: the type name, the message, and the stack frames with the method, the assembly, the source file, and the line |
 
 `ExceptionDetailsProvider` lists the exception and its inner exceptions depth first, including those of an

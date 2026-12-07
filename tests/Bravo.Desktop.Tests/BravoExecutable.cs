@@ -1,9 +1,12 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Windows.Win32;
+using Windows.Win32.Foundation;
 using Xunit;
 
 namespace Bravo.Desktop.Tests;
@@ -74,6 +77,70 @@ internal static class BravoExecutable
         }
 
         return process.ExitCode;
+    }
+
+    /// <summary>
+    /// Waits until the process has a visible top-level window that satisfies the predicate, and returns it.
+    /// </summary>
+    public static async Task<HWND> WaitForWindowAsync(Process process, Func<HWND, bool> predicate)
+    {
+        var start = Stopwatch.GetTimestamp();
+        while (true)
+        {
+            var windows = GetTopLevelWindows(process)
+                .Where(window => TestPInvoke.IsWindowVisible(window) && predicate(window))
+                .ToList();
+            if (windows is [var window, ..])
+            {
+                return window;
+            }
+
+            Assert.False(process.HasExited, "Bravo ended before it showed the dialog.");
+            Assert.True(Stopwatch.GetElapsedTime(start) < StartTimeout, "Bravo did not show the dialog in time.");
+            await Task.Delay(TimeSpan.FromMilliseconds(100), TestContext.Current.CancellationToken);
+        }
+    }
+
+    private static unsafe List<HWND> GetTopLevelWindows(Process process)
+    {
+        var windows = new List<HWND>();
+        _ = TestPInvoke.EnumWindows(
+            (window, lParam) =>
+            {
+                uint processId;
+                _ = TestPInvoke.GetWindowThreadProcessId(window, &processId);
+                if (processId == process.Id)
+                {
+                    windows.Add(window);
+                }
+
+                return true;
+            },
+            default);
+
+        return windows;
+    }
+
+    /// <summary>
+    /// Sends a message to a window of the process and returns the answer.
+    /// </summary>
+    /// <remarks>
+    /// SendMessage returns after the window has processed the message, which never happens if the window hangs.
+    /// The wait therefore has a timeout, after which the test fails and kills the process.
+    /// </remarks>
+    public static async Task<nint> SendAsync(HWND window, uint message, WPARAM wParam, nint lParam)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var answer = Task.Run(() => TestPInvoke.SendMessage(window, message, wParam, new LPARAM(lParam)).Value, cancellationToken);
+        try
+        {
+            return await answer.WaitAsync(ShutdownTimeout, cancellationToken);
+        }
+        catch (TimeoutException)
+        {
+            Assert.Fail($"The window did not answer the message 0x{message:X4} within {ShutdownTimeout}.");
+            throw;
+        }
     }
 
     public static void Kill(Process process)

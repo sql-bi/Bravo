@@ -203,7 +203,6 @@ internal sealed partial class BravoApplication : IHost, IAsyncDisposable
         ArgumentNullException.ThrowIfNull(assembly);
 
         var metadata = assembly.GetCustomAttributes<AssemblyMetadataAttribute>().ToList();
-        var version = metadata.Find(entry => entry.Key == VersionMetadataName)?.Value;
         var fileVersion = assembly.GetCustomAttribute<AssemblyFileVersionAttribute>()?.Version;
         var environmentName = options.EnvironmentName;
         var isDevelopment = string.Equals(environmentName, Environments.Development, StringComparison.OrdinalIgnoreCase);
@@ -211,16 +210,26 @@ internal sealed partial class BravoApplication : IHost, IAsyncDisposable
         return new BravoHostEnvironment
         {
             EnvironmentName = environmentName,
-
-            // Every build of the project sets the version. Only an assembly from another source, such as a test,
-            // lacks it.
-            ApplicationVersion = string.IsNullOrWhiteSpace(version) ? UnknownVersion : version,
+            ApplicationVersion = GetApplicationVersion(assembly),
             FileVersion = Version.TryParse(fileVersion, out var parsed) ? parsed : new Version(0, 0, 0, 0),
             IsSelfContained = metadata.Exists(entry => entry.Key == SelfContainedMetadataName
                 && string.Equals(entry.Value, bool.TrueString, StringComparison.OrdinalIgnoreCase)),
             ContentRootPath = AppContext.BaseDirectory,
             AppDataDirectory = options.AppDataDirectory ?? GetDefaultAppDataDirectory(isDevelopment),
         };
+    }
+
+    /// <summary>
+    /// Returns the semantic version of the build that the specified assembly belongs to.
+    /// </summary>
+    internal static string GetApplicationVersion(Assembly assembly)
+    {
+        var version = assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .FirstOrDefault(entry => entry.Key == VersionMetadataName)?.Value;
+
+        // Every build of the project sets the version. Only an assembly from another source, such as a test,
+        // lacks it.
+        return string.IsNullOrWhiteSpace(version) ? UnknownVersion : version;
     }
 
     /// <summary>
