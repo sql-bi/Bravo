@@ -16,6 +16,7 @@ internal sealed class FakeMainForm : IMainForm, IDisposable
 
     private readonly ManualResetEventSlim _closed = new();
     private int _closeRequests;
+    private int _foregroundRequests;
     private int _messageLoops;
 
     /// <summary>
@@ -25,6 +26,8 @@ internal sealed class FakeMainForm : IMainForm, IDisposable
     public Action WhileOpen { get; set; } = () => { };
 
     public int CloseRequests => Volatile.Read(ref _closeRequests);
+
+    public int ForegroundRequests => Volatile.Read(ref _foregroundRequests);
 
     public int MessageLoops => Volatile.Read(ref _messageLoops);
 
@@ -50,6 +53,11 @@ internal sealed class FakeMainForm : IMainForm, IDisposable
     {
         Interlocked.Increment(ref _closeRequests);
         _closed.Set();
+    }
+
+    public void BringToForeground()
+    {
+        Interlocked.Increment(ref _foregroundRequests);
     }
 
     public Task<T?> InvokeAsync<T>(Func<nint, T?> callback, CancellationToken cancellationToken)

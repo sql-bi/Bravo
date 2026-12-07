@@ -10,11 +10,13 @@ using Bravo.Desktop.Hosting;
 using Bravo.Desktop.Logging;
 using Bravo.Desktop.Tests.Logging;
 using Bravo.Desktop.WebView;
+using Bravo.Platform.Windows.Activation;
 using Bravo.Platform.Windows.Hosting;
 using Bravo.Platform.Windows.Network;
 using Bravo.Platform.Windows.Policies;
 using Bravo.Platform.Windows.Settings;
 using Bravo.Platform.Windows.Tests;
+using Bravo.Platform.Windows.Tests.Activation;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.Memory;
@@ -153,6 +155,16 @@ public sealed class BravoApplicationBuilderTests : IDisposable
     {
         Assert.Same(_options, _app.Services.GetRequiredService<BravoApplicationOptions>());
         Assert.Same(_builder.Environment, _app.Services.GetRequiredService<BravoHostEnvironment>());
+    }
+
+    [Fact]
+    public void Build_AppInstance_IsTheInstanceThatTheServicesGet()
+    {
+        using var registered = new RegisteredAppInstance();
+        using var appData = new TemporaryDirectory();
+        using var app = TestHost.CreateBuilder(appData, instance: registered.Instance).Build();
+
+        Assert.Same(registered.Instance, app.Services.GetRequiredService<AppInstance>());
     }
 
     [Fact]

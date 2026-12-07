@@ -47,7 +47,7 @@ The modules are listed in dependency order. A module uses only the modules above
 | Telemetry | Application Insights with the user's consent, and exception details with personal data redacted | [telemetry.md](telemetry.md) |
 | Main window and WebView2 | The main form, WebView2 and its failure handling, the file picker, and the default browser | [main-window.md](main-window.md) |
 | Crash reporting | Unhandled exceptions: the log record, the telemetry, and the dialog | [crash-reporting.md](crash-reporting.md) |
-| Single instance and activation | One instance per user and session. A second launch redirects its activation to the first instance | `single-instance.md` |
+| Single instance and activation | One instance per user, session, data directory, and elevation level. A second launch redirects its activation to the running instance | [single-instance.md](single-instance.md) |
 | Updates | Reads the release feed and compares versions | `updates.md` |
 | Power BI Desktop | The running instances, their reports, and opening a file | `power-bi-desktop.md` |
 | Power BI service | Sign-in, cloud environments, the list of semantic models, and the account picture | `power-bi-service.md` |

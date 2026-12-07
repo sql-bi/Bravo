@@ -2,6 +2,7 @@
 using System.IO;
 using System.Reflection;
 using System.Reflection.Emit;
+using Bravo.Core.Hosting;
 using Bravo.Desktop.Hosting;
 using Microsoft.Extensions.Hosting;
 using Xunit;
@@ -137,6 +138,39 @@ public sealed class BravoApplicationEnvironmentTests
         var environment = BravoApplication.CreateEnvironment(new BravoApplicationOptions(), assembly);
 
         Assert.Equal(isSelfContained, environment.IsSelfContained);
+    }
+
+    [Fact]
+    public void GetAppInstanceKey_AnyEnvironment_StartsWithTheApplicationId()
+    {
+        var environment = CreateEnvironment(@"C:\Data\Bravo");
+
+        var key = BravoApplication.GetAppInstanceKey(environment);
+
+        Assert.StartsWith($"{environment.ApplicationId}.", key, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void GetAppInstanceKey_SameDirectoryInAnotherCaseAndWithASeparator_ReturnsTheSameKey()
+    {
+        var key = BravoApplication.GetAppInstanceKey(CreateEnvironment(@"C:\Data\Bravo"));
+
+        Assert.Equal(key, BravoApplication.GetAppInstanceKey(CreateEnvironment(@"c:\data\BRAVO\")));
+    }
+
+    [Fact]
+    public void GetAppInstanceKey_AnotherDirectory_ReturnsAnotherKey()
+    {
+        var key = BravoApplication.GetAppInstanceKey(CreateEnvironment(@"C:\Data\Bravo"));
+
+        Assert.NotEqual(key, BravoApplication.GetAppInstanceKey(CreateEnvironment(@"C:\Data\Bravo.Tests")));
+    }
+
+    private static BravoHostEnvironment CreateEnvironment(string appDataDirectory)
+    {
+        var options = new BravoApplicationOptions { EnvironmentName = Environments.Production, AppDataDirectory = appDataDirectory };
+
+        return BravoApplication.CreateEnvironment(options);
     }
 
     // Defines a dynamic assembly with the metadata that a build writes so that the result doesn't depend on how

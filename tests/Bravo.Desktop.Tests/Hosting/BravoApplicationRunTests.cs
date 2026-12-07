@@ -11,7 +11,9 @@ using Bravo.Desktop.Hosting;
 using Bravo.Desktop.Logging;
 using Bravo.Desktop.Tests.Logging;
 using Bravo.Desktop.Tests.Network;
+using Bravo.Platform.Windows.Activation;
 using Bravo.Platform.Windows.Settings;
+using Bravo.Platform.Windows.Tests.Activation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -24,6 +26,9 @@ namespace Bravo.Desktop.Tests.Hosting;
 [Collection(nameof(ProcessNetworkDefaults))]
 public sealed class BravoApplicationRunTests : IDisposable
 {
+    // How long a test waits for a redirected activation to reach the main form.
+    private static readonly TimeSpan s_activationTimeout = TimeSpan.FromSeconds(30);
+
     private readonly ProcessNetworkDefaultsScope _networkDefaults = new();
     private readonly TemporaryDirectory _appData = new();
     private readonly FakeMainForm _mainForm = new();
@@ -143,6 +148,80 @@ public sealed class BravoApplicationRunTests : IDisposable
         app.Run();
 
         events.Received(1).PublishActivation(arguments);
+    }
+
+    [Fact]
+    public void Run_ActivationRedirectedWhileTheMainFormIsOpen_IsPublishedAndBringsTheFormForward()
+    {
+        using var registered = new RegisteredAppInstance();
+        var events = Substitute.For<IHostEventPublisher>();
+        var builder = CreateBuilder(instance: registered.Instance);
+        builder.Services.AddSingleton(events);
+        using var app = builder.Build();
+        var arguments = new AppActivationArguments { ServerName = "localhost:12345", DatabaseName = "db" };
+        _mainForm.WhileOpen = () =>
+        {
+            Redirect(registered.Instance.Key, arguments);
+            SpinWait.SpinUntil(() => _mainForm.ForegroundRequests == 1, s_activationTimeout);
+            _mainForm.Close();
+        };
+
+        app.Run();
+
+        Assert.Equal(1, _mainForm.ForegroundRequests);
+        events.Received(1).PublishActivation(Arg.Is<AppActivationArguments>(
+            activation => activation.ServerName == "localhost:12345" && activation.DatabaseName == "db"));
+    }
+
+    // The web UI gets the activation of this start first, then the activations that other starts redirected
+    // while this one was starting.
+    [Fact]
+    public void Run_ActivationRedirectedBeforeTheMainFormIsShown_IsPublishedAfterThisStartsActivation()
+    {
+        using var registered = new RegisteredAppInstance();
+        var thisStart = new AppActivationArguments { ServerName = "this start" };
+        var options = new BravoApplicationOptions { EnvironmentName = Environments.Development, ActivationArguments = thisStart };
+        var events = Substitute.For<IHostEventPublisher>();
+        var builder = CreateBuilder(options, registered.Instance);
+        builder.Services.AddSingleton(events);
+        using var app = builder.Build();
+        Redirect(registered.Instance.Key, new AppActivationArguments { ServerName = "redirected" });
+        _mainForm.WhileOpen = () =>
+        {
+            SpinWait.SpinUntil(() => _mainForm.ForegroundRequests == 1, s_activationTimeout);
+            _mainForm.Close();
+        };
+
+        app.Run();
+
+        Received.InOrder(() =>
+        {
+            events.PublishActivation(thisStart);
+            events.PublishActivation(Arg.Is<AppActivationArguments>(activation => activation.ServerName == "redirected"));
+        });
+    }
+
+    [Fact]
+    public void Run_MainFormClosed_NoLongerHandlesRedirectedActivations()
+    {
+        using var registered = new RegisteredAppInstance();
+        var events = Substitute.For<IHostEventPublisher>();
+        var builder = CreateBuilder(instance: registered.Instance);
+        builder.Services.AddSingleton(events);
+        using var app = builder.Build();
+        _mainForm.WhileOpen = _mainForm.Close;
+        app.Run();
+        events.ClearReceivedCalls();
+
+        Redirect(registered.Instance.Key, new AppActivationArguments { ServerName = "too late" });
+
+        // Without a handler, the activation waits for one, and this handler gets it. If the handler of Run were
+        // still there, the instance would have called it, and before this one.
+        using var handled = new ManualResetEventSlim();
+        registered.Instance.Activated += (_, _) => handled.Set();
+        Assert.True(handled.Wait(s_activationTimeout, TestContext.Current.CancellationToken));
+        events.DidNotReceiveWithAnyArgs().PublishActivation(default!);
+        Assert.Equal(0, _mainForm.ForegroundRequests);
     }
 
     [Fact]
@@ -403,9 +482,17 @@ public sealed class BravoApplicationRunTests : IDisposable
         BravoApplication.ThrowIfBackgroundServiceFailed(services);
     }
 
-    private BravoApplicationBuilder CreateBuilder(BravoApplicationOptions? options = null)
+    // Redirects an activation to the instance that registered the key, as another start of the application does.
+    private static void Redirect(string key, AppActivationArguments arguments)
     {
-        var builder = TestHost.CreateBuilder(_appData, options);
+        using var instance = AppInstance.FindOrRegisterForKey(key);
+        Assert.False(instance.IsCurrent);
+        Assert.True(instance.RedirectActivationToAsync(arguments).GetAwaiter().GetResult());
+    }
+
+    private BravoApplicationBuilder CreateBuilder(BravoApplicationOptions? options = null, AppInstance? instance = null)
+    {
+        var builder = TestHost.CreateBuilder(_appData, options, instance);
         builder.Logging.AddProvider(_logs);
         builder.Services.AddSingleton<IMainForm>(_mainForm);
 

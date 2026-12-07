@@ -160,6 +160,71 @@ public sealed class BravoProcessTests : IDisposable
         }
     }
 
+    // The second process uses the same data directory, so it finds the first instance, redirects its activation
+    // and exits without writing a log file. Both processes have the same elevation level, as on a developer
+    // machine and on the CI runner.
+    [Fact]
+    public async Task Start_WhileAnInstanceRuns_RedirectsAndExitsWithSuccessAndTheInstanceKeepsRunning()
+    {
+        _appData.WaitForWebView2ToExit = true;
+        using var first = StartBravo();
+        using var second = new Process();
+        try
+        {
+            await BravoExecutable.WaitForMainWindowAsync(first);
+            second.StartInfo = BravoExecutable.CreateStartInfo(_appData.Path, "--server", "localhost:12345", "--database", "db");
+            second.Start();
+            var secondExitCode = await BravoExecutable.WaitForExitAsync(second, BravoExecutable.StartTimeout);
+            var firstWasRunning = !first.HasExited;
+
+            first.CloseMainWindow();
+            var firstExitCode = await BravoExecutable.WaitForExitAsync(first, BravoExecutable.ShutdownTimeout);
+
+            Assert.Equal(ExitCode.Success, secondExitCode);
+            Assert.True(firstWasRunning);
+            Assert.Equal(ExitCode.Success, firstExitCode);
+            var logFile = Assert.Single(Directory.GetFiles(_appData.Combine("Logs")));
+            Assert.EndsWith($"-{first.Id}.log", logFile, StringComparison.Ordinal);
+        }
+        finally
+        {
+            BravoExecutable.Kill(second);
+            BravoExecutable.Kill(first);
+        }
+    }
+
+    // The first process unregisters its key before it shows the message. The second process therefore reads the
+    // policies itself and shows the same message, instead of redirecting its activation to a process that has
+    // no main form.
+    [Fact]
+    public async Task Start_WhilePoliciesUnreadableMessageIsShown_ShowsItsOwnMessage()
+    {
+        using var registry = new TemporaryRegistryKey();
+        var policyKey = $"--dev-policy-key={registry.DenyRead("Policies")}";
+        using var first = StartBravo(policyKey);
+        using var second = new Process();
+        try
+        {
+            await BravoExecutable.WaitForMainWindowAsync(first);
+            second.StartInfo = BravoExecutable.CreateStartInfo(_appData.Path, policyKey);
+            second.Start();
+            await BravoExecutable.WaitForMainWindowAsync(second);
+
+            second.CloseMainWindow();
+            first.CloseMainWindow();
+            var secondExitCode = await BravoExecutable.WaitForExitAsync(second, BravoExecutable.ShutdownTimeout);
+            var firstExitCode = await BravoExecutable.WaitForExitAsync(first, BravoExecutable.ShutdownTimeout);
+
+            Assert.Equal(ExitCode.PoliciesUnreadable, secondExitCode);
+            Assert.Equal(ExitCode.PoliciesUnreadable, firstExitCode);
+        }
+        finally
+        {
+            BravoExecutable.Kill(second);
+            BravoExecutable.Kill(first);
+        }
+    }
+
     // Waits until the log file of the running application contains the text.
     private async Task WaitForLogRecordAsync(Process process, string text)
     {

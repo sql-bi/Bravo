@@ -12,6 +12,7 @@ using Bravo.Desktop.Policies;
 using Bravo.Desktop.Settings;
 using Bravo.Desktop.Telemetry;
 using Bravo.Desktop.WebView;
+using Bravo.Platform.Windows.Activation;
 using Bravo.Platform.Windows.Hosting;
 using Bravo.Platform.Windows.Network;
 using Bravo.Platform.Windows.Policies;
@@ -42,6 +43,7 @@ internal sealed class BravoApplicationBuilder
     internal BravoApplicationBuilder(
         BravoApplicationOptions options,
         BravoHostEnvironment environment,
+        AppInstance instance,
         TelemetrySession session)
     {
         Environment = environment;
@@ -65,6 +67,10 @@ internal sealed class BravoApplicationBuilder
 
         Services.AddSingleton(options);
         Services.AddSingleton(environment);
+
+        // The container doesn't dispose an instance registered as an object. Main disposes it after the
+        // application, on the thread that registered its key.
+        Services.AddSingleton(instance);
         Services.AddSingleton(session);
         AddLogging();
 

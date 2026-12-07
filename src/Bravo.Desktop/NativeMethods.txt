@@ -15,5 +15,6 @@ GetShortPathNameW
 
 // Windows.Win32.UI.WindowsAndMessaging
 SendMessage
+ShowWindow
 WM_NCACTIVATE
 WM_SETTINGCHANGE

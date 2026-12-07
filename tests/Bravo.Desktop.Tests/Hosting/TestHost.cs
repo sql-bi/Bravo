@@ -3,6 +3,8 @@ using Bravo.Core.Hosting;
 using Bravo.Core.Network;
 using Bravo.Core.Telemetry;
 using Bravo.Desktop.Hosting;
+using Bravo.Platform.Windows.Activation;
+using Bravo.Platform.Windows.Tests.Activation;
 using Microsoft.ApplicationInsights.Extensibility;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -20,6 +22,10 @@ internal static class TestHost
 {
     public const string Version = "1.1.0";
 
+    // The instance of the builders whose test doesn't register a key of its own. Its key stays registered on a
+    // thread of its own until the test process ends, and nothing redirects to it.
+    private static readonly RegisteredAppInstance s_appInstance = new();
+
     public static BravoHostEnvironment CreateEnvironment(TemporaryDirectory appData, string? environmentName = null)
     {
         return new BravoHostEnvironment
@@ -31,11 +37,14 @@ internal static class TestHost
         };
     }
 
-    public static BravoApplicationBuilder CreateBuilder(TemporaryDirectory appData, BravoApplicationOptions? options = null)
+    public static BravoApplicationBuilder CreateBuilder(
+        TemporaryDirectory appData,
+        BravoApplicationOptions? options = null,
+        AppInstance? instance = null)
     {
         options ??= new BravoApplicationOptions { EnvironmentName = Environments.Development };
 
-        return CreateBuilder(options, CreateEnvironment(appData));
+        return CreateBuilder(options, CreateEnvironment(appData), instance);
     }
 
     /// <summary>
@@ -49,9 +58,13 @@ internal static class TestHost
         return CreateBuilder(options, CreateEnvironment(appData, Environments.Production));
     }
 
-    private static BravoApplicationBuilder CreateBuilder(BravoApplicationOptions options, BravoHostEnvironment environment)
+    private static BravoApplicationBuilder CreateBuilder(
+        BravoApplicationOptions options,
+        BravoHostEnvironment environment,
+        AppInstance? instance = null)
     {
-        var builder = BravoApplication.CreateBuilder(options, environment, TelemetrySession.Create());
+        var builder = BravoApplication.CreateBuilder(
+            options, environment, instance ?? s_appInstance.Instance, TelemetrySession.Create());
         builder.Services.AddSingleton(Substitute.For<IProxyCredentialStore>());
         builder.Services.PostConfigure<TelemetryOptions>(ThrowIfNotLoopback);
 

@@ -18,14 +18,19 @@ a Windows Forms app
    ([crash reporting](crash-reporting.md)).
 2. `BravoApplicationOptions.Parse(args)` parses the command line and determines the build type.
 3. `BravoApplication.CreateEnvironment(options)` creates the `BravoHostEnvironment`.
-4. `TelemetrySession.Create()` creates the ID of this run for [telemetry](telemetry.md).
-5. `BravoApplication.CreateBuilder(options, environment, session)` registers the services for every module.
-6. `builder.Build()` builds the host and configures the API middleware pipeline, and
+4. `AppInstance.FindOrRegisterForKey` registers the process as the current instance. If another instance is
+   running, the process redirects its activation to that instance and returns
+   ([single instance](single-instance.md)).
+5. `TelemetrySession.Create()` creates the ID of this run for [telemetry](telemetry.md).
+6. `BravoApplication.CreateBuilder(options, environment, instance, session)` registers the services for every
+   module.
+7. `builder.Build()` builds the host and configures the API middleware pipeline, and
    `exceptionHandler.Attach(app.Services)` gives the exception handler the logger, the log file, and the
    telemetry client.
-7. `app.Run()` reads the policies and the user settings, applies the proxy to the process, starts the host,
+8. `app.Run()` reads the policies and the user settings, applies the proxy to the process, starts the host,
    runs the main form's message loop until the form closes, stops the host, and returns the exit code from
-   the message loop.
+   the message loop. While the form's message loop runs, `Run()` handles the activations that other starts
+   redirect to this instance.
 
 | Type | Project | Description |
 | --- | --- | --- |
@@ -45,8 +50,9 @@ build, including a Release configuration built on a developer machine. The proje
 semantic version, and whether the build is self-contained to the assembly metadata, and the application reads
 them at startup.
 
-A development build can run side by side with the installed application because it has its own `ApplicationId`
-and its own data directory, `%LOCALAPPDATA%\Bravo.Development`. A release build stores its data in
+A development build can run side by side with the installed application because it has its own `ApplicationId`,
+which is part of the [single-instance key](single-instance.md#key-and-names), and its own data directory,
+`%LOCALAPPDATA%\Bravo.Development`. A release build stores its data in
 `%LOCALAPPDATA%\Bravo`.
 
 The host's `IHostEnvironment` has the same environment name (`Development` or `Production`), application

@@ -29,6 +29,12 @@ internal interface IMainForm
     void RequestClose();
 
     /// <summary>
+    /// Restores the form if it's minimized and brings it to the foreground. This method is thread-safe, and it
+    /// does nothing if the form has no window handle.
+    /// </summary>
+    void BringToForeground();
+
+    /// <summary>
     /// Invokes the specified callback on the form's UI thread, with the window handle as its argument. This
     /// method is thread-safe.
     /// </summary>

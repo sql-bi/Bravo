@@ -19,7 +19,7 @@ thread, runs its message loop, and returns the exit code that the loop returns
 
 | Type | Project | Description |
 | --- | --- | --- |
-| `IMainForm`, `MainForm` | `Bravo.Desktop` | The main window. It applies the theme, shows the message for a WebView2 failure, and returns the exit code |
+| `IMainForm`, `MainForm` | `Bravo.Desktop` | The main window. It applies the theme, shows the message for a WebView2 failure, returns the exit code, and comes to the foreground when another start redirects its activation ([single instance](single-instance.md)) |
 | `MainFormOptions` | `Bravo.Desktop` | Whether the title shows the version |
 | `MainFormDispatcher` | `Bravo.Desktop` | Gives a service on another thread access to the form ([application host](application-host.md#host-and-main-form)) |
 | `WebViewManager` | `Bravo.Desktop` | Creates the WebView2 control, serves the web UI, gives it the API address and token, restricts what it can do, and recovers from process failures |

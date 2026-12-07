@@ -5,3 +5,12 @@ WIN32_ERROR
 CredDeleteW
 CredReadW
 CredWriteW
+
+// Windows.Win32.System.Pipes
+GetNamedPipeServerProcessId
+
+// Windows.Win32.System.RemoteDesktop
+ProcessIdToSessionId
+
+// Windows.Win32.UI.WindowsAndMessaging
+AllowSetForegroundWindow

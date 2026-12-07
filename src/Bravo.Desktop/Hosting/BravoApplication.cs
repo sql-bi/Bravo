@@ -5,15 +5,19 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Bravo.Api.Events;
+using Bravo.Core.Activation;
 using Bravo.Core.Hosting;
 using Bravo.Core.Network;
 using Bravo.Core.Policies;
 using Bravo.Core.Telemetry;
 using Bravo.Desktop.Logging;
+using Bravo.Platform.Windows.Activation;
 using Bravo.Platform.Windows.Network;
 using Bravo.Platform.Windows.Policies;
 using Bravo.Platform.Windows.Settings;
@@ -75,18 +79,38 @@ internal sealed partial class BravoApplication : IHost, IAsyncDisposable
     }
 
     /// <summary>
-    /// Creates a builder with all module services already registered.
+    /// Creates a builder with all module services already registered. The instance is the current instance,
+    /// which has registered the key that <see cref="GetAppInstanceKey"/> returns.
     /// </summary>
     public static BravoApplicationBuilder CreateBuilder(
         BravoApplicationOptions options,
         BravoHostEnvironment environment,
+        AppInstance instance,
         TelemetrySession session)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(environment);
+        ArgumentNullException.ThrowIfNull(instance);
         ArgumentNullException.ThrowIfNull(session);
 
-        return new BravoApplicationBuilder(options, environment, session);
+        return new BravoApplicationBuilder(options, environment, instance, session);
+    }
+
+    /// <summary>
+    /// Returns the key that the application registers with <see cref="AppInstance.FindOrRegisterForKey"/>, so
+    /// that one instance runs for each data directory.
+    /// </summary>
+    public static string GetAppInstanceKey(BravoHostEnvironment environment)
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+
+        // Instances that use different data directories share no data, so they can run side by side, as the
+        // process tests do next to a developer's own build. The hash keeps the key short, and the directory is
+        // compared without regard to case, as Windows compares paths.
+        var directory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(environment.AppDataDirectory));
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(directory.ToUpperInvariant()));
+
+        return $"{environment.ApplicationId}.{Convert.ToHexString(hash, 0, 8)}";
     }
 
     public Task StartAsync(CancellationToken cancellationToken = default)
@@ -134,6 +158,11 @@ internal sealed partial class BravoApplication : IHost, IAsyncDisposable
             catch (PolicyReadException exception)
             {
                 Log.PoliciesUnreadable(_logger, exception, exception.KeyName);
+
+                // Unregister the key before the message is shown. A process that starts while the message is
+                // open then reads the policies and shows the message itself, instead of redirecting its
+                // activation to an instance that has no main form.
+                Services.GetRequiredService<AppInstance>().UnregisterKey();
                 ShowPoliciesUnreadableMessage(exception.KeyName);
                 Log.Ended(_logger, ExitCode.PoliciesUnreadable);
 
@@ -351,16 +380,29 @@ internal sealed partial class BravoApplication : IHost, IAsyncDisposable
 
         var mainForm = Services.GetRequiredService<IMainForm>();
         var dispatcher = Services.GetRequiredService<MainFormDispatcher>();
+        var instance = Services.GetRequiredService<AppInstance>();
+        var events = Services.GetRequiredService<IHostEventPublisher>();
+
+        // Another start of the application redirects its activation to this instance. The web UI handles the
+        // activation as it handles the activation of this start.
+        void OnActivated(object? sender, AppActivationArguments arguments)
+        {
+            events.PublishActivation(arguments);
+            mainForm.BringToForeground();
+        }
+
         using (lifetime.ApplicationStopping.Register(mainForm.RequestClose))
         {
             // Services reach the form through the dispatcher only while its message loop runs.
             dispatcher.Attach(mainForm);
+            instance.Activated += OnActivated;
             try
             {
                 return mainForm.RunMessageLoop();
             }
             finally
             {
+                instance.Activated -= OnActivated;
                 dispatcher.Detach();
             }
         }

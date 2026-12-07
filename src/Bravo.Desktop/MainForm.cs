@@ -15,6 +15,7 @@ using Microsoft.Win32;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Dwm;
+using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace Bravo.Desktop;
 
@@ -97,6 +98,11 @@ internal sealed class MainForm : Form, IMainForm
         // Remember a request that arrives before the handle is created. OnShown checks the flag and closes the form.
         _closeRequested = true;
         Post(Close);
+    }
+
+    public void BringToForeground()
+    {
+        Post(RestoreAndActivate);
     }
 
     public async Task<T?> InvokeAsync<T>(Func<nint, T?> callback, CancellationToken cancellationToken)
@@ -409,6 +415,19 @@ internal sealed class MainForm : Form, IMainForm
         {
             Close();
         }
+    }
+
+    // Activate brings the form to the foreground only if this process may set the foreground window, for example
+    // because the process that redirected its activation allowed it. Otherwise Windows flashes the taskbar button.
+    private void RestoreAndActivate()
+    {
+        // SW_RESTORE restores the form to the size it had, maximized included. WindowState = Normal wouldn't.
+        if (WindowState == FormWindowState.Minimized)
+        {
+            _ = PInvoke.ShowWindow((HWND)Handle, SHOW_WINDOW_CMD.SW_RESTORE);
+        }
+
+        Activate();
     }
 
     // Queues the action to the UI thread. This method is thread-safe. It does nothing if the form has no window
