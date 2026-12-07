@@ -17,14 +17,18 @@ internal static class ProxySettingsFile
     /// </summary>
     /// <param name="appData">The test's data directory.</param>
     /// <param name="proxyAddress">The proxy server address, which no destination bypasses.</param>
-    public static void Write(TemporaryDirectory appData, Uri proxyAddress)
+    /// <param name="useDefaultCredentials">
+    /// <see langword="false"/> to authenticate to the proxy server with the stored credentials instead of the
+    /// Windows credentials.
+    /// </param>
+    public static void Write(TemporaryDirectory appData, Uri proxyAddress, bool useDefaultCredentials = true)
     {
         var settings = new
         {
             proxy = new
             {
                 type = ProxyType.Custom,
-                useDefaultCredentials = true,
+                useDefaultCredentials,
                 address = proxyAddress.AbsoluteUri,
                 bypassOnLocal = false,
             },

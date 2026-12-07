@@ -5,12 +5,14 @@ using Bravo.Api;
 using Bravo.Api.Server;
 using Bravo.Core.Hosting;
 using Bravo.Core.Telemetry;
+using Bravo.Core.Updates;
 using Bravo.Desktop.Development;
 using Bravo.Desktop.Logging;
 using Bravo.Desktop.Network;
 using Bravo.Desktop.Policies;
 using Bravo.Desktop.Settings;
 using Bravo.Desktop.Telemetry;
+using Bravo.Desktop.Updates;
 using Bravo.Desktop.WebView;
 using Bravo.Platform.Windows.Activation;
 using Bravo.Platform.Windows.Hosting;
@@ -86,6 +88,7 @@ internal sealed class BravoApplicationBuilder
         Services.AddUserSettings();
         Services.AddNetwork();
         Services.AddTelemetry();
+        Services.AddUpdates();
 
         Services.AddWebView();
         Services.AddMainForm();
@@ -158,6 +161,10 @@ internal sealed class BravoApplicationBuilder
 
         Services.Configure<WindowsProxyCredentialStoreOptions>(store =>
             store.TargetName = WindowsProxyCredentialStoreOptions.DevelopmentTargetName);
+
+        // A development build never reads the update feed of the releases. It reads only the feed that
+        // --dev-update-feed specifies, and without it, every update check fails.
+        Services.Configure<UpdateCheckOptions>(updates => updates.FeedAddress = options.UpdateFeedAddress);
 
         // A development build has no built-in connection string. It sends telemetry only to the endpoint that
         // --dev-telemetry-endpoint specifies.

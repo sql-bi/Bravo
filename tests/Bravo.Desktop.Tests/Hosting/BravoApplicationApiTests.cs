@@ -15,9 +15,6 @@ using Bravo.Core.Telemetry;
 using Bravo.Desktop.Hosting;
 using Bravo.Desktop.Logging;
 using Bravo.Desktop.Tests.Logging;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -28,7 +25,9 @@ namespace Bravo.Desktop.Tests.Hosting;
 /// </summary>
 public sealed class BravoApplicationApiTests : IAsyncLifetime
 {
-    private const string FailingRoute = "/test/failure";
+    // A development build has no update feed, so this route fails with a BravoException, as a route does when a
+    // use case reports an error. It sends no request.
+    private const string FailingRoute = "/releases/latest";
     private const string ExceptionHandlerCategory = "Bravo.Api.Problems.BravoExceptionHandler";
 
     private readonly TemporaryDirectory _appData = new();
@@ -37,9 +36,7 @@ public sealed class BravoApplicationApiTests : IAsyncLifetime
 
     public BravoApplicationApiTests()
     {
-        var builder = TestHost.CreateBuilder(_appData);
-        builder.Services.AddSingleton<IStartupFilter, FailingRouteStartupFilter>();
-        _app = builder.Build();
+        _app = TestHost.CreateBuilder(_appData).Build();
     }
 
     public async ValueTask InitializeAsync()
@@ -217,24 +214,5 @@ public sealed class BravoApplicationApiTests : IAsyncLifetime
     private static HttpClient CreateClient()
     {
         return new HttpClient(new SocketsHttpHandler { UseProxy = false }, disposeHandler: true);
-    }
-
-    // Adds a route that fails with a BravoException, as a route does when a use case reports an error. The
-    // branch runs after the application's own pipeline, so it handles only a request that matches no route.
-    private sealed class FailingRouteStartupFilter : IStartupFilter
-    {
-        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next)
-        {
-            return app =>
-            {
-                next(app);
-                app.MapWhen(context => context.Request.Path == FailingRoute, failing => failing.Run(Fail));
-            };
-        }
-
-        private static Task Fail(HttpContext context)
-        {
-            throw new BravoException(ErrorCode.UpdateCheckFailed, "The update feed can't be read.");
-        }
     }
 }

@@ -1,9 +1,14 @@
-﻿using Bravo.Core.Browser;
+﻿using System;
+using System.Net.Http;
+using Bravo.Core.Browser;
 using Bravo.Core.Files;
+using Bravo.Core.Hosting;
 using Bravo.Core.Network;
 using Bravo.Core.Policies;
 using Bravo.Core.Settings;
 using Bravo.Core.Telemetry;
+using Bravo.Core.Tests.Updates;
+using Bravo.Core.Updates;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 
@@ -16,7 +21,8 @@ internal static class TestHostServiceCollectionExtensions
     /// test process. No administrator policy is configured, the user settings are kept in memory, and the proxy
     /// credential prompt and store are substitutes. The telemetry client is a substitute too, and no telemetry
     /// connection string is configured. The browser launcher and the file picker are substitutes, so no test
-    /// opens a browser or shows a dialog.
+    /// opens a browser or shows a dialog. The update check reads <see cref="TestUpdateFeed"/>, and the
+    /// installation reader and the system beep are substitutes.
     /// </summary>
     public static IServiceCollection AddTestHostServices(this IServiceCollection services)
     {
@@ -31,6 +37,13 @@ internal static class TestHostServiceCollectionExtensions
         services.AddSingleton(TestApi.TelemetryProperties);
         services.AddSingleton(Substitute.For<IBrowserLauncher>());
         services.AddSingleton(Substitute.For<IFilePicker>());
+        services.AddSingleton(Substitute.For<IInstallationReader>());
+        services.AddSingleton(Substitute.For<ISystemBeep>());
+        services.AddSingleton<TestUpdateFeed>();
+        services.AddTransient(provider => ActivatorUtilities.CreateInstance<UpdateCheckService>(
+            provider,
+            new HttpClient(provider.GetRequiredService<TestUpdateFeed>(), disposeHandler: false),
+            new UpdateCheckOptions { FeedAddress = new Uri(TestUpdateFeed.Address) }));
 
         return services;
     }

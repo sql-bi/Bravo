@@ -6,6 +6,7 @@ using Bravo.Core.Hosting;
 using Bravo.Core.Network;
 using Bravo.Core.Policies;
 using Bravo.Core.Settings;
+using Bravo.Core.Updates;
 using Bravo.Desktop.Hosting;
 using Bravo.Desktop.Logging;
 using Bravo.Desktop.Tests.Logging;
@@ -321,6 +322,44 @@ public sealed class BravoApplicationBuilderTests : IDisposable
         var options = services.GetRequiredService<IOptions<WebViewOptions>>().Value;
 
         Assert.False(options.AreDevToolsEnabled);
+    }
+
+    // Every installed version reads the update feed at this URL, so it must never change. The builder isn't
+    // built, and nothing is sent to the update feed.
+    [Fact]
+    public void CreateBuilder_ReleaseBuild_ReadsTheUpdateFeedOfTheReleases()
+    {
+        var builder = TestHost.CreateReleaseBuilder(_appData);
+
+        using var services = builder.Services.BuildServiceProvider();
+        var options = services.GetRequiredService<IOptions<UpdateCheckOptions>>().Value;
+
+        Assert.Equal(new Uri("https://bravorelease.blob.core.windows.net/bravo-public/currentversion.json"), options.FeedAddress);
+    }
+
+    // No test reads the update feed of the releases, and neither does a developer who runs a development build.
+    [Fact]
+    public void Build_DevelopmentBuildWithoutTheUpdateFeedOption_HasNoUpdateFeed()
+    {
+        var options = _app.Services.GetRequiredService<IOptions<UpdateCheckOptions>>().Value;
+
+        Assert.Null(options.FeedAddress);
+    }
+
+    [Fact]
+    public void Build_UpdateFeedOption_IsTheUpdateFeed()
+    {
+        using var appData = new TemporaryDirectory();
+        var options = new BravoApplicationOptions
+        {
+            EnvironmentName = Environments.Development,
+            UpdateFeedAddress = new Uri("http://127.0.0.1:8099/currentversion.json"),
+        };
+        using var app = TestHost.CreateBuilder(appData, options).Build();
+
+        var updateCheckOptions = app.Services.GetRequiredService<IOptions<UpdateCheckOptions>>().Value;
+
+        Assert.Equal(new Uri("http://127.0.0.1:8099/currentversion.json"), updateCheckOptions.FeedAddress);
     }
 
     // A development build doesn't read the installed application's registry value that hides the version.

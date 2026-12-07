@@ -51,14 +51,24 @@ internal static class BravoExecutable
         return startInfo;
     }
 
-    public static async Task WaitForMainWindowAsync(Process process)
+    public static Task WaitForMainWindowAsync(Process process)
+    {
+        return WaitForStartAsync(process, () => HasMainWindow(process), "show its window");
+    }
+
+    /// <summary>
+    /// Waits until the process has done what <paramref name="hasStarted"/> checks, and fails the test if the
+    /// process ends first or doesn't do it within <see cref="StartTimeout"/>. The failure message names the
+    /// <paramref name="action"/>, such as "show its window".
+    /// </summary>
+    public static async Task WaitForStartAsync(Process process, Func<bool> hasStarted, string action)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var start = Stopwatch.GetTimestamp();
-        while (!HasMainWindow(process))
+        while (!hasStarted())
         {
-            Assert.False(process.HasExited, "Bravo ended before it showed its window.");
-            Assert.True(Stopwatch.GetElapsedTime(start) < StartTimeout, "Bravo did not show its window in time.");
+            Assert.False(process.HasExited, $"Bravo ended before it could {action}.");
+            Assert.True(Stopwatch.GetElapsedTime(start) < StartTimeout, $"Bravo didn't {action} in time.");
             await Task.Delay(TimeSpan.FromMilliseconds(100), cancellationToken);
         }
     }

@@ -20,9 +20,11 @@
 
   <!-- Source files owned by another test project. Each file is compiled into both test assemblies. -->
   <ItemGroup>
+    <Compile Include="..\Bravo.Api.Tests\HttpResponseMessageExtensions.cs" Link="HttpResponseMessageExtensions.cs" />
     <Compile Include="..\Bravo.Api.Tests\InMemoryUserSettingsStore.cs" Link="InMemoryUserSettingsStore.cs" />
     <Compile Include="..\Bravo.Api.Tests\RecordingLoggerProvider.cs" Link="RecordingLoggerProvider.cs" />
     <Compile Include="..\Bravo.Platform.Windows.Tests\Activation\RegisteredAppInstance.cs" Link="Activation\RegisteredAppInstance.cs" />
+    <Compile Include="..\Bravo.Platform.Windows.Tests\Network\CredentialCommand.cs" Link="Network\CredentialCommand.cs" />
     <Compile Include="..\Bravo.Platform.Windows.Tests\Network\TestProxy.cs" Link="Network\TestProxy.cs" />
     <Compile Include="..\Bravo.Platform.Windows.Tests\Network\TestProxyRequest.cs" Link="Network\TestProxyRequest.cs" />
     <Compile Include="..\Bravo.Platform.Windows.Tests\TemporaryRegistryKey.cs" Link="TemporaryRegistryKey.cs" />

@@ -7,6 +7,7 @@ using Bravo.Api.Logging;
 using Bravo.Api.Network;
 using Bravo.Api.Options;
 using Bravo.Api.Policies;
+using Bravo.Api.Releases;
 using Bravo.Api.Telemetry;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -57,6 +58,7 @@ public static class ApiApplicationExtensions
         routes.MapNetwork();
         routes.MapOptions();
         routes.MapPolicies();
+        routes.MapReleases();
         routes.MapTelemetry();
     }
 }

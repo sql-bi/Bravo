@@ -59,6 +59,12 @@ internal sealed class TestProxy : IAsyncDisposable
     /// </summary>
     public string Body { get; init; } = "response from the test proxy";
 
+    /// <summary>
+    /// Gets the media type of the response body, such as <c>application/x-ns-proxy-autoconfig</c> for a proxy
+    /// auto-configuration (PAC) script.
+    /// </summary>
+    public string ContentType { get; init; } = "text/plain; charset=utf-8";
+
     public IReadOnlyList<TestProxyRequest> Requests
     {
         get
@@ -180,11 +186,11 @@ internal sealed class TestProxy : IAsyncDisposable
         return authorization == $"Basic {Convert.ToBase64String(pair)}";
     }
 
-    private static string FormatResponse(string status, string body, string headers = "")
+    private string FormatResponse(string status, string body, string headers = "")
     {
         var length = Encoding.UTF8.GetByteCount(body);
 
-        return $"HTTP/1.1 {status}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {length}\r\n{headers}Connection: close\r\n\r\n{body}";
+        return $"HTTP/1.1 {status}\r\nContent-Type: {ContentType}\r\nContent-Length: {length}\r\n{headers}Connection: close\r\n\r\n{body}";
     }
 
     private static async Task<string?> ReadHeadAsync(NetworkStream stream, CancellationToken cancellationToken)

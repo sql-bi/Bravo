@@ -1,5 +1,17 @@
+// Windows.Win32.Networking.WinInet
+INTERNET_OPTION_PER_CONNECTION_OPTION
+INTERNET_PER_CONN_OPTION_LISTW
+InternetQueryOptionW
+InternetSetOptionW
+PROXY_TYPE_AUTO_PROXY_URL
+PROXY_TYPE_DIRECT
+PROXY_TYPE_PROXY
+
 // Windows.Win32.System.Diagnostics.Debug
 SetErrorMode
+
+// Windows.Win32.System.Memory
+GlobalFree
 
 // Windows.Win32.UI.WindowsAndMessaging
 EnumWindows

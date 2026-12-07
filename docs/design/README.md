@@ -48,7 +48,7 @@ The modules are listed in dependency order. A module uses only the modules above
 | Main window and WebView2 | The main form, WebView2 and its failure handling, the file picker, and the default browser | [main-window.md](main-window.md) |
 | Crash reporting | Unhandled exceptions: the log record, the telemetry, and the dialog | [crash-reporting.md](crash-reporting.md) |
 | Single instance and activation | One instance per user, session, data directory, and elevation level. A second launch redirects its activation to the running instance | [single-instance.md](single-instance.md) |
-| Updates | Reads the release feed and compares versions | `updates.md` |
+| Updates | Reads the update feed, compares the release with the running application, and returns the release file for this copy | [updates.md](updates.md) |
 | Power BI Desktop | The running instances, their reports, and opening a file | `power-bi-desktop.md` |
 | Power BI service | Sign-in, cloud environments, the list of semantic models, and the account picture | `power-bi-service.md` |
 | Model connections | Tabular Object Model connections to a model, local or through the XMLA endpoint | `model-connections.md` |

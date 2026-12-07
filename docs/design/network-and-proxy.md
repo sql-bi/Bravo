@@ -250,5 +250,10 @@ only ever sent to a handler that has the test proxy.
 `RuntimeConfigurationTests` reads `Bravo.runtimeconfig.json` and fails if HTTP activity propagation isn't
 disabled there.
 
-No test changes the Windows proxy settings. The system proxy from those settings and the failover between
-the proxies of a PAC script are therefore not covered by a test.
+`BravoProcessNetworkTests` starts `Bravo.exe`, because a test can't set the system proxy of .NET for an
+application in its own process. The tests read the [update feed](updates.md) through the `HTTP_PROXY`
+environment variable of the process, through the user's proxy settings in Windows, and through a PAC script
+whose first proxy doesn't respond, which proves the failover. One test authenticates with credentials stored
+in Windows Credential Manager. The tests that change the Windows proxy settings or Windows Credential Manager
+run only on a GitHub Actions runner and restore or delete what they changed. No test changes the proxy
+settings of a developer machine.

@@ -13,6 +13,7 @@ using Bravo.Core.Files;
 using Bravo.Core.Hosting;
 using Bravo.Core.Network;
 using Bravo.Core.Telemetry;
+using Bravo.Core.Tests.Updates;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
@@ -97,6 +98,8 @@ internal sealed class TestApi : IAsyncDisposable
     public IBrowserLauncher BrowserLauncher => _app.Services.GetRequiredService<IBrowserLauncher>();
 
     public IFilePicker FilePicker => _app.Services.GetRequiredService<IFilePicker>();
+
+    public TestUpdateFeed UpdateFeed => _app.Services.GetRequiredService<TestUpdateFeed>();
 
     /// <param name="mapRoutes">Maps routes that exist only for the test, after the API routes.</param>
     /// <param name="environmentName">The host environment name. The default is Production.</param>

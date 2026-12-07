@@ -428,7 +428,7 @@
         "tags": [
           "Releases"
         ],
-        "summary": "Reads the latest release from the update feed: whether it is newer than the application, and the address of its file for this copy. The host also tells a newer release with the beep of the system. When a policy turned the update check off, nothing is read and the answer is the error UpdateCheckDisabled.",
+        "summary": "Reads the latest release from the update feed and returns whether it's newer than the running application, with the URL of the release file for this copy. If the release is newer, the host also plays the Windows Default Beep sound. If a policy disables the update check, the host doesn't contact the update feed and returns the UpdateCheckDisabled error.",
         "operationId": "GetLatestRelease",
         "responses": {
           "401": {
@@ -1401,22 +1401,22 @@
         "properties": {
           "version": {
             "type": "string",
-            "description": "The version of the release in the form shown to the user, such as `1.1.0`."
+            "description": "The version of the release as displayed to the user, such as `1.1.0`."
           },
           "isNewer": {
             "type": "boolean",
-            "description": "Whether the release is newer than the running application."
+            "description": "`true` if the release is newer than the running application; otherwise, `false`."
           },
           "downloadAddress": {
             "type": "string",
-            "description": "The absolute, percent-encoded URL of the release file for the running copy of the application: the MSI package of the same kind (per machine or per user, with or without the .NET runtime), or the ZIP archive for a copy that no MSI package installed."
+            "description": "The absolute, percent-encoded URL of the release file for the running copy of the application. It's the MSI package of the same kind (per-machine or per-user, with or without the .NET runtime), or the ZIP archive for a copy that no MSI package installed."
           },
           "releaseNotesAddress": {
             "type": "string",
             "description": "The absolute, percent-encoded URL of the release notes."
           }
         },
-        "description": "The latest release in the update feed, with the download URL for the running copy of the application."
+        "description": "The latest release in the update feed, with the URL of the release file for the running copy of the application."
       },
       "LogBatch": {
         "required": [

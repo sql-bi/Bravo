@@ -24,4 +24,9 @@
     <ProjectReference Include="..\..\src\Bravo.Core\Bravo.Core.csproj" />
   </ItemGroup>
 
+  <!-- Source files owned by another test project. Each file is compiled into both test assemblies. -->
+  <ItemGroup>
+    <Compile Include="..\Bravo.Core.Tests\Updates\TestUpdateFeed.cs" Link="Releases\TestUpdateFeed.cs" />
+  </ItemGroup>
+
 </Project>
