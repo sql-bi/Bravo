@@ -11,8 +11,7 @@ import { AppError, AppErrorType } from '../model/exceptions';
 import { i18n } from '../model/i18n';
 import { pii } from '../model/pii';
 import { strings } from '../model/strings';
-import { DiagnosticLogEntry, DiagnosticLogPage, HostLogLevel } from './host';
-import { DiagnosticLevelType } from './options';
+import { DiagnosticLevel, LogBatch, LogRecord, LogRecordLevel } from '../generated/bravo';
 
 export interface LogMessage {
     id: string
@@ -28,7 +27,7 @@ export interface LogMessageUpdate {
 }
 export interface LogMessageObj {
     content: any
-    level?: DiagnosticLevelType
+    level?: DiagnosticLevel
 }
 export class Logger extends Dispatchable {
 
@@ -68,57 +67,73 @@ export class Logger extends Dispatchable {
             this.check();
 
         optionsController.on("diagnosticLevel.change", () => {
-            this.enabled = (optionsController.options.diagnosticLevel !== DiagnosticLevelType.None);
+            this.enabled = (optionsController.options.diagnosticLevel !== DiagnosticLevel.None);
         });
+
+        // Show the web UI's uncaught errors and unhandled promise rejections in the diagnostics pane, because the
+        // user can't see the WebView2 console in the application window.
+        window.addEventListener("error", event => this.logPageError(event.error ?? event.message));
+        window.addEventListener("unhandledrejection", event => this.logPageError(event.reason));
     }
 
-    check() {
-        if (!this.enabled || this.checking) return;
+    check(): Promise<void> {
+        if (!this.enabled || this.checking) return Promise.resolve();
 
-        // The host keeps its records, so the cursor alone decides what is new: a reload reads the newest ones again.
+        // The host holds its most recent log records, so the cursor alone determines which records are new. After a
+        // page reload, the cursor is 0 again, and the page reads every record the host still holds.
         this.checking = true;
-        host.getDiagnostics(this.hostCursor, Logger.MaxMessages)
-            .then((page: DiagnosticLogPage) => {
-                if (page.droppedCount > 0)
-                    this.log(`${ Logger.HostPrefix } ${ page.droppedCount } earlier messages are not shown`, null, DiagnosticLevelType.Basic);
+        return host.getLog(this.hostCursor)
+            .then((batch: LogBatch) => {
+                // The pane shows the newest MaxMessages records that match the diagnostic level. Matching records
+                // beyond that number, and records the host no longer holds regardless of their level, are only
+                // counted, and a single message reports the count.
+                const shown = batch.records.filter(record => Logger.LevelMatch(Logger.HostRecordLevel(record)));
+                const records = shown.slice(-Logger.MaxMessages);
+                const notKept = batch.next - this.hostCursor - batch.records.length;
+                const notShown = notKept + shown.length - records.length;
+                if (notShown > 0)
+                    this.log(`${ Logger.HostPrefix } ${ notShown } earlier messages are not shown`, null, DiagnosticLevel.Basic);
 
-                page.entries.forEach(entry => this.logHostEntry(entry));
-                this.hostCursor = page.lastSequence;
+                records.forEach(record => this.logHostRecord(record));
+                this.hostCursor = batch.next;
             })
             .catch(ignore=>{})
             .finally(() => this.checking = false);
     }
 
-    logHostEntry(entry: DiagnosticLogEntry) {
-        const isProblem = (entry.level >= HostLogLevel.Warning || !!entry.exception);
-        const level = (entry.level >= HostLogLevel.Warning ? DiagnosticLevelType.Basic : DiagnosticLevelType.Verbose);
-        // Generic arguments are dropped first: they contain dots of their own.
-        const category = entry.category.replace(/<.*$/, "").split(".").pop();
-        const name = `${ Logger.HostPrefix } ${ category }${ entry.eventName ? `.${ entry.eventName }` : "" }`;
+    // LogRecordLevel values are strings, which can't be compared by severity, so list the levels that indicate a
+    // problem.
+    static HostProblemLevels: readonly LogRecordLevel[] = [LogRecordLevel.Warning, LogRecordLevel.Error, LogRecordLevel.Critical];
 
-        let content: Dic<any> = { Message: entry.template ?? entry.message };
-        if (entry.properties) {
-            for (const key in entry.properties)
-                content[key] = Logger.ParseJsonContainer(entry.properties[key]);
-        }
-        if (entry.exception)
-            content.Exception = entry.exception;
-
-        this.log(name, { content: content }, level, Date.parse(entry.timestamp), isProblem ? "errorMessage" : "");
+    // Warnings, errors, and critical errors are shown at the Basic and Verbose diagnostic levels, and other records
+    // only at Verbose. The diagnostic level only filters what the pane shows. The host logs the same records at
+    // every level.
+    static HostRecordLevel(record: LogRecord): DiagnosticLevel {
+        return (Logger.HostProblemLevels.includes(record.level) ? DiagnosticLevel.Basic : DiagnosticLevel.Verbose);
     }
 
-    // Only objects and arrays are parsed: a plain value such as an identifier stays the text the host logged.
-    static ParseJsonContainer(value: string) {
-        const text = value?.trim();
-        if (text && (text.startsWith("{") || text.startsWith("["))) {
-            try {
-                return JSON.parse(text);
-            } catch (ignore) {}
-        }
-        return value;
+    logHostRecord(record: LogRecord) {
+        const level = Logger.HostRecordLevel(record);
+        const isProblem = (level === DiagnosticLevel.Basic);
+        // Remove the generic type arguments before taking the last segment of the category, because they contain
+        // dots too.
+        const category = record.category.replace(/<.*$/, "").split(".").pop();
+        const name = `${ Logger.HostPrefix } ${ category }${ record.eventName ? `.${ record.eventName }` : "" }`;
+
+        // For a record written while a request was being handled, this trace ID is the second field of the traceId
+        // in that request's problem details response.
+        const content: Dic<string> = { Message: record.message };
+        if (record.traceId)
+            content.TraceId = record.traceId;
+        if (record.exception)
+            content.Exception = record.exception;
+
+        this.log(name, { content: content }, level, Date.parse(record.time), (isProblem || record.exception) ? "errorMessage" : "");
     }
 
-    log(name: string, obj?: LogMessageObj, level: DiagnosticLevelType = DiagnosticLevelType.Basic, time?: number, className?: string, forceLogging = false): string {
+    // A message that the web UI logs stays in the diagnostics pane and is never sent to the host, which has no
+    // route to receive it. The failure these messages most often describe is a host that doesn't respond.
+    log(name: string, obj?: LogMessageObj, level: DiagnosticLevel = DiagnosticLevel.Basic, time?: number, className?: string, forceLogging = false): string {
 
         if (!forceLogging) {
             if (!this.enabled) return null;
@@ -162,14 +177,14 @@ export class Logger extends Dispatchable {
     logError(error: AppError) {
         console.error(error);
 
-        const errorCode = `${error.type != AppErrorType.Managed ? "HTTP/" : "" }${ error.code }`;
+        const errorCode = (error.code ? `${error.type != AppErrorType.Managed ? "HTTP/" : "" }${ error.code }` : "");
         
         let errorDetails = error.details;
         try {
             errorDetails = JSON.parse(error.details);
         } catch(ignore){}
 
-        const name = `${ i18n(strings.error) } ${ errorCode }: ${ error.message }`;
+        const name = `${ i18n(strings.error) }${ errorCode ? ` ${ errorCode }` : "" }: ${ error.message }`;
 
         const content = {
             Code: errorCode,
@@ -178,7 +193,15 @@ export class Logger extends Dispatchable {
             Details: errorDetails,
         }; 
 
-        this.log(name, { content: content }, DiagnosticLevelType.Basic, 0, "errorMessage", true);
+        this.log(name, { content: content }, DiagnosticLevel.Basic, 0, "errorMessage", true);
+    }
+
+    logPageError(error: unknown) {
+        const content = error instanceof Error
+            ? { Message: error.message, Stack: error.stack }
+            : { Message: String(error) };
+
+        this.log(`${ i18n(strings.error) }: ${ content.Message }`, { content: content }, DiagnosticLevel.Basic, 0, "errorMessage", true);
     }
 
     sanitizeLogContent(content: LogMessageObj) {
@@ -234,21 +257,24 @@ export class Logger extends Dispatchable {
         return null;
     }
 
-    static LevelMatch(level: DiagnosticLevelType) {
+    static LevelMatch(level: DiagnosticLevel) {
         
         if (level == optionsController.options.diagnosticLevel) {
             return true;
-        } else if (level == DiagnosticLevelType.Basic && optionsController.options.diagnosticLevel == DiagnosticLevelType.Verbose) {
+        } else if (level == DiagnosticLevel.Basic && optionsController.options.diagnosticLevel == DiagnosticLevel.Verbose) {
             return true;
         } else {
             return false;
         }
     }
 
+    // The query parameters application-version, describe-problem, and logs are the IDs of fields in the bug report
+    // form (.github/ISSUE_TEMPLATE/bug_report.yml). If a field is renamed there, rename it here too.
     static GithubIssueUrl(message: string, context: string = "") {
-        const version = (app ? app.currentVersion.toString() : "");
+        const version = encodeURIComponent(app ? app.currentVersion.toString() : "");
         const problem = encodeURIComponent(message);
+        const logs = encodeURIComponent(context);
 
-        return `https://github.com/sql-bi/bravo/issues/new?labels=bug%2Cuntriaged&template=bug_report.yml&application-version=${version}&describe-problem=${problem}&logs=${context}`;
+        return `https://github.com/sql-bi/Bravo/issues/new?labels=bug%2Cuntriaged&template=bug_report.yml&application-version=${version}&describe-problem=${problem}&logs=${logs}`;
     }
 }

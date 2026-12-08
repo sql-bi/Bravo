@@ -4,18 +4,20 @@
  * https://www.sqlbi.com
 */
 
-import { ProxyType } from '../controllers/options';
-import { ThemeType } from '../controllers/theme';
+import { Notify } from '../controllers/notifications';
+import { ProxyType } from '../generated/bravo';
 import { OptionStruct, OptionType, Renderer } from '../helpers/renderer';
-import {  _, __ } from '../helpers/utils';
-import { app, auth, host, optionsController } from '../main';
+import { _ } from '../helpers/utils';
+import { host, logger, notificationCenter, optionsController } from '../main';
 import { AppError } from '../model/exceptions';
-import { I18n, i18n } from '../model/i18n'; 
+import { i18n } from '../model/i18n';
 import { strings } from '../model/strings';
 import { Confirm } from './confirm';
 import { DialogResponse } from './dialog';
 
 export class OptionsDialogProxy {
+
+    credentialsAsked: Promise<boolean>;
 
     render(element: HTMLElement) {
 
@@ -26,8 +28,8 @@ export class OptionsDialogProxy {
                 icon: "proxy",
                 name: i18n(strings.optionProxyType),
                 description: i18n(strings.optionProxyTypeDescription),
+                additionalNotes: i18n(strings.optionProxyRestartNotice),
                 type: OptionType.select,
-                valueType: "number",
                 values: [
                     [ProxyType.None, i18n(strings.optionProxyTypeNone)],
                     [ProxyType.System, i18n(strings.optionProxyTypeSystem)],
@@ -80,27 +82,10 @@ export class OptionsDialogProxy {
                     value: [ProxyType.Custom, ProxyType.System]
                 },
                 name: i18n(strings.optionProxyCustomCredentials),
-                description: `${i18n(strings.optionProxyCustomCredentialsDescription)} <span class="link open-credential-manager">${i18n(strings.optionProxyCustomCredentialsEdit)}</span>`,
+                description: `${i18n(strings.optionProxyCustomCredentialsDescription)} <span class="link edit-proxy-credentials">${i18n(strings.optionProxyCustomCredentialsEdit)}</span>`,
                 type: OptionType.switch,
                 reverse: true,
-                onBeforeChange: (e, value) => {
-                    let el = <HTMLInputElement>e.target;
-                    if (value) {
-                        return host.updateProxyCredentials();
-                    } else {
-                        let dialog = new Confirm("delete-proxy-cred", false);
-                        return dialog.show(i18n(strings.optionProxyConfirmDeleteCredentials))
-                            .then((response: DialogResponse) => {
-                                let ok = (response.action == "ok");
-                                if (ok)
-                                    host.deleteProxyCredentials();
-                                else 
-                                    el.checked = true;
-
-                                return ok;
-                            });
-                    }
-                }
+                onBeforeChange: (e, value) => (value ? this.askForCredentials() : this.confirmForgetCredentials())
             },
         ];
 
@@ -108,9 +93,48 @@ export class OptionsDialogProxy {
             Renderer.Options.render(struct, element, optionsController);
         });
 
-        _(".open-credential-manager", element).addEventListener("click", e => {
+        // If the switch is off, the link clicks the switch instead, and turning the switch on prompts for the
+        // credentials, because credentials entered while the switch is off wouldn't be used
+        _(".edit-proxy-credentials", element).addEventListener("click", e => {
             e.preventDefault();
-            host.openCredentialsManager();
-        })
+
+            const customCredentials = <HTMLInputElement>_("#proxy-usedefaultcredentials .listener", element);
+            if (customCredentials.checked)
+                this.askForCredentials();
+            else
+                customCredentials.click();
+        });
+    }
+
+    // Resolves to true if the user entered credentials in the Windows dialog that the host shows. A failed
+    // request shows a notification and resolves to false, which leaves the switch unchanged.
+    // Only one request runs at a time, so a call made while the dialog is open returns the pending promise
+    askForCredentials() {
+        if (!this.credentialsAsked)
+            this.credentialsAsked = host.promptProxyCredentials()
+                .catch((error: AppError) => this.tellFailure(error))
+                .finally(() => {
+                    this.credentialsAsked = null;
+                });
+
+        return this.credentialsAsked;
+    }
+
+    confirmForgetCredentials() {
+        let dialog = new Confirm("delete-proxy-cred", false);
+        return dialog.show(i18n(strings.optionProxyConfirmDeleteCredentials))
+            .then((response: DialogResponse) => {
+                if (response.action != "ok") return false;
+
+                return host.deleteProxyCredentials()
+                    .then(() => true)
+                    .catch((error: AppError) => this.tellFailure(error));
+            });
+    }
+
+    tellFailure(error: AppError) {
+        logger.logError(error);
+        notificationCenter.add(new Notify(error.message, null, null, true, true));
+        return false;
     }
 }

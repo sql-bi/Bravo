@@ -360,6 +360,17 @@
                 .dark & { color: @notice-color-dark; }
             }
 		}
+
+		.signin-error {
+			margin-top: 5px;
+			font-size: 0.9em;
+			color: @error-color;
+		}
+	}
+
+	// Make room for the sign-in error message
+	&.has-error .dialog-front {
+		max-height: 420px;
 	}
 }
 

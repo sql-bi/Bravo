@@ -90,7 +90,9 @@ export class OptionsDialogDev {
             dialog.show(i18n(strings.devTemplateRemoveConfirmation, { template: template.name }))
                 .then((response: DialogResponse) => {
                     if (response.action == "ok") {
-                        const index = (this.userTemplates.findIndex(t => t.workspacePath == template.workspacePath || t.path == template.path));
+                        // The row data is the template object itself, so this finds the template of the clicked row
+                        // even when another one has the same path or no path
+                        const index = this.userTemplates.indexOf(template);
                         if (index >= 0) {
                             this.userTemplates.splice(index, 1);
                             optionsController.update("customOptions.templates", this.userTemplates);
@@ -141,16 +143,18 @@ export class OptionsDialogDev {
         }
     
         this.userTemplates = [];
-        for (let i = 0; i < optionsController.options.customOptions.templates.length; i++) {
+        for (const stored of optionsController.options.customOptions.templates) {
             try {
-                let template = await host.verifyDateTemplate(optionsController.options.customOptions.templates[i]);
-                this.userTemplates.push(template);
+                this.userTemplates.push(await host.verifyDateTemplate(stored));
             } catch(error) {
+                // A template that can't be verified stays as it was stored
+                this.userTemplates.push(stored);
                 try { logger.logError(error); } catch(ignore) {}
             }
         }
-    
-        this.updateData();
+
+        // Showing the templates doesn't save the options. Only a change that the user makes does.
+        this.showTemplates();
     }
 
     /**
@@ -219,14 +223,13 @@ export class OptionsDialogDev {
     }
 
     /**
-     * Update table data
-     */ 
-    updateData() {
+     * Shows the organization templates and the user templates in the table
+     */
+    showTemplates() {
         if (this.table) {
             this.table.setData([...this.orgTemplates, ...this.userTemplates]);
             this.table.redraw();
         }
-        optionsController.update("customOptions.templates", this.userTemplates);
     }
 
     /**
@@ -242,7 +245,8 @@ export class OptionsDialogDev {
             //const dialog = new Alert("generic");
             //dialog.show(i18n(strings.errorTemplateAlreadyExists, { name: existingTemplate.name }));
         }
-        this.updateData();   
+        this.showTemplates();
+        optionsController.update("customOptions.templates", this.userTemplates);
     }
 
     /**
@@ -282,15 +286,7 @@ export class OptionsDialogDev {
             ok = (response.action == "ok");
             if (ok)
                 host.editDateTemplate(template.workspacePath)
-                    .catch((error: AppError) => { 
-                        if (error.code == Utils.ResponseStatusCode.NotFound) {
-                            this.templateNotFound(template);
-                        } else {
-                            const alert = new ErrorAlert(error, i18n(strings.error));
-                            alert.show();
-                            try { logger.logError(error); } catch(ignore) {}
-                        }
-                    });
+                    .catch((error: AppError) => this.templateCallFailed(template, error));
             
             telemetry.track("Templates: Edit");
         }
@@ -348,10 +344,20 @@ export class OptionsDialogDev {
         }
         if (path) {
             host.fileSystemOpen(path)
-                .catch(error => {
-                    this.templateNotFound(template);
-                    try { logger.logError(AppError.InitFromError(error)); } catch(ignore) {}
-                });
+                .catch((error: AppError) => this.templateCallFailed(template, error));
+        }
+    }
+
+    /**
+     * Shows why a call for a template failed. A template whose path isn't found is marked as not available.
+     */
+    templateCallFailed(template: DateTemplate, error: AppError) {
+        if (error.code == Utils.ResponseStatusCode.NotFound) {
+            this.templateNotFound(template);
+        } else {
+            const alert = new ErrorAlert(error, i18n(strings.error));
+            alert.show();
+            try { logger.logError(error); } catch(ignore) {}
         }
     }
 

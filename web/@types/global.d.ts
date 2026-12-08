@@ -1,20 +1,15 @@
 import * as CodeMirror from 'codemirror';
-import { Options, Policies } from '../controllers/options';
-import { TelemetryConfig } from '../controllers/telemetry';
+import { HostConnection } from '../controllers/host-fetch';
 
 declare global {
-    var CONFIG: {
-        debug?: boolean,
-        address: string
-        version: string,
-        options: Options,
-        policies?: Policies,
-        token?: string,
-        telemetry?: TelemetryConfig
-        culture: {
-            ietfLanguageTag: string
-        }
-    };
+    interface Window {
+        /**
+         * The host API base URL and bearer token. The object is defined before any script of the page runs. In
+         * the main window, the host defines it through WebView2 (`WebViewManager.CreateConnectionScript`). In a
+         * browser, the development server defines it (`dev-server.mjs`).
+         */
+        readonly bravoHost?: HostConnection
+    }
 
     interface CodeMirrorElement extends HTMLElement {
         CodeMirror: CodeMirror.Editor

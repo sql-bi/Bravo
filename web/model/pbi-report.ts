@@ -4,25 +4,16 @@
  * https://www.sqlbi.com
 */
 
+import { DesktopReportDetails } from '../generated/bravo';
 import { ASCompatibilityMode } from './tabular'
 
-export enum PBIDesktopReportConnectionMode {
-    Unknown = 0, 
-    Supported = 1, 
-    UnsupportedProcessNotReady = 2, 
-    UnsupportedAnalysisServicesProcessNotFound = 3, 
-    UnsupportedAnalysisServicesConnectionNotFound = 4, 
-    UnsupportedAnalysisServicesCompatibilityMode = 5, 
-    UnsupportedDatabaseCollectionEmpty = 6, 
-    UnsupportedDatabaseCollectionUnexpectedCount = 7, 
-    UnsupportedConnectionException = 8
-}
-
-export interface PBIDesktopReport {
-    id: number
-    reportName?: string
-    serverName?: string
-    databaseName?: string
+/**
+ * A Power BI Desktop report in a document: an item from GET /power-bi/desktop/reports, or the report from an
+ * activation whose server isn't in any list item, such as the remote server of a report with a live connection.
+ * `id` comes only from the list. `serverName` and `databaseName` together identify the document, or `id` when
+ * there's no server (Doc.getId).
+ */
+export interface PBIDesktopReport extends Omit<DesktopReportDetails, "id"> {
+    id?: number
     compatibilityMode?: ASCompatibilityMode
-    connectionMode: PBIDesktopReportConnectionMode
 }

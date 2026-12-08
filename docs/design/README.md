@@ -55,3 +55,8 @@ The modules are listed in dependency order. A module uses only the modules above
 | Power BI service | Sign-in, cloud environments, the list of semantic models, and the account picture | [power-bi-service.md](power-bi-service.md) |
 | Model connections | Tabular Object Model connections to a model, local or through the XMLA endpoint | [model-connections.md](model-connections.md) |
 | Installer custom actions | The Power BI Desktop external tool registration, the installation telemetry, and the removal of the data directory | [installer-custom-actions.md](installer-custom-actions.md) |
+
+## Web UI
+
+The web UI in `web/` is TypeScript code that communicates with the host only through the HTTP API.
+[web-ui.md](web-ui.md) explains how it starts, how it calls the API, and how it is tested.

@@ -258,6 +258,7 @@ signs the account in, or on the sign-in host of a Microsoft cloud (`EntraSignInS
   against `EntraSignInSites` for a sign-in page.
 - Add a site to `TrustedSites` only if the application itself links to it.
 - Keep the background colors in `MainForm` equal to those in `web/css/colors.less`.
+  `GetBackColor_AnyColorScheme_IsTheWebUIBackgroundColor` fails otherwise.
 
 ## Tests
 
@@ -275,10 +276,10 @@ temporary directory and waits for the browser process to exit before it deletes 
   `WebViewManagerRuntimeTests`, `WebViewProxyTests`, and `WebViewRecoveryLimiterTests` need no WebView2
   Runtime.
 
-`MainFormTests` covers the title, the exit codes, the messages, and the theme, and it runs the real form with
-the application's services for the cases that need a window. `MainFormOptionsTests` reads the registry value
-from a key that `TemporaryRegistryKey` creates. No test reads the key of the installed application or writes
-a Windows setting.
+`MainFormTests` covers the title, the exit codes, the messages, the theme, and the background colors, and it
+runs the real form with the application's services for the cases that need a window. `MainFormOptionsTests`
+reads the registry value from a key that `TemporaryRegistryKey` creates. No test reads the key of the installed
+application or writes a Windows setting.
 
 `BravoProcessTests` starts the real `Bravo.exe`. It sends the two end-session messages as Restart Manager
 does, both to the running application after WebView2 has been created, and while the message for a WebView2

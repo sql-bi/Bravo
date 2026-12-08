@@ -6,7 +6,8 @@
 
 import { auth, optionsController, telemetry, themeController } from "../main";
 import { i18n } from '../model/i18n'; 
-import { ThemeChangeArg, ThemeType } from '../controllers/theme';
+import { ThemeChangeArg } from '../controllers/theme';
+import { Theme } from '../generated/bravo';
 import { __, _, Dic } from '../helpers/utils';
 import { strings } from '../model/strings';
 import { View } from './view';
@@ -45,7 +46,7 @@ export class Sidebar extends View {
             <footer>
                 <div id="ctrl-options" class="ctrl icon-options solo" title="${i18n(strings.settingsCtrlTitle)}"></div>
 
-                <div id="ctrl-theme" class="ctrl icon-theme-${ThemeType[optionsController.options.theme].toLowerCase()} solo hide-if-collapsed" title="${i18n(strings.themeCtrlTitle)}" data-theme="${optionsController.options.theme}"></div>
+                <div id="ctrl-theme" class="ctrl icon-theme-${optionsController.options.theme.toLowerCase()} solo hide-if-collapsed" title="${i18n(strings.themeCtrlTitle)}" data-theme="${optionsController.options.theme}"></div>
 
                 <img id="ctrl-user" class="ctrl hide-if-collapsed" title="${i18n(strings.signInCtrlTitle)}" src="${ Sidebar.DEFAULT_USER_PICTURE }">
 
@@ -61,7 +62,9 @@ export class Sidebar extends View {
             }
         }
         
-        this.toggle(optionsController.options.customOptions.sidebarCollapsed);
+        // Apply the sidebarCollapsed option without saving the options, because the page has just read them from
+        // the host
+        this.applyCollapsed(optionsController.options.customOptions.sidebarCollapsed);
 
         this.listen();
     }
@@ -98,7 +101,7 @@ export class Sidebar extends View {
                 new ContextMenu({
                     width: "auto",
                     items: [
-                        { label: i18n(strings.signedInCtrlTitle, {name: auth.account.username}), cssIcon: "icon-user", type: ContextMenuItemType.label},
+                        { label: i18n(strings.signedInCtrlTitle, {name: auth.accountName}), cssIcon: "icon-user", type: ContextMenuItemType.label},
                         { label: "-", type: ContextMenuItemType.separator },
                         { label: i18n(strings.signOut), onClick: () => { auth.signOut(); } },
                     ]
@@ -110,8 +113,8 @@ export class Sidebar extends View {
             }
         });
 
-        auth.on(["signedIn", "avatarUpdated"], (account: Account) => {
-            this.changeProfilePicture(i18n(strings.signedInCtrlTitle, {name: account.username}), account.avatar);
+        auth.on(["signedIn", "pictureUpdated"], (account: Account) => {
+            this.changeProfilePicture(i18n(strings.signedInCtrlTitle, {name: auth.accountName}), account.picture);
         });
 
         auth.on("signedOut", () => {
@@ -120,26 +123,20 @@ export class Sidebar extends View {
 
         _("#ctrl-options", this.element).addEventListener("click", e => {
             e.preventDefault();
-            telemetry.trackPage("Options");
-            let optionsDialog = new OptionsDialog();
-            optionsDialog
-                .show()
-                .finally(()=>{
-                    telemetry.trackPreviousPage();
-                });
+            this.showOptions();
         });
 
         _("#ctrl-theme", this.element).addEventListener("click", e => {
             e.preventDefault();
             let el = (<HTMLElement>e.currentTarget);
 
-            let newTheme = Number(el.dataset.theme) as ThemeType;
-            if (newTheme == ThemeType.Light) {
-                newTheme = ThemeType.Dark;
-            } else if (newTheme == ThemeType.Dark) {
-                newTheme = ThemeType.Auto;
+            let newTheme = <Theme>el.dataset.theme;
+            if (newTheme == Theme.Light) {
+                newTheme = Theme.Dark;
+            } else if (newTheme == Theme.Dark) {
+                newTheme = Theme.Auto;
             } else {
-                newTheme = ThemeType.Light;
+                newTheme = Theme.Light;
             }
 
             themeController.change(newTheme);
@@ -148,18 +145,27 @@ export class Sidebar extends View {
         themeController.on("change", (arg: ThemeChangeArg) => {
 
             let el = _("#ctrl-theme");
-            el.dataset.theme = String(arg.theme);
+            el.dataset.theme = arg.theme;
 
-            Object.values(ThemeType).forEach((value) => {
-                if (typeof value === "number") {
-                    const name = ThemeType[value].toLowerCase();
-                    if (value == arg.theme)
-                        el.classList.add(`icon-theme-${name}`);
-                    else
-                        el.classList.remove(`icon-theme-${name}`);
-                }
+            Object.values(Theme).forEach(theme => {
+                const name = theme.toLowerCase();
+                if (theme == arg.theme)
+                    el.classList.add(`icon-theme-${name}`);
+                else
+                    el.classList.remove(`icon-theme-${name}`);
             });
         });
+    }
+
+    // Opens the options dialog on `section`, or on its first section when `section` is absent
+    showOptions(section?: string) {
+        telemetry.trackPage("Options");
+        let optionsDialog = new OptionsDialog();
+        optionsDialog
+            .show(section)
+            .finally(()=>{
+                telemetry.trackPreviousPage();
+            });
     }
 
     changeProfilePicture(title: string, picture?: string) {
@@ -225,17 +231,23 @@ export class Sidebar extends View {
 
     toggle(collapse = !this.collapsed) {
 
+        this.applyCollapsed(collapse);
+        if (collapse)
+            telemetry.track("Collapse Sidebar");
+
+        optionsController.update("customOptions.sidebarCollapsed", collapse);
+    }
+
+    applyCollapsed(collapse: boolean) {
+
         let root = _("#main-pane");
         if (collapse) {
             this.element.classList.add("collapsed");
             root.classList.remove("has-sidebar");
-
-            telemetry.track("Collapse Sidebar");
         } else {
             this.element.classList.remove("collapsed");
             root.classList.add("has-sidebar");
         }
-        optionsController.update("customOptions.sidebarCollapsed", collapse);
         this.collapsed = collapse;
     }
     

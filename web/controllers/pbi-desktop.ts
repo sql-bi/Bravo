@@ -5,16 +5,21 @@
 */
 
 import { deepEqual } from 'fast-equals';
+import { DesktopReportConnectionMode, DesktopReportDetails } from '../generated/bravo';
 import { Dispatchable } from '../helpers/dispatchable';
 import { host } from '../main';
-import { PBIDesktopReport, PBIDesktopReportConnectionMode } from '../model/pbi-report';
+import { AppError } from '../model/exceptions';
 
 export class PBIDesktop extends Dispatchable {
 
     static CheckSeconds = 10
     checkTimeout: number;
-    
-    reports: PBIDesktopReport[] = [];
+
+    reports: DesktopReportDetails[] = [];
+
+    /** The error from the last request, or null if the last request succeeded. */
+    error: AppError = null;
+    request: Promise<void>;
 
     constructor() {
         super();
@@ -22,33 +27,49 @@ export class PBIDesktop extends Dispatchable {
         this.checkTimeout = window.setInterval(() => {
             this.poll();
         }, PBIDesktop.CheckSeconds * 1000);
-        
+
     }
 
+    /**
+     * Calls host.listReports() and triggers the "poll" event with `changed`, which is true when the list or the
+     * error changed. Sends no request while the event has no listeners (the Connect tab for reports and a report
+     * sheet), and never has more than one pending request.
+     */
     poll() {
 
         if (this.solo) {
             this.reports = [];
+            this.error = null;
             return;
         }
 
-        const processReponse = (reports: PBIDesktopReport[]) => {
+        if (!this.request) {
+            this.request = host.listReports()
+                .then(listed => {
 
-            // Sort reports - order is casually changed
-            reports.sort((a, b) => a.id.toString().localeCompare(b.id.toString()));
-            const changed = (!deepEqual(reports, this.reports));
+                    // The host returns the reports unordered
+                    const reports = listed.filter(report => report.connectionMode != DesktopReportConnectionMode.UnsupportedProcessNotReady);
+                    reports.sort((a, b) => a.id - b.id);
+                    const changed = (this.error !== null || !deepEqual(reports, this.reports));
 
-            this.reports = reports;
-            this.trigger("poll", changed);
-        };
+                    this.request = null;
+                    this.reports = reports;
+                    this.error = null;
+                    this.trigger("poll", changed);
 
-        return host.listReports()
-            .then((reports: PBIDesktopReport[]) => {
-                processReponse(reports.filter(report => report.connectionMode != PBIDesktopReportConnectionMode.UnsupportedProcessNotReady));
-            })
-            .catch(ignore => {
-                processReponse([]);
-            });
+                }, (error: AppError) => {
+
+                    // Keep the list, because otherwise a failure would mark the sheets of open reports as orphaned.
+                    // A new error counts as a change, so that the Connect tab shows it instead of the list
+                    const changed = (this.error?.message !== error.message);
+
+                    this.request = null;
+                    this.error = error;
+                    this.trigger("poll", changed);
+                });
+        }
+
+        return this.request;
     }
 
     destroy() {

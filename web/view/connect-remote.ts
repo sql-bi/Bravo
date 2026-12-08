@@ -9,12 +9,13 @@ import { i18n } from '../model/i18n';
 import { Utils, _, __ } from '../helpers/utils';
 import { Doc, DocType } from '../model/doc';
 import { strings } from '../model/strings';
-import { PBICloudDataset, PBICloudDatasetConnectionMode, PBICloudDatasetEndorsement } from '../model/pbi-dataset';
+import { SemanticModelConnectionMode, SemanticModelEndorsement } from '../generated/bravo';
+import { SemanticModel } from '../model/semantic-model';
 import { Tabulator } from 'tabulator-tables';
 import { Loader } from '../helpers/loader';
 import { ContextMenu } from '../helpers/contextmenu';
 import { ConnectMenuItem } from './connect-item';
-import * as sanitizeHtml from 'sanitize-html';
+import sanitizeHtml from 'sanitize-html';
 import { AppError } from '../model/exceptions';
 import { PowerBISignin } from './powerbi-signin';
 import { DialogResponse } from './dialog';
@@ -36,63 +37,77 @@ export class ConnectRemote extends ConnectMenuItem {
         this.element.insertAdjacentHTML("beforeend", html);
         this.listElement = _(".list", this.element);
 
-        if (!auth.signedIn) {
-            this.listElement.innerHTML = `
-                <div class="quick-signin notice">
-                    <div>
-                        <p>${i18n(strings.errorNotConnected)}</p>
-                        <div class="signin button">${i18n(strings.signIn)}</div>
-                    </div>
-                </div>
-            `;
+        // The startup sign-in may still be running. Wait for it before choosing between the model list and the
+        // sign-in prompt
+        let loader = new Loader(this.listElement, false);
+        auth.startupSignIn.then(() => {
 
-            _(".signin", this.element).addEventListener("click", e => {
-                e.preventDefault();
-                let button = <HTMLHtmlElement>e.currentTarget;
-                button.toggleAttr("disabled", true);
+            // The dialog may have closed while the startup sign-in was running
+            if (!this.element) return;
 
-                let signinDialog = new PowerBISignin();
-                signinDialog.show()
-                    .then((response: DialogResponse) => {
-                        if (response.action == "signin")
-                            this.getRemoteDatasets();
-                    })
-                    .catch(ignore => {})
-                    .finally(()=>{
-                        button.toggleAttr("disabled", false);
-                    });
-            });
-        } else {
-            this.getRemoteDatasets();
-        }
+            loader.remove();
+
+            if (auth.signedIn)
+                this.loadSemanticModels();
+            else
+                this.renderSignInPrompt();
+        });
     }
 
-    renderTable(id: string, datasets: PBICloudDataset[]) {
+    renderSignInPrompt() {
+        this.listElement.innerHTML = `
+            <div class="quick-signin notice">
+                <div>
+                    <p>${i18n(strings.errorNotConnected)}</p>
+                    <div class="signin button">${i18n(strings.signIn)}</div>
+                </div>
+            </div>
+        `;
 
-        let unopenedDatasets = datasets.filter(dataset => (this.dialog.openDocIds.indexOf(Doc.getId(DocType.dataset, dataset)) == -1));
+        _(".signin", this.element).addEventListener("click", e => {
+            e.preventDefault();
+            let button = <HTMLHtmlElement>e.currentTarget;
+            button.toggleAttr("disabled", true);
 
-        if (!unopenedDatasets.length) {
+            let signinDialog = new PowerBISignin();
+            signinDialog.show()
+                .then((response: DialogResponse) => {
+                    if (response.action == "signin")
+                        this.loadSemanticModels();
+                })
+                .catch(ignore => {})
+                .finally(()=>{
+                    button.toggleAttr("disabled", false);
+                });
+        });
+    }
+
+    renderTable(id: string, models: SemanticModel[]) {
+
+        let unopenedModels = models.filter(model => (this.dialog.openDocIds.indexOf(Doc.getId(DocType.semanticModel, model)) == -1));
+
+        if (!unopenedModels.length) {
             this.renderError(this.listElement, i18n(strings.errorDatasetsEmptyListing));
             return;
         }
 
         if (this.table) {
-            this.table.setData(unopenedDatasets);
+            this.table.setData(unopenedModels);
         } else {
 
             this.table = new Tabulator(`#${id}`, {
                 //renderVerticalBuffer: 500,
                 maxHeight: "100%",
                 layout: "fitColumns",
-                //initialFilter: dataset => this.unsupportedFilter(dataset),
+                //initialFilter: model => this.unsupportedFilter(model),
                 initialSort:[
                     {column: "name", dir: "asc"}, 
                 ],
                 rowFormatter: row => {
                     try { //Bypass calc rows
                         if ((<any>row)._row && (<any>row)._row.type == "calc") return;
-                        const dataset = <PBICloudDataset>row.getData();
-                        if (dataset.connectionMode != PBICloudDatasetConnectionMode.Supported) {
+                        const model = <SemanticModel>row.getData();
+                        if (model.connectionMode != SemanticModelConnectionMode.Supported) {
                             let element = row.getElement();
                             element.classList.add("row-disabled");
                         }
@@ -108,18 +123,19 @@ export class ConnectRemote extends ConnectMenuItem {
                         cssClass: "column-icon",
                         formatter: (cell) => {
 
-                            const dataset = <PBICloudDataset>cell.getData();
+                            const model = <SemanticModel>cell.getData();
 
-                            let icon = (dataset.connectionMode == PBICloudDatasetConnectionMode.Supported ? "dataset" : "alert");
-                            let tooltip = (dataset.connectionMode != PBICloudDatasetConnectionMode.Supported ? i18n((<any>strings)[`errorDatasetConnection${PBICloudDatasetConnectionMode[dataset.connectionMode]}`]) : "");
+                            let icon = (model.connectionMode == SemanticModelConnectionMode.Supported ? "dataset" : "alert");
+                            // The string key is errorDatasetConnection followed by the host's SemanticModelConnectionMode name
+                            let tooltip = (model.connectionMode != SemanticModelConnectionMode.Supported ? i18n((<any>strings)[`errorDatasetConnection${model.connectionMode}`]) : "");
 
                             return `<div class="icon-${icon}" title="${tooltip}"></div>`;
                         }, 
                         sorter: (a, b, aRow, bRow, column, dir, sorterParams) => {
-                            const datasetA = <PBICloudDataset>aRow.getData();
-                            const datasetB = <PBICloudDataset>bRow.getData();
-                            a = `${datasetA.connectionMode == PBICloudDatasetConnectionMode.Supported ? "_" : ""}${datasetA.name}`;
-                            b = `${datasetB.connectionMode == PBICloudDatasetConnectionMode.Supported ? "_" : ""}${datasetB.name}`;
+                            const modelA = <SemanticModel>aRow.getData();
+                            const modelB = <SemanticModel>bRow.getData();
+                            a = `${modelA.connectionMode == SemanticModelConnectionMode.Supported ? "_" : ""}${modelA.name}`;
+                            b = `${modelB.connectionMode == SemanticModelConnectionMode.Supported ? "_" : ""}${modelB.name}`;
                             return String(a).toLowerCase().localeCompare(String(b).toLowerCase());
                         }
                     },
@@ -133,14 +149,14 @@ export class ConnectRemote extends ConnectMenuItem {
                         width: 125,
                         title: i18n(strings.connectDatasetsTableEndorsementCol), 
                         formatter: (cell) => {
-                            let dataset = <PBICloudDataset>cell.getData();
-                            return (!dataset.endorsement ? '' : `<span class="endorsement-badge icon-${PBICloudDatasetEndorsement[dataset.endorsement].toLowerCase()}">${PBICloudDatasetEndorsement[dataset.endorsement]}</span>`);
+                            let model = <SemanticModel>cell.getData();
+                            return (model.endorsement == SemanticModelEndorsement.None ? '' : `<span class="endorsement-badge icon-${model.endorsement.toLowerCase()}">${model.endorsement}</span>`);
                         },
                         sorter: (a, b, aRow, bRow, column, dir, sorterParams) => {
-                            const datasetA = <PBICloudDataset>aRow.getData();
-                            const datasetB = <PBICloudDataset>bRow.getData();
-                            a = `${(!datasetA.endorsement ? "zzz": PBICloudDatasetEndorsement[datasetA.endorsement])}_${datasetA.name}`;
-                            b = `${(!datasetB.endorsement ? "zzz": PBICloudDatasetEndorsement[datasetB.endorsement])}_${datasetB.name}`;
+                            const modelA = <SemanticModel>aRow.getData();
+                            const modelB = <SemanticModel>bRow.getData();
+                            a = `${(modelA.endorsement == SemanticModelEndorsement.None ? "zzz": modelA.endorsement)}_${modelA.name}`;
+                            b = `${(modelB.endorsement == SemanticModelEndorsement.None ? "zzz": modelB.endorsement)}_${modelB.name}`;
                             return String(a).toLowerCase().localeCompare(String(b).toLowerCase());
                         }
                     },
@@ -156,15 +172,15 @@ export class ConnectRemote extends ConnectMenuItem {
                         title: i18n(strings.connectDatasetsTableWorkspaceCol)
                     },
                 ],
-                data: unopenedDatasets
+                data: unopenedModels
             });
 
             this.table.on("rowClick", (e, row) => {
 
                 this.deselectRows();
                 
-                let dataset = <PBICloudDataset>row.getData();
-                this.dialog.data.doc = new Doc(dataset.name, DocType.dataset, dataset);
+                let model = <SemanticModel>row.getData();
+                this.dialog.data.doc = new Doc(model.name, DocType.semanticModel, model);
             
                 let rowElement = row.getElement();
                 rowElement.classList.add("row-active");
@@ -200,29 +216,29 @@ export class ConnectRemote extends ConnectMenuItem {
         if (this.table) {
             this.table.clearFilter();
 
-            //this.table.addFilter(dataset => this.unsupportedFilter(dataset));
+            //this.table.addFilter(model => this.unsupportedFilter(model));
 
             if (this.searchBox.value)
                 this.table.addFilter("name", "like", sanitizeHtml(this.searchBox.value, { allowedTags: [], allowedAttributes: {}}));
         }
     }
 
-    /*unsupportedFilter(dataset: PBICloudDataset) {
-        if (dataset.connectionMode != PBICloudDatasetConnectionMode.Supported && !this.showUnsupported)
+    /*unsupportedFilter(model: SemanticModel) {
+        if (model.connectionMode != SemanticModelConnectionMode.Supported && !this.showUnsupported)
             return false;
         return true;
     }*/
 
-    getRemoteDatasets() { 
+    loadSemanticModels() { 
 
         let loader = new Loader(this.listElement, false);
 
-        host.listDatasets()
-            .then((datasets: PBICloudDataset[]) => {
+        host.listSemanticModels()
+            .then(models => {
                 let tableId = Utils.DOM.uniqueId();
 
                 let html = `
-                    ${datasets.length ? `
+                    ${models.length ? `
                         <div class="toolbar">
                             <div class="search">
                                 <input type="search" placeholder="${i18n(strings.searchDatasetPlaceholder)}">
@@ -268,11 +284,11 @@ export class ConnectRemote extends ConnectMenuItem {
                 _(".refresh", this.element).addEventListener("click", e => {
                     e.preventDefault();
                     this.tableDestroy();
-                    this.getRemoteDatasets();
+                    this.loadSemanticModels();
                 });
 
-                if (datasets.length) {
-                    this.renderTable(tableId, datasets);
+                if (models.length) {
+                    this.renderTable(tableId, models);
                 } else {
                     this.renderError(this.listElement, i18n(strings.errorDatasetsEmptyListing));
                 }
@@ -280,7 +296,7 @@ export class ConnectRemote extends ConnectMenuItem {
             .catch((error: AppError) => {
 
                 this.renderError(this.listElement, error.toString(), true, ()=>{
-                    this.getRemoteDatasets();
+                    this.loadSemanticModels();
                 }); 
             })
             .finally(() => {

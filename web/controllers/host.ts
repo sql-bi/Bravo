@@ -6,59 +6,29 @@
 
 import { Dispatchable } from '../helpers/dispatchable';
 import { Dic, Utils } from '../helpers/utils';
-import { auth, debug, logger } from '../main';
+import { auth, logger, notificationCenter } from '../main';
 import { DocType } from '../model/doc';
-import { AppError, AppErrorType, AppProblem } from '../model/exceptions';
-import { /*TokenUpdateWebMessage,*/ WebMessage, WebMessageType } from '../model/message';
-import { PBICloudDataset, PBICloudDatasetConnectionMode } from '../model/pbi-dataset';
+import { AppError, AppProblem } from '../model/exceptions';
+import { findSemanticModel, SemanticModel } from '../model/semantic-model';
 import { FormattedMeasure, TabularDatabase, TabularDatabaseServer, TabularMeasure, TabularTable } from '../model/tabular';
-import { Account, SignInRequest } from './auth';
-import { DiagnosticLevelType, FormatDaxOptions, Options } from './options';
-import { PBIDesktopReport, PBIDesktopReportConnectionMode } from '../model/pbi-report';
-import { ThemeType } from './theme';
+import * as hostApi from '../generated/bravo';
+import { connectHost } from './host-fetch';
+import { FormatDaxOptions, Options } from './options';
+import { Notify } from './notifications';
+import { PBIDesktopReport } from '../model/pbi-report';
 import { i18n } from '../model/i18n';
 import { strings } from '../model/strings';
 import { LogMessageObj } from './logger';
-import { DateConfiguration, DateTemplate, sanitizeTemplates, TableValidation } from '../model/dates';
+import { DateConfiguration, DateTemplate, sanitizeTemplates } from '../model/dates';
 import { ModelChanges } from '../model/model-changes';
-import { CloudEnvironment } from '../model/pbi-cloud';
 import { PowerBISignin } from '../view/powerbi-signin';
 import { DialogResponse } from '../view/dialog';
-
-declare global {
-    
-    interface External {
-        receiveMessage(callback: { (message: any): void }): void
-        sendMessage(message: any): void
-    }
-}
 
 interface ApiRequest {
     action: string
     controller: AbortController
-    timeout?: number
-    aborted?: Utils.RequestAbortReason
 }
 
-export interface ProblemDetails {
-    type?: string
-    title?:	string
-    status?: number
-    detail?: string
-    instance?: string
-    traceId?: string
-}
-
-export interface HostSignInRequest {
-    email: string
-    environment: CloudEnvironment
-}
-export interface HostGetEnvironmentsResponse {
-    environments: CloudEnvironment[]
-}
-export interface HostSignInResponse {
-    account: Account
-}
 export interface FormatDaxRequest {
     options: FormatDaxRequestOptions
     measures: TabularMeasure[]
@@ -73,49 +43,14 @@ export interface UpdatePBIDesktopReportRequest{
     measures: FormattedMeasure[]
 }
 
-export interface UpdatePBICloudDatasetRequest{
-    dataset: PBICloudDataset
+export interface UpdateSemanticModelRequest{
+    semanticModel: SemanticModel
     measures: FormattedMeasure[]
 }
 
 export interface DatabaseUpdateResult {
     etag?: string
 }
-
-export enum HostLogLevel {
-    Trace = 0,
-    Debug = 1,
-    Information = 2,
-    Warning = 3,
-    Error = 4,
-    Critical = 5,
-}
-
-export interface DiagnosticLogException {
-    type: string
-    message: string
-    stackTrace?: string
-    details?: Dic<string>
-}
-
-export interface DiagnosticLogEntry {
-    timestamp: string
-    level: HostLogLevel
-    category: string
-    eventId: number
-    eventName?: string
-    message: string
-    template?: string
-    properties?: Dic<string>
-    exception?: DiagnosticLogException[]
-}
-
-export interface DiagnosticLogPage {
-    entries: DiagnosticLogEntry[]
-    lastSequence: number
-    droppedCount: number
-}
-
 
 export enum ExportDataFormat {
     Csv = "Csv",
@@ -157,9 +92,9 @@ export interface ExportDelimitedTextFromPBIReportRequest{
     settings: ExportDelimitedTextSettings
     report: PBIDesktopReport
 }
-export interface ExportDelimitedTextFromPBICloudDatasetRequest{
+export interface ExportDelimitedTextFromSemanticModelRequest{
     settings: ExportDelimitedTextSettings
-    dataset: PBICloudDataset
+    semanticModel: SemanticModel
 }
 
 export interface ExportExcelFromPBIReportRequest{
@@ -167,9 +102,9 @@ export interface ExportExcelFromPBIReportRequest{
     report:	PBIDesktopReport
 }
 
-export interface ExportExcelFromPBICloudDatasetRequest{
+export interface ExportExcelFromSemanticModelRequest{
     settings: ExportExcelSettings
-    dataset: PBICloudDataset
+    semanticModel: SemanticModel
 }
 
 export interface ManageDatesPBIDesktopReportConfigurationRequest {
@@ -189,16 +124,9 @@ export interface CreateDateTemplateRequest {
     configuration?: DateConfiguration
 }
 
-export interface BravoUpdate {
-    version?: string
-    downloadUrl?: string
-    changelogUrl?: string
-    isNewerVersion: boolean
-}
-
 export interface ApiLogSettings {
-    messageLevel?: DiagnosticLevelType // Minimum diagnostic level required to log the message
-    dataLevel?: DiagnosticLevelType // Minimum diagnostic level required to log the obj data
+    messageLevel?: hostApi.DiagnosticLevel // Minimum diagnostic level required to log the message
+    dataLevel?: hostApi.DiagnosticLevel // Minimum diagnostic level required to log the obj data
 }
 
 export class Host extends Dispatchable {
@@ -209,168 +137,124 @@ export class Host extends Dispatchable {
     token: string;
     requests: Dic<ApiRequest>;
 
+    // The pending sign-in prompt, if any. Calls that get SignInRequired while it is pending share it, so only
+    // one sign-in dialog opens
+    signInPrompt: Promise<boolean> = null;
+
     constructor(address: string, token: string) {
         super();
-        this.listen();
         this.requests = {};
         this.address = address;
         this.token = token;
-    }
-
-    // Listen for events
-    listen() {
-        try {
-            window.external.receiveMessage(message => {
-
-                const webMessage = <WebMessage>JSON.parse(message);
-                if (!webMessage || !("type" in webMessage)) return;
-
-                try { logger.log("Message", { content: webMessage }); } catch (ignore) {}
-
-                this.trigger(WebMessageType[webMessage.type], webMessage);
-            });
-        } catch (ignore) {
-            // Ignore error
-        }
-    }
-
-    // Send message to host
-    send(message: any) {
-        try {
-            window.external.sendMessage(message);
-        } catch (e) {
-            // Ignore error
-        }
+        connectHost({ address: address, token: token });
     }
 
     // Functions
+
+    /**
+     * Calls a 1.0.x host action that the host API has no route for yet. Sends no request and rejects with an
+     * AppError saying that the feature isn't available. When a feature gets its routes, its calls move to
+     * apiClientCall. Until then, the signature stays as the callers use it.
+     */
     apiCall(action: string, data = {}, options: RequestInit = {}, signinIfRequired = true, logSettings: ApiLogSettings = null, timeout = Host.DEFAULT_TIMEOUT): Promise<any> {
 
-        let debugResponse = debug.catchApiCall(action, data);
-        if (debugResponse !== null) return debugResponse;
+        // Reject in a later task, as a real request would, so a caller can rely on its next statements running
+        // before the rejection
+        return new Promise((resolve, reject) => {
+            window.setTimeout(() => reject(AppError.InitFromNotAvailable()), 0);
+        });
+    }
+
+    /**
+     * Calls a generated client function. The request is registered under its operation name so that
+     * apiAbortByAction can abort it. Aborting the request is how the web UI cancels a host operation. A failure
+     * rejects with an AppError.
+     */
+    apiClientCall<T>(operation: string, call: (init: RequestInit) => Promise<T>): Promise<T> {
 
         let requestId = Utils.Text.uuid();
         let abortController = new AbortController();
         this.requests[requestId] = {
-            action: action,
+            action: operation,
             controller: abortController
         };
 
-        if (!("method" in options))
-            options["method"] = "GET";
-        
-        options["signal"] = abortController.signal;
-
-        if (timeout) {
-            this.requests[requestId].timeout = window.setTimeout(()=> {
-                this.apiAbortById(requestId, "timeout");
-            }, timeout);
-        }
-
-        let logMessageId = (logSettings ? this.apiLog(action, data, logSettings) : null);
-
-        return Utils.Request.ajax(`${this.address}/${action}`, data, options, this.token)
-            .then(response => {
-                if (logSettings) {
-                    logSettings.dataLevel = DiagnosticLevelType.Verbose; //Response data is visible only if Verbose
-                    this.apiLog(action, response, logSettings, logMessageId);
-                }
-                return response;
+        return call({ signal: abortController.signal })
+            .catch((error: Error) => {
+                throw AppError.InitFromCallError(error);
             })
-            .catch(async (response: Response | Error) => {
-
-                let problem;
-
-                //Catch unhandled errors, like an aborted request
-                if (response instanceof Error) {
-
-                    let status = Utils.ResponseStatusCode.InternalError;
-                    if (Utils.Request.isAbort(response)) {
-                        if (requestId in this.requests && this.requests[requestId].aborted == "timeout")
-                            status = Utils.ResponseStatusCode.Timeout;
-                        else 
-                            status = Utils.ResponseStatusCode.Aborted;
-                    }
-
-                    problem = {
-                        status: status,
-                        title: response.message
-                    }
-                } else {
-                    problem = await response.json(); 
-                }
-
-                let error = AppError.InitFromProblem(problem);
-
-                if (error.type == AppErrorType.Auth && signinIfRequired) {
-
-                    //Remove the timeout because the call will be re-executed
-                    this.apiCallCompleted(requestId); 
-
-                    if (auth.account) {
-                        // Try automatic sign-in with saved account (if any)
-                        const signinRequest: SignInRequest = {
-                            email: auth.account.email,
-                            environmentName: auth.account.environmentName,
-                            environments: auth.account.environments
-                        };
-                        return auth.signIn(signinRequest)
-                            .then(()=>{
-                                return this.apiCall(action, data, options, false, null, timeout);
-                            })
-                            .catch(error => {
-                                throw error;
-                            });
-
-                    } else {
-
-                        // Show the sign-in dialog
-                        let signinDialog = new PowerBISignin();
-                        return signinDialog.show()
-                            .then((response: DialogResponse) => {
-                                if (response.action == "signin")
-                                    return this.apiCall(action, data, options, false, null, timeout);
-                                
-                                throw error;
-                            })
-                            .catch(error => {
-                                throw error;
-                            });
-                    }
-
-                } else {
-                    throw error;
-                }
-            })
-            .finally(()=>{
+            .finally(() => {
                 this.apiCallCompleted(requestId);
             });
     }
 
-    apiCallCompleted(requestId: string) {
-        if (requestId in this.requests) {
-            if ("timeout" in this.requests[requestId])
-                window.clearTimeout(this.requests[requestId].timeout);
-                
-            delete this.requests[requestId];
-        }
+    /**
+     * Calls a generated client function that requires a signed-in Power BI account. Waits for the startup
+     * sign-in first. If the host responds with SignInRequired, prompts the user to sign in and retries once.
+     * If the user doesn't sign in, rejects with the original error. This is the only place where a missing
+     * sign-in opens the sign-in dialog.
+     */
+    callWithSignIn<T>(operation: string, call: (init: RequestInit) => Promise<T>): Promise<T> {
+
+        return auth.startupSignIn
+            .then(() => this.apiClientCall(operation, call))
+            .catch((error: AppError) => {
+                if (error.code !== hostApi.ProblemCode.SignInRequired)
+                    throw error;
+
+                return this.promptSignIn().then(signedIn => {
+                    if (!signedIn)
+                        throw error;
+
+                    return this.apiClientCall(operation, call);
+                });
+            });
     }
 
-    apiAbortById(requestId: string, reason: Utils.RequestAbortReason = "user") {
+    /**
+     * Signs in after the host responded with SignInRequired. If the web UI still showed an account, signs that
+     * account in again, and the host shows its sign-in window. Otherwise shows the sign-in dialog. Resolves
+     * with false if the user closed the window or the dialog.
+     */
+    promptSignIn(): Promise<boolean> {
+
+        if (!this.signInPrompt) {
+
+            const account = auth.account;
+            auth.markSignedOut();
+
+            const prompt = (account ?
+                auth.signIn({ email: account.userPrincipalName, environmentName: account.environmentName, environments: account.environments }) :
+                new PowerBISignin().show()
+                    .then((response: DialogResponse) => response.action == "signin")
+            );
+
+            this.signInPrompt = prompt.finally(() => {
+                this.signInPrompt = null;
+            });
+        }
+
+        return this.signInPrompt;
+    }
+
+    apiCallCompleted(requestId: string) {
+        delete this.requests[requestId];
+    }
+
+    apiAbortById(requestId: string) {
         if (requestId in this.requests) {
             try {
-                this.requests[requestId].aborted = reason;
                 this.requests[requestId].controller.abort();
             } catch (ignore) {}
 
-            try { logger.log(`${this.requests[requestId].action} ${reason == "user" ? "aborted" : "timeout"}`); } catch (ignore) {}
+            try { logger.log(`${this.requests[requestId].action} aborted`); } catch (ignore) {}
         }
     }
 
-    apiAbortByAction(actions: string | string[], reason: Utils.RequestAbortReason = "user") {
+    apiAbortByAction(actions: string | string[]) {
         for (let requestId in this.requests) {
             if (Utils.Obj.isArray(actions) ? actions.indexOf(this.requests[requestId].action) >= 0 : actions == this.requests[requestId].action) {
-                this.apiAbortById(requestId, reason);
+                this.apiAbortById(requestId);
             }
         }
     }
@@ -392,7 +276,7 @@ export class Host extends Dispatchable {
             if (messageId) {
                 logger.updateLog(messageId, obj);
             } else {
-                let messageLevel = (settings && settings.messageLevel ? settings.messageLevel : DiagnosticLevelType.Basic);
+                let messageLevel = (settings && settings.messageLevel ? settings.messageLevel : hostApi.DiagnosticLevel.Basic);
                 id = logger.log(action, obj, messageLevel); 
             }
         } catch (ignore) {}
@@ -402,36 +286,45 @@ export class Host extends Dispatchable {
 
     /**** APIs ****/
 
-    /* Authentication */
-    getEnvironments(email: string) {
-        return (<Promise<HostGetEnvironmentsResponse>>this.apiCall("auth/GetEnvironments", { email: email }, {}, false))
-            .then(response => response.environments);
+    /* Sign-in */
+
+    // Returns the Power BI environments of the account with this email address, or an empty list if the
+    // service doesn't know the account
+    discoverServiceEnvironments(email: string) {
+        return this.apiClientCall("DiscoverServiceEnvironments", init => hostApi.discoverServiceEnvironments({ email: email }, init));
     }
 
-    signIn(request?: HostSignInRequest) {
-        const logSettings: ApiLogSettings = {};
+    // The host shows the Windows sign-in window, or opens the sign-in page in the system browser, and responds
+    // once the user signs in or closes the window, which can take minutes. The result is the account, or
+    // undefined if the user closed the window. abortSignIn stops waiting
+    signIn(request: hostApi.SignInRequest) {
 
-        return (<Promise<HostSignInResponse>>this.apiCall("auth/SignIn", request || {}, { method: "POST" }, false, logSettings))
-            .then(response => response?.account);
+        // The host runs one sign-in at a time and rejects a second one with SignInInProgress, so the request
+        // waits for the startup sign-in. The wait is inside the registered call, so if abortSignIn runs in the
+        // meantime, fetch gets an aborted signal and sends nothing
+        return this.apiClientCall("SignIn", init => auth.startupSignIn.then(() => hostApi.signIn(request, init)))
+            .then(result => result.account);
+    }
+    abortSignIn() {
+        this.apiAbortByAction("SignIn");
     }
 
-    /*signIn(email?: string) {
-        const logSettings: ApiLogSettings = {};
-
-        return <Promise<Account>>this.apiCall("auth/SignIn", email ? { email: email } : {}, {}, false, logSettings);
-    }*/
+    // Signs in silently with the tokens that the host cached. The result is undefined if the sign-in needs user
+    // interaction
+    signInSilently(request: hostApi.SignInRequest) {
+        return this.apiClientCall("SignInSilently", init => hostApi.signInSilently(request, init))
+            .then(result => result.account);
+    }
 
     signOut() {
-        const logSettings: ApiLogSettings = {};
-
-        return this.apiCall("auth/SignOut", {}, {}, false, logSettings);
+        return this.apiClientCall("SignOut", init => hostApi.signOut(init));
     }
 
-    getUserAvatar() {
-        return <Promise<string>>this.apiCall("auth/GetUserAvatar", {}, {}, false);
+    // Returns the picture of the signed-in account as a data URL, or undefined if the account has no picture
+    getAccountPicture() {
+        return this.apiClientCall("GetAccountPicture", init => hostApi.getAccountPicture(init))
+            .then(result => result.picture);
     }
-
-
 
     /* Analyze Model */
 
@@ -459,15 +352,16 @@ export class Host extends Dispatchable {
     validateReportConnection(report: PBIDesktopReport): Promise<PBIDesktopReport> {
         const logSettings: ApiLogSettings = {};
 
-        const connectionError = (connectionMode: PBIDesktopReportConnectionMode) => {
-            let errorKey = `errorReportConnection${PBIDesktopReportConnectionMode[connectionMode]}`;
+        // The string keys are errorReportConnection followed by the host's DesktopReportConnectionMode name
+        const connectionError = (connectionMode: hostApi.DesktopReportConnectionMode) => {
+            let errorKey = `errorReportConnection${connectionMode}`;
             let message = i18n(errorKey in strings ? (<any>strings)[errorKey] : strings.errorConnectionUnsupported);
 
             return AppError.InitFromProblemCode(AppProblem.ConnectionUnsupported, message);
         };
 
         return new Promise((resolve, reject) => {
-            if (report.connectionMode == PBIDesktopReportConnectionMode.Supported) {
+            if (report.connectionMode == hostApi.DesktopReportConnectionMode.Supported) {
                 resolve(report);
             } else {
                 this.apiLog("api/GetModelFromReport", report, logSettings);
@@ -476,67 +370,56 @@ export class Host extends Dispatchable {
         });
     }
 
-    getModelFromDataset(dataset: PBICloudDataset) {
+    getModelFromSemanticModel(model: SemanticModel) {
         const logSettings: ApiLogSettings = {};
 
-        return this.validateDatasetConnection(dataset)
-            .then(dataset => {
-                return this.apiCall("api/GetModelFromDataset", dataset, { method: "POST" }, true, logSettings)
-                    .then(database => <[TabularDatabase, PBICloudDataset]>[database, dataset]);
+        return this.validateSemanticModelConnection(model)
+            .then(model => {
+                return this.apiCall("api/GetModelFromDataset", model, { method: "POST" }, true, logSettings)
+                    .then(database => <[TabularDatabase, SemanticModel]>[database, model]);
             });
     }
-    validateDatasetConnection(dataset: PBICloudDataset): Promise<PBICloudDataset> {
+
+    /**
+     * Returns the model as the host currently lists it. A document keeps the model it was opened with, whose
+     * name and connection mode may be stale; a model opened by an activation has only its ID. Rejects with the
+     * reason if the host no longer lists the model or the application can't open it.
+     */
+    validateSemanticModelConnection(model: SemanticModel): Promise<SemanticModel> {
         const logSettings: ApiLogSettings = {};
 
-        const connectionError = (connectionMode: PBICloudDatasetConnectionMode, diagnostic?: any) => {
-            let errorKey = `errorDatasetConnection${PBICloudDatasetConnectionMode[connectionMode]}`;
-            let message = i18n(errorKey in strings ? (<any>strings)[errorKey] : strings.errorConnectionUnsupported);
-            let details = (diagnostic ? JSON.stringify(diagnostic) : null);
+        return this.listSemanticModels()
+            .then(models => {
+                const listed = findSemanticModel(models, model.id);
+                if (listed && listed.connectionMode == hostApi.SemanticModelConnectionMode.Supported)
+                    return listed;
 
-            return AppError.InitFromProblemCode(AppProblem.ConnectionUnsupported, message, details);
-        };
+                this.apiLog("api/GetModelFromDataset", listed ?? model, logSettings);
 
-        return new Promise((resolve, reject) => {
-            this.listDatasets()
-                .then((datasets: PBICloudDataset[]) => {
-                    let foundDataset = dataset;
-                    for (let i = 0; i < datasets.length; i++) {
-                        if (datasets[i].serverName == dataset.serverName && datasets[i].databaseName == dataset.databaseName) {
-                            foundDataset = datasets[i];
-                            if (foundDataset.connectionMode == PBICloudDatasetConnectionMode.Supported) {
-                                resolve(foundDataset);
-                                return;
-                            }
-                            break;
-                        }
-                    }
+                // The string key is errorDatasetConnection followed by the host's SemanticModelConnectionMode name
+                const errorKey = (listed ? `errorDatasetConnection${listed.connectionMode}` : "errorDatasetNotFound");
+                const message = i18n(errorKey in strings ? (<any>strings)[errorKey] : strings.errorConnectionUnsupported);
 
-                    this.apiLog("api/GetModelFromDataset", foundDataset, logSettings);
-                    reject(connectionError(foundDataset.connectionMode, foundDataset.diagnostic));
-                })
-                .catch(error => {
-                    reject(error);
-                });
-        });
+                throw AppError.InitFromProblemCode(AppProblem.ConnectionUnsupported, message);
+            });
     }
 
     listReports() {
-        return (<Promise<PBIDesktopReport[]>>this.apiCall("api/ListReports"))
-            .then(response => response ?? []);
+        return this.apiClientCall("ListDesktopReports", init => hostApi.listDesktopReports(init));
     }
 
-    listDatasets() {
-        const logSettings: ApiLogSettings = {}; 
-
-        return <Promise<PBICloudDataset[]>>this.apiCall("api/ListDatasets", {}, {}, true, logSettings);
+    // Returns the semantic models of the signed-in account. The host reads them from the Power BI service on
+    // every call. Prompts the user to sign in if no account is signed in
+    listSemanticModels() {
+        return this.callWithSignIn("ListSemanticModels", init => hostApi.listSemanticModels(init));
     }
 
-    exportVpax(datasource: PBIDesktopReport | PBICloudDataset, type: DocType) {
-        return <Promise<boolean>>this.apiCall(`api/ExportVpaxFrom${type == DocType.dataset ? "Dataset" : "Report"}`, datasource, { method: "POST" })
+    exportVpax(datasource: PBIDesktopReport | SemanticModel, type: DocType) {
+        return <Promise<boolean>>this.apiCall(`api/ExportVpaxFrom${type == DocType.semanticModel ? "Dataset" : "Report"}`, datasource, { method: "POST" })
             .then(response => (response !== null));
     }
     abortExportVpax(type: DocType) {
-        this.apiAbortByAction(`api/ExportVpaxFrom${type == DocType.dataset ? "Dataset" : "Report"}`);
+        this.apiAbortByAction(`api/ExportVpaxFrom${type == DocType.semanticModel ? "Dataset" : "Report"}`);
     }
 
     /* Format DAX */
@@ -547,30 +430,30 @@ export class Host extends Dispatchable {
         return <Promise<FormattedMeasure[]>>this.apiCall("api/FormatDax", request, { method: "POST" }, true, logSettings);
     }
     abortFormatDax(type: DocType) {
-        this.apiAbortByAction(["api/FormatDax", `api/Update${type == DocType.dataset ? "Dataset" : "Report"}`]);
+        this.apiAbortByAction(["api/FormatDax", `api/Update${type == DocType.semanticModel ? "Dataset" : "Report"}`]);
     }
 
-    updateModel(request: UpdatePBIDesktopReportRequest | UpdatePBICloudDatasetRequest, type: DocType) {
+    updateModel(request: UpdatePBIDesktopReportRequest | UpdateSemanticModelRequest, type: DocType) {
         const logSettings: ApiLogSettings = {};
         
-        return <Promise<DatabaseUpdateResult>>this.apiCall(`api/Update${type == DocType.dataset ? "Dataset" : "Report"}`, request, { method: "POST" }, true, logSettings);
+        return <Promise<DatabaseUpdateResult>>this.apiCall(`api/Update${type == DocType.semanticModel ? "Dataset" : "Report"}`, request, { method: "POST" }, true, logSettings);
     }
 
     /* Export Data */
 
-    exportData(request: ExportDelimitedTextFromPBIReportRequest | ExportDelimitedTextFromPBICloudDatasetRequest | ExportExcelFromPBIReportRequest | ExportExcelFromPBICloudDatasetRequest, format: ExportDataFormat, type: DocType) {
-        return <Promise<ExportDataJob>>this.apiCall(`api/Export${format}From${type == DocType.dataset ? "Dataset" : "Report"}`, request, { method: "POST" }, true, null, 0);
+    exportData(request: ExportDelimitedTextFromPBIReportRequest | ExportDelimitedTextFromSemanticModelRequest | ExportExcelFromPBIReportRequest | ExportExcelFromSemanticModelRequest, format: ExportDataFormat, type: DocType) {
+        return <Promise<ExportDataJob>>this.apiCall(`api/Export${format}From${type == DocType.semanticModel ? "Dataset" : "Report"}`, request, { method: "POST" }, true, null, 0);
     }
 
-    queryExportData(datasource: PBIDesktopReport | PBICloudDataset, type: DocType) {
-        return <Promise<ExportDataJob>>this.apiCall(`api/QueryExportFrom${type == DocType.dataset ? "Dataset" : "Report"}`, datasource, { method: "POST" });
+    queryExportData(datasource: PBIDesktopReport | SemanticModel, type: DocType) {
+        return <Promise<ExportDataJob>>this.apiCall(`api/QueryExportFrom${type == DocType.semanticModel ? "Dataset" : "Report"}`, datasource, { method: "POST" });
     }
 
     abortExportData(type: DocType) {
 
         let actions: string[] = [];
         Object.values(ExportDataFormat).forEach(format => {
-            actions.push(`api/Export${format}From${type == DocType.dataset ? "Dataset" : "Report"}`);
+            actions.push(`api/Export${format}From${type == DocType.semanticModel ? "Dataset" : "Report"}`);
         });
         this.apiAbortByAction(actions);
     }
@@ -602,54 +485,71 @@ export class Host extends Dispatchable {
 
     /* Application */
 
-    changeTheme(theme: ThemeType) {
-        return this.apiCall("api/ChangeTheme", { theme: theme });
-    }
-
     getOptions() {
-        return <Promise<Options>>this.apiCall("api/GetOptions");
+        return this.apiClientCall("GetOptions", init => hostApi.getOptions(init))
+            .then(userOptions => <Options>userOptions);
     }
 
+    // When the host can't save the options, it keeps the previous ones while the options dialog still shows the
+    // change, so a notification tells the user
     updateOptions(options: Options) {
-        return this.apiCall("api/UpdateOptions", options, { method: "POST" })
+        return this.apiClientCall("UpdateOptions", init => hostApi.updateOptions(options, init))
             .then(() => true)
-            .catch(ignore => false);
+            .catch((error: AppError) => {
+                if (error.code === hostApi.ProblemCode.SettingsSaveFailed) {
+                    logger.logError(error);
+                    notificationCenter.add(new Notify(error.message, null, null, true, true));
+                }
+                return false;
+            });
     }
 
+    // Opens a URL in the default browser through POST /browser/open. Callers don't wait for the result, so a
+    // failure, such as a URL that isn't on a trusted site, is only logged.
     navigateTo(url: string) {
-        return this.apiCall("api/NavigateTo", { address: url });
+        return this.apiClientCall("OpenInBrowser", init => hostApi.openInBrowser({ address: url }, init))
+            .catch((error: AppError) => logger.logError(error));
     }
 
-    getDiagnostics(after: number, max: number) {
-        return <Promise<DiagnosticLogPage>>this.apiCall("api/GetDiagnostics", { after: after, max: max });
+    getLog(after: number) {
+        return this.apiClientCall("GetLog", init => hostApi.getLog({ after: after }, init));
     }
 
-    getCurrentVersion() {
-        return <Promise<BravoUpdate>>this.apiCall("api/GetCurrentVersion");
+    getLatestRelease() {
+        return this.apiClientCall("GetLatestRelease", init => hostApi.getLatestRelease(init));
     }
 
     fileSystemOpen(path: string) {
         return this.apiCall("api/FileSystemOpen", { path: path });
     }
 
-    openPBIX() {
-        return <Promise<PBIDesktopReport>>this.apiCall("api/PBIDesktopOpenPBIX", { waitForStarted: true });
-    }
-    abortOpenPBIX() {
-        this.apiAbortByAction("api/PBIDesktopOpenPBIX");
+    // The host shows the Windows dialog for opening a file of the type and responds when the user closes it, with
+    // the path of the chosen file, or with none if the user canceled
+    chooseFile(type: hostApi.FileType) {
+        return this.apiClientCall("ChooseFile", init => hostApi.chooseFile({ type: type }, init))
+            .then(result => result.path);
     }
 
-    updateProxyCredentials() {
-        return <Promise<boolean>>this.apiCall("api/UpdateProxyCredentials")
-            .then(response => (response !== null));
-    } 
+    // Power BI Desktop opens the file, and the host responds with its report once Power BI Desktop has loaded it,
+    // which can take minutes, or with none if Power BI Desktop closes first, for example because the user closed it.
+    // abortOpenDesktopReport stops the wait, not Power BI Desktop
+    openDesktopReport(path: string) {
+        return this.apiClientCall("OpenDesktopReport", init => hostApi.openDesktopReport({ path: path }, init))
+            .then(result => result.report);
+    }
+    abortOpenDesktopReport() {
+        this.apiAbortByAction("OpenDesktopReport");
+    }
+
+    // The host shows the Windows credential dialog and responds when the user has closed it. The response says
+    // whether the user entered credentials, which the host stores in the Windows Credential Manager
+    promptProxyCredentials() {
+        return this.apiClientCall("PromptProxyCredentials", init => hostApi.promptProxyCredentials(init))
+            .then(result => result.entered);
+    }
 
     deleteProxyCredentials() {
-        this.apiCall("api/DeleteProxyCredentials");
-    }
-
-    openCredentialsManager() {
-        this.apiCall("api/OpenControlPanelItem", { canonicalName: "/name Microsoft.CredentialManager /page ?SelectedVault=CredmanVault" });
+        return this.apiClientCall("DeleteProxyCredentials", init => hostApi.deleteProxyCredentials(init));
     }
 
     /* Templates Development */

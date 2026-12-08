@@ -4,18 +4,17 @@
  * https://www.sqlbi.com
 */
 
-import { ApplicationInsights, ICustomProperties, IEventTelemetry, IExceptionTelemetry, IMetricTelemetry, IPageViewTelemetry } from '@microsoft/applicationinsights-web'
+import { ApplicationInsights, ICustomProperties, IEventTelemetry, IExceptionTelemetry, IMetricTelemetry, IPageViewTelemetry, ITelemetryItem } from '@microsoft/applicationinsights-web'
 import { Idle } from '../helpers/idle';
 import { Utils } from '../helpers/utils';
 import { optionsController, debug } from '../main';
-import { ProblemDetails } from './host';
+import { TelemetryDetails } from '../generated/bravo';
 
-export interface TelemetryConfig {
-   connectionString: string,
-   contextComponentVersion?: string,
-   contextSessionId?: string,
-   contextUserId?: string,
-   globalProperties?: any
+/** The details of an error that the web UI reports as telemetry. */
+export interface TrackedProblem {
+   status?: number
+   title?: string
+   traceId?: string
 }
 
 export class Telemetry {
@@ -26,64 +25,85 @@ export class Telemetry {
    history: string[] = [];
    idle: Idle;
 
-   constructor(config: TelemetryConfig) {
+   /**
+    * @param details The connection string and the context values for telemetry items, from `GET /telemetry`.
+    * Without a connection string, the build has no telemetry endpoint, so nothing is sent regardless of the
+    * telemetry option.
+    */
+   constructor(private readonly details: TelemetryDetails) {
 
+      this.idle = new Idle();
+      this.enabled = false;
+      if (!details.connectionString) return;
+
+      this.applyConsent();
+
+      // A change to the telemetry option takes effect immediately, whether it enables or disables telemetry
+      optionsController.on("telemetryEnabled.change", () => this.applyConsent());
+
+      window.addEventListener('beforeunload', () => this.destroy());
+   }
+
+   /**
+    * Applies the telemetry option, which `getOption` reads from the `TelemetryEnabled` policy when that policy is
+    * configured. When telemetry is enabled, creates the SDK instance if there isn't one, and tracks the `Start` event
+    * once per page load. When it's disabled, nothing more is sent, and the items waiting to be sent are discarded.
+    */
+   private applyConsent() {
       this.enabled = optionsController.getOption("telemetryEnabled");
 
-      // Configuration options at https://docs.microsoft.com/en-us/azure/azure-monitor/app/javascript
-      this.appInsights = new ApplicationInsights({ config: {
-         connectionString: config.connectionString,
+      if (this.enabled && !this.appInsights)
+         this.appInsights = this.createSender();
+
+      if (this.appInsights) {
+         // The SDK reads `disableTelemetry` for each item and each send. While it's true, the SDK drops new items,
+         // and a send clears the buffers, including their copy in session storage, without sending anything.
+         // `flush` runs that send. This is the behavior of version 2.8.18, which package.json pins. Check it again
+         // before changing the version. web/tests/controllers/telemetry.test.ts covers it
+         this.appInsights.config.disableTelemetry = !this.enabled;
+         if (!this.enabled)
+            this.appInsights.flush(false);
+      }
+
+      this.trackAppOpen();
+   }
+
+   private createSender(): ApplicationInsights {
+
+      // Configuration options: https://learn.microsoft.com/azure/azure-monitor/app/javascript-sdk-configuration.
+      // These are the 1.0.x options. The SDK sends only the items that this class tracks, plus its own critical
+      // internal errors as trace items, one of which contains the WebView2 user agent. Automatic collection is
+      // disabled for unhandled exceptions, fetch and XMLHttpRequest calls, route changes, and page visit time. The
+      // SDK sets no cookies. It keeps unsent items in session storage and sends them when the page is reloaded
+      const appInsights = new ApplicationInsights({ config: {
+         connectionString: this.details.connectionString,
          disableCookiesUsage: true,
          disableExceptionTracking: true,
          disablePageUnloadEvents: ["beforeunload", "unload", "visibilitychange", "pagehide"],
          disablePageShowEvents: ["pageshow", "visibilitychange"],
          disableFetchTracking: true,
          disableAjaxTracking: true,
-         //enableDebug: debug.enabled,
          autoTrackPageVisitTime: false,
-         enableAutoRouteTracking: false,
-         disableTelemetry: !this.enabled
+         enableAutoRouteTracking: false
       } });
-      this.appInsights.loadAppInsights();
+      appInsights.loadAppInsights();
 
-      // Set telemetry context
-      if (config.contextComponentVersion)
-         this.appInsights.context.application.ver = config.contextComponentVersion;
-      
-      if (config.contextSessionId)
-         this.appInsights.context.session.id = config.contextSessionId;
+      // The values come from the host, so the items from the web UI and from the host have the same user ID,
+      // session ID, and version
+      appInsights.context.application.ver = this.details.version;
+      appInsights.context.session.id = this.details.sessionId;
+      appInsights.context.user.id = this.details.userId;
 
-      if (config.contextUserId)
-         this.appInsights.context.user.id = config.contextUserId;
-      
-      if (config.globalProperties) {
-         this.appInsights.addTelemetryInitializer(initializer => {
-            for (let property in config.globalProperties)
-               initializer.data[property] = config.globalProperties[property];
-         });
-      }
+      appInsights.addTelemetryInitializer((item: ITelemetryItem) => {
+         // The SDK creates a page view performance item for the first page view on its own, so drop it
+         if (item.baseType === "PageviewPerformanceData")
+            return false;
 
-      this.trackAppOpen();
-
-      // Detect telemetry option change
-      optionsController.on("telemetryEnabled.change", (changedOptions: any) => {
-
-         this.enabled = optionsController.getOption("telemetryEnabled");
-
-         this.appInsights.updateSnippetDefinitions({
-            config: {
-               disableTelemetry: !this.enabled
-            }
-         });
-         this.trackAppOpen();
-         
+         item.data = { ...item.data, ...this.details.properties };
+         debug.logTelemetry(item.baseType, item.baseData, item.data);
       });
 
-      window.addEventListener('beforeunload', e => {
-         this.destroy();
-      });
-
-      this.idle = new Idle();
+      return appInsights;
    }
 
    trackAppOpen() {
@@ -99,20 +119,19 @@ export class Telemetry {
       this.track("End");
    }
 
-   trackError(problem: ProblemDetails, props?: ICustomProperties) {
+   trackError(problem: TrackedProblem, props?: ICustomProperties) {
       if (!this.enabled) return;
 
       const traceId = (problem.traceId ? problem.traceId : Utils.Text.uuid());
-      const exception: IExceptionTelemetry = { 
+      const exception: IExceptionTelemetry = {
          id: traceId,
          exception: {
             name: String(problem.status),
             message: problem.title
          }
       };
-      
-      if (!debug.catchTelemetryTracking("error", exception, props))
-         this.appInsights.trackException(exception, props);
+
+      this.appInsights.trackException(exception, props);
    }
 
    track(eventName: string, props?: ICustomProperties) {
@@ -120,8 +139,7 @@ export class Telemetry {
 
       const event: IEventTelemetry = { name: eventName };
 
-      if (!debug.catchTelemetryTracking("event", event, props))
-         this.appInsights.trackEvent(event, props);
+      this.appInsights.trackEvent(event, props);
    }
 
    trackPage(pageName: string) {
@@ -133,8 +151,7 @@ export class Telemetry {
 
       const pageView: IPageViewTelemetry = { name: pageName };
 
-      if (!debug.catchTelemetryTracking("pageView", pageView))
-         this.appInsights.trackPageView(pageView);
+      this.appInsights.trackPageView(pageView);
    }
 
    trackPreviousPage() {
@@ -152,8 +169,7 @@ export class Telemetry {
          const metric: IMetricTelemetry = { name: "PageVisitTime", average: seconds };
          const props: ICustomProperties = { "PageName": this.history[this.history.length - 1] };
 
-         if (!debug.catchTelemetryTracking("metric", metric, props))
-            this.appInsights.trackMetric(metric, props);
+         this.appInsights.trackMetric(metric, props);
       }
       this.idle.reset();
    }
@@ -162,6 +178,6 @@ export class Telemetry {
       this.trackPageTime();
       this.idle.destroy();
       this.trackAppClose();
-      this.appInsights.flush();
+      this.appInsights?.flush();
    }
 }

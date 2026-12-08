@@ -5,11 +5,10 @@
 */
 
 import { _ } from '../helpers/utils';
-import { auth, host, logger, optionsController } from '../main';
+import { auth, host, logger } from '../main';
 import { strings } from '../model/strings';
-import { Dialog, DialogResponse } from './dialog';
+import { Dialog } from './dialog';
 import { i18n } from '../model/i18n';
-import { Loader } from '../helpers/loader';
 import { SignInRequest } from '../controllers/auth';
 import { AppError } from '../model/exceptions';
 
@@ -21,6 +20,7 @@ export class PowerBISignin extends Dialog {
     emailInput: HTMLInputElement;
     signInButton: HTMLElement;
     envListContainer: HTMLElement;
+    errorContainer: HTMLElement;
     lastCheckedEmail: string;
 
     checkTimeout: number;
@@ -34,8 +34,9 @@ export class PowerBISignin extends Dialog {
 
         let html = `
             <p>${i18n(strings.powerBiSigninDescription)}</p>
-            <input class="signin-email" type="email" placeholder="${i18n(strings.emailAddressPlaceholder)}" value="${cachedAccount ? cachedAccount.email : ""}">
+            <input class="signin-email" type="email" placeholder="${i18n(strings.emailAddressPlaceholder)}" value="${cachedAccount ? cachedAccount.userPrincipalName : ""}">
             <div class="env-list"></div>
+            <div class="signin-error"></div>
         `;
         this.body.insertAdjacentHTML("beforeend", html);
 
@@ -44,10 +45,11 @@ export class PowerBISignin extends Dialog {
         this.signInButton = <HTMLElement>_(".signin-do", this.element);
 
         this.envListContainer = <HTMLElement>_(".env-list", this.element);
+        this.errorContainer = <HTMLElement>_(".signin-error", this.element);
 
         if (cachedAccount) {
             this.data = {
-                email: cachedAccount.email,
+                email: cachedAccount.userPrincipalName,
                 environments: cachedAccount.environments,
                 environmentName: cachedAccount.environmentName
             };
@@ -63,15 +65,6 @@ export class PowerBISignin extends Dialog {
             });
         });
 
-        this.signInButton.addEventListener("click", e => {
-            if (this.signInButton.hasAttribute("disabled")) return;
-
-            this.element.classList.add("wait");
-            setTimeout(() => {
-                this.signInButton.toggleAttr("disabled", true);
-            }, 300);
-        })
-
         this.element.addLiveEventListener("change", ".signin-env", (e, element: HTMLSelectElement)=> {
             this.data.environmentName = element.value;
         });
@@ -82,6 +75,7 @@ export class PowerBISignin extends Dialog {
         if (this.lastCheckedEmail != email) {
             this.lastCheckedEmail = email;
             this.signInButton.toggleAttr("disabled", true);
+            this.showError("");
             this.data = null;
 
             if (email != "") {
@@ -90,7 +84,7 @@ export class PowerBISignin extends Dialog {
                 window.clearTimeout(this.checkTimeout);
                 this.checkTimeout = window.setTimeout(() => {
 
-                    host.getEnvironments(email)
+                    host.discoverServiceEnvironments(email)
                         .then(environments => {
                             if (environments && environments.length) {
 
@@ -135,6 +129,21 @@ export class PowerBISignin extends Dialog {
         this.envListContainer.innerHTML = html;
     }
 
+    // The has-error class makes the dialog taller to fit the message (dialog.less)
+    showError(message: string) {
+        this.errorContainer.innerText = message;
+        this.element.classList.toggle("has-error", message != "");
+    }
+
+    // While the host signs in, the dialog shows its wait state and the button can't start a second sign-in
+    setWaiting(waiting: boolean) {
+        if (waiting)
+            this.showError("");
+
+        this.element.classList.toggle("wait", waiting);
+        this.signInButton.toggleAttr("disabled", waiting);
+    }
+
     renderEnvironmentsError(message: string) {
         this.envListContainer.innerHTML = `
             <span class="status">
@@ -145,17 +154,31 @@ export class PowerBISignin extends Dialog {
 
     onAction(action: string, resolve: any, reject: any) {
         if (action == "signin") {
+            this.setWaiting(true);
+
             auth.signIn(this.data)
-                .then(() => {
-                    super.onAction(action, resolve, reject);
+                .then(signedIn => {
+
+                    // If the user closed the sign-in window, stay in the dialog and show nothing
+                    if (signedIn)
+                        super.onAction(action, resolve, reject);
+                    else
+                        this.setWaiting(false);
                 })
-                .catch(ignore => {
-                    this.signInButton.toggleAttr("disabled", false);
-                    this.element.classList.remove("wait");
+                .catch((error: AppError) => {
+
+                    // An aborted request means that Cancel closed this dialog. For any other failure, show the
+                    // message and the host's detail, which is in English and identifies the Microsoft Entra ID error
+                    if (!error.requestAborted) {
+                        this.showError([error.message, error.details].filter(text => text).join("\n"));
+                        try { logger.logError(error); } catch(ignore) {}
+                    }
+
+                    this.setWaiting(false);
                 });
         } else {
             if (action == "cancel" && this.element.classList.contains("wait"))
-                host.apiAbortByAction("auth/SignIn");
+                host.abortSignIn();
 
             super.onAction(action, resolve, reject);
         }

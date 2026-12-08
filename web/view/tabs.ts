@@ -4,10 +4,8 @@
  * https://www.sqlbi.com
 */
 
-import { ThemeChangeArg, ThemeType } from '../controllers/theme';
 import { ContextMenu } from '../helpers/contextmenu';
 import { Dic, Utils, _, __ } from '../helpers/utils';
-import { optionsController, themeController } from '../main';
 import { Doc, DocType } from '../model/doc';
 import { i18n } from '../model/i18n'; 
 import { strings } from '../model/strings';
@@ -24,6 +22,14 @@ export interface RemovedTabInfo {
 }
 
 export class Tabs extends View {
+
+    // The icon CSS class for each document type. Semantic models keep the stylesheet's existing class name,
+    // icon-dataset
+    static IconClasses: Record<DocType, string> = {
+        [DocType.vpax]: "icon-vpax",
+        [DocType.pbix]: "icon-pbix",
+        [DocType.semanticModel]: "icon-dataset"
+    };
 
     tabs: Dic<string> = {};
     tabIncremental = 0;
@@ -114,7 +120,7 @@ export class Tabs extends View {
         this.chromeTabs.addTab({
             title: name,
             id: id,
-            favicon: `icon-${DocType[doc.type]}`
+            favicon: Tabs.IconClasses[doc.type]
         });
     }
 

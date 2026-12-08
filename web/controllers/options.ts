@@ -6,45 +6,21 @@
 
 import { Dispatchable } from '../helpers/dispatchable';
 import { Dic, Utils } from '../helpers/utils';
-import { host, logger } from '../main';
+import { application, host, logger } from '../main';
 import { DateTemplate } from '../model/dates';
 import { AppError } from '../model/exceptions';
 import { DaxLineBreakStyle } from '../model/tabular';
 import { MultiViewPaneMode } from '../view/multiview-pane';
-import { ThemeType } from './theme';
+import { DiagnosticLevel, PolicyDetails, ProxyType, Theme, UserOptions } from '../generated/bravo';
 
-export interface Options {
-    theme: ThemeType
-    telemetryEnabled: boolean
-    customTemplatesEnabled: boolean
-    updateCheckEnabled: boolean
-    useSystemBrowserForAuthentication: boolean
-    diagnosticLevel: DiagnosticLevelType
-    proxy: ProxyOptions
+/**
+ * The user options as returned by the host API (UserOptions), with a type for customOptions. customOptions holds
+ * the options that only the web UI reads. The host stores this JSON value and returns it unchanged. An enum inside
+ * it, such as DaxFormatterLineStyle, stays a numeric enum instead of being replaced by names, because a settings
+ * file saved by 1.0.x contains these numbers, and 1.0.x and 1.1.0 read the same file.
+ */
+export interface Options extends UserOptions {
     customOptions?: ClientOptions
-} 
-
-export interface Policies {
-    telemetryEnabled?: boolean | null
-    updateCheckEnabled?: boolean | null
-    useSystemBrowserForAuthentication?: boolean | null
-    builtInTemplatesEnabled?: boolean | null
-    customTemplatesEnabled?: boolean | null
-    customTemplatesOrganizationRepositoryPath?: string | null
-}
-
-export interface ProxyOptions {
-    type: ProxyType
-    useDefaultCredentials: boolean
-    address: string
-    bypassOnLocal: boolean
-    bypassList: string
-}
-
-export enum ProxyType {
-    None = 0,
-    System = 1,
-    Custom = 2
 }
 
 export interface ClientOptions {
@@ -94,12 +70,6 @@ export enum DaxFormatterLineStyle {
 export enum DaxFormatterSpacingStyle {
     SpaceAfterFunction = 0, 
     NoSpaceAfterFunction = 1
-}
-
-export enum DiagnosticLevelType {
-    None = 0,
-    Basic = 1,
-    Verbose = 2,
 }
 
 export class OptionsStore<T> extends Dispatchable {
@@ -182,10 +152,10 @@ export class OptionsStore<T> extends Dispatchable {
 export class OptionsController extends OptionsStore<Options> {
 
     defaultOptions: Options = {
-        theme: ThemeType.Auto,
+        theme: Theme.Auto,
         telemetryEnabled: true,
         customTemplatesEnabled: true,
-        diagnosticLevel: DiagnosticLevelType.None,
+        diagnosticLevel: DiagnosticLevel.None,
         updateCheckEnabled: true,
         useSystemBrowserForAuthentication: false,
         proxy: {
@@ -197,7 +167,7 @@ export class OptionsController extends OptionsStore<Options> {
         },
         customOptions: {
             sidebarCollapsed: false,
-            locale: CONFIG.culture.ietfLanguageTag, //navigator.language,
+            locale: application.culture.ietfLanguageTag, //navigator.language,
             formatting: {
                 preview: false,
                 previewLayout: MultiViewPaneMode.Tabs,
@@ -226,7 +196,7 @@ export class OptionsController extends OptionsStore<Options> {
         }
     };
 
-    constructor(options?: Options, public policies: Policies = {}) {
+    constructor(options?: Options, public policies: PolicyDetails = {}) {
         super(options);
 
         if (options) {

@@ -1,0 +1,18 @@
+{
+  // The TypeScript project for the window tests and the Playwright configuration files, which run in Node.js.
+  // It adds the Node.js types to the options in ../tsconfig.json, because the project for the web UI sources
+  // doesn't include them. The callbacks that a test passes to page.evaluate run in the web UI and use the DOM types.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": [
+      "node"
+    ]
+  },
+  "include": [
+    "**/*.ts",
+    "**/*.mts",
+    "../playwright.config.ts",
+    "../playwright.screens.config.ts"
+  ],
+  "exclude": []
+}

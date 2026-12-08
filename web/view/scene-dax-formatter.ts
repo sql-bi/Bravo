@@ -13,11 +13,11 @@ import { Alert } from './alert';
 import { FormattedMeasure, TabularMeasure, daxName } from '../model/tabular';
 import { ContextMenu } from '../helpers/contextmenu';
 import { Loader } from '../helpers/loader';
-import * as sanitizeHtml from 'sanitize-html';
+import sanitizeHtml from 'sanitize-html';
 import { DocScene } from './scene-doc';
 import { LoaderScene } from './scene-loader';
 import { ErrorScene } from './scene-error';
-import { FormatDaxRequest, FormatDaxRequestOptions, UpdatePBICloudDatasetRequest, UpdatePBIDesktopReportRequest } from '../controllers/host';
+import { FormatDaxRequest, FormatDaxRequestOptions, UpdateSemanticModelRequest, UpdatePBIDesktopReportRequest } from '../controllers/host';
 import { SuccessScene } from './scene-success';
 import { AppError, AppProblem } from '../model/exceptions';
 import { ClientOptionsFormattingRegion, DaxFormatterLineStyle, DaxFormatterSpacingStyle } from '../controllers/options';
@@ -608,9 +608,9 @@ export class DaxFormatterScene extends DocScene {
                 }
 
                 let updateRequest;
-                if (this.doc.type == DocType.dataset) {
-                    updateRequest = <UpdatePBICloudDatasetRequest>{
-                        dataset: this.doc.sourceData,
+                if (this.doc.type == DocType.semanticModel) {
+                    updateRequest = <UpdateSemanticModelRequest>{
+                        semanticModel: this.doc.sourceData,
                         measures: formattedMeasures
                     };
                 } else if (this.doc.type == DocType.pbix) {

@@ -30,7 +30,11 @@ export class Connect extends Dialog {
     openDocIds: string[];
     data: ConnectResponseData;
 
-    constructor(openDocIds: string[]) {
+    /**
+     * @param selectedId The ID of the tab that the dialog opens on, or the first tab if it's omitted. Menu selects
+     * that tab in its constructor, so the tab's onRender and onChange are called once.
+     */
+    constructor(openDocIds: string[], selectedId?: string) {
 
         super("connect", document.body, i18n(strings.connectDialogTitle), [
             { name: i18n(strings.dialogOpen), action: "ok" },
@@ -69,7 +73,10 @@ export class Connect extends Dialog {
                 onDestroy: ()=> { connectFile.destroy() },
                 onChange: ()=> { connectFile.appear() },
             }
-        });
+        }, true, selectedId);
+
+        // Menu selected the tab in its constructor, before listen() subscribed to its changes
+        this.data.lastOpenedMenu = this.menu.currentItems[0];
 
         this.listen();
     }
@@ -77,14 +84,6 @@ export class Connect extends Dialog {
     listen() {
 
         this.menu.on("change", (item: string) => this.data.lastOpenedMenu = item);
-    }
-
-    show(selectedId?: string) {
-        if (!selectedId)
-            selectedId = Object.keys(this.menu.items)[0];
-        this.menu.select(selectedId);
-
-        return super.show();
     }
 
     destroy() {

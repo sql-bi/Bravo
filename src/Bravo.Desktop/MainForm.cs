@@ -47,7 +47,7 @@ internal sealed class MainForm : Form, IMainForm
 
     // The web UI background colors in the two color schemes, so that the form doesn't flash another
     // color before the web UI is rendered. They're @window-back-color and @window-back-color-dark in
-    // web/css/colors.less. Change them together.
+    // web/css/colors.less. Change them together, or GetBackColor_AnyColorScheme_IsTheWebUIBackgroundColor fails.
     private static readonly Color s_lightBackColor = Color.FromArgb(0xF3, 0xF3, 0xF3);
     private static readonly Color s_darkBackColor = Color.FromArgb(0x20, 0x20, 0x20);
 
@@ -233,6 +233,14 @@ internal sealed class MainForm : Form, IMainForm
     }
 
     /// <summary>
+    /// Returns the background color of the form in the specified color scheme, which is the web UI background color.
+    /// </summary>
+    internal static Color GetBackColor(bool isDarkMode)
+    {
+        return isDarkMode ? s_darkBackColor : s_lightBackColor;
+    }
+
+    /// <summary>
     /// Determines whether the Windows app mode is dark. The registry is read on every call, because the user
     /// can change the app mode while the application is running.
     /// </summary>
@@ -389,7 +397,7 @@ internal sealed class MainForm : Form, IMainForm
         }
 
         _appliedTheme = (theme, isDarkMode);
-        BackColor = isDarkMode ? s_darkBackColor : s_lightBackColor;
+        BackColor = GetBackColor(isDarkMode);
         _webViewManager.SetTheme(theme, BackColor);
 
         // A form that isn't visible yet gets the new title bar when it's shown.

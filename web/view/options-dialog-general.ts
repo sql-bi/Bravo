@@ -4,7 +4,7 @@
  * https://www.sqlbi.com
 */
 
-import { ThemeType } from '../controllers/theme';
+import { Theme } from '../generated/bravo';
 import { OptionStruct, OptionType, Renderer } from '../helpers/renderer';
 import {  Utils, _, __ } from '../helpers/utils';
 import { app, auth, optionsController } from '../main';
@@ -34,9 +34,9 @@ export class OptionsDialogGeneral {
                 description: i18n(strings.optionThemeDescription),
                 type: OptionType.select,
                 values: [
-                    [ThemeType.Auto, i18n(strings.optionThemeValueAuto)],
-                    [ThemeType.Light, i18n(strings.optionThemeValueLight)],
-                    [ThemeType.Dark, i18n(strings.optionThemeValueDark)],
+                    [Theme.Auto, i18n(strings.optionThemeValueAuto)],
+                    [Theme.Light, i18n(strings.optionThemeValueLight)],
+                    [Theme.Dark, i18n(strings.optionThemeValueDark)],
                 ]
             },
             {
@@ -82,7 +82,7 @@ export class OptionsDialogGeneral {
                 customHtml: () => `
                     <p>
                         ${auth.signedIn ? 
-                            `${i18n(strings.signedInCtrlTitle, {name: auth.account.username})} 
+                            `${i18n(strings.signedInCtrlTitle, {name: auth.accountName})} 
                                 <br><span class="link signout">${i18n(strings.signOut)}</span>` :
                             `<div class="button signin">${i18n(strings.signIn)}</div>`
                         }
@@ -111,7 +111,7 @@ export class OptionsDialogGeneral {
                 .then((response: DialogResponse) => { 
                     if (response.action == "signin")
                         _element.parentElement.innerHTML = `
-                            ${i18n(strings.signedInCtrlTitle, {name: auth.account.username})} 
+                            ${i18n(strings.signedInCtrlTitle, {name: auth.accountName})} 
                             <span class="link signout">${i18n(strings.signOut)}</span>
                         `;
                 })

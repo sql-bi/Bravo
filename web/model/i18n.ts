@@ -4,8 +4,8 @@
  * https://www.sqlbi.com
 */
 
-import * as sanitizeHtml from 'sanitize-html';
-import { optionsController } from '../main';
+import sanitizeHtml from 'sanitize-html';
+import { application, optionsController } from '../main';
 import { strings } from './strings';
 import locales from "./i18n/locales";
 import { Dic, Utils } from '../helpers/utils';
@@ -20,6 +20,19 @@ export interface Locale {
 
 export interface LocaleFormatter {
     (value: number | string, symbol?: string): string
+}
+
+/**
+ * Returns the locale for a language tag, such as a browser's `navigator.language`. This is the locale for the
+ * whole tag if one exists, otherwise the locale for its language subtag, otherwise English.
+ */
+export function findLocale(languageTag: string): Locale {
+
+    const tag = (languageTag || "").toLowerCase();
+    const candidates = [tag, tag.split(/-|_/)[0], "en"];
+    const key = candidates.find(candidate => Object.prototype.hasOwnProperty.call(locales, candidate));
+
+    return (<Dic<Locale>>locales)[key];
 }
 
 /**
@@ -55,7 +68,7 @@ export class I18n {
     }
     private static _instance: I18n;
     public static get instance(): I18n {
-        return this._instance || (this._instance = new this(optionsController ? optionsController.options.customOptions.locale : CONFIG.culture.ietfLanguageTag /*navigator.language*/));
+        return this._instance || (this._instance = new this(optionsController ? optionsController.options.customOptions.locale : application.culture.ietfLanguageTag /*navigator.language*/));
     }
 
     get locale(): Locale {

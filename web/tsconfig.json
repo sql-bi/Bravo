@@ -1,15 +1,37 @@
 {
+  // The TypeScript project of the web UI sources, the generated API client and the Vitest unit tests.
+  // "npm run check" type-checks it with tsc. package.json allows only patch releases of TypeScript
+  // ("~6.0.3"), because a minor release of TypeScript can report new errors.
   "compilerOptions": {
-    "noImplicitAny": true,
     "module": "es2020",
     "target": "es2020",
-    "jsx": "react",
-    "allowJs": true,
-    "moduleResolution": "node",
-    "outDir": "./dist"
+    // tsc only type-checks ("noEmit"). webpack emits the JavaScript, with ts-loader in transpile-only mode.
+    // "isolatedModules" makes tsc report code that a compiler working on one file at a time, as ts-loader
+    // does in that mode, can't compile correctly. The TypeScript handbook lists these two options and
+    // "moduleResolution": "bundler" for a project that a bundler builds:
+    // https://www.typescriptlang.org/docs/handbook/modules/guides/choosing-compiler-options.html
+    "moduleResolution": "bundler",
+    "isolatedModules": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    // TypeScript 6.0 enables "strict" by default. It is off because the sources do not pass it: it reports
+    // several hundred errors, most of them from "strictNullChecks", and each fix is a decision about behavior.
+    // The four options below belong to the strict family, and the sources pass them.
+    "strict": false,
+    "noImplicitAny": true,
+    "strictBindCallApply": true,
+    "noImplicitThis": true,
+    "alwaysStrict": true
   },
+  "include": [
+    "**/*.ts"
+  ],
+  // The window tests and the Playwright configuration files run in Node.js, not in the web UI. They are a
+  // project of their own, window-tests/tsconfig.json, which has the Node.js types.
   "exclude": [
     "node_modules",
-    "dist"
+    "window-tests",
+    "playwright.config.ts",
+    "playwright.screens.config.ts"
   ]
 }

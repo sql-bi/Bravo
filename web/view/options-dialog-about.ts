@@ -8,7 +8,7 @@ import { AppVersion } from '../controllers/app';
 import { Loader } from '../helpers/loader';
 import {  _, __ } from '../helpers/utils';
 import { app, logger, optionsController, themeController } from '../main';
-import { AppError } from '../model/exceptions';
+import { AppError, AppErrorType } from '../model/exceptions';
 import { i18n } from '../model/i18n'; 
 import { strings } from '../model/strings';
 
@@ -20,6 +20,8 @@ export class OptionsDialogAbout {
         return !optionsController.optionIsPolicyLocked("updateCheckEnabled");
     }
 
+    // False only when the UpdateCheckEnabled policy disables the update check, because the host would return the
+    // UpdateCheckDisabled error for every check. When only the user option is off, the user can still check here.
     get canCheckForUpdates() {
         return (this.canChangeCheckForUpdates || optionsController.getOption("updateCheckEnabled"));
     }
@@ -81,12 +83,15 @@ export class OptionsDialogAbout {
     checkForUpdates() {
         if (!this.canCheckForUpdates) return;
 
+        // The web UI doesn't download anything itself. The download button and the release notes link are elements
+        // with an href attribute, so the click handler that App registers for such elements opens the URL in the
+        // default browser through host.navigateTo.
         const statusHtml = (newVersion: AppVersion) => 
             newVersion ? `
                 <div>
                     <div class="pending-update">${i18n(strings.appUpdateAvailable, { version: newVersion.toString() })}</div>
-                    <span class="button" href="${newVersion.info.downloadUrl}" target="downloader">${i18n(strings.appUpdateDownload)}</span> &nbsp; 
-                    <span class="link" href="${newVersion.info.changelogUrl}">${i18n(strings.appUpdateChangelog)}</span>
+                    <span class="button" href="${newVersion.info.downloadAddress}">${i18n(strings.appUpdateDownload)}</span> &nbsp; 
+                    <span class="link" href="${newVersion.info.releaseNotesAddress}">${i18n(strings.appUpdateChangelog)}</span>
                 </div>
             ` : `
                 <div class="up-to-date">${i18n(strings.appUpToDate)}</div>
@@ -102,7 +107,11 @@ export class OptionsDialogAbout {
                 })
                 .catch((error: AppError) => {
 
-                    this.updateStatusDiv.innerHTML = `<div class="notice">${i18n(strings.errorCheckForUpdates)}</div>`;
+                    // A Managed error has a known error code, and its message is the localized text for that
+                    // code, such as the text saying that the proxy server requires credentials. Any other error is
+                    // shown with the generic text
+                    const text = (error.type == AppErrorType.Managed ? error.message : i18n(strings.errorCheckForUpdates));
+                    this.updateStatusDiv.innerHTML = `<div class="notice">${text}</div>`;
  
                     try { logger.logError(error); } catch(ignore) {}
                 });

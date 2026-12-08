@@ -2,6 +2,8 @@
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
+using System.IO;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -24,10 +26,6 @@ namespace Bravo.Desktop.Tests;
 /// </summary>
 public sealed class MainFormTests
 {
-    // The web UI background colors in the two color schemes.
-    private static readonly Color s_lightBackColor = Color.FromArgb(0xF3, 0xF3, 0xF3);
-    private static readonly Color s_darkBackColor = Color.FromArgb(0x20, 0x20, 0x20);
-
     [Fact]
     public void GetTitle_ReleaseBuild_IsTheProductNameAndTheVersion()
     {
@@ -154,6 +152,19 @@ public sealed class MainFormTests
         Assert.Throws<ArgumentOutOfRangeException>(() => MainForm.IsDarkMode((Theme)99, isSystemDarkMode: false));
     }
 
+    // The form shows its background color until the web UI is rendered, so a different color would flash.
+    [Theory]
+    [InlineData(false, "window-back-color")]
+    [InlineData(true, "window-back-color-dark")]
+    public void GetBackColor_AnyColorScheme_IsTheWebUIBackgroundColor(bool isDarkMode, string variableName)
+    {
+        var colors = File.ReadAllText(Path.Combine(RepositoryRoot.Path, "web", "css", "colors.less"));
+        var match = Regex.Match(colors, $@"^\s*@{variableName}:\s*(#[0-9A-Fa-f]{{6}})\s*;", RegexOptions.Multiline);
+
+        Assert.True(match.Success, $"web/css/colors.less doesn't define @{variableName}.");
+        Assert.Equal(match.Groups[1].Value.ToUpperInvariant(), ColorTranslator.ToHtml(MainForm.GetBackColor(isDarkMode)));
+    }
+
     [Fact]
     public void IsDarkModeValue_Zero_ReturnsTrue()
     {
@@ -233,12 +244,11 @@ public sealed class MainFormTests
     [Fact]
     public async Task SettingsChanged_ThemeChanges_AppliesTheThemeOnTheUIThread()
     {
-        Task<(Color Before, Color After)>? changing = null;
+        Task<(bool WasDark, Color After)>? changing = null;
 
         RunMessageLoop((form, services) => form.Shown += (_, _) =>
         {
-            var before = form.BackColor;
-            var isDark = before == s_darkBackColor;
+            var isDark = form.BackColor == MainForm.GetBackColor(isDarkMode: true);
             changing = Task.Run(async () =>
             {
                 var settings = services.GetRequiredService<IUserSettingsStore>();
@@ -250,13 +260,13 @@ public sealed class MainFormTests
                 var after = await form.InvokeAsync(_ => (object)form.BackColor, CancellationToken.None);
                 form.RequestClose();
 
-                return (before, (Color)after!);
+                return (isDark, (Color)after!);
             });
         });
 
         Assert.NotNull(changing);
-        var (before, after) = await changing;
-        Assert.Equal(before == s_darkBackColor ? s_lightBackColor : s_darkBackColor, after);
+        var (wasDark, after) = await changing;
+        Assert.Equal(MainForm.GetBackColor(isDarkMode: !wasDark), after);
     }
 
     // A service calls InvokeAsync from an API request thread, for example to get the window handle for a

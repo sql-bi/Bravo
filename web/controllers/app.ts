@@ -14,24 +14,22 @@ import { Confirm } from '../view/confirm';
 import { Connect, ConnectResponse } from '../view/connect';
 import { Sheet } from './sheet';
 import { PageType } from './page';
-import { host, logger, notificationCenter, optionsController, telemetry } from '../main';
+import { host, notificationCenter, optionsController, telemetry } from '../main';
 import { i18n } from '../model/i18n'; 
-import { PBICloudDatasetOpenWebMessage, PBIDesktopReportOpenWebMessage, UnknownWebMessage, VpaxFileOpenWebMessage, WebMessageType } from '../model/message';
 import { Notify } from './notifications';
 import { NotificationSidebar } from '../view/notification-sidebar';
 import { PBIDesktopReport } from '../model/pbi-report';
-import { PBICloudDataset } from '../model/pbi-dataset';
-import { ErrorAlert } from '../view/error-alert';
+import { SemanticModel } from '../model/semantic-model';
 import { AppError } from '../model/exceptions';
 import { DiagnosticPane } from '../view/diagnostic-pane';
 import Split, { SplitObject } from "split.js";
-import { DiagnosticLevelType } from './options';
+import { DiagnosticLevel, ProblemCode } from '../generated/bravo';
 import { DialogResponse } from '../view/dialog';
 
 export interface AppVersionInfo {
     version: string
-    downloadUrl?: string
-    changelogUrl?: string
+    downloadAddress?: string
+    releaseNotesAddress?: string
 }
 export class AppVersion {
     info: AppVersionInfo;
@@ -63,7 +61,6 @@ export class App {
         _(".root").insertAdjacentHTML("beforeend", `
             <div id="main-pane"></div>
             <div id="bottom-pane"></div>
-            <iframe name="downloader"></iframe>
         `);
 
         this.currentVersion = version;
@@ -93,7 +90,7 @@ export class App {
 
     updatePanels() {
 
-        if (optionsController.options.diagnosticLevel != DiagnosticLevelType.None) {
+        if (optionsController.options.diagnosticLevel != DiagnosticLevel.None) {
             if (!this.diagnosticSplit) {
                 this.diagnosticSplit = Split(["#main-pane", "#bottom-pane"], {
                     sizes: optionsController.options.customOptions.sizes.main, 
@@ -168,13 +165,14 @@ export class App {
             e.preventDefault();
 
             const url = element.getAttribute("href");
-            const target = element.getAttribute("target");
-            if (target && target == "downloader") {
-                window.open(url, "downloader");
-            } else {
-                host.navigateTo(url);
-                telemetry.track("Link", { "Url": url});
-            }
+            host.navigateTo(url);
+            telemetry.track("Link", { "Url": url});
+        });
+
+        // A link to an options section, such as a notification action
+        document.addLiveEventListener("click", "[data-options-section]", (e, element) => {
+            e.preventDefault();
+            this.sidebar.showOptions(element.dataset.optionsSection);
         });
 
         // Catch expandable content
@@ -189,28 +187,6 @@ export class App {
                 element.innerText = element.dataset.more;
                 container.classList.remove("expanded");
             }
-        });
-
-        // Catch host messages
-        host.on(WebMessageType[WebMessageType.ReportOpen], (data: PBIDesktopReportOpenWebMessage) => {
-            this.openReport(data.report);
-        });
-
-        host.on(WebMessageType[WebMessageType.DatasetOpen], (data: PBICloudDatasetOpenWebMessage) => {
-            this.openDataset(data.dataset);
-        });
-
-        host.on(WebMessageType[WebMessageType.VpaxOpen], (data: VpaxFileOpenWebMessage) => {
-            this.openFile(new File(data.blob, data.name, { lastModified: data.lastModified }));
-        });
-
-        host.on(WebMessageType[WebMessageType.Unknown], (data: UnknownWebMessage) => {
-            
-            let appError = AppError.InitFromResponseStatus(Utils.ResponseStatusCode.InternalError, `${data.exception ? data.exception : ""} ${data.message ? data.message : "" }` );
-            const alert = new ErrorAlert(appError, i18n(strings.unknownMessage));
-            alert.show();
-
-            try { logger.logError(appError); } catch(ignore) {}
         });
 
         // UI events
@@ -365,8 +341,8 @@ export class App {
 
         telemetry.trackPage("Connect");
 
-        let dialog = new Connect(openedDocs);
-        dialog.show(selectedMenu)
+        let dialog = new Connect(openedDocs, selectedMenu);
+        dialog.show()
             .then((response: ConnectResponse) => {
                 if (response.data) {
 
@@ -396,8 +372,8 @@ export class App {
         this.openDoc(new Doc(report.reportName, DocType.pbix, report));
     }
 
-    openDataset(dataset: PBICloudDataset) {
-        this.openDoc(new Doc(dataset.name, DocType.dataset, dataset));
+    openSemanticModel(model: SemanticModel) {
+        this.openDoc(new Doc(model.name, DocType.semanticModel, model));
     }
 
     openDoc(doc: Doc) {
@@ -410,40 +386,58 @@ export class App {
 
     toggleDiagnostics(toggle: boolean) {
         const sizes = (toggle ? [70, 30] : [100, 0]);
-        
-        if (toggle && optionsController.options.diagnosticLevel == DiagnosticLevelType.None) 
-            optionsController.options.diagnosticLevel = DiagnosticLevelType.Basic;
 
-        optionsController.update("customOptions.sizes.main", sizes);
+        if (toggle && optionsController.options.diagnosticLevel == DiagnosticLevel.None) {
+            // Raise the change event, so that the logger starts reading the host log. One update saves both values.
+            optionsController.options.customOptions.sizes.main = sizes;
+            optionsController.update("diagnosticLevel", DiagnosticLevel.Basic, true);
+        } else {
+            optionsController.update("customOptions.sizes.main", sizes);
+        }
         this.updatePanels();
     }
 
+    // The automatic check runs once, when the web UI starts. The About section of the options dialog checks
+    // again each time it opens, until it finds a newer release. The check doesn't repeat on a timer, because
+    // Bravo typically runs for a short time.
     checkForUpdates(automatic = false) {
 
+        // The updateCheckEnabled option disables only the automatic check. getOption returns the value of the
+        // UpdateCheckEnabled policy when the policy is configured, so the policy overrides the user setting.
         if (automatic && !optionsController.getOption("updateCheckEnabled")) return;
 
-        return host.getCurrentVersion()
-            .then(data => {
+        const check = host.getLatestRelease()
+            .then(release => {
 
                 let newVersion = null;
-                if (data.isNewerVersion) {
+                if (release.isNewer) {
                     newVersion = new AppVersion({
-                        version: data.version,
-                        downloadUrl: data.downloadUrl,
-                        changelogUrl: data.changelogUrl
+                        version: release.version,
+                        downloadAddress: release.downloadAddress,
+                        releaseNotesAddress: release.releaseNotesAddress
                     });
                 }
                 this.newVersion = newVersion;
 
                 if (automatic && newVersion) {
-                    notificationCenter.add(new Notify(i18n(strings.updateMessage, { version: newVersion.info.version }), newVersion.info, `<span class="link" href="${newVersion.info.downloadUrl}" target="downloader">${i18n(strings.appUpdateDownload)}</span> &nbsp;&nbsp; <span class="link" href="${newVersion.info.changelogUrl}">${i18n(strings.appUpdateViewDetails)}</span>`, false, true));
+                    notificationCenter.add(new Notify(i18n(strings.updateMessage, { version: newVersion.info.version }), newVersion.info, `<span class="link" href="${newVersion.info.downloadAddress}">${i18n(strings.appUpdateDownload)}</span> &nbsp;&nbsp; <span class="link" href="${newVersion.info.releaseNotesAddress}">${i18n(strings.appUpdateViewDetails)}</span>`, false, true));
                 }
 
                 return newVersion;
             });
-            /*.catch(ignore => {
-                return null;
-            });*/
+
+        // A check from the options dialog returns the rejected promise, so the About section shows the error
+        if (!automatic) return check;
+
+        // The automatic check fails silently, except when the proxy server requires credentials. In that case,
+        // a notification links to the proxy options, where the user can enter them
+        return check.catch((error: AppError) => {
+            if (error.code === ProblemCode.ProxyAuthenticationRequired) {
+                const action = `<span class="link" data-options-section="proxy">${i18n(strings.optionProxyOpen)}</span>`;
+                notificationCenter.add(new Notify(error.message, null, action, true, true));
+            }
+            return <AppVersion>null;
+        });
     }
 
     reload() {

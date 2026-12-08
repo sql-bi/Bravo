@@ -89,9 +89,102 @@ jobs:
       - name: Test
         run: dotnet test --solution Bravo.Portable.slnf -c Release --no-build
 
-  # Checks for NuGet packages with a known vulnerability. An advisory published after a commit fails this job
-  # on the next push, but never fails the build of that commit. The job runs on Windows, where a restore covers
-  # every project in the solution.
+  # Runs the web UI unit tests and builds the release bundle. Both npm scripts first generate the TypeScript
+  # client from src/Bravo.Api/openapi.json. The build also type-checks the sources with tsc, so a call that no
+  # longer matches the API fails it.
+  build-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # setup-node reads the Node.js version from devEngines in web/package.json. The lock file isn't at the
+      # repository root, so the cache needs its path.
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: web/package.json
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install the npm packages
+        run: npm ci
+      - name: Test
+        run: npm test
+      - name: Build the release bundle
+        run: npm run build:Release
+
+  # The window tests. Playwright starts the Bravo.exe that this job builds and drives the web UI in its WebView2
+  # control through the Chrome DevTools Protocol. They're a separate job so that build-and-test, the required
+  # status check, doesn't need Node.js.
+  test-window:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Set up the .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: web/package.json
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install the npm packages
+        working-directory: web
+        run: npm ci
+      # Build the bundle first, because the Bravo.Desktop build copies web/wwwroot next to Bravo.exe.
+      - name: Build the development bundle
+        working-directory: web
+        run: npm run build:UI
+      - name: Restore
+        run: dotnet restore src/Bravo.Desktop --locked-mode
+      - name: Build
+        run: dotnet build src/Bravo.Desktop -c Release --no-restore -warnaserror
+      - name: Test
+        working-directory: web
+        run: npm run test:window
+      # The report has a trace of each failed test. A trace includes the request headers, and so the API token
+      # of a Bravo.exe process that has already exited, which is why the artifact is kept for only 3 days.
+      - name: Upload the test report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: window-tests-report
+          path: artifacts/window-tests/
+          retention-days: 3
+          if-no-files-found: ignore
+      # The runner runs every process elevated, and WebView2 ignores the WEBVIEW2_* environment variables in an
+      # elevated process. So the window tests pass the browser argument in a machine policy for Bravo.exe
+      # instead, and delete it when they end (web/window-tests/webview-settings.ts). This step runs whatever the
+      # tests did, and fails if the policy value is still there.
+      - name: Check that no WebView2 policy is left
+        if: ${{ always() }}
+        shell: pwsh
+        run: |
+          $key = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          $value = Get-ItemProperty -Path $key -Name 'Bravo.exe' -ErrorAction SilentlyContinue
+          if ($value) {
+            "$key has the value Bravo.exe: $($value.'Bravo.exe')"
+            exit 1
+          }
+          "$key has no value Bravo.exe"
+
+  # Checks for NuGet and npm packages with a known vulnerability. An advisory published after a commit fails
+  # this job on the next push, but never fails the build of that commit. The job runs on Windows, where a restore
+  # covers every project in the solution.
   audit:
     runs-on: windows-latest
     timeout-minutes: 15
@@ -109,3 +202,19 @@ jobs:
       # NuGet couldn't read.
       - name: Audit the NuGet packages
         run: dotnet restore Bravo.slnx --locked-mode -p:AuditPipeline=true
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: web/package.json
+      # Without the devDependencies, the audit covers only the packages that ship in the web UI bundle. An
+      # advisory of any severity fails the job.
+      - name: Audit the npm packages in the bundle
+        working-directory: web
+        run: npm audit --omit=dev
+      # The build tools, which are devDependencies, run only on the build machine. Their advisories are reported
+      # but don't fail the job. This step also runs when the previous one failed.
+      - name: Report the advisories of all npm packages
+        if: ${{ !cancelled() }}
+        working-directory: web
+        continue-on-error: true
+        run: npm audit

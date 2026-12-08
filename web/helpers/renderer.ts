@@ -64,9 +64,9 @@ export enum OptionType {
     custom
 }
 
-export module Renderer {
+export namespace Renderer {
 
-    export module Text {
+    export namespace Text {
 
         export function renderExpandable(text: string, maxLength: number, thresholdLength?: number, more?: string, less?: string) {
             if (!thresholdLength) thresholdLength = maxLength;
@@ -87,7 +87,7 @@ export module Renderer {
         }
     }
     
-    export module Options {
+    export namespace Options {
 
         export function render(struct: OptionStruct, element: HTMLElement, store: OptionsStore<any>) {
 
@@ -269,7 +269,10 @@ export module Renderer {
                     struct.type == OptionType.textarea || 
                     struct.type == OptionType.number
                 ) {
-                    listener.dataset["prev"] = (<HTMLSelectElement|HTMLInputElement>listener).value;
+                    // For a switch, the stored value is its checked state ("true" or "false"), which revertValue reads
+                    listener.dataset["prev"] = (struct.type == OptionType.switch ?
+                        String((<HTMLInputElement>listener).checked) :
+                        (<HTMLSelectElement|HTMLInputElement>listener).value);
                     listener.addEventListener("change", e => {
                         
                         let el = <HTMLInputElement|HTMLSelectElement>e.target; 
@@ -313,6 +316,8 @@ export module Renderer {
                             }
                         };
 
+                        // The option keeps its previous value when onBeforeChange resolves to false or rejects. In
+                        // both cases, the onBeforeChange handler tells the user why
                         if (Utils.Obj.isSet(struct.onBeforeChange))
                             struct.onBeforeChange(e, getValue())
                                 .then(changed => {
@@ -320,7 +325,7 @@ export module Renderer {
                                         applyValue();
                                     else
                                         revertValue();
-                                });
+                                }, () => revertValue());
                         else
                             applyValue();
                     });

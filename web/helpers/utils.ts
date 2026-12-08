@@ -5,23 +5,18 @@
 */
 
 // Utils
-export module Utils {
-
-    export type RequestAbortReason = "user" | "timeout";
+export namespace Utils {
 
     export enum ResponseStatusCode {
-        Ok = 200,
-        NoContent = 204,
-        MultipleChoice = 300,
-        BadRequest = 400,
         NotAuthorized = 401,
         NotFound = 404,
         Timeout = 408,
+        Conflict = 409,
         Aborted = 418, // Actual meaning is "I'm a teapot" (April Fool joke)
         InternalError = 500
     }
 
-    export module Request {
+    export namespace Request {
 
         // Load local scripts
         export function loadScript(src: string, callback: any) {
@@ -33,94 +28,12 @@ export module Utils {
             document.body.appendChild(s);
         }
 
-        // Send ajax call
-        export function ajax(url: string, data = {}, options: RequestInit = {}, authorization = "") {
-
-            let defaultOptions: RequestInit = {
-                method: "GET", // *GET, POST, PUT, DELETE, etc.
-                mode: "cors", // no-cors, *cors, same-origin
-                cache: "no-cache", // *default, no-cache, reload, force-cache, only-if-cached
-                credentials: "omit", // include, *same-origin, omit
-                headers: {
-                    "Content-Type": "application/json",
-                    "Access-Control-Allow-Origin": "*"
-                },
-                redirect: "follow", // manual, *follow, error
-                referrerPolicy: "unsafe-url", // no-referrer, *no-referrer-when-downgrade, origin, origin-when-cross-origin, same-origin, strict-origin, strict-origin-when-cross-origin, unsafe-url
-            };
-
-            let mergedOptions = {...defaultOptions, ...options};
-
-            if (data && !Utils.Obj.isEmpty(data)) {
-                if (mergedOptions.method == "POST") {
-                    if ((<any>mergedOptions.headers)["Content-Type"] == "application/json") {
-                        mergedOptions.body = JSON.stringify(data);
-                    } else {
-                        mergedOptions.body = <BodyInit>data;
-                    }
-
-                } else if (mergedOptions.method == "GET") {
-
-                    // Append data args to the URL
-                    try {
-                        let _url = new URL(url);
-                        _url.search = new URLSearchParams(data).toString();
-                        url = _url.href;
-
-                    } catch(e) {}
-                }
-            }
-
-            if (authorization)
-                (<any>mergedOptions.headers)["Authorization"] = authorization; 
-
-            const ajaxHandleResponseStatus = (response: Response) => {
-                return (response.status >= ResponseStatusCode.Ok && response.status < ResponseStatusCode.MultipleChoice) ? 
-                    Promise.resolve(response) :
-                    Promise.reject(response);
-            };
-            
-            const ajaxHandleContentType = (response: Response) => {
-                if (response.status == ResponseStatusCode.NoContent) {
-                    return Promise.resolve(null);
-                } else {
-                    const contentType = response.headers.get('content-type');
-                    return contentType && contentType.startsWith('application/json;') ?
-                        response.json() :
-                        response.text();
-                }
-            }
-
-            return fetch(url, mergedOptions)
-    	        .then(response => ajaxHandleResponseStatus(response))
-                .then(response => ajaxHandleContentType(response));
-        }
-
-        // Convenience func for GET ajax
-        export function get(url: string, data = {}, signal?: AbortSignal) {
-            return Utils.Request.ajax(url, data, { method: "GET", signal: signal });
-        }
-
-        // Convenience func for POST ajax
-        export function post(url: string, data = {}, signal?: AbortSignal) {
-           return Utils.Request.ajax(url, data, { method: "POST", signal: signal });
-        }
-
-        export function upload(url: string, file: File, signal?: AbortSignal) {
-            return Utils.Request.ajax(url, {}, { 
-                method: "POST",  
-                body: file, 
-                signal: signal,
-                headers: { }, //Set emtpy - this way the browser will automatically add the Content type header including the Form Boundary
-            });
-        }
-
         export function isAbort(error: Error) {
             return (error.name == "AbortError");
         }
     }
 
-    export module Text {
+    export namespace Text {
 
         export function slugify(text: string): string {
             return text.toLowerCase().replace(/\s|\.|\/|\\|_/g, '-').replace(/'|"/g, '').replace(/\[|\]/g, '-');
@@ -176,7 +89,7 @@ export module Utils {
         }
     }
 
-    export module DOM {
+    export namespace DOM {
         export interface FontInfo {
             fontFamily: string;
             fontSize: number;
@@ -186,13 +99,13 @@ export module Utils {
             whiteSpace?: string;
         }
 
-        export var measureCanvas: HTMLCanvasElement;
+        let measureCanvas: HTMLCanvasElement;
         export function measureWidth(text: string, font: FontInfo): number {
 
-            if (!Utils.DOM.measureCanvas)
-                Utils.DOM.measureCanvas = document.createElement('canvas');
+            if (!measureCanvas)
+                measureCanvas = document.createElement('canvas');
             
-            let context = Utils.DOM.measureCanvas.getContext("2d");
+            let context = measureCanvas.getContext("2d");
             context.font = `${font.fontStyle || ""} ${font.fontVariant || ""} ${font.fontWeight || ""} ${font.fontSize} ${font.fontFamily}`;
             let size = context.measureText(text);
             return Math.ceil(size.width * 1.2);
@@ -208,7 +121,7 @@ export module Utils {
         }
     }
 
-    export module Format {
+    export namespace Format {
 
         export function bytes(value: number, locale = "en", decimals = 2, base = 0): string {
   
@@ -272,7 +185,7 @@ export module Utils {
         }
     }
 
-    export module Color {
+    export namespace Color {
 
         export interface rgbColor {
             r: number,
@@ -483,7 +396,7 @@ export module Utils {
         }
     }
 
-    export module Obj {
+    export namespace Obj {
 
         // Clone object - memory eager!
         export function clone(obj: any) {
@@ -620,7 +533,8 @@ export module Utils {
                 return prop;
             };
         
-            // The same tags as SensitiveTags.cs in the host, which redacts them in telemetry; a test there checks both lists.
+            // The host redacts the same tags from its telemetry (PersonalDataRedactor.SensitiveTagNames in
+            // src/Bravo.Desktop/Telemetry). Change both lists together; PersonalDataRedactorTests fails if they differ.
             const removePii = (value: string) => {
                 return value.replace(/<(pii|oii|euii|eupi|conn)>[\s\S]*?<\/\1>/gi, anonChar + anonChar + anonChar);
             };
@@ -659,7 +573,7 @@ export module Utils {
 
     }
 
-    export module Platform {
+    export namespace Platform {
         export const isMac = (navigator.userAgent.toLowerCase().indexOf('mac') > -1);
 
         export function saveAs(blob: Blob, fileName: string) {
