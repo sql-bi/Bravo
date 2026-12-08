@@ -1,0 +1,24 @@
+<WixLocalization Culture="en-US" Codepage="1252" xmlns="http://wixtoolset.org/schemas/v4/wxl">
+
+  <!--
+    Package.wxs appends " (User)" to ProductName in the per-user package. Installed versions are registered with
+    these product names.
+  -->
+  <String Id="ProductName" Value="Bravo for Power BI" />
+  <String Id="PackageDescription" Value="Bravo for Power BI" />
+  <String Id="MajorUpgradeDowngradeErrorMessage" Value="A newer version of this application is already installed on this computer" />
+  <String Id="DesktopShortcutCheckBoxText" Value="Create Desktop Shortcut" />
+  <String Id="ProgramMenuShortcutCheckBoxText" Value="Create Program Menu Shortcut" />
+  <String Id="TelemetryInstallTitleText" Value="Telemetry and error reports:" />
+  <String Id="TelemetryInstallDescriptionText" Value="Bravo for Power BI collects anonymous telemetry, which helps us improve the product. You can turn off the application telemetry at any time in Bravo, under Options &gt; Diagnostics." />
+  <String Id="InstallerTelemetryCheckBoxText" Value="Enable Installer Telemetry" />
+  <String Id="ApplicationTelemetryCheckBoxText" Value="Enable Application Telemetry" />
+  <String Id="LaunchApplicationCheckBoxText" Value="Launch" />
+
+  <!-- The Windows versions that the launch condition in Package.wxs requires. -->
+  <String Id="SupportedWindowsVersionConditionMessage" Value="This application requires Windows 10 version 1607, Windows Server 2016, or a later version of Windows." />
+
+  <!-- Overrides a string of the WixUI dialogs. -->
+  <String Id="InstallDirDlgDescription" Value="Click next to install to the default location or change it below" />
+
+</WixLocalization>

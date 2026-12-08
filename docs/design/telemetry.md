@@ -229,6 +229,8 @@ hashes with values that released versions sent.
 `TestApi` registers a substitute for `ITelemetryClient`, test values for `TelemetryCommonProperties`, and no
 connection string.
 
-No test covers a release build, which is the only build that has the connection string. Check by hand that a
-release build of `Bravo.exe` and of the installer's custom action library has the
-`BravoTelemetryConnectionString` assembly metadata.
+No unit test covers a release build, which is the only build that has the connection string. The package build
+fails if the release build of `Bravo.dll` or of the installer's custom action library doesn't have the
+`BravoTelemetryConnectionString` assembly metadata. The package tests also check that the installed application
+logs "Telemetry is disabled. Set by policy: True.", which it logs only when it has the connection string
+([installer](installer.md#tests)).

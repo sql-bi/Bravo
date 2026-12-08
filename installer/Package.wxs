@@ -1,0 +1,323 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+
+  <!--
+    The source for the per-machine and per-user MSI packages. The build defines Scope as perMachine or perUser
+    (Bravo.Installer.wixproj), and what differs between the two packages is in <?if?> blocks.
+
+    Installed versions and the scripts that administrators wrote to deploy them depend on these values, so never
+    change them: the UpgradeCode, the public properties, the registry key and its value names, the default
+    installation folders, and the product names. installer/tests/Test-Packages.ps1 checks them, and compares them
+    with the packages of version 1.0.14.
+  -->
+  <?define RegistryKey = "Software\SQLBI\Bravo" ?>
+
+  <?if $(Scope) = perMachine ?>
+    <?define ProductName = "!(loc.ProductName)" ?>
+    <?define RegistryRoot = "HKLM" ?>
+    <?define ProgramFilesDirectory = "ProgramFiles64Folder" ?>
+  <?elseif $(Scope) = perUser ?>
+    <?define ProductName = "!(loc.ProductName) (User)" ?>
+    <?define RegistryRoot = "HKCU" ?>
+    <?define ProgramFilesDirectory = "ProgramFilesFolder" ?>
+  <?else?>
+    <?error Scope is perMachine or perUser ?>
+  <?endif?>
+
+  <!-- The ProductVersion is the file version of Bravo.exe. -->
+  <Package Name="$(ProductName)"
+           Manufacturer="SQLBI"
+           Version="!(bind.fileVersion.BravoExe)"
+           UpgradeCode="{888BDB48-B16A-4D9A-8FE6-0206897B1162}"
+           Scope="$(Scope)"
+           Language="1033"
+           Codepage="1252"
+           InstallerVersion="500"
+           Compressed="yes">
+
+    <SummaryInformation Description="!(loc.PackageDescription)" Manufacturer="SQLBI" />
+
+    <!--
+      A major upgrade replaces an installed version in the same installation context. Windows Installer doesn't
+      upgrade across installation contexts, so a per-user package installs next to a per-machine installation,
+      and the reverse (https://learn.microsoft.com/windows/win32/msi/major-upgrades).
+
+      Windows Installer compares only the first three fields of the ProductVersion
+      (https://learn.microsoft.com/windows/win32/msi/productversion), and every build of a version has the same
+      three fields. So without AllowSameVersionUpgrades, a release wouldn't replace a preview of the same version.
+      With it, an earlier build of a version also replaces a later build of that version. ICE61 warns about the
+      attribute, so Bravo.Installer.wixproj suppresses ICE61.
+
+      With Schedule="afterInstallValidate", the installed version is uninstalled completely before the new files
+      are copied. If the new installation then fails, that uninstall isn't rolled back, and neither version is
+      installed (https://docs.firegiant.com/wix/schema/wxs/majorupgrade/).
+    -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  IgnoreLanguage="yes"
+                  DowngradeErrorMessage="!(loc.MajorUpgradeDowngradeErrorMessage)"
+                  Schedule="afterInstallValidate" />
+
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <?if $(Scope) = perUser ?>
+      <!--
+        ALLUSERS=2 with MSIINSTALLPERUSER=1 requests a per-user installation, which a standard user can run
+        without elevation (https://learn.microsoft.com/windows/win32/msi/allusers). In a per-user installation,
+        ProgramFilesFolder is %LOCALAPPDATA%\Programs
+        (https://learn.microsoft.com/windows/win32/msi/installation-context).
+      -->
+      <Property Id="ALLUSERS" Value="2" />
+      <Property Id="MSIINSTALLPERUSER" Value="1" />
+    <?endif?>
+
+    <!--
+      The only launch condition is Windows build 14393 or later, which is Windows 10 version 1607 and Windows
+      Server 2016, the oldest Windows versions that both .NET 10 and the WebView2 Runtime support. The build
+      number is read from the registry, because the documented values of the VersionNT and WindowsBuild
+      properties end at Windows 8.1 (https://learn.microsoft.com/windows/win32/msi/operating-system-property-values).
+
+      No package installs or checks for the .NET runtime or the WebView2 Runtime. A framework-dependent package
+      needs the .NET Desktop Runtime 10 and the ASP.NET Core Runtime 10, and Bravo.exe doesn't start without them.
+      The application reports a missing WebView2 Runtime itself when it starts (MainForm.CreateFailurePage).
+    -->
+    <Property Id="WINDOWSBUILDNUMBER" Secure="yes">
+      <RegistrySearch Id="BuildNumberSearch" Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion" Name="CurrentBuildNumber" Type="raw" Bitness="always64" />
+    </Property>
+    <Launch Condition="Installed OR WINDOWSBUILDNUMBER &gt;= 14393" Message="!(loc.SupportedWindowsVersionConditionMessage)" />
+
+    <Icon Id="app.ico" SourceFile="!(bindpath.ApplicationAssets)\bravo.ico" />
+    <Property Id="ARPPRODUCTICON" Value="app.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/sql-bi/bravo" />
+    <Property Id="ARPNOREPAIR" Value="yes" />
+
+    <!--
+      The four choices of the installing user. Deployments set these public properties on the command line, where
+      1 turns a choice on and any other value turns it off. Without a value, a first installation turns the
+      choice on, and an upgrade or an uninstall uses the value that the installed package wrote to the registry,
+      which the REMEMBER properties below read.
+    -->
+    <Property Id="DESKTOPSHORTCUTENABLED" Secure="yes" />
+    <Property Id="PROGRAMMENUSHORTCUTENABLED" Secure="yes" />
+    <Property Id="INSTALLERTELEMETRYENABLED" Secure="yes" />
+    <Property Id="APPLICATIONTELEMETRYENABLED" Secure="yes" />
+
+    <!--
+      Accepted on the command line and never read. The custom actions always compute the telemetry user ID
+      (TelemetryIdentity.GetUserId).
+    -->
+    <Property Id="TELEMETRYUSERID" Secure="yes" />
+
+    <Property Id="DESKTOPSHORTCUTENABLEDREMEMBER">
+      <RegistrySearch Id="searchDesktopShortcutEnabledRemember" Root="$(RegistryRoot)" Key="$(RegistryKey)" Name="desktopShortcutEnabled" Type="raw" Bitness="always64" />
+    </Property>
+    <Property Id="PROGRAMMENUSHORTCUTENABLEDREMEMBER">
+      <RegistrySearch Id="searchProgramMenuShortcutEnabledRemember" Root="$(RegistryRoot)" Key="$(RegistryKey)" Name="programMenuShortcutEnabled" Type="raw" Bitness="always64" />
+    </Property>
+    <Property Id="INSTALLERTELEMETRYENABLEDREMEMBER">
+      <RegistrySearch Id="searchInstallerTelemetryEnabledRemember" Root="$(RegistryRoot)" Key="$(RegistryKey)" Name="installerTelemetryEnabled" Type="raw" Bitness="always64" />
+    </Property>
+    <Property Id="APPLICATIONTELEMETRYENABLEDREMEMBER">
+      <RegistrySearch Id="searchApplicationTelemetryEnabledRemember" Root="$(RegistryRoot)" Key="$(RegistryKey)" Name="applicationTelemetryEnabled" Type="raw" Bitness="always64" />
+    </Property>
+
+    <?foreach Choice in DESKTOPSHORTCUTENABLED;PROGRAMMENUSHORTCUTENABLED;INSTALLERTELEMETRYENABLED;APPLICATIONTELEMETRYENABLED ?>
+      <SetProperty Action="Default$(Choice)" Id="$(Choice)" Value="1" After="AppSearch" Sequence="first"
+                   Condition="NOT $(Choice) AND ((NOT Installed AND NOT WIX_UPGRADE_DETECTED) OR $(Choice)REMEMBER = &quot;1&quot;)" />
+      <!--
+        A value other than 1 becomes no value, which is how Windows Installer represents a cleared check box
+        (https://learn.microsoft.com/windows/win32/msi/checkbox-control). So the registry value of a choice that
+        is off is an empty string.
+      -->
+      <SetProperty Action="Undefine$(Choice)" Id="$(Choice)" Value="{}" After="Default$(Choice)" Sequence="first"
+                   Condition="$(Choice) AND $(Choice) &lt;&gt; &quot;1&quot;" />
+    <?endforeach?>
+
+    <StandardDirectory Id="$(ProgramFilesDirectory)">
+      <Directory Id="AppManufacturer" Name="SQLBI">
+        <Directory Id="INSTALLFOLDER" Name="Bravo" />
+      </Directory>
+    </StandardDirectory>
+
+    <?if $(Scope) = perMachine ?>
+      <!--
+        Power BI Desktop looks for external tool registrations (*.pbitool.json files) in this folder, under the
+        32-bit Common Files folder
+        (https://learn.microsoft.com/power-bi/transform-model/desktop-external-tools-register). Only an
+        administrator can write to it, so only the per-machine package registers Bravo as an external tool.
+
+        The registration file isn't a File of the package, because it contains the path of the installed
+        Bravo.exe. The RegisterExternalTool custom action writes it, and a RemoveFile element deletes it.
+      -->
+      <?define ExternalToolFileName = "bravo.pbitool.json" ?>
+      <StandardDirectory Id="CommonFilesFolder">
+        <Directory Id="MicrosoftShared" Name="Microsoft Shared">
+          <Directory Id="PowerBIDesktop" Name="Power BI Desktop">
+            <Directory Id="POWERBIEXTERNALTOOLSFOLDER" Name="External Tools" />
+          </Directory>
+        </Directory>
+      </StandardDirectory>
+    <?endif?>
+
+    <Feature Id="Complete" Title="$(ProductName)" Level="1">
+      <ComponentGroupRef Id="Application" />
+      <ComponentRef Id="DesktopShortcut" />
+      <ComponentRef Id="ProgramMenuShortcut" />
+    </Feature>
+
+    <!--
+      Every file of the staged application folder, which Stage.targets writes. To install another file, stage it
+      in Stage.targets. Nothing here needs to change. Bravo.exe has its own File element, because
+      Package/@Version, RegisterExternalTool, and LaunchApplication refer to its Id.
+    -->
+    <ComponentGroup Id="Application" Directory="INSTALLFOLDER">
+      <Component Id="BravoExe">
+        <File Id="BravoExe" Source="!(bindpath.Application)\Bravo.exe" KeyPath="yes" />
+      </Component>
+      <Files Include="!(bindpath.Application)\**">
+        <Exclude Files="!(bindpath.Application)\Bravo.exe" />
+      </Files>
+
+      <!--
+        Installed versions read these registry values, so never change their names or types. The application
+        reads installFolder to tell whether it's a per-machine or a per-user installation, and
+        applicationTelemetryEnabled as the initial value of its telemetry setting (RegistryInstallationReader).
+        The next upgrade or uninstall reads the four choices back.
+      -->
+      <Component Id="InstallationRegistry">
+        <RegistryValue Root="$(RegistryRoot)" Key="$(RegistryKey)" Name="installFolder" Value="[INSTALLFOLDER]" Type="string" KeyPath="yes" />
+        <RegistryValue Root="$(RegistryRoot)" Key="$(RegistryKey)" Name="desktopShortcutEnabled" Value="[DESKTOPSHORTCUTENABLED]" Type="string" />
+        <RegistryValue Root="$(RegistryRoot)" Key="$(RegistryKey)" Name="programMenuShortcutEnabled" Value="[PROGRAMMENUSHORTCUTENABLED]" Type="string" />
+        <RegistryValue Root="$(RegistryRoot)" Key="$(RegistryKey)" Name="installerTelemetryEnabled" Value="[INSTALLERTELEMETRYENABLED]" Type="string" />
+        <RegistryValue Root="$(RegistryRoot)" Key="$(RegistryKey)" Name="applicationTelemetryEnabled" Value="[APPLICATIONTELEMETRYENABLED]" Type="string" />
+        <?if $(Scope) = perMachine ?>
+          <!--
+            Every uninstall deletes the registration file, and a rollback of the uninstall restores it with
+            the package files. The uninstall that a major upgrade runs deletes it too, and the new
+            installation writes it again. The folder isn't removed, because other tools register in it.
+          -->
+          <RemoveFile Id="ExternalToolRegistration" Directory="POWERBIEXTERNALTOOLSFOLDER" Name="$(ExternalToolFileName)" On="uninstall" />
+        <?endif?>
+      </Component>
+    </ComponentGroup>
+
+    <!-- The two shortcut components. Installed versions have the same Guid values, so never change them. -->
+    <StandardDirectory Id="DesktopFolder">
+      <Component Id="DesktopShortcut" Guid="{8C035041-08C9-44CB-B254-D66DA096C53D}" Condition="DESKTOPSHORTCUTENABLED = &quot;1&quot;">
+        <Shortcut Id="DesktopShortcut" Name="$(ProductName)" Target="[INSTALLFOLDER]Bravo.exe" WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU" Key="$(RegistryKey)" Name="desktopShortcutInstalled" Value="1" Type="integer" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="ProgramMenuShortcut" Guid="{B6EB02B3-E16E-4661-89E4-A46C50815577}" Condition="PROGRAMMENUSHORTCUTENABLED = &quot;1&quot;">
+        <Shortcut Id="ProgramMenuShortcut" Name="$(ProductName)" Target="[INSTALLFOLDER]Bravo.exe" WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU" Key="$(RegistryKey)" Name="programMenuShortcutInstalled" Value="1" Type="integer" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <!--
+      Bravo.Setup.CA.dll is the custom action library of src/Bravo.Setup, which Stage.targets builds. It's stored
+      in the Binary table and isn't installed. Windows Installer extracts it for each custom action that calls it,
+      so none of these custom actions, elevated or not, runs a file from the installation folder.
+
+      All the custom actions below have these things in common:
+
+      - Each one runs from the installation script, as a deferred or a rollback custom action, where it can't
+        read the installation properties. Its input is the CustomActionData property, which Windows
+        Installer sets to the value of the property whose name is the Id of the custom action. The SetProperty
+        element before each CustomAction assigns that property
+        (https://learn.microsoft.com/windows/win32/msi/obtaining-context-information-for-deferred-execution-custom-actions).
+      - With Return="ignore", a custom action that fails never fails an installation or an uninstall. DTF
+        writes the exception to the Windows Installer log, followed by a line that contains "returned actual
+        error code 1603".
+      - A custom action that takes two paths gets "path1|path2", because a Windows path can contain a semicolon
+        but not a vertical bar. ReportInstall and ReportUninstall get "Key=value;Key=value", the format that DTF
+        parses.
+    -->
+    <Binary Id="SetupLibrary" SourceFile="!(bindpath.Setup)\Bravo.Setup.CA.dll" />
+
+    <?if $(Scope) = perMachine ?>
+      <?define ExternalToolFile = "[POWERBIEXTERNALTOOLSFOLDER]$(ExternalToolFileName)" ?>
+
+      <!--
+        Impersonate="no" runs the two custom actions elevated, in the system context, because a standard user
+        can't write to the external tools folder. RollbackExternalTool is the rollback custom action of
+        RegisterExternalTool, scheduled before it, and deletes the registration file when the installation
+        fails. Deleting it is correct in a major upgrade too, because the earlier version and its registration
+        were uninstalled before this installation started (MajorUpgrade above).
+      -->
+      <SetProperty Id="RegisterExternalTool" Value="$(ExternalToolFile)|[#BravoExe]" Before="RegisterExternalTool" Sequence="execute" />
+      <CustomAction Id="RegisterExternalTool" BinaryRef="SetupLibrary" DllEntry="RegisterExternalTool" Execute="deferred" Impersonate="no" Return="ignore" />
+      <SetProperty Id="RollbackExternalTool" Value="$(ExternalToolFile)" Before="RollbackExternalTool" Sequence="execute" />
+      <CustomAction Id="RollbackExternalTool" BinaryRef="SetupLibrary" DllEntry="UnregisterExternalTool" Execute="rollback" Impersonate="no" Return="ignore" />
+    <?endif?>
+
+    <!--
+      ReportInstall, ReportUninstall, and RemoveUserData can't be rolled back, because a sent telemetry event
+      can't be recalled, and a deleted data directory isn't restored. So they're the last deferred custom
+      actions before InstallFinalize, with RemoveUserData last (Test-DataRemovalIsTheLastStep in
+      installer/tests/Test-Packages.ps1 checks it). They aren't commit custom actions, because Windows Installer
+      doesn't run those when rollback is disabled
+      (https://learn.microsoft.com/windows/win32/msi/commit-custom-actions).
+
+      Impersonate="yes" runs the three as the installing user, in the per-machine package too, because the
+      telemetry user ID and the data directory belong to that user. TerminalServerAware="yes" keeps the
+      impersonation on a Remote Desktop Session Host, where Windows Installer otherwise runs the deferred custom
+      actions of a per-machine installation in the system context
+      (https://learn.microsoft.com/windows/win32/msi/using-windows-installer-with-a-terminal-server).
+
+      RemoveUserData gets only the local application data folder. The data directory name is a constant of the
+      library (AppDataDirectory), so the package can't make it delete another directory.
+
+      ReportData has the keys that InstallationTelemetry reads. ProductVersion is the semantic version of the
+      build, and ProductBuild is the file version of Bravo.exe.
+    -->
+    <?define ReportData = "Scope=$(Scope);ProductVersion=$(BravoVersion);ProductBuild=!(bind.fileVersion.BravoExe);TelemetryEnabled=[INSTALLERTELEMETRYENABLED]" ?>
+
+    <?foreach Report in ReportInstall;ReportUninstall ?>
+      <SetProperty Id="$(Report)" Value="$(ReportData)" Before="$(Report)" Sequence="execute" />
+      <CustomAction Id="$(Report)" BinaryRef="SetupLibrary" DllEntry="$(Report)" Execute="deferred" Impersonate="yes" TerminalServerAware="yes" Return="ignore" />
+    <?endforeach?>
+    <SetProperty Id="RemoveUserData" Value="[LocalAppDataFolder]" Before="RemoveUserData" Sequence="execute" />
+    <CustomAction Id="RemoveUserData" BinaryRef="SetupLibrary" DllEntry="RemoveUserData" Execute="deferred" Impersonate="yes" TerminalServerAware="yes" Return="ignore" />
+
+    <!--
+      WhenInstalling is true in a first installation and in the installation that a major upgrade runs.
+      WhenRemoving is true in an uninstall that isn't part of a major upgrade, because Windows Installer sets
+      UPGRADINGPRODUCTCODE in the uninstall that a major upgrade runs
+      (https://learn.microsoft.com/windows/win32/msi/upgradingproductcode). So a major upgrade keeps the data
+      directory, and runs ReportInstall but not ReportUninstall.
+    -->
+    <?define WhenInstalling = NOT Installed AND NOT REMOVE ?>
+    <?define WhenRemoving = (NOT UPGRADINGPRODUCTCODE) AND (REMOVE="ALL") ?>
+
+    <InstallExecuteSequence>
+      <?if $(Scope) = perMachine ?>
+        <Custom Action="RollbackExternalTool" Before="RegisterExternalTool" Condition="$(WhenInstalling)" />
+        <Custom Action="RegisterExternalTool" After="InstallFiles" Condition="$(WhenInstalling)" />
+      <?endif?>
+      <!-- Scheduled backwards from InstallFinalize, so that RemoveUserData is the last action before it. -->
+      <Custom Action="ReportInstall" Before="ReportUninstall" Condition="$(WhenInstalling)" />
+      <Custom Action="ReportUninstall" Before="RemoveUserData" Condition="$(WhenRemoving)" />
+      <Custom Action="RemoveUserData" Before="InstallFinalize" Condition="$(WhenRemoving)" />
+    </InstallExecuteSequence>
+
+    <!-- The dialog set in Dialogs.wxs, which is WixUI_InstallDir with check boxes for the shortcuts and telemetry. -->
+    <ui:WixUI Id="BravoUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+    <UIRef Id="WixUI_ErrorProgressText" />
+    <WixVariable Id="WixUIDialogBmp" Value="assets\background.png" />
+    <WixVariable Id="WixUIBannerBmp" Value="assets\banner.png" />
+    <WixVariable Id="WixUILicenseRtf" Value="assets\license.rtf" />
+
+    <!--
+      The exit dialog has a check box that starts Bravo.exe as the installing user, without waiting for it to
+      exit (Return="asyncNoWait").
+    -->
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="!(loc.LaunchApplicationCheckBoxText) $(ProductName)" />
+    <CustomAction Id="LaunchApplication" FileRef="BravoExe" ExeCommand="" Return="asyncNoWait" Impersonate="yes" />
+    <UI>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchApplication" Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
+    </UI>
+
+  </Package>
+
+</Wix>

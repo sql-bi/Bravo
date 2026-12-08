@@ -11,8 +11,9 @@ file in its Binary table. DTF runs each custom action in a separate `rundll32.ex
 never loaded into the Windows Installer process
 ([source](https://github.com/wixtoolset/wix/blob/v5.0.2/src/dtf/SfxCA/SfxCA.cpp)).
 
-The MSI packages that call the library aren't in the repository yet. The entry points, their custom action data,
-and the way the packages run them, which this document describes, are the contract that the packages must follow.
+The [MSI packages](installer.md#custom-actions) call the library. The entry points, their custom action data, and
+the way the packages run them, which this document describes, are the contract between the library and the
+packages.
 
 ## How it works
 
@@ -180,7 +181,9 @@ package, so the lock files don't depend on the machine.
 - `TelemetryIdentityTests` runs again on .NET Framework, where `TelemetryIdentity` computes the hashes with
   different code.
 
-No test calls an entry point, because an entry point needs a Windows Installer session, and no test covers a
-release build of the library. In a test process `ServicePointManager.SecurityProtocol` is `SystemDefault`, so no
-test adds TLS 1.2. Check by hand that a release build of the library has the `BravoTelemetryConnectionString`
-assembly metadata.
+No unit test calls an entry point, because an entry point needs a Windows Installer session. The package tests
+run every entry point except `UnregisterExternalTool`, which runs only when an installation is rolled back, in
+real installations on a CI runner, with the installer's telemetry turned off, so no test sends an event
+([installer](installer.md#tests)). In a test process `ServicePointManager.SecurityProtocol` is
+`SystemDefault`, so no test adds TLS 1.2. The package build fails if the release build of the library doesn't have
+the `BravoTelemetryConnectionString` assembly metadata.

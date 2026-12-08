@@ -32,8 +32,8 @@ build:
   main form or the UI thread.
 - There is no static mutable state. State belongs to a service that the dependency injection container creates.
   `StaticMutableStateRule` fails if the value of a static field can change.
-- Every project is in `Bravo.slnx`, and `Bravo.Portable.slnf` lists exactly the projects that don't target
-  Windows. `SolutionMembershipRule` fails otherwise.
+- Every project under `src/` and `tests/` is in `Bravo.slnx`, and `Bravo.Portable.slnf` lists exactly the
+  projects that don't target Windows. `SolutionMembershipRule` fails otherwise.
 
 ## Modules
 
@@ -60,3 +60,9 @@ The modules are listed in dependency order. A module uses only the modules above
 
 The web UI in `web/` is TypeScript code that communicates with the host only through the HTTP API.
 [web-ui.md](web-ui.md) explains how it starts, how it calls the API, and how it is tested.
+
+## Installer
+
+The MSI packages in `installer/` install the application per machine or per user. [installer.md](installer.md)
+explains what they install, the values that installed versions and deployments depend on, how they're built, and
+how they're tested.

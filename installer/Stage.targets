@@ -1,0 +1,182 @@
+<Project>
+
+  <!--
+    The staging targets, which prepare what the packages contain before WiX builds them.
+
+    StageApplication writes the application folder exactly as a package installs it, one folder for the
+    self-contained deployment and one for the framework-dependent deployment. Package.wxs installs every file
+    of that folder, so add a file that the packages must install here. The folder has:
+
+    - The output of "dotnet publish" for win-x64.
+    - wwwroot, with the static files of web/wwwroot and the web UI release bundle from artifacts/web.
+    - policies, with the ADMX and ADML policy templates from policies/, for administrators.
+
+    The published application is a release build (BravoReleaseBuild=true), so a Bravo.exe started from a staged
+    folder behaves like an installed one. It uses the same data directory and single instance, and it sends
+    telemetry to the Application Insights resource of the releases. Don't start it on a development machine.
+
+    BuildSetupLibrary builds Bravo.Setup.CA.dll, the custom action library, into its own folder, because a
+    package embeds the library and doesn't install it.
+
+    This build never runs npm, so the release bundle must already exist. Run "npm ci" and
+    "npm run build:Release" in web/ first.
+  -->
+
+  <!--
+    The arguments of both release builds in this file. BravoReleaseBuild=true makes a build a release build, which
+    has the telemetry connection string (src/Telemetry.props).
+  -->
+  <PropertyGroup>
+    <ReleaseBuildArguments>-c Release -warnaserror -p:BravoReleaseBuild=true</ReleaseBuildArguments>
+  </PropertyGroup>
+
+  <!--
+    The other arguments of "dotnet publish":
+
+    - no-restore, because StageApplication runs "dotnet restore" on Bravo.Desktop first. Bravo.Desktop.csproj
+      declares the win-x64 runtime identifier, so that restore and the lock file already include the
+      runtime-specific packages for this publish.
+    - ArtifactsPivots gives each of the two deployments its own bin and obj folders.
+    - PublishDocumentationFiles=false leaves the XML documentation files out of the folder.
+    - SatelliteResourceLanguages=en leaves out the satellite resource assemblies that System.CommandLine and the
+      Analysis Services client library have, so the command-line error messages and the exception messages of
+      that library are in English.
+    - WebView2NeverCopyLoaderDllToOutputDirectory=true leaves out a second copy of WebView2Loader.dll under
+      runtimes. The application loads the copy next to Bravo.exe.
+  -->
+  <PropertyGroup>
+    <ApplicationPublishArguments>$(ReleaseBuildArguments) -r win-x64 --no-restore --self-contained $(BravoSelfContained) -p:ArtifactsPivots=package_$(RuntimeName) -p:PublishDocumentationFiles=false -p:SatelliteResourceLanguages=en -p:WebView2NeverCopyLoaderDllToOutputDirectory=true</ApplicationPublishArguments>
+    <ApplicationPublishArguments Condition="'$(PublicRelease)' != ''">$(ApplicationPublishArguments) -p:PublicRelease=$(PublicRelease)</ApplicationPublishArguments>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <DotNetHost Condition="'$(DOTNET_HOST_PATH)' != ''">$(DOTNET_HOST_PATH)</DotNetHost>
+    <DotNetHost Condition="'$(DotNetHost)' == ''">dotnet</DotNetHost>
+    <SetupBuildDir>$(StageRoot)setup\</SetupBuildDir>
+    <SetupStamp>$(StageRoot)setup.built</SetupStamp>
+    <SetupInputList>$(StageRoot)setup.inputs</SetupInputList>
+    <StageStamp>$(StageRoot)$(RuntimeName).staged</StageStamp>
+    <StageInputList>$(StageRoot)$(RuntimeName).inputs</StageInputList>
+  </PropertyGroup>
+
+  <!--
+    The per-machine and the per-user packages for a deployment contain the same files. WiX keeps the cabinet of
+    the first package in this cache and reuses it for the second one, which saves a second compression.
+    StageApplication deletes the cache whenever it stages the folder again.
+  -->
+  <PropertyGroup>
+    <CabinetCachePath>$(StageRoot)$(RuntimeName)-cabinets\</CabinetCachePath>
+  </PropertyGroup>
+
+  <!--
+    Nothing is signed unless BravoSigning is set, to KeyVault or TestCertificate (Sign-Files.ps1 describes both).
+    The build then signs Bravo.exe and the Bravo*.dll assemblies in the staged folder, Bravo.Setup.CA.dll, and
+    each package (the SignMsi target in Bravo.Installer.wixproj).
+  -->
+  <PropertyGroup>
+    <SignCommand>pwsh -NoProfile -NonInteractive -File &quot;$(MSBuildThisFileDirectory)Sign-Files.ps1&quot; -Signing $(BravoSigning)</SignCommand>
+  </PropertyGroup>
+
+  <!--
+    A release build has the telemetry connection string in the BravoTelemetryConnectionString assembly metadata
+    of Bravo.dll and Bravo.Setup.dll (src/Telemetry.props). Without it, neither the application nor the custom
+    actions send telemetry, and the package tests can't notice it for the custom actions, because every
+    installation that they run turns the installer's telemetry off. So BuildSetupLibrary and StageApplication
+    check each assembly as soon as it's built, and the build fails if the metadata is missing.
+  -->
+  <PropertyGroup>
+    <ConfirmConnectionStringCommand>pwsh -NoProfile -NonInteractive -File &quot;$(MSBuildThisFileDirectory)Confirm-AssemblyMetadata.ps1&quot; -Key BravoTelemetryConnectionString</ConfirmConnectionStringCommand>
+  </PropertyGroup>
+
+  <!--
+    The inputs of the incremental targets BuildSetupLibrary and StageApplication. A build rule file is an input to
+    both. The setup library also compiles and imports files from outside its folder, so every file under src is an
+    input to it.
+  -->
+  <ItemGroup>
+    <BuildRuleFile Include="$(RepositoryRoot)Directory.Build.props;$(RepositoryRoot)Directory.Build.targets;$(RepositoryRoot)Directory.Packages.props" />
+    <BuildRuleFile Include="$(MSBuildThisFileFullPath);$(MSBuildProjectFullPath);$(MSBuildThisFileDirectory)Sign-Files.ps1;$(MSBuildThisFileDirectory)Confirm-AssemblyMetadata.ps1" />
+    <SetupInput Include="$(RepositoryRoot)src\**" />
+    <SetupInput Include="@(BuildRuleFile)" />
+    <WebStaticFile Include="$(RepositoryRoot)web\wwwroot\**" Exclude="$(RepositoryRoot)web\wwwroot\js\**;$(RepositoryRoot)web\wwwroot\css\**" />
+    <WebBundleFile Include="$(WebBundleDir)**" />
+    <PolicyTemplateFile Include="$(RepositoryRoot)policies\**" />
+    <StageInput Include="$(RepositoryRoot)src\**" Exclude="$(RepositoryRoot)src\Bravo.Setup\**" />
+    <StageInput Include="@(BuildRuleFile);@(WebStaticFile);@(WebBundleFile);@(PolicyTemplateFile)" />
+  </ItemGroup>
+
+  <!--
+    An incremental MSBuild target compares timestamps, so it misses three changes: an input file that was
+    deleted, an input file that was added with an old timestamp, and a build of unchanged files for another
+    commit, version, or signing mode (Bravo.exe contains its version and commit). So this target writes the
+    input file names, with the version, the commit, and the signing mode, to a list file that is also an
+    input. WriteOnlyWhenDifferent rewrites the list file only when its content changes, and its newer timestamp
+    then makes MSBuild run the target again.
+
+    The library list has the signing mode but no version or commit, because the packages don't use the version
+    of Bravo.Setup.CA.dll.
+  -->
+  <Target Name="WriteStageInputLists" DependsOnTargets="GetBuildVersion" BeforeTargets="BuildSetupLibrary;StageApplication">
+    <Error Condition="'$(BravoVersion)' == ''"
+           Text="Build with the BuildPackage, BuildPackages, or BuildRelease target, which gives the build its version." />
+    <WriteLinesToFile File="$(SetupInputList)" Lines="signing=$(BravoSigning);@(SetupInput)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <WriteLinesToFile File="$(StageInputList)" Lines="version=$(BravoVersion);commit=$(GitCommitId);signing=$(BravoSigning);@(StageInput)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+
+  <!--
+    The library is built as AnyCPU, without a runtime identifier, because DTF packs it with its 32-bit native
+    host (SfxCA) unless the Platform property is x64 or ARM64, and a runtime identifier such as win-x64 would
+    produce a 64-bit assembly, which the 32-bit host can't load.
+
+    The library is a release build, so it has the telemetry connection string. ArtifactsPivots gives it its own
+    intermediate folder, so that this build and the development build of the solution don't overwrite each other's
+    files.
+
+    The library is signed after DTF has packed it. DTF appends a cabinet with the managed assemblies to the
+    native host, and SfxCA finds the cabinet by scanning its own file from the start, so the Authenticode
+    signature at the end of the file doesn't hide it.
+  -->
+  <Target Name="BuildSetupLibrary" BeforeTargets="BeforeBuild" Inputs="@(SetupInput);$(SetupInputList)" Outputs="$(SetupStamp)">
+    <RemoveDir Directories="$(SetupBuildDir)" />
+    <Exec Command="&quot;$(DotNetHost)&quot; build &quot;$(RepositoryRoot)src\Bravo.Setup\Bravo.Setup.csproj&quot; $(ReleaseBuildArguments) -p:ArtifactsPivots=package -o &quot;$(SetupBuildDir.TrimEnd('\'))&quot;" />
+    <Exec Command="$(ConfirmConnectionStringCommand) &quot;$(SetupBuildDir)Bravo.Setup.dll&quot;" StandardOutputImportance="high" StandardErrorImportance="high" />
+    <Exec Condition="'$(BravoSigning)' != ''" Command="$(SignCommand) &quot;$(SetupBuildDir)Bravo.Setup.CA.dll&quot;" />
+    <Touch Files="$(SetupStamp)" AlwaysCreate="true" />
+  </Target>
+
+  <Target Name="StageApplication" BeforeTargets="BeforeBuild" Inputs="@(StageInput);$(StageInputList)" Outputs="$(StageStamp)">
+    <Error Condition="!Exists('$(WebBundleDir)js\main.js') Or !Exists('$(WebBundleDir)css\main.css')"
+           Text="The web UI release bundle isn't in $(WebBundleDir). In web/, run &quot;npm ci&quot; and &quot;npm run build:Release&quot;." />
+
+    <RemoveDir Directories="$(StageDir);$(CabinetCachePath)" />
+    <Exec Command="&quot;$(DotNetHost)&quot; restore &quot;$(RepositoryRoot)src\Bravo.Desktop\Bravo.Desktop.csproj&quot;" />
+    <Exec Command="&quot;$(DotNetHost)&quot; publish &quot;$(RepositoryRoot)src\Bravo.Desktop\Bravo.Desktop.csproj&quot; $(ApplicationPublishArguments) -o &quot;$(StageDir.TrimEnd('\'))&quot;" />
+    <Exec Command="$(ConfirmConnectionStringCommand) &quot;$(StageDir)Bravo.dll&quot;" StandardOutputImportance="high" StandardErrorImportance="high" />
+
+    <Copy SourceFiles="@(WebStaticFile)" DestinationFiles="@(WebStaticFile->'$(StageDir)wwwroot\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy SourceFiles="@(WebBundleFile)" DestinationFiles="@(WebBundleFile->'$(StageDir)wwwroot\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy SourceFiles="@(PolicyTemplateFile)" DestinationFiles="@(PolicyTemplateFile->'$(StageDir)policies\%(RecursiveDir)%(Filename)%(Extension)')" />
+
+    <!--
+      Only the files that this build compiled are signed, and they're selected by name, so a new host assembly
+      is signed if its file name starts with "Bravo".
+    -->
+    <ItemGroup>
+      <HostFileToSign Include="$(StageDir)Bravo.exe;$(StageDir)Bravo*.dll" />
+    </ItemGroup>
+    <Exec Condition="'$(BravoSigning)' != ''" Command="$(SignCommand) @(HostFileToSign->'&quot;%(FullPath)&quot;', ' ')" />
+
+    <Touch Files="$(StageStamp)" AlwaysCreate="true" />
+  </Target>
+
+  <!--
+    The portable archive is a zip file of the staged application folder, and it's the update for a copy that
+    was unpacked from an archive. It's written next to the packages, not into the staged folder, because every
+    file of that folder is installed.
+  -->
+  <Target Name="ArchiveApplication" DependsOnTargets="StageApplication" Inputs="$(StageStamp)" Outputs="$(ArchivePath)">
+    <MakeDir Directories="$(PackageOutputDir)" />
+    <ZipDirectory SourceDirectory="$(StageDir)" DestinationFile="$(ArchivePath)" Overwrite="true" />
+  </Target>
+
+</Project>
