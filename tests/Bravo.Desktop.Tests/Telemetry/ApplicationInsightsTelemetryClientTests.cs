@@ -252,21 +252,20 @@ public sealed class ApplicationInsightsTelemetryClientTests : IDisposable
     }
 
     // On .NET, the telemetry channel stores nothing when the process exits. The client therefore stores the
-    // items that it couldn't send when the host has stopped.
+    // items that it couldn't send when the host has stopped. A later run's channel sends them when it chooses:
+    // when it starts, it can move a stored item to its memory buffer and send it only after its next
+    // transmission. So the test checks that the item is stored, not when it's sent again.
     [Fact]
     public async Task StoppedAsync_EndpointIsUnavailable_StoresTheExceptionForTheNextRun()
     {
         await using var ingestion = new TestIngestion { IsUnavailable = true };
-        var first = await StartAsync(ingestion.ConnectionString);
-        first.TrackException(new InvalidOperationException("Stored."));
-        await first.StoppedAsync(TestContext.Current.CancellationToken);
-        first.Dispose();
+        var client = await StartAsync(ingestion.ConnectionString);
+        client.TrackException(new InvalidOperationException("Stored."));
+
+        await client.StoppedAsync(TestContext.Current.CancellationToken);
+        client.Dispose();
+
         await WaitForStoredItemAsync();
-
-        ingestion.IsUnavailable = false;
-        using var second = await StartAsync(ingestion.ConnectionString);
-
-        Assert.Equal("Stored.", GetMessage(await ingestion.WaitForItemAsync()));
     }
 
     // A host that fails to start is disposed without being stopped. The items that couldn't be sent are stored
@@ -448,8 +447,7 @@ public sealed class ApplicationInsightsTelemetryClientTests : IDisposable
 
     // The flush completes when the endpoint has answered. When the answer is an error, the SDK stores the item
     // in a continuation of its own, which can run a little after the flush has completed. It writes a .tmp file
-    // and renames it to .trn when the item is complete, and a new channel sends only the .trn files that it
-    // finds when it starts.
+    // and renames it to .trn when the item is complete, and a later channel sends only .trn files.
     private async Task WaitForStoredItemAsync()
     {
         var timeout = TimeSpan.FromSeconds(5);
