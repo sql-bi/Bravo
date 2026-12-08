@@ -6,6 +6,7 @@ using Bravo.Core.Hosting;
 using Bravo.Core.Network;
 using Bravo.Core.Policies;
 using Bravo.Core.PowerBIDesktop;
+using Bravo.Core.PowerBIService;
 using Bravo.Core.Settings;
 using Bravo.Core.Telemetry;
 using Bravo.Core.Tests.Updates;
@@ -24,7 +25,9 @@ internal static class TestHostServiceCollectionExtensions
     /// connection string is configured. The browser launcher and the file picker are substitutes, so no test
     /// opens a browser or shows a dialog. The update check reads <see cref="TestUpdateFeed"/>, and the
     /// installation reader and the system beep are substitutes. The Power BI Desktop report source and launcher are
-    /// substitutes, so no test lists the processes of the computer or opens a file.
+    /// substitutes, so no test lists the processes of the computer or opens a file. The Power BI sign-in manager is
+    /// the real one, with substitutes for the Power BI service and Microsoft Entra ID, so no test sends a request
+    /// to either or shows a sign-in window.
     /// </summary>
     public static IServiceCollection AddTestHostServices(this IServiceCollection services)
     {
@@ -48,6 +51,10 @@ internal static class TestHostServiceCollectionExtensions
             new UpdateCheckOptions { FeedAddress = new Uri(TestUpdateFeed.Address) }));
         services.AddSingleton(Substitute.For<IPowerBIDesktopReportSource>());
         services.AddSingleton(Substitute.For<IPowerBIDesktopLauncher>());
+        services.AddSingleton(Substitute.For<IPowerBIGlobalServiceClient>());
+        services.AddSingleton(Substitute.For<IEntraSignInClient>());
+        services.AddSingleton(Substitute.For<ISemanticModelSource>());
+        services.AddSingleton<PowerBISignInManager>();
 
         return services;
     }

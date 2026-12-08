@@ -29,7 +29,9 @@ The API is implemented in `Bravo.Api` as an ASP.NET Core minimal API. The host c
   event is published, when the poll timeout elapses, or when the host starts shutting down.
 - **Contract.** `src/Bravo.Api/openapi.json` is the contract between the host and the web UI, and the web
   UI's TypeScript client is generated from it. `OpenApiDocumentTests` generates the OpenAPI document
-  from the routes and fails if a path or schema differs from the file.
+  from the routes and fails if the document differs from the file. Its explicit test `WriteContractFile`
+  writes the generated document to the file:
+  `dotnet test --project tests/Bravo.Api.Tests -c Release --explicit only`.
 
 ### Problem codes
 
@@ -84,6 +86,7 @@ no schema in the contract allows `null`.
 - To report an error that the web UI must be able to distinguish, throw a `BravoException` with an `ErrorCode`
   member. Add a member if no existing one describes the error. Never change the meaning of a member name, and
   add a text in the web UI for every new member.
-- When you change a route, a request type, or a response type, update `openapi.json` in the same commit.
+- When you change a route, a request type, or a response type, write `openapi.json` again with
+  `WriteContractFile` and commit it with the change. Review the difference in the file before you commit it.
 - Test routes with `TestApi`, which runs the API the same way the application composes it and uses a clock that
   the test controls.

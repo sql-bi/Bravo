@@ -11,6 +11,7 @@ using Bravo.Desktop.Logging;
 using Bravo.Desktop.Network;
 using Bravo.Desktop.Policies;
 using Bravo.Desktop.PowerBIDesktop;
+using Bravo.Desktop.PowerBIService;
 using Bravo.Desktop.Settings;
 using Bravo.Desktop.Telemetry;
 using Bravo.Desktop.Updates;
@@ -91,6 +92,7 @@ internal sealed class BravoApplicationBuilder
         Services.AddTelemetry();
         Services.AddUpdates();
         Services.AddPowerBIDesktop();
+        Services.AddPowerBIService();
 
         Services.AddWebView();
         Services.AddMainForm();

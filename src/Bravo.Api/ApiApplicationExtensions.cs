@@ -8,6 +8,7 @@ using Bravo.Api.Network;
 using Bravo.Api.Options;
 using Bravo.Api.Policies;
 using Bravo.Api.PowerBIDesktop;
+using Bravo.Api.PowerBIService;
 using Bravo.Api.Releases;
 using Bravo.Api.Telemetry;
 using Microsoft.AspNetCore.Builder;
@@ -51,16 +52,19 @@ public static class ApiApplicationExtensions
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
+        // The OpenAPI document lists the paths and the tags in the order in which the routes are mapped, so changing
+        // this order moves them in the contract file, src/Bravo.Api/openapi.json.
         routes.MapApplication();
-        routes.MapBrowser();
-        routes.MapEvents();
-        routes.MapFiles();
-        routes.MapLog();
-        routes.MapNetwork();
         routes.MapOptions();
         routes.MapPolicies();
-        routes.MapPowerBIDesktop();
+        routes.MapEvents();
+        routes.MapLog();
+        routes.MapNetwork();
         routes.MapReleases();
+        routes.MapBrowser();
+        routes.MapFiles();
         routes.MapTelemetry();
+        routes.MapPowerBIDesktop();
+        routes.MapPowerBIService();
     }
 }

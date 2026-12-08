@@ -10,6 +10,7 @@ using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Bravo.Api.Security;
 using Bravo.Api.Server;
+using Bravo.Api.Tests;
 using Bravo.Core.Errors;
 using Bravo.Core.Telemetry;
 using Bravo.Desktop.Hosting;
@@ -62,6 +63,18 @@ public sealed class BravoApplicationApiTests : IAsyncLifetime
 
         Assert.Equal(IPAddress.Loopback.ToString(), _client.BaseAddress!.Host);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    // No test signs in, because a sign-in needs a real account and Microsoft Entra ID. Without a signed-in account,
+    // the route answers without sending a request. It also fails if a service that a handler takes isn't
+    // registered, because the handler would then take it for the request body.
+    [Fact]
+    public async Task ListSemanticModels_NoAccountSignedIn_Returns409WithSignInRequired()
+    {
+        using var response = await _client.GetAsync("/power-bi/service/semantic-models", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(nameof(ErrorCode.SignInRequired), await response.ReadProblemCodeAsync());
     }
 
     [Fact]

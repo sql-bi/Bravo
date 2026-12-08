@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Bravo.Api.Problems;
@@ -17,7 +18,7 @@ namespace Bravo.Api.Tests.Contract;
 
 // src/Bravo.Api/openapi.json is the contract between the host and the web UI, and the TypeScript client of the
 // web UI is generated from it. These tests generate the OpenAPI document from the routes and compare it with
-// the file.
+// the file, so that a change to the API and the change to the file are made in the same commit.
 //
 // The document isn't generated at build time with Microsoft.Extensions.ApiDescription.Server because that tool
 // runs the application entry point, which opens the main window.
@@ -26,40 +27,34 @@ public sealed class OpenApiDocumentTests
 {
     private const string FilePath = "src/Bravo.Api/openapi.json";
 
+    private const string WriteCommand = "dotnet test --project tests/Bravo.Api.Tests -c Release --explicit only";
+
     [Fact]
-    public async Task Document_EveryPath_IsTheOneInTheContractFile()
+    public async Task Document_GeneratedFromTheRoutes_IsTheContractFile()
     {
-        using var document = JsonDocument.Parse(await GenerateDocumentAsync());
-        using var file = JsonDocument.Parse(await File.ReadAllTextAsync(FindFile(), TestContext.Current.CancellationToken));
+        var generated = Normalize(await GenerateDocumentAsync());
+        var file = await File.ReadAllTextAsync(FindFile(), TestContext.Current.CancellationToken);
 
-        var differences = FindDifferences(document.RootElement, file.RootElement, "paths");
+        var difference = FindFirstDifference(Normalize(file), generated);
 
-        Assert.Empty(differences);
+        Assert.True(
+            difference is null,
+            $"""
+            The API doesn't match {FilePath}. {difference}
+            If the change is intended, write the file again and commit it:
+              {WriteCommand}
+            """);
     }
 
-    [Fact]
-    public async Task Document_EverySchema_IsTheOneInTheContractFile()
+    // Not a test. It overwrites src/Bravo.Api/openapi.json with the generated document. Because the test is
+    // explicit, it runs only with "--explicit only" and is reported as skipped in every other run.
+    [Fact(Explicit = true)]
+    public async Task WriteContractFile()
     {
-        using var document = JsonDocument.Parse(await GenerateDocumentAsync());
-        using var file = JsonDocument.Parse(await File.ReadAllTextAsync(FindFile(), TestContext.Current.CancellationToken));
+        // The file has LF line endings, whatever the operating system, and a final line break.
+        var generated = Normalize(await GenerateDocumentAsync()) + "\n";
 
-        var differences = FindDifferences(
-            document.RootElement.GetProperty("components"),
-            file.RootElement.GetProperty("components"),
-            "schemas");
-
-        Assert.Empty(differences);
-    }
-
-    [Fact]
-    public async Task Document_Info_IsTheOneInTheContractFile()
-    {
-        using var document = JsonDocument.Parse(await GenerateDocumentAsync());
-        using var file = JsonDocument.Parse(await File.ReadAllTextAsync(FindFile(), TestContext.Current.CancellationToken));
-
-        var info = document.RootElement.GetProperty("info");
-
-        Assert.True(JsonElement.DeepEquals(file.RootElement.GetProperty("info"), info), info.GetRawText());
+        await File.WriteAllTextAsync(FindFile(), generated, new UTF8Encoding(false), TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -169,17 +164,31 @@ public sealed class OpenApiDocumentTests
         return await document.SerializeAsJsonAsync(OpenApiSpecVersion.OpenApi3_1, TestContext.Current.CancellationToken);
     }
 
-    // Returns one line for each member of the generated section that is missing from the file or has a different
-    // value there.
-    private static List<string> FindDifferences(JsonElement generated, JsonElement file, string sectionName)
+    private static string Normalize(string text)
     {
-        var fileSection = file.GetProperty(sectionName);
+        return text.ReplaceLineEndings("\n").TrimEnd('\n');
+    }
 
-        return generated.GetProperty(sectionName).EnumerateObject()
-            .Where(member => !fileSection.TryGetProperty(member.Name, out var expected)
-                || !JsonElement.DeepEquals(expected, member.Value))
-            .Select(member => $"{sectionName}.{member.Name}: {member.Value.GetRawText()}")
-            .ToList();
+    // Returns a description of the first line that differs, or null if the two texts are equal.
+    private static string? FindFirstDifference(string file, string generated)
+    {
+        var fileLines = file.Split('\n');
+        var generatedLines = generated.Split('\n');
+        for (var index = 0; index < Math.Max(fileLines.Length, generatedLines.Length); index++)
+        {
+            var fileLine = fileLines.ElementAtOrDefault(index);
+            var generatedLine = generatedLines.ElementAtOrDefault(index);
+            if (fileLine != generatedLine)
+            {
+                return $"""
+                    The first difference is at line {index + 1}.
+                      File: {fileLine ?? "(end of file)"}
+                      API:  {generatedLine ?? "(end of document)"}
+                    """;
+            }
+        }
+
+        return null;
     }
 
     // In JSON Schema, the type keyword is either a type name or an array of type names. An enum can also list

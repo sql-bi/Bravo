@@ -50,6 +50,6 @@ The modules are listed in dependency order. A module uses only the modules above
 | Single instance and activation | One instance per user, session, data directory, and elevation level. A second launch redirects its activation to the running instance | [single-instance.md](single-instance.md) |
 | Updates | Reads the update feed, compares the release with the running application, and returns the release file for this copy | [updates.md](updates.md) |
 | Power BI Desktop | Lists the reports that are open in Power BI Desktop and whether the application can connect to their models, and opens Power BI Desktop files | [power-bi-desktop.md](power-bi-desktop.md) |
-| Power BI service | Sign-in, cloud environments, the list of semantic models, and the account picture | `power-bi-service.md` |
+| Power BI service | Sign-in, cloud environments, the list of semantic models, and the account picture | [power-bi-service.md](power-bi-service.md) |
 | Model connections | Tabular Object Model connections to a model, local or through the XMLA endpoint | `model-connections.md` |
 | Installer custom actions | The Power BI Desktop external tool registration and the installation telemetry | `installer-custom-actions.md` |

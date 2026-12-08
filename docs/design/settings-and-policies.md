@@ -88,7 +88,7 @@ precedence only for the values that it has.
 | --- | --- | --- |
 | `TelemetryEnabled` | `REG_DWORD`, 1 or 0 | Whether the application sends telemetry |
 | `UpdateCheckEnabled` | `REG_DWORD`, 1 or 0 | Whether the application checks for a newer release. If 0, the host never contacts the update feed |
-| `UseSystemBrowserForAuthentication` | `REG_DWORD`, 1 or 0 | Whether the user signs in with the default browser instead of an embedded browser |
+| `UseSystemBrowserForAuthentication` | `REG_DWORD`, 1 or 0 | Whether the user signs in with the default browser instead of the Windows sign-in window ([Power BI service](power-bi-service.md#sign-in)) |
 | `CustomTemplatesEnabled` | `REG_DWORD`, 1 or 0 | Whether custom date templates are available |
 | `BuiltInTemplatesEnabled` | `REG_DWORD`, 1 or 0 | Whether the built-in date templates are available. No user setting has this name |
 | `CustomTemplatesOrganizationRepositoryPath` | `REG_SZ` | The directory of the organization's date templates. Environment variables in it aren't expanded |

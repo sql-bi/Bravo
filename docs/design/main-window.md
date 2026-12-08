@@ -29,7 +29,7 @@ thread, runs its message loop, and returns the exit code that the loop returns
 | `WebViewFailure`, `WebViewFailedEventArgs` | `Bravo.Desktop` | The failures that end the application |
 | `IFilePicker`, `FileType` | `Bravo.Core` | Lets the user pick a file of a type |
 | `FilePicker` | `Bravo.Desktop` | The Windows Open dialog |
-| `IBrowserLauncher`, `TrustedSites` | `Bravo.Core` | Opens a page on a trusted site in the default browser |
+| `IBrowserLauncher`, `TrustedSites`, `EntraSignInSites` | `Bravo.Core` | Opens a page on a trusted site, or a sign-in page, in the default browser |
 | `DefaultBrowserLauncher` | `Bravo.Platform.Windows` | Starts the browser through the Windows shell |
 | `FilesEndpoints`, `ChooseFileRequest`, `ChosenFile` | `Bravo.Api` | `POST /files/choose` |
 | `BrowserEndpoints`, `OpenInBrowserRequest` | `Bravo.Api` | `POST /browser/open` |
@@ -226,6 +226,11 @@ through the same launcher. If Windows can't open the URL, for example because no
 the URL scheme, the launcher throws `Win32Exception`. The message then stays open and nothing else happens,
 and the route responds with status 500 and the code `Unexpected` ([HTTP API](http-api.md)).
 
+The sign-in to the [Power BI service](power-bi-service.md) opens its page in the system browser with
+`OpenSignInPage`, which no route calls. The page must be an `https` URL on the host of the authority that
+signs the account in, or on the sign-in host of a Microsoft cloud (`EntraSignInSites`). These sites aren't in
+`TrustedSites`, so a link in the web UI can never open a sign-in or consent page.
+
 ## Rules
 
 - Don't add a `FormClosing` handler that cancels the close or waits, and don't show a dialog that the user
@@ -249,7 +254,8 @@ and the route responds with status 500 and the code `Unexpected` ([HTTP API](htt
 - Never change an exit code, the registry value that hides the version, or its meaning.
 - Show a dialog that waits for the user on a thread of its own, with the window handle from
   `MainFormDispatcher`, and allow only one at a time.
-- Don't start a process with `UseShellExecute` for a string that wasn't checked against `TrustedSites`.
+- Don't start a process with `UseShellExecute` for a string that wasn't checked against `TrustedSites`, or
+  against `EntraSignInSites` for a sign-in page.
 - Add a site to `TrustedSites` only if the application itself links to it.
 - Keep the background colors in `MainForm` equal to those in `web/css/colors.less`.
 

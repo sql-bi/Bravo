@@ -33,8 +33,8 @@ public sealed record UserOptions
     public required bool UpdateCheckEnabled { get; init; }
 
     /// <summary>
-    /// <see langword="true"/> to sign in with the default browser; <see langword="false"/> to sign in with an
-    /// embedded browser.
+    /// <see langword="true"/> to sign in with the default browser; <see langword="false"/> to sign in with the
+    /// Windows sign-in window, or with the default browser where Windows can't show it.
     /// </summary>
     public required bool UseSystemBrowserForAuthentication { get; init; }
 

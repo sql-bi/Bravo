@@ -13,6 +13,7 @@ using Bravo.Core.Files;
 using Bravo.Core.Hosting;
 using Bravo.Core.Network;
 using Bravo.Core.PowerBIDesktop;
+using Bravo.Core.PowerBIService;
 using Bravo.Core.Telemetry;
 using Bravo.Core.Tests.Updates;
 using Microsoft.AspNetCore.Builder;
@@ -105,6 +106,12 @@ internal sealed class TestApi : IAsyncDisposable
     public IPowerBIDesktopReportSource PowerBIDesktopReportSource => _app.Services.GetRequiredService<IPowerBIDesktopReportSource>();
 
     public IPowerBIDesktopLauncher PowerBIDesktopLauncher => _app.Services.GetRequiredService<IPowerBIDesktopLauncher>();
+
+    public IPowerBIGlobalServiceClient PowerBIGlobalServiceClient => _app.Services.GetRequiredService<IPowerBIGlobalServiceClient>();
+
+    public IEntraSignInClient EntraSignInClient => _app.Services.GetRequiredService<IEntraSignInClient>();
+
+    public ISemanticModelSource SemanticModelSource => _app.Services.GetRequiredService<ISemanticModelSource>();
 
     /// <param name="mapRoutes">Maps routes that exist only for the test, after the API routes.</param>
     /// <param name="environmentName">The host environment name. The default is Production.</param>

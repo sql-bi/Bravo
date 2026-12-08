@@ -5,6 +5,7 @@ using System.Linq;
 using Bravo.Core.Hosting;
 using Bravo.Core.Network;
 using Bravo.Core.Policies;
+using Bravo.Core.PowerBIService;
 using Bravo.Core.Settings;
 using Bravo.Core.Updates;
 using Bravo.Desktop.Hosting;
@@ -15,6 +16,7 @@ using Bravo.Platform.Windows.Activation;
 using Bravo.Platform.Windows.Hosting;
 using Bravo.Platform.Windows.Network;
 using Bravo.Platform.Windows.Policies;
+using Bravo.Platform.Windows.PowerBIService;
 using Bravo.Platform.Windows.Settings;
 using Bravo.Platform.Windows.Tests;
 using Bravo.Platform.Windows.Tests.Activation;
@@ -252,6 +254,16 @@ public sealed class BravoApplicationBuilderTests : IDisposable
         var stores = _app.Services.GetServices<IProxyCredentialStore>();
 
         Assert.Contains(stores, store => store is WindowsProxyCredentialStore);
+    }
+
+    // TestHost adds a substitute for the sign-in client, which is the one that services get. The registration that
+    // the application adds is still there. Creating the client doesn't open the token cache or show a window.
+    [Fact]
+    public void Build_EntraSignInClient_UsesTheMicrosoftAuthenticationLibrary()
+    {
+        var clients = _app.Services.GetServices<IEntraSignInClient>();
+
+        Assert.Contains(clients, client => client is MsalSignInClient);
     }
 
     // A development build never reads or replaces the installed application's proxy credentials.

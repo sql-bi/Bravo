@@ -1,6 +1,7 @@
 ﻿using System;
 using Bravo.Core.Hosting;
 using Bravo.Core.Network;
+using Bravo.Core.PowerBIService;
 using Bravo.Core.Telemetry;
 using Bravo.Desktop.Hosting;
 using Bravo.Platform.Windows.Activation;
@@ -15,8 +16,9 @@ namespace Bravo.Desktop.Tests.Hosting;
 /// <summary>
 /// Creates the application the same way <c>Program.Main</c> does, as a development build that stores its data
 /// in a directory owned by the test. The proxy credential store is a substitute, so that no test reads or
-/// writes Windows Credential Manager on the machine it runs on. A telemetry connection string is accepted
-/// only if its ingestion endpoint is a loopback address, so that no test sends telemetry off the machine.
+/// writes Windows Credential Manager on the machine it runs on. The Microsoft Entra ID sign-in client is a
+/// substitute, so that no test can show a sign-in window or read a token cache. A telemetry connection string is
+/// accepted only if its ingestion endpoint is a loopback address, so that no test sends telemetry off the machine.
 /// </summary>
 internal static class TestHost
 {
@@ -66,6 +68,7 @@ internal static class TestHost
         var builder = BravoApplication.CreateBuilder(
             options, environment, instance ?? s_appInstance.Instance, TelemetrySession.Create());
         builder.Services.AddSingleton(Substitute.For<IProxyCredentialStore>());
+        builder.Services.AddSingleton(Substitute.For<IEntraSignInClient>());
         builder.Services.PostConfigure<TelemetryOptions>(ThrowIfNotLoopback);
 
         return builder;

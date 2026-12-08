@@ -28,4 +28,18 @@ public sealed class DefaultBrowserLauncherTests
         Assert.Throws<ArgumentException>(
             () => launcher.Open(new Uri("https://login.microsoftonline.com/common/oauth2/v2.0/authorize")));
     }
+
+    // A trusted site isn't a sign-in page either.
+    [Theory]
+    [InlineData("https://attacker.test/common/oauth2/v2.0/authorize")]
+    [InlineData("http://login.bravo.test/common/oauth2/v2.0/authorize")]
+    [InlineData("https://sqlbi.com/")]
+    [InlineData("file:///C:/Windows/System32/calc.exe")]
+    public void OpenSignInPage_UrlThatIsNotASignInPage_ThrowsArgumentException(string url)
+    {
+        var launcher = new DefaultBrowserLauncher();
+
+        Assert.Throws<ArgumentException>(
+            () => launcher.OpenSignInPage(new Uri(url), new Uri("https://login.bravo.test/common")));
+    }
 }

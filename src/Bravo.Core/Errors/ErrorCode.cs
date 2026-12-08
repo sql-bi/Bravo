@@ -98,7 +98,8 @@ public enum ErrorCode
     SignInRequired = 15,
 
     /// <summary>
-    /// Microsoft Entra ID or the Windows broker rejected the sign-in.
+    /// The account has no environment with the requested name, Microsoft Entra ID or the Windows broker rejected
+    /// the sign-in, the sign-in library can't use the environment, or the sign-in page couldn't be opened.
     /// </summary>
     SignInFailed = 16,
 
@@ -113,7 +114,9 @@ public enum ErrorCode
     SignInInProgress = 18,
 
     /// <summary>
-    /// The Power BI service returned an unexpected status, or a body that the host can't read.
+    /// The Power BI service returned an unexpected status or a body that the host can't read, an address of the
+    /// service isn't an <c>https</c> address, the <c>PowerBIDiscoveryUrl</c> registry value can't be used, or a
+    /// request failed for a reason that has no network error code.
     /// </summary>
     ServiceRequestFailed = 19,
 
