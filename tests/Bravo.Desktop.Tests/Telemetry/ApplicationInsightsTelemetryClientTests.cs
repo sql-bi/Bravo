@@ -1,7 +1,10 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Diagnostics.Tracing;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -258,6 +261,7 @@ public sealed class ApplicationInsightsTelemetryClientTests : IDisposable
     [Fact]
     public async Task StoppedAsync_EndpointIsUnavailable_StoresTheExceptionForTheNextRun()
     {
+        using var channelEvents = new TelemetryChannelEvents();
         await using var ingestion = new TestIngestion { IsUnavailable = true };
         var client = await StartAsync(ingestion.ConnectionString);
         client.TrackException(new InvalidOperationException("Stored."));
@@ -265,7 +269,7 @@ public sealed class ApplicationInsightsTelemetryClientTests : IDisposable
         await client.StoppedAsync(TestContext.Current.CancellationToken);
         client.Dispose();
 
-        await WaitForStoredItemAsync();
+        await WaitForStoredItemAsync(ingestion, channelEvents);
     }
 
     // A host that fails to start is disposed without being stopped. The items that couldn't be sent are stored
@@ -273,13 +277,14 @@ public sealed class ApplicationInsightsTelemetryClientTests : IDisposable
     [Fact]
     public async Task Dispose_HostNotStopped_StoresTheExceptionForTheNextRun()
     {
+        using var channelEvents = new TelemetryChannelEvents();
         await using var ingestion = new TestIngestion { IsUnavailable = true };
         var client = await StartAsync(ingestion.ConnectionString);
         client.TrackException(new InvalidOperationException("Stored."));
 
         client.Dispose();
 
-        await WaitForStoredItemAsync();
+        await WaitForStoredItemAsync(ingestion, channelEvents);
     }
 
     // A settings change that was already being handled when the host stopped must not dispose the pipeline,
@@ -448,14 +453,51 @@ public sealed class ApplicationInsightsTelemetryClientTests : IDisposable
     // The flush completes when the endpoint has answered. When the answer is an error, the SDK stores the item
     // in a continuation of its own, which can run a little after the flush has completed. It writes a .tmp file
     // and renames it to .trn when the item is complete, and a later channel sends only .trn files.
-    private async Task WaitForStoredItemAsync()
+    //
+    // The test has failed only on a CI runner, never on a developer PC, so its failure message says what the
+    // channel did and which proxy the process uses for the endpoint.
+    private async Task WaitForStoredItemAsync(TestIngestion ingestion, TelemetryChannelEvents channelEvents)
     {
         var timeout = TimeSpan.FromSeconds(5);
         var start = Stopwatch.GetTimestamp();
         while (Directory.GetFiles(StorageDirectory, "*.trn").Length == 0)
         {
-            Assert.True(Stopwatch.GetElapsedTime(start) < timeout, "No item was stored in the storage directory.");
+            if (Stopwatch.GetElapsedTime(start) >= timeout)
+            {
+                var endpoint = new Uri(ingestion.Origin);
+                var proxy = HttpClient.DefaultProxy.GetProxy(endpoint)?.ToString() ?? "none";
+                Assert.Fail(
+                    $"No item was stored in the storage directory. Files: [{string.Join(", ", Directory.GetFiles(StorageDirectory).Select(Path.GetFileName))}]. " +
+                    $"Requests accepted by the endpoint: {ingestion.Bodies.Count}. Proxy for {endpoint}: {proxy}. " +
+                    $"Channel events: {channelEvents}");
+            }
+
             await Task.Delay(TimeSpan.FromMilliseconds(50), TestContext.Current.CancellationToken);
+        }
+    }
+
+    // Records the events of the Application Insights channel while a test runs. The events of tests that run at the
+    // same time are recorded too.
+    private sealed class TelemetryChannelEvents : EventListener
+    {
+        private readonly ConcurrentQueue<string> _events = new();
+
+        public override string ToString()
+        {
+            return string.Join(" | ", _events);
+        }
+
+        protected override void OnEventSourceCreated(EventSource eventSource)
+        {
+            if (eventSource.Name.StartsWith("Microsoft-ApplicationInsights", StringComparison.Ordinal))
+            {
+                EnableEvents(eventSource, EventLevel.Verbose);
+            }
+        }
+
+        protected override void OnEventWritten(EventWrittenEventArgs eventData)
+        {
+            _events.Enqueue($"{eventData.EventName}: {string.Join("; ", eventData.Payload ?? [])}");
         }
     }
 
