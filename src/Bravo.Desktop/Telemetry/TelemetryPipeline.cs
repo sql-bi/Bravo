@@ -26,6 +26,9 @@ internal sealed class TelemetryPipeline : ITelemetryPipeline
     private readonly ServerTelemetryChannel _channel;
     private readonly TelemetryClient _client;
 
+    // The flushes that TrackException started and that haven't completed.
+    private readonly List<Task<bool>> _flushes = [];
+
     private TelemetryPipeline(TelemetryConfiguration configuration, ServerTelemetryChannel channel)
     {
         _configuration = configuration;
@@ -80,17 +83,33 @@ internal sealed class TelemetryPipeline : ITelemetryPipeline
         _client.TrackException(CreateExceptionTelemetry(exceptions, properties, operationId));
 
         // Start sending now rather than at the channel's next interval, because the process often exits soon
-        // after an exception. Flush doesn't wait for the request to complete.
-        _client.Flush();
+        // after an exception. The flush takes the item from the channel's buffer and hands it to the
+        // transmitter on a thread-pool thread, so a later flush can find the buffer empty before the item has
+        // reached the transmitter. FlushAsync therefore also waits for the flushes started here.
+        var flush = _client.FlushAsync(CancellationToken.None);
+        lock (_flushes)
+        {
+            _flushes.RemoveAll(task => task.IsCompleted);
+            _flushes.Add(flush);
+        }
     }
 
     public async Task<bool> FlushAsync(TimeSpan timeout, CancellationToken cancellationToken)
     {
+        Task<bool>[] started;
+        lock (_flushes)
+        {
+            started = [.. _flushes];
+        }
+
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         cancellation.CancelAfter(timeout);
         try
         {
-            return await _client.FlushAsync(cancellation.Token).ConfigureAwait(false);
+            var flushed = await _client.FlushAsync(cancellation.Token).ConfigureAwait(false);
+            var startedFlushed = await Task.WhenAll(started).WaitAsync(cancellation.Token).ConfigureAwait(false);
+
+            return flushed && startedFlushed.All(result => result);
         }
         catch (OperationCanceledException)
         {

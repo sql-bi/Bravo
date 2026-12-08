@@ -155,6 +155,12 @@ timeout, and when they have used it up, the flush would otherwise be skipped. Sh
 to 3 seconds longer than the host shutdown timeout, but only if items are still waiting. The client does the
 same when it's disposed without being stopped, which happens when the host fails to start.
 
+Each tracked exception starts a flush at once rather than at the channel's next interval, and the wait also
+covers those flushes. A flush takes the items from the channel's buffer and hands them to the transmitter on a
+thread-pool thread
+([source](https://github.com/microsoft/ApplicationInsights-dotnet/blob/2.23.0/BASE/src/ServerTelemetryChannel/Implementation/TelemetryBuffer.cs)),
+so a later flush can find the buffer empty while the items haven't reached the transmitter yet.
+
 `TrackException` never throws for a failure to send. It logs a warning instead, and if the logger fails too,
 the failure is ignored.
 

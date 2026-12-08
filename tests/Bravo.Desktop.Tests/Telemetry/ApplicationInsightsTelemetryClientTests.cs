@@ -261,7 +261,7 @@ public sealed class ApplicationInsightsTelemetryClientTests : IDisposable
         first.TrackException(new InvalidOperationException("Stored."));
         await first.StoppedAsync(TestContext.Current.CancellationToken);
         first.Dispose();
-        Assert.NotEmpty(Directory.GetFiles(StorageDirectory));
+        await WaitForStoredItemAsync();
 
         ingestion.IsUnavailable = false;
         using var second = await StartAsync(ingestion.ConnectionString);
@@ -280,7 +280,7 @@ public sealed class ApplicationInsightsTelemetryClientTests : IDisposable
 
         client.Dispose();
 
-        Assert.NotEmpty(Directory.GetFiles(StorageDirectory));
+        await WaitForStoredItemAsync();
     }
 
     // A settings change that was already being handled when the host stopped must not dispose the pipeline,
@@ -444,6 +444,19 @@ public sealed class ApplicationInsightsTelemetryClientTests : IDisposable
     private Task SetTelemetryEnabledAsync(bool enabled)
     {
         return _settings.SaveAsync(_settings.Current with { TelemetryEnabled = enabled }, TestContext.Current.CancellationToken);
+    }
+
+    // The flush completes when the endpoint has answered. When the answer is an error, the SDK stores the item
+    // in a continuation of its own, which can run a little after the flush has completed.
+    private async Task WaitForStoredItemAsync()
+    {
+        var timeout = TimeSpan.FromSeconds(5);
+        var start = Stopwatch.GetTimestamp();
+        while (Directory.GetFiles(StorageDirectory).Length == 0)
+        {
+            Assert.True(Stopwatch.GetElapsedTime(start) < timeout, "No item was stored in the storage directory.");
+            await Task.Delay(TimeSpan.FromMilliseconds(50), TestContext.Current.CancellationToken);
+        }
     }
 
     // Creates a file in the storage directory, as an earlier run that couldn't send an item does.
