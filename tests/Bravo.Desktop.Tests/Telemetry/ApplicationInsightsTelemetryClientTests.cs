@@ -447,12 +447,14 @@ public sealed class ApplicationInsightsTelemetryClientTests : IDisposable
     }
 
     // The flush completes when the endpoint has answered. When the answer is an error, the SDK stores the item
-    // in a continuation of its own, which can run a little after the flush has completed.
+    // in a continuation of its own, which can run a little after the flush has completed. It writes a .tmp file
+    // and renames it to .trn when the item is complete, and a new channel sends only the .trn files that it
+    // finds when it starts.
     private async Task WaitForStoredItemAsync()
     {
         var timeout = TimeSpan.FromSeconds(5);
         var start = Stopwatch.GetTimestamp();
-        while (Directory.GetFiles(StorageDirectory).Length == 0)
+        while (Directory.GetFiles(StorageDirectory, "*.trn").Length == 0)
         {
             Assert.True(Stopwatch.GetElapsedTime(start) < timeout, "No item was stored in the storage directory.");
             await Task.Delay(TimeSpan.FromMilliseconds(50), TestContext.Current.CancellationToken);
