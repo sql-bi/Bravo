@@ -1,0 +1,23 @@
+<Project>
+
+  <!--
+    The connection string of the Application Insights resource that every released version sends its telemetry
+    to. Bravo.Desktop and Bravo.Setup import this file, so the application and the installer's custom actions
+    send to the same resource. Only a release build, which is built with -p:BravoReleaseBuild=true, contains the
+    connection string, so a development build and the tests can't send anything to that resource.
+
+    The connection string has the regional ingestion endpoint of the resource, so telemetry doesn't depend on
+    the global endpoints, which Microsoft has deprecated
+    (https://learn.microsoft.com/azure/azure-monitor/app/connection-strings). No endpoint ends with a slash,
+    because the Application Insights JavaScript SDK in the web UI appends its path to the ingestion endpoint
+    as written. A connection string copied from the Azure portal has the slashes, so remove them.
+  -->
+  <PropertyGroup>
+    <BravoTelemetryConnectionString>InstrumentationKey=47a8970c-6293-408a-9cce-5b7b311574d3;IngestionEndpoint=https://centralus-0.in.applicationinsights.azure.com;LiveEndpoint=https://centralus.livediagnostics.monitor.azure.com;ApplicationId=0eb6a5e4-9bad-40c2-a9a9-b7480397b61b</BravoTelemetryConnectionString>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="BravoTelemetryConnectionString" Value="$(BravoTelemetryConnectionString)" Condition="'$(BravoReleaseBuild)' == 'true'" />
+  </ItemGroup>
+
+</Project>

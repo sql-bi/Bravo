@@ -73,6 +73,19 @@
   </PropertyGroup>
 
   <!--
+    A project that targets .NET Framework builds against the reference assemblies of the .NET Framework developer
+    pack installed on the machine (https://learn.microsoft.com/dotnet/framework/install/guide-for-developers). By
+    default the SDK adds the Microsoft.NETFramework.ReferenceAssemblies package when the developer pack isn't
+    installed
+    (https://github.com/dotnet/sdk/blob/main/src/Tasks/Microsoft.NET.Build.Tasks/targets/Microsoft.NET.Sdk.FrameworkReferenceResolution.targets),
+    which would make the lock file depend on the machine. Without that package, a machine without the developer
+    pack fails to build instead.
+  -->
+  <PropertyGroup>
+    <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
+  </PropertyGroup>
+
+  <!--
     On a GitHub Actions runner, where GITHUB_ACTIONS is "true", a restore fails if a lock file doesn't match
     its project (locked mode). ContinuousIntegrationBuild normalizes the source file paths stored in the
     assemblies and PDB files, so the output doesn't depend on the checkout folder.

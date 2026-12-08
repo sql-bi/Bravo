@@ -117,10 +117,12 @@ without telemetry.
 ### Connection string
 
 Only a release build can send telemetry to the Application Insights resource. The connection string is the
-`BravoTelemetryConnectionString` property in `Bravo.Desktop.csproj`, and the project writes it to the assembly
-metadata only if the build has `BravoReleaseBuild` set to `true`
-([application host](application-host.md#build-types)). `AddTelemetry` reads the metadata into
-`TelemetryOptions.ConnectionString`.
+`BravoTelemetryConnectionString` property in `src/Telemetry.props`, which writes it to the assembly metadata
+only if the build has `BravoReleaseBuild` set to `true`
+([application host](application-host.md#build-types)). `Bravo.Desktop` and `Bravo.Setup` import the file, so the
+application and the installer's custom actions send to the same resource
+([installer custom actions](installer-custom-actions.md#installation-telemetry)). `AddTelemetry` reads the
+metadata into `TelemetryOptions.ConnectionString`.
 
 A development build doesn't contain the connection string, so it sends no telemetry. With
 `--dev-telemetry-endpoint=<origin>`, such as `http://127.0.0.1:8097`, it sends to that endpoint with an
@@ -192,8 +194,8 @@ message, in `web/helpers/utils.ts`.
 - Never rename a tag or a custom property, and never change the format of a value. To add a property, check
   that no released version sends the same information under another name.
 - Never send the computer name or the user name. Set both the role instance and the node name.
-- Keep the connection string out of every build that isn't a release build. Don't add it to a source file, and
-  don't remove the condition on its assembly metadata.
+- Keep the connection string out of every build that isn't a release build. Keep it in `src/Telemetry.props`
+  only, and don't remove the condition on its assembly metadata.
 - Never log the connection string, and never put it in a test's assertion message.
 - Don't end an endpoint in the connection string with a slash.
 - Apply the consent and flush in the hosted lifecycle methods, not in `StartAsync` and `StopAsync`, which
@@ -219,12 +221,14 @@ No test sends telemetry to a real Application Insights resource:
 
 `ApplicationInsightsTelemetryClientTests` covers the items, the redaction, the consent, and the storage, with
 the real SDK. `BravoApplicationTelemetryTests` covers how the builder configures telemetry.
-`ReleaseConnectionStringTests` reads the connection string from the project file and checks its endpoints and
-the condition on its assembly metadata. `TelemetryIdentityTests` compares the hashes with values that released
-versions sent.
+`ReleaseConnectionStringTests` reads the connection string from `src/Telemetry.props` and checks its endpoints
+and the condition on its assembly metadata. It also checks that `Bravo.Desktop` and `Bravo.Setup` import that
+file, and that no other file in `src/` contains the instrumentation key. `TelemetryIdentityTests` compares the
+hashes with values that released versions sent.
 
 `TestApi` registers a substitute for `ITelemetryClient`, test values for `TelemetryCommonProperties`, and no
 connection string.
 
 No test covers a release build, which is the only build that has the connection string. Check by hand that a
-release build has the `BravoTelemetryConnectionString` assembly metadata.
+release build of `Bravo.exe` and of the installer's custom action library has the
+`BravoTelemetryConnectionString` assembly metadata.

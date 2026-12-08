@@ -9,7 +9,7 @@ in the tree yet.
 
 ## Projects
 
-There are four projects under `src/`, each tested by `tests/<project>.Tests`:
+There are five projects under `src/`, each tested by `tests/<project>.Tests`:
 
 - `Bravo.Core` (`net10.0`) contains the use cases, the model, and an interface for everything a use case needs
   from outside the process. It references no other project.
@@ -18,6 +18,8 @@ There are four projects under `src/`, each tested by `tests/<project>.Tests`:
   window. It references `Bravo.Core`.
 - `Bravo.Desktop` (`net10.0-windows`) is `Bravo.exe`. It contains the main form, WebView2, the dialogs, and the
   only composition root. It references the other three projects.
+- `Bravo.Setup` (`net462`) contains the custom actions of the MSI packages. It references no project, and it
+  compiles `TelemetryIdentity.cs` from `Bravo.Core`.
 
 Each of the following dependency rules is enforced by a test in `tests/Bravo.Architecture.Tests` or by the
 build:
@@ -52,4 +54,4 @@ The modules are listed in dependency order. A module uses only the modules above
 | Power BI Desktop | Lists the reports that are open in Power BI Desktop and whether the application can connect to their models, and opens Power BI Desktop files | [power-bi-desktop.md](power-bi-desktop.md) |
 | Power BI service | Sign-in, cloud environments, the list of semantic models, and the account picture | [power-bi-service.md](power-bi-service.md) |
 | Model connections | Tabular Object Model connections to a model, local or through the XMLA endpoint | [model-connections.md](model-connections.md) |
-| Installer custom actions | The Power BI Desktop external tool registration and the installation telemetry | `installer-custom-actions.md` |
+| Installer custom actions | The Power BI Desktop external tool registration, the installation telemetry, and the removal of the data directory | [installer-custom-actions.md](installer-custom-actions.md) |

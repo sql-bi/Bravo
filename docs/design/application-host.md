@@ -110,6 +110,9 @@ leaves it ([crash reporting](crash-reporting.md#unhandled-exceptions)).
   configuration for this purpose.
 - Never change `BravoHostEnvironment.ApplicationId`. An instance can find a running instance of a different
   version only if both use the same identifier.
+- Never rename the data directory of a release build, `%LOCALAPPDATA%\Bravo`. Installed versions read the user
+  settings there, and the uninstall deletes the directory by name
+  ([installer custom actions](installer-custom-actions.md#data-directory)).
 - Register services only through the builder constructor, which is the single composition root. Each
   module registers its services in an extension method on `IServiceCollection`, and the constructor calls that
   method.

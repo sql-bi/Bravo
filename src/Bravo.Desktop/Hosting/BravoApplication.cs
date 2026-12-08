@@ -320,7 +320,7 @@ internal sealed partial class BravoApplication : IHost, IAsyncDisposable
     }
 
     // A development build uses a separate data directory so that it can run side by side with the installed
-    // application.
+    // application. The uninstall deletes the release build's directory by name (src/Bravo.Setup/AppDataDirectory.cs).
     private static string GetDefaultAppDataDirectory(bool isDevelopment)
     {
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);

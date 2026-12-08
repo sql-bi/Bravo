@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The custom action library of the MSI packages (docs/design/installer-custom-actions.md). It targets .NET
+    Framework 4.6.2, the version included in Windows 10 version 1607 and Windows Server 2016, so that a custom
+    action runs without the .NET runtime that the application uses, and the compiler rejects an API that a later
+    version added. C# 7.3, the default language version for .NET Framework, has no nullable reference types.
+
+    WixToolset.Dtf.CustomAction packs the build output and the native DTF host (SfxCA) into Bravo.Setup.CA.dll,
+    which is the file that a package embeds.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net462</TargetFramework>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+
+  <!--
+    A custom action has no binding redirects, because nothing generates them into CustomAction.config, the only
+    configuration file that a custom action has. Check the assembly versions again after you update these
+    packages or call another part of the Application Insights API. Today System.Memory.dll and
+    System.Diagnostics.DiagnosticSource.dll reference System.Runtime.CompilerServices.Unsafe 4.0.4.1, and the
+    package provides version 5.0.0.0, which would need a redirect. Sending a telemetry event loads only
+    Microsoft.ApplicationInsights.dll and System.Diagnostics.DiagnosticSource.dll of these dependencies, and never
+    that assembly, so the mismatch has no effect. For the same reason the library adds no JSON package. It writes
+    JSON with DataContractJsonSerializer, which is part of .NET Framework.
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.ApplicationInsights" />
+    <PackageReference Include="WixToolset.Dtf.CustomAction" PrivateAssets="all" />
+    <PackageReference Include="WixToolset.Dtf.WindowsInstaller" />
+  </ItemGroup>
+
+  <!--
+    The application's telemetry connection string, and the class that computes its user ID. The library compiles
+    the class from source, because it can't reference a project that targets .NET.
+  -->
+  <Import Project="..\Telemetry.props" />
+  <ItemGroup>
+    <Compile Include="..\Bravo.Core\Telemetry\TelemetryIdentity.cs" Link="TelemetryIdentity.cs" />
+  </ItemGroup>
+
+  <!-- DTF packs every Content item with the library. CustomAction.config selects the CLR for the custom actions. -->
+  <ItemGroup>
+    <Content Include="CustomAction.config" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="ExternalToolIcon.ico" LogicalName="Bravo.Setup.ExternalToolIcon.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Bravo.Setup.Tests" />
+  </ItemGroup>
+
+</Project>

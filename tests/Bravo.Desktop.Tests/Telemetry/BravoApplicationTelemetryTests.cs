@@ -115,7 +115,8 @@ public sealed class BravoApplicationTelemetryTests : IDisposable
     {
         var connectionString = TelemetryServiceCollectionExtensions.GetConnectionString(typeof(BravoApplication).Assembly);
 
-        Assert.Null(connectionString);
+        // Assert.Null would print the start of the connection string.
+        Assert.True(connectionString is null, "The development build contains the connection string of the releases.");
     }
 
     [Fact]

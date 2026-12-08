@@ -38,23 +38,10 @@
   <ItemGroup>
     <AssemblyMetadata Include="BravoReleaseBuild" Value="$(BravoReleaseBuild)" Condition="'$(BravoReleaseBuild)' == 'true'" />
     <AssemblyMetadata Include="BravoSelfContained" Value="$(SelfContained)" Condition="'$(SelfContained)' == 'true'" />
-    <AssemblyMetadata Include="BravoTelemetryConnectionString" Value="$(BravoTelemetryConnectionString)" Condition="'$(BravoReleaseBuild)' == 'true'" />
   </ItemGroup>
 
-  <!--
-    The connection string of the Application Insights resource that every released version sends its telemetry
-    to. Only a release build contains it, so a development build and the tests can't send anything to that
-    resource. A development build sends telemetry only to an endpoint that is specified on its command line.
-
-    The connection string has the regional ingestion endpoint of the resource, so telemetry doesn't depend on
-    the global endpoints, which Microsoft has deprecated
-    (https://learn.microsoft.com/azure/azure-monitor/app/connection-strings). No endpoint ends with a slash,
-    because the Application Insights JavaScript SDK in the web UI appends its path to the ingestion endpoint
-    as written. A connection string copied from the Azure portal has the slashes, so remove them.
-  -->
-  <PropertyGroup>
-    <BravoTelemetryConnectionString>InstrumentationKey=47a8970c-6293-408a-9cce-5b7b311574d3;IngestionEndpoint=https://centralus-0.in.applicationinsights.azure.com;LiveEndpoint=https://centralus.livediagnostics.monitor.azure.com;ApplicationId=0eb6a5e4-9bad-40c2-a9a9-b7480397b61b</BravoTelemetryConnectionString>
-  </PropertyGroup>
+  <!-- The telemetry connection string, shared with the installer's custom action library. -->
+  <Import Project="..\Telemetry.props" />
 
   <!--
     Outgoing HTTP requests never carry a trace context header, such as traceparent. With this property, no

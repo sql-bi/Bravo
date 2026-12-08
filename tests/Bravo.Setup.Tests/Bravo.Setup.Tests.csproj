@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    net472 is the oldest .NET Framework that xUnit v3 supports. The tests run the library, which targets net462,
+    on the .NET Framework that is installed. C# 7.3, the default language version for .NET Framework, has no
+    nullable reference types.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+
+  <!-- The tests run with the configuration file that the custom actions run with. -->
+  <PropertyGroup>
+    <AppConfig>..\..\src\Bravo.Setup\CustomAction.config</AppConfig>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Bravo.Setup\Bravo.Setup.csproj" />
+  </ItemGroup>
+
+  <!--
+    The library compiles TelemetryIdentity from the application's source, so its tests run here too. On .NET
+    Framework the class computes the hashes with different code.
+  -->
+  <ItemGroup>
+    <Compile Include="..\Bravo.Core.Tests\Telemetry\TelemetryIdentityTests.cs" Link="TelemetryIdentityTests.cs" />
+  </ItemGroup>
+
+</Project>
