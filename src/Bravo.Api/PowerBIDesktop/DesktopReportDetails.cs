@@ -1,0 +1,49 @@
+﻿using Bravo.Core.PowerBIDesktop;
+
+namespace Bravo.Api.PowerBIDesktop;
+
+/// <summary>
+/// A report that a running instance of Power BI Desktop has open on this computer.
+/// </summary>
+public sealed record DesktopReportDetails
+{
+    /// <summary>
+    /// The ID of the Power BI Desktop process, which identifies the report in a list.
+    /// </summary>
+    public required int Id { get; init; }
+
+    /// <summary>
+    /// The report name, which is the file name without its extension, or the name that Power BI Desktop gives a
+    /// report that was never saved. It's omitted when <c>connectionMode</c> is <c>UnsupportedProcessNotReady</c>.
+    /// </summary>
+    public string? ReportName { get; init; }
+
+    /// <summary>
+    /// The server name of the Analysis Services instance that holds the report's model, such as
+    /// <c>localhost:51000</c>. It's present only when <c>connectionMode</c> is <c>Supported</c>.
+    /// </summary>
+    public string? ServerName { get; init; }
+
+    /// <summary>
+    /// The name of the database that holds the report's model. Together with <c>serverName</c>, it identifies the
+    /// model. It's present only when <c>connectionMode</c> is <c>Supported</c>.
+    /// </summary>
+    public string? DatabaseName { get; init; }
+
+    /// <summary>
+    /// Whether the application can connect to the report's model, and if not, why.
+    /// </summary>
+    public required DesktopReportConnectionMode ConnectionMode { get; init; }
+
+    internal static DesktopReportDetails FromReport(PowerBIDesktopReport report)
+    {
+        return new DesktopReportDetails
+        {
+            Id = report.ProcessId,
+            ReportName = report.Name,
+            ServerName = report.ServerName,
+            DatabaseName = report.DatabaseName,
+            ConnectionMode = report.ConnectionMode,
+        };
+    }
+}

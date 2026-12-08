@@ -193,7 +193,8 @@ the exit code is 0.
 
 `POST /files/choose` lets the user choose an existing file of a type and returns its path. Nothing opens the
 file. The route exists because a route never opens a dialog as a side effect
-([HTTP API](http-api.md#rules)).
+([HTTP API](http-api.md#rules)). The web UI passes the path of a Power BI Desktop file to
+`POST /power-bi/desktop/reports/open` ([Power BI Desktop](power-bi-desktop.md#opening-a-file)).
 
 `FilePicker` shows the Windows Open dialog with the main form as its owner, so the form can't be used while
 the dialog is open. It shows the dialog on an STA thread of its own, with the window handle from

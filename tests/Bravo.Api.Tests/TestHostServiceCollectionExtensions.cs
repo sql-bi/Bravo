@@ -5,6 +5,7 @@ using Bravo.Core.Files;
 using Bravo.Core.Hosting;
 using Bravo.Core.Network;
 using Bravo.Core.Policies;
+using Bravo.Core.PowerBIDesktop;
 using Bravo.Core.Settings;
 using Bravo.Core.Telemetry;
 using Bravo.Core.Tests.Updates;
@@ -22,7 +23,8 @@ internal static class TestHostServiceCollectionExtensions
     /// credential prompt and store are substitutes. The telemetry client is a substitute too, and no telemetry
     /// connection string is configured. The browser launcher and the file picker are substitutes, so no test
     /// opens a browser or shows a dialog. The update check reads <see cref="TestUpdateFeed"/>, and the
-    /// installation reader and the system beep are substitutes.
+    /// installation reader and the system beep are substitutes. The Power BI Desktop report source and launcher are
+    /// substitutes, so no test lists the processes of the computer or opens a file.
     /// </summary>
     public static IServiceCollection AddTestHostServices(this IServiceCollection services)
     {
@@ -44,6 +46,8 @@ internal static class TestHostServiceCollectionExtensions
             provider,
             new HttpClient(provider.GetRequiredService<TestUpdateFeed>(), disposeHandler: false),
             new UpdateCheckOptions { FeedAddress = new Uri(TestUpdateFeed.Address) }));
+        services.AddSingleton(Substitute.For<IPowerBIDesktopReportSource>());
+        services.AddSingleton(Substitute.For<IPowerBIDesktopLauncher>());
 
         return services;
     }

@@ -635,7 +635,7 @@
         "tags": [
           "Power BI Desktop"
         ],
-        "summary": "Lists the reports that are open now in Power BI Desktop on this computer, one for each running instance of the Windows session of the application. The list is read again at every request, in no particular order: the host then connects to the Analysis Services engine of each report to read its database. It is empty when Power BI Desktop is not running. When Windows does not list the processes, the answer is the error DesktopReportsListFailed.",
+        "summary": "Lists the reports that are open in Power BI Desktop on this computer, one for each running instance in the application's Windows session, in no particular order. The host reads the list again for every request and connects to the Analysis Services instance of each report to read its database. The list is empty if Power BI Desktop isn't running. If Windows can't list the processes or the TCP listeners, the host returns the DesktopReportsListFailed error.",
         "operationId": "ListDesktopReports",
         "responses": {
           "401": {
@@ -689,7 +689,7 @@
         "tags": [
           "Power BI Desktop"
         ],
-        "summary": "Opens a Power BI Desktop file with the program that Windows associates with .pbix, and answers with the report of the file, as the list of the reports gives it, once Power BI Desktop has loaded the file: in any connection mode, such as the one of a report with a live connection. The answer has no report when Power BI Desktop closes before it shows the report, as when the user closes it while it loads the file. The request lasts as long as the loading, at most five minutes: then the answer is the error DesktopReportOpenTimedOut. Aborting the request stops the wait, not Power BI Desktop. When the file does not exist, or Windows does not start the program, the answer is the error DesktopReportOpenFailed.",
+        "summary": "Opens a Power BI Desktop file with the program that Windows associates with .pbix files, waits until Power BI Desktop has loaded the file, and returns its report as the list of reports returns it. The report can be in any connection mode, for example the mode of a report with a live connection. The response has no report if Power BI Desktop closes before it shows the report, for example because the user closes it while it loads the file. Aborting the request stops the wait but not Power BI Desktop. If the file doesn't exist or Windows can't start the program, the host returns the DesktopReportOpenFailed error. If Power BI Desktop doesn't show the report within five minutes, the host returns the DesktopReportOpenTimedOut error.",
         "operationId": "OpenDesktopReport",
         "requestBody": {
           "content": {
@@ -1233,7 +1233,7 @@
           "UnsupportedConnectionException"
         ],
         "type": "string",
-        "description": "Whether the application can connect to the model of a report that is open in Power BI Desktop, and why not. `Supported`: the local Analysis Services engine of the report answered, and holds one database. `UnsupportedProcessNotReady`: Power BI Desktop has no main window with a title yet, as while it starts. `UnsupportedAnalysisServicesProcessNotFound`: Power BI Desktop has not started its Analysis Services engine yet. `UnsupportedAnalysisServicesConnectionNotFound`: the Analysis Services engine does not listen for connections yet. `UnsupportedAnalysisServicesCompatibilityMode`: the engine is not in the compatibility mode of Power BI. `UnsupportedDatabaseCollectionEmpty`: the engine holds no database, as for a report with a live connection, whose model is on another server. `UnsupportedDatabaseCollectionUnexpectedCount`: the engine holds more than one database. `UnsupportedConnectionException`: the connection to the engine failed."
+        "description": "Specifies whether the application can connect to the model of a report that is open in Power BI Desktop, and if not, why. `Supported`: the report's Analysis Services instance responded and has one database. `UnsupportedProcessNotReady`: Power BI Desktop has no main window with a title yet, for example while it starts. `UnsupportedAnalysisServicesProcessNotFound`: Power BI Desktop hasn't started its Analysis Services instance yet. `UnsupportedAnalysisServicesConnectionNotFound`: the Analysis Services instance doesn't listen for connections yet. `UnsupportedAnalysisServicesCompatibilityMode`: the Analysis Services instance isn't in Power BI compatibility mode. `UnsupportedDatabaseCollectionEmpty`: the Analysis Services instance has no database, for example because the report has a live connection to a model on another server. `UnsupportedDatabaseCollectionUnexpectedCount`: the Analysis Services instance has more than one database. `UnsupportedConnectionException`: the connection to the Analysis Services instance failed."
       },
       "DesktopReportDetails": {
         "required": [
@@ -1244,27 +1244,27 @@
         "properties": {
           "id": {
             "type": "integer",
-            "description": "The ID of the Power BI Desktop process. It identifies the report among the ones of a list.",
+            "description": "The ID of the Power BI Desktop process, which identifies the report in a list.",
             "format": "int32"
           },
           "reportName": {
             "type": "string",
-            "description": "The name of the report: the name of its file without the extension, or the name that Power BI Desktop gives a report that was never saved. Absent when `connectionMode` is `UnsupportedProcessNotReady`."
+            "description": "The report name, which is the file name without its extension, or the name that Power BI Desktop gives a report that was never saved. It's omitted when `connectionMode` is `UnsupportedProcessNotReady`."
           },
           "serverName": {
             "type": "string",
-            "description": "The server name of the local Analysis Services engine that holds the model of the report, such as `localhost:51000`. Present only when `connectionMode` is `Supported`."
+            "description": "The server name of the Analysis Services instance that holds the report's model, such as `localhost:51000`. It's present only when `connectionMode` is `Supported`."
           },
           "databaseName": {
             "type": "string",
-            "description": "The name of the database that holds the model of the report in that engine. The server name and the database name together identify the model. Present only when `connectionMode` is `Supported`."
+            "description": "The name of the database that holds the report's model. Together with `serverName`, it identifies the model. It's present only when `connectionMode` is `Supported`."
           },
           "connectionMode": {
-            "description": "Whether the application can connect to the model of the report, and why not.",
+            "description": "Whether the application can connect to the report's model, and if not, why.",
             "$ref": "#/components/schemas/DesktopReportConnectionMode"
           }
         },
-        "description": "A report that is open in an instance of Power BI Desktop on this computer."
+        "description": "A report that a running instance of Power BI Desktop has open on this computer."
       },
       "DiagnosticLevel": {
         "enum": [
@@ -1513,7 +1513,7 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "The full path of the file, such as `C:\\Reports\\Sales.pbix`, with the extension `.pbix` in any case. The host rejects any other path with a validation error."
+            "description": "The fully qualified path of the file, such as `C:\\Reports\\Sales.pbix`, with the `.pbix` extension in any case. Any other path is a validation error."
           }
         },
         "description": "A request to open a Power BI Desktop file and wait for its report."
@@ -1522,11 +1522,11 @@
         "type": "object",
         "properties": {
           "report": {
-            "description": "The report of the file, as the list of the reports gives it, once Power BI Desktop has loaded the file. Absent when Power BI Desktop closed before it showed the report, as when the user closed it while it loaded the file.",
+            "description": "The report of the file, as the list of reports returns it, after Power BI Desktop has loaded the file. It's omitted if Power BI Desktop closed before it showed the report, for example because the user closed it while it loaded the file.",
             "$ref": "#/components/schemas/DesktopReportDetails"
           }
         },
-        "description": "What became of a Power BI Desktop file that the host opened."
+        "description": "The result of opening a Power BI Desktop file."
       },
       "OpenInBrowserRequest": {
         "required": [

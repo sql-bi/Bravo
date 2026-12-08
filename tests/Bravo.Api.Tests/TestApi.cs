@@ -12,6 +12,7 @@ using Bravo.Core.Browser;
 using Bravo.Core.Files;
 using Bravo.Core.Hosting;
 using Bravo.Core.Network;
+using Bravo.Core.PowerBIDesktop;
 using Bravo.Core.Telemetry;
 using Bravo.Core.Tests.Updates;
 using Microsoft.AspNetCore.Builder;
@@ -100,6 +101,10 @@ internal sealed class TestApi : IAsyncDisposable
     public IFilePicker FilePicker => _app.Services.GetRequiredService<IFilePicker>();
 
     public TestUpdateFeed UpdateFeed => _app.Services.GetRequiredService<TestUpdateFeed>();
+
+    public IPowerBIDesktopReportSource PowerBIDesktopReportSource => _app.Services.GetRequiredService<IPowerBIDesktopReportSource>();
+
+    public IPowerBIDesktopLauncher PowerBIDesktopLauncher => _app.Services.GetRequiredService<IPowerBIDesktopLauncher>();
 
     /// <param name="mapRoutes">Maps routes that exist only for the test, after the API routes.</param>
     /// <param name="environmentName">The host environment name. The default is Production.</param>
