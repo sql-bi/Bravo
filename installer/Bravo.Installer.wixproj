@@ -38,7 +38,7 @@
     <InstallerPlatform>x64</InstallerPlatform>
     <Cultures>en-US</Cultures>
     <SuppressPdbOutput>true</SuppressPdbOutput>
-    <DefineConstants>Scope=$(BravoScope);BravoVersion=$(BravoVersion)</DefineConstants>
+    <DefineConstants>Scope=$(BravoScope);SelfContained=$(BravoSelfContained);BravoVersion=$(BravoVersion)</DefineConstants>
     <OutputPath>$(ArtifactsPath)\installer\</OutputPath>
     <IntermediateOutputPath>$(BaseIntermediateOutputPath)$(Configuration)\$(RuntimeName)-$(BravoScope)\</IntermediateOutputPath>
   </PropertyGroup>

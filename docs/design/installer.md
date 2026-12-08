@@ -82,6 +82,13 @@ and `applicationTelemetryEnabled` as the initial telemetry setting when it has n
 - The installed version is uninstalled completely before the new files are copied (`afterInstallValidate`). If the
   new installation then fails, neither version is installed
   ([WiX documentation](https://docs.firegiant.com/wix/schema/wxs/majorupgrade/)).
+- Windows Installer decides whether to install a component before it uninstalls the installed version. It doesn't
+  install a component whose key file is already on disk with a higher version
+  ([Microsoft Learn](https://learn.microsoft.com/windows/win32/msi/replacing-existing-files)), and the uninstall
+  then deletes that file. Installed versions can have `System.IO.Compression.Native.dll` with the version
+  42.42.42.42424, higher than the version in the .NET runtime of the self-contained packages. So in those packages
+  the file is a companion file of `Bravo.exe` in its component, and Windows Installer installs it whenever it
+  installs `Bravo.exe` ([Microsoft Learn](https://learn.microsoft.com/windows/win32/msi/companion-files)).
 - If the application is running, Restart Manager closes it so that the files can be replaced, and the installation
   doesn't require a restart ([application host](application-host.md#rules)). The application doesn't start again.
 - A major upgrade keeps the user's data directory, and runs `ReportInstall` but not `ReportUninstall`.
@@ -178,7 +185,9 @@ boxes. The exit dialog has a check box that starts `Bravo.exe` as the installing
 ## Rules
 
 - Never change the values that installed versions and deployments depend on.
-- Add a file to the packages by staging it in `Stage.targets`, not with a `File` element.
+- Add a file to the packages by staging it in `Stage.targets`, not with a `File` element. A file that installed
+  versions have with a higher version needs a `File` element as a companion of `Bravo.exe`, as
+  `System.IO.Compression.Native.dll` has. The package tests find such a file after an upgrade from 1.0.14.
 - Run the custom actions of the installation script only from the library in the Binary table. Never run a file
   from the installation folder in them.
 - Set `Return="ignore"` on every custom action that calls the library.

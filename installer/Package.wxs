@@ -169,11 +169,38 @@
       Package/@Version, RegisterExternalTool, and LaunchApplication refer to its Id.
     -->
     <ComponentGroup Id="Application" Directory="INSTALLFOLDER">
-      <Component Id="BravoExe">
+      <!--
+        Installed versions can have System.IO.Compression.Native.dll with the version 42.42.42.42424, which is higher
+        than the version in the .NET runtime of the self-contained packages. Windows Installer doesn't install a
+        component whose key file is already on disk with a higher version
+        (https://learn.microsoft.com/windows/win32/msi/replacing-existing-files), and the uninstall of the installed
+        version then deletes the file. So in those packages the file isn't the key file of a component of its own.
+        It's a companion file of Bravo.exe, which Windows Installer installs whenever it installs Bravo.exe
+        (https://learn.microsoft.com/windows/win32/msi/companion-files).
+
+        WiX can't generate the GUID of a component with two versioned files, so the self-contained packages give the
+        component a GUID for each installation context, as the generated GUIDs of the other packages also differ.
+      -->
+      <?if $(SelfContained) = true ?>
+        <?if $(Scope) = perMachine ?>
+          <?define BravoExeGuid = "{C81282E2-9922-4306-8B22-9321F9C063F9}" ?>
+        <?else?>
+          <?define BravoExeGuid = "{64C6B8A5-46A3-4FAD-9A30-27324F063217}" ?>
+        <?endif?>
+      <?else?>
+        <?define BravoExeGuid = "*" ?>
+      <?endif?>
+      <Component Id="BravoExe" Guid="$(BravoExeGuid)">
         <File Id="BravoExe" Source="!(bindpath.Application)\Bravo.exe" KeyPath="yes" />
+        <?if $(SelfContained) = true ?>
+          <File Id="CompressionNative" Source="!(bindpath.Application)\System.IO.Compression.Native.dll" CompanionFile="BravoExe" />
+        <?endif?>
       </Component>
       <Files Include="!(bindpath.Application)\**">
         <Exclude Files="!(bindpath.Application)\Bravo.exe" />
+        <?if $(SelfContained) = true ?>
+          <Exclude Files="!(bindpath.Application)\System.IO.Compression.Native.dll" />
+        <?endif?>
       </Files>
 
       <!--
