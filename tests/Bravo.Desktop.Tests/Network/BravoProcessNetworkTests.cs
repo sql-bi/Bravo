@@ -22,7 +22,12 @@ namespace Bravo.Desktop.Tests.Network;
 /// test proxy on the loopback address responds for. The test of the stored proxy credentials also starts the
 /// executable, so that the application reads Windows Credential Manager as it does when a user runs it.
 /// </summary>
-[Collection(BravoExecutable.Collection)]
+/// <remarks>
+/// The class belongs to the <see cref="ProcessNetworkDefaults"/> collection rather than to
+/// <see cref="BravoExecutable.Collection"/>: two of its tests change the user's proxy settings, which the test
+/// process reads too, so no other test may run meanwhile. The collection also runs one test at a time.
+/// </remarks>
+[Collection(nameof(ProcessNetworkDefaults))]
 public sealed class BravoProcessNetworkTests : IDisposable
 {
     private const string LatestReleaseRoute = "/releases/latest";
