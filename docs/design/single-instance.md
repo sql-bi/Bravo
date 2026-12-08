@@ -68,8 +68,10 @@ until it unregisters the key. It serves one client at a time:
 
 `BravoApplication.Run()` publishes the activation of its own start before the host starts, so the web UI gets
 it first. It adds its `Activated` handler while the main form runs its message loop. The handler publishes the
-activation as a host event and calls `IMainForm.BringToForeground()`. If the policies can't be read, `Run()`
-unregisters the key before it shows the message.
+activation as a host event and calls `IMainForm.BringToForeground()`. Before either one publishes an activation, it
+adds the activation's server and database to `ActivatedServers`, because the web UI answers the event with a request
+for that model ([model connections](model-connections.md)). If the policies can't be read, `Run()` unregisters the
+key before it shows the message.
 
 ### Redirection
 

@@ -368,7 +368,7 @@ public sealed class PowerBIServiceEndpointsTests
     {
         var credential = Substitute.For<IPowerBICredential>();
         credential.Account.Returns(new SignedInAccount { Id = "account-id", UserPrincipalName = Email, DisplayName = "Test User" });
-        credential.GetAccessTokenAsync(Arg.Any<CancellationToken>()).Returns(new PowerBIAccessToken("test-access-token"));
+        credential.GetAccessTokenAsync(Arg.Any<CancellationToken>()).Returns(new PowerBIAccessToken("test-access-token", DateTimeOffset.MaxValue));
 
         return credential;
     }

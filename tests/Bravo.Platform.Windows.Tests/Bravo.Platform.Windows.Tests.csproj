@@ -18,6 +18,8 @@
   <!-- Source files owned by another test project. Each file is compiled into both test assemblies. -->
   <ItemGroup>
     <Compile Include="..\Bravo.Desktop.Tests\TemporaryDirectory.cs" Link="TemporaryDirectory.cs" />
+    <Compile Include="..\Bravo.Desktop.Tests\Network\ProcessNetworkDefaults.cs" Link="Network\ProcessNetworkDefaults.cs" />
+    <Compile Include="..\Bravo.Desktop.Tests\Network\ProcessNetworkDefaultsScope.cs" Link="Network\ProcessNetworkDefaultsScope.cs" />
   </ItemGroup>
 
   <!--

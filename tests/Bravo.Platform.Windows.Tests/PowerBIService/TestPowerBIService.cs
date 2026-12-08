@@ -40,15 +40,17 @@ internal sealed class TestPowerBIService(Func<HttpRequestMessage, HttpResponseMe
     /// <summary>
     /// Returns the profile of an account signed in to <see cref="Environment"/>, whose cluster is
     /// https://cluster.bravo.test/. Without a credential, the account is user+tag@bravo.test, and its access token is
-    /// test-access-token.
+    /// test-access-token, which expires in 2999.
     /// </summary>
     public static PowerBIProfile CreateProfile(IPowerBICredential? credential = null)
     {
         if (credential is null)
         {
+            // The Analysis Services client library refuses a token that has expired.
             credential = Substitute.For<IPowerBICredential>();
             credential.Account.Returns(new SignedInAccount { Id = "account-id", UserPrincipalName = "user+tag@bravo.test" });
-            credential.GetAccessTokenAsync(Arg.Any<CancellationToken>()).Returns(new PowerBIAccessToken("test-access-token"));
+            credential.GetAccessTokenAsync(Arg.Any<CancellationToken>())
+                .Returns(new PowerBIAccessToken("test-access-token", new DateTimeOffset(2999, 1, 1, 0, 0, 0, TimeSpan.Zero)));
         }
 
         return new PowerBIProfile

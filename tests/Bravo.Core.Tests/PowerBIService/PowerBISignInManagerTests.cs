@@ -33,7 +33,7 @@ public sealed class PowerBISignInManagerTests
     private readonly IEntraSignInClient _signInClient = Substitute.For<IEntraSignInClient>();
     private readonly IUserSettingsStore _settingsStore = Substitute.For<IUserSettingsStore>();
     private readonly FakeTimeProvider _timeProvider = new();
-    private readonly PowerBIAccessToken _accessToken = new("test-access-token");
+    private readonly PowerBIAccessToken _accessToken = new("test-access-token", DateTimeOffset.MaxValue);
     private readonly IPowerBICredential _credential;
 
     public PowerBISignInManagerTests()

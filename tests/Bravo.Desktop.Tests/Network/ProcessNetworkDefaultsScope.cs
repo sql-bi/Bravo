@@ -11,8 +11,8 @@ namespace Bravo.Desktop.Tests.Network;
 /// </summary>
 /// <remarks>
 /// Running the application changes all three, and they belong to the whole test process. A test class that
-/// runs the application is in the <see cref="ProcessNetworkDefaults"/> collection. It creates a scope before
-/// each test and disposes it after the test.
+/// changes them is in the <see cref="ProcessNetworkDefaults"/> collection. It creates a scope before each test and
+/// disposes it after the test.
 /// </remarks>
 internal sealed class ProcessNetworkDefaultsScope : IDisposable
 {

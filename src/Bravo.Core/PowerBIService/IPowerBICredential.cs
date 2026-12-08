@@ -27,4 +27,16 @@ public interface IPowerBICredential
     /// network error code if the request didn't reach Microsoft Entra ID.
     /// </exception>
     Task<PowerBIAccessToken> GetAccessTokenAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Returns a new access token that is acquired without user interaction, even if the cached one is still valid.
+    /// </summary>
+    /// <remarks>
+    /// The Analysis Services client library asks for a new token shortly before the token of an open connection
+    /// expires.
+    /// </remarks>
+    /// <exception cref="BravoException">
+    /// The token couldn't be acquired. The error codes are those of <see cref="GetAccessTokenAsync"/>.
+    /// </exception>
+    Task<PowerBIAccessToken> RefreshAccessTokenAsync(CancellationToken cancellationToken);
 }

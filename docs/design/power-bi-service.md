@@ -3,7 +3,8 @@
 The host signs the user in to the Power BI service and lists the semantic models that the account can access.
 It finds the cloud environments of an account, signs the account in to Microsoft Entra ID with the Microsoft
 Authentication Library (MSAL), keeps the profile of the signed-in account while the application runs, and reads
-the account picture. The connection to a semantic model belongs to the model connections module.
+the account picture. The connection to a semantic model belongs to the [model connections](model-connections.md)
+module.
 
 The names follow the Power BI cmdlets for PowerShell, whose profile and environment types describe the same
 things ([source](https://github.com/microsoft/powerbi-powershell/tree/master/src/Common/Common.Abstractions)),
@@ -160,11 +161,13 @@ which also signs each account out of the broker for this application.
 the next sign-in, the sign-out, or the end of the process. `GetRequiredProfile` throws `SignInRequired` when no
 account is signed in.
 
-`IPowerBICredential.GetAccessTokenAsync` returns a token for the scope `<resource>/.default`. MSAL returns the
-cached token or renews it without user interaction
-([Microsoft Learn](https://learn.microsoft.com/entra/msal/dotnet/acquiring-tokens/acquire-token-silently)). No
-member of the credential shows a window. When a token can't be renewed without one, the credential throws
-`SignInRequired`, and the web UI shows its sign-in dialog.
+`IPowerBICredential.GetAccessTokenAsync` returns a token for the scope `<resource>/.default`, with the time when it
+expires. MSAL returns the cached token or renews it without user interaction
+([Microsoft Learn](https://learn.microsoft.com/entra/msal/dotnet/acquiring-tokens/acquire-token-silently)).
+`RefreshAccessTokenAsync` ignores the cached token and gets a new one with the refresh token, which the Analysis
+Services client library needs shortly before the token of an open connection expires
+([model connections](model-connections.md)). No member of the credential shows a window. When a token can't be
+renewed without one, the credential throws `SignInRequired`, and the web UI shows its sign-in dialog.
 
 ### Semantic models
 
@@ -246,8 +249,8 @@ the broker, or opens a browser.
   and `TestSignInBrowser`, which posts the result of the sign-in page to MSAL's listener as a browser would.
   The client is created without the broker options, so the client that would use the broker uses the system
   browser too. The tests cover the parameters of the page, the token cache file, the claims challenge, the
-  continuation in the system browser, the error codes, and the sign-out. The token cache is a file in a temporary
-  directory.
+  continuation in the system browser, the forced refresh, the error codes, and the sign-out. The token cache is a
+  file in a temporary directory.
 - `PowerBIGlobalServiceClientTests` and `SemanticModelSourceTests` respond through `TestPowerBIService` in place of
   the service. The registry tests use a key under `HKEY_CURRENT_USER\Software\Bravo.Tests`.
 - `PowerBIServiceEndpointsTests` runs the routes on `TestApi`, which substitutes the clients and uses the real

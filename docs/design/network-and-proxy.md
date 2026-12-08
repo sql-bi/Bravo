@@ -94,7 +94,8 @@ settings:
 
 ### Process defaults
 
-A library that creates its own `HttpClient` gets none of this. It uses `HttpClient.DefaultProxy`, which a
+A library that creates its own `HttpClient`, such as the Analysis Services client library
+([model connections](model-connections.md)), gets none of this. It uses `HttpClient.DefaultProxy`, which a
 handler reads on its first request, and `DistributedContextPropagator.Current`, which a handler reads when
 it's created. `ApplicationProxy.ApplyToProcess` therefore sets both before the host starts:
 
@@ -230,10 +231,11 @@ only ever sent to a handler that has the test proxy.
 - `BravoApplicationRunNetworkTests` runs the application and sends a request from a hosted service, as a
   library would. Their destination is a loopback address that no connection can reach, so a request that
   misses the test proxy fails on the machine.
-- Running the application sets the process defaults. Every test class that calls `Run()` is therefore in the
-  `ProcessNetworkDefaults` collection, which runs while no other test runs, and a
-  `ProcessNetworkDefaultsScope` restores the defaults after each test. Don't call `Run()` in a test outside
-  that collection.
+- Running the application sets the process defaults. Every test class that calls `Run()` or `ApplyToProcess` is
+  therefore in the `ProcessNetworkDefaults` collection of its project, which runs while no other test of the project
+  runs, and a `ProcessNetworkDefaultsScope` restores the defaults after each test. Don't call either method in a test
+  outside that collection. `TabularConnectionFactoryProxyTests` calls `ApplyToProcess`, so it's in the collection of
+  `tests/Bravo.Platform.Windows.Tests`.
 - `TestHost` replaces the credential store with a substitute, so a test that builds the application never
   reads or writes Windows Credential Manager, whatever its settings are.
 - `WindowsProxyCredentialStoreTests` reads and writes Windows Credential Manager, so it runs only on a GitHub

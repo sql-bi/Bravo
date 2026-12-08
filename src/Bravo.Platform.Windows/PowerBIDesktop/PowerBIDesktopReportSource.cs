@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
-using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 using Bravo.Core.Errors;
@@ -124,16 +123,10 @@ public sealed partial class PowerBIDesktopReportSource : IPowerBIDesktopReportSo
             return CreateReport(instance, DesktopReportConnectionMode.UnsupportedAnalysisServicesConnectionNotFound);
         }
 
-        var serverName = string.Create(CultureInfo.InvariantCulture, $"localhost:{endPoint.Port}");
-
-        // Connect to an IPv4 address directly. The name localhost resolves to ::1 first, and if the instance doesn't
-        // listen on ::1, Windows takes about two seconds to refuse the connection, which exceeds the connect timeout.
-        var dataSource = endPoint.AddressFamily == AddressFamily.InterNetwork ? endPoint.ToString() : serverName;
-
         (CompatibilityMode CompatibilityMode, IReadOnlyList<string> DatabaseNames) server;
         try
         {
-            server = _readServer(dataSource);
+            server = _readServer(PowerBIDesktopInstance.GetDataSource(endPoint));
         }
         catch (Exception exception)
         {
@@ -156,7 +149,7 @@ public sealed partial class PowerBIDesktopReportSource : IPowerBIDesktopReportSo
             0 => CreateReport(instance, DesktopReportConnectionMode.UnsupportedDatabaseCollectionEmpty),
             1 => CreateReport(instance, DesktopReportConnectionMode.Supported) with
             {
-                ServerName = serverName,
+                ServerName = PowerBIDesktopInstance.GetServerName(endPoint),
                 DatabaseName = server.DatabaseNames[0],
             },
             _ => CreateReport(instance, DesktopReportConnectionMode.UnsupportedDatabaseCollectionUnexpectedCount),

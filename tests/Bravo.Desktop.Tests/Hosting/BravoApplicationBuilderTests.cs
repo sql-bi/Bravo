@@ -7,6 +7,7 @@ using Bravo.Core.Network;
 using Bravo.Core.Policies;
 using Bravo.Core.PowerBIService;
 using Bravo.Core.Settings;
+using Bravo.Core.Tabular;
 using Bravo.Core.Updates;
 using Bravo.Desktop.Hosting;
 using Bravo.Desktop.Logging;
@@ -18,6 +19,7 @@ using Bravo.Platform.Windows.Network;
 using Bravo.Platform.Windows.Policies;
 using Bravo.Platform.Windows.PowerBIService;
 using Bravo.Platform.Windows.Settings;
+using Bravo.Platform.Windows.Tabular;
 using Bravo.Platform.Windows.Tests;
 using Bravo.Platform.Windows.Tests.Activation;
 using Microsoft.AspNetCore.DataProtection;
@@ -264,6 +266,15 @@ public sealed class BravoApplicationBuilderTests : IDisposable
         var clients = _app.Services.GetServices<IEntraSignInClient>();
 
         Assert.Contains(clients, client => client is MsalSignInClient);
+    }
+
+    // No route takes the factory yet, so nothing else resolves it. Creating it opens no connection.
+    [Fact]
+    public void Build_TabularConnectionFactory_UsesTheAnalysisServicesClientLibrary()
+    {
+        var factory = _app.Services.GetRequiredService<ITabularConnectionFactory>();
+
+        Assert.IsType<TabularConnectionFactory>(factory);
     }
 
     // A development build never reads or replaces the installed application's proxy credentials.

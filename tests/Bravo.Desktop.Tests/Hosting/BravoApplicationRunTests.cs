@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Bravo.Api.Events;
 using Bravo.Api.Tests;
 using Bravo.Core.Activation;
+using Bravo.Core.Tabular;
 using Bravo.Desktop.Hosting;
 using Bravo.Desktop.Logging;
 using Bravo.Desktop.Tests.Logging;
@@ -134,8 +135,10 @@ public sealed class BravoApplicationRunTests : IDisposable
         Assert.Null(result);
     }
 
+    // The web UI answers an activation with a request for the model of its server, which the host refuses for a
+    // server that it hasn't recorded.
     [Fact]
-    public void Run_ActivationArgumentsOfThisStart_ArePublishedToTheWebUI()
+    public void Run_ActivationArgumentsOfThisStart_AreRecordedAndThenPublishedToTheWebUI()
     {
         var arguments = new AppActivationArguments { ServerName = "localhost:12345", DatabaseName = "db" };
         var options = new BravoApplicationOptions { EnvironmentName = Environments.Development, ActivationArguments = arguments };
@@ -143,21 +146,30 @@ public sealed class BravoApplicationRunTests : IDisposable
         var builder = CreateBuilder(options);
         builder.Services.AddSingleton(events);
         using var app = builder.Build();
+        var activatedServers = app.Services.GetRequiredService<ActivatedServers>();
+        var isRecorded = false;
+        events.When(publisher => publisher.PublishActivation(Arg.Any<AppActivationArguments>()))
+            .Do(_ => isRecorded = activatedServers.Contains("localhost:12345", "db"));
         _mainForm.WhileOpen = _mainForm.Close;
 
         app.Run();
 
         events.Received(1).PublishActivation(arguments);
+        Assert.True(isRecorded);
     }
 
     [Fact]
-    public void Run_ActivationRedirectedWhileTheMainFormIsOpen_IsPublishedAndBringsTheFormForward()
+    public void Run_ActivationRedirectedWhileTheMainFormIsOpen_IsRecordedPublishedAndBringsTheFormForward()
     {
         using var registered = new RegisteredAppInstance();
         var events = Substitute.For<IHostEventPublisher>();
         var builder = CreateBuilder(instance: registered.Instance);
         builder.Services.AddSingleton(events);
         using var app = builder.Build();
+        var activatedServers = app.Services.GetRequiredService<ActivatedServers>();
+        var isRecorded = false;
+        events.When(publisher => publisher.PublishActivation(Arg.Any<AppActivationArguments>()))
+            .Do(_ => isRecorded = activatedServers.Contains("localhost:12345", "db"));
         var arguments = new AppActivationArguments { ServerName = "localhost:12345", DatabaseName = "db" };
         _mainForm.WhileOpen = () =>
         {
@@ -171,6 +183,7 @@ public sealed class BravoApplicationRunTests : IDisposable
         Assert.Equal(1, _mainForm.ForegroundRequests);
         events.Received(1).PublishActivation(Arg.Is<AppActivationArguments>(
             activation => activation.ServerName == "localhost:12345" && activation.DatabaseName == "db"));
+        Assert.True(isRecorded);
     }
 
     // The web UI gets the activation of this start first, then the activations that other starts redirected

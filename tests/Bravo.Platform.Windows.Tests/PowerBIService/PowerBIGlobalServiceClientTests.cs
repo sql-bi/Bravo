@@ -26,7 +26,7 @@ public sealed class PowerBIGlobalServiceClientTests : IDisposable
 
     private static readonly string s_discoveryJson = CreateDiscoveryJson(CreateEnvironmentJson("GlobalCloud"));
 
-    private readonly PowerBIAccessToken _accessToken = new("test-access-token");
+    private readonly PowerBIAccessToken _accessToken = new("test-access-token", DateTimeOffset.MaxValue);
     private readonly TemporaryRegistryKey _registry = new();
 
     public void Dispose()

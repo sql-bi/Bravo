@@ -15,6 +15,7 @@ using Bravo.Core.Activation;
 using Bravo.Core.Hosting;
 using Bravo.Core.Network;
 using Bravo.Core.Policies;
+using Bravo.Core.Tabular;
 using Bravo.Core.Telemetry;
 using Bravo.Desktop.Logging;
 using Bravo.Platform.Windows.Activation;
@@ -178,7 +179,9 @@ internal sealed partial class BravoApplication : IHost, IAsyncDisposable
             var proxy = Services.GetRequiredService<ApplicationProxy>();
             proxy.ApplyToProcess(Services.GetRequiredService<ProxyCredentials>());
 
-            // Publish the activation before the host starts so that it's the first event the web UI reads.
+            // Publish the activation before the host starts so that it's the first event the web UI reads. The web UI
+            // answers it with a request for the model of the activation's server, so record the server first.
+            Services.GetRequiredService<ActivatedServers>().Add(options.ActivationArguments);
             var events = Services.GetRequiredService<IHostEventPublisher>();
             events.PublishActivation(options.ActivationArguments);
             if (settings.ReadFailed)
@@ -382,11 +385,13 @@ internal sealed partial class BravoApplication : IHost, IAsyncDisposable
         var dispatcher = Services.GetRequiredService<MainFormDispatcher>();
         var instance = Services.GetRequiredService<AppInstance>();
         var events = Services.GetRequiredService<IHostEventPublisher>();
+        var activatedServers = Services.GetRequiredService<ActivatedServers>();
 
         // Another start of the application redirects its activation to this instance. The web UI handles the
         // activation as it handles the activation of this start.
         void OnActivated(object? sender, AppActivationArguments arguments)
         {
+            activatedServers.Add(arguments);
             events.PublishActivation(arguments);
             mainForm.BringToForeground();
         }

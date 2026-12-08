@@ -62,20 +62,22 @@ public enum ErrorCode
     DesktopReportsListFailed = 9,
 
     /// <summary>
-    /// The host refuses to connect to the Analysis Services instance specified in the request. The instance
-    /// isn't a local Power BI Desktop instance, and Power BI Desktop didn't specify it when it started the
-    /// application as an external tool.
+    /// The host refuses to connect to the Analysis Services instance specified in the request. Either the instance
+    /// isn't a local Power BI Desktop instance and Power BI Desktop didn't specify it when it started the
+    /// application as an external tool, or it's a server in the Power BI service or Azure Analysis Services, to
+    /// which the host never connects with the Windows identity.
     /// </summary>
     ModelServerNotAllowed = 10,
 
     /// <summary>
-    /// The connection to the Analysis Services instance that hosts the model failed, or no running Power BI
-    /// Desktop has the local instance specified in the request, for example because the report was closed.
+    /// The connection to the Analysis Services instance that hosts the model failed. For a local instance specified
+    /// in the request, the cause can also be that no running Power BI Desktop has it, for example because the report
+    /// was closed, or that Windows couldn't list the running Power BI Desktop instances.
     /// </summary>
     ModelConnectionFailed = 11,
 
     /// <summary>
-    /// The Analysis Services instance has no database with the name specified in the request.
+    /// The Analysis Services instance has no database for the model specified in the request.
     /// </summary>
     ModelDatabaseNotFound = 12,
 
@@ -127,7 +129,8 @@ public enum ErrorCode
 
     /// <summary>
     /// The host can't connect to the semantic model because the model has a live connection to Azure Analysis
-    /// Services or its workspace has no XMLA endpoint.
+    /// Services, its live connection has no server or database or goes to a server in the cloud, or its workspace
+    /// has no XMLA endpoint.
     /// </summary>
     SemanticModelConnectionNotSupported = 21,
 }

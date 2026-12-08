@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
@@ -115,6 +116,26 @@ public sealed record PowerBIDesktopInstance
                 AnalysisServicesEndPoint = analysisServicesProcessId is { } id ? GetLoopbackEndPoint(tcpListeners, id) : null,
             };
         })];
+    }
+
+    /// <summary>
+    /// Returns the server name of the Analysis Services instance that listens on the specified endpoint, such as
+    /// <c>localhost:51000</c>, which is the name that Power BI Desktop gives an external tool.
+    /// </summary>
+    internal static string GetServerName(IPEndPoint endPoint)
+    {
+        return string.Create(CultureInfo.InvariantCulture, $"localhost:{endPoint.Port}");
+    }
+
+    /// <summary>
+    /// Returns the data source of a connection to the Analysis Services instance that listens on the specified
+    /// endpoint: the address and the port for an IPv4 endpoint, and the server name otherwise.
+    /// </summary>
+    internal static string GetDataSource(IPEndPoint endPoint)
+    {
+        // The name localhost resolves to ::1 first, and if the instance doesn't listen on ::1, Windows takes about two
+        // seconds to refuse the connection, which counts against the connect timeout.
+        return endPoint.AddressFamily == AddressFamily.InterNetwork ? endPoint.ToString() : GetServerName(endPoint);
     }
 
     /// <summary>

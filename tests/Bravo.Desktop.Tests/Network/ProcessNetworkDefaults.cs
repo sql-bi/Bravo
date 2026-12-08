@@ -5,8 +5,9 @@ using Xunit;
 namespace Bravo.Desktop.Tests.Network;
 
 /// <summary>
-/// The collection for the tests that run the application, which sets <see cref="HttpClient.DefaultProxy"/> and
-/// <see cref="DistributedContextPropagator.Current"/>. Both belong to the whole test process.
+/// The collection for the tests that set <see cref="HttpClient.DefaultProxy"/> and
+/// <see cref="DistributedContextPropagator.Current"/>, as running the application does. Both belong to the whole test
+/// process.
 /// </summary>
 /// <remarks>
 /// A test in this collection runs while no other test in the assembly runs, and a

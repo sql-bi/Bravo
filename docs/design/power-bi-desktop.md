@@ -26,7 +26,7 @@ then passes the path to the second route.
 | `IPowerBIDesktopReportSource` | `Bravo.Core` | Gets the reports of the running instances |
 | `IPowerBIDesktopLauncher` | `Bravo.Core` | Opens a Power BI Desktop file and waits for its report |
 | `PowerBIDesktopFile` | `Bravo.Core` | The rule for the path of a file that the application opens |
-| `PowerBIDesktopInstance` | `Bravo.Platform.Windows` | A running instance: its process, report name, Analysis Services process, and endpoint. `GetInstances` finds them |
+| `PowerBIDesktopInstance` | `Bravo.Platform.Windows` | A running instance: its process, report name, Analysis Services process, and endpoint. `GetInstances` finds them, also for the [model connections](model-connections.md) |
 | `PowerBIDesktopReportSource` | `Bravo.Platform.Windows` | Connects to the Analysis Services instance of each running instance |
 | `PowerBIDesktopLauncher` | `Bravo.Platform.Windows` | Starts the file through the Windows shell and waits for its report |
 | `PowerBIDesktopServiceCollectionExtensions` | `Bravo.Desktop` | `AddPowerBIDesktop` |
@@ -95,8 +95,9 @@ To find the last four modes, the host connects to the Analysis Services instance
 with the user's Windows identity and a connect timeout of one second, and reads its compatibility mode and its
 databases. It connects to an IPv4 endpoint by its address, not by `localhost`. The name `localhost` resolves to `::1`
 first, and if the instance doesn't listen on `::1`, Windows takes about two seconds to refuse that connection,
-which exceeds the timeout. The host connects to all the instances at the same time, so an instance that doesn't
-respond delays the list by one timeout.
+which exceeds the timeout. `PowerBIDesktopInstance.GetDataSource` applies this rule and `GetServerName` builds the
+server name, and [model connections](model-connections.md) use both. The host connects to all the instances at the
+same time, so an instance that doesn't respond delays the list by one timeout.
 
 A supported report has the server name `localhost:<port>`, the form that Microsoft Learn uses to connect to the
 model of Power BI Desktop

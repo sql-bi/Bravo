@@ -20,7 +20,7 @@ using LogLevel = Microsoft.Extensions.Logging.LogLevel;
 
 namespace Bravo.Platform.Windows.PowerBIService;
 
-// Only this class references the sign-in library, the Microsoft Authentication Library (MSAL). An MsalException
+// Only this class calls the sign-in library, the Microsoft Authentication Library (MSAL). An MsalException
 // never becomes the inner exception of a BravoException and is never logged, because its message can contain the
 // response of Microsoft Entra ID, which names the account and the tenant. The error that reaches the
 // web UI and the log has only the error code of the library, the error numbers of Microsoft Entra ID, and the
@@ -514,16 +514,29 @@ public sealed partial class MsalSignInClient : IEntraSignInClient
 
         public SignedInAccount Account { get; } = account;
 
-        public async Task<PowerBIAccessToken> GetAccessTokenAsync(CancellationToken cancellationToken)
+        public Task<PowerBIAccessToken> GetAccessTokenAsync(CancellationToken cancellationToken)
+        {
+            return AcquireTokenSilentAsync(forceRefresh: false, cancellationToken);
+        }
+
+        public Task<PowerBIAccessToken> RefreshAccessTokenAsync(CancellationToken cancellationToken)
+        {
+            return AcquireTokenSilentAsync(forceRefresh: true, cancellationToken);
+        }
+
+        private async Task<PowerBIAccessToken> AcquireTokenSilentAsync(bool forceRefresh, CancellationToken cancellationToken)
         {
             try
             {
+                // With forceRefresh, the library ignores the cached access token and uses the refresh token:
+                // https://learn.microsoft.com/dotnet/api/microsoft.identity.client.acquiretokensilentparameterbuilder.withforcerefresh
                 var result = await _client
                     .AcquireTokenSilent([_environment.Scope], _msalAccount)
+                    .WithForceRefresh(forceRefresh)
                     .ExecuteAsync(cancellationToken)
                     .ConfigureAwait(false);
 
-                return new PowerBIAccessToken(result.AccessToken);
+                return new PowerBIAccessToken(result.AccessToken, result.ExpiresOn);
             }
             catch (MsalUiRequiredException)
             {

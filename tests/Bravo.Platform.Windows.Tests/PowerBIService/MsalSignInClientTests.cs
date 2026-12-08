@@ -29,6 +29,10 @@ public sealed class MsalSignInClientTests : IDisposable
     private readonly TestSignInBrowser _browser = new();
     private readonly RecordingLogger<MsalSignInClient> _logger = new();
 
+    // MSAL throttles, for the whole process, a request that Microsoft Entra ID answered with a server error or with an
+    // error that requires interaction, so each test signs in with a client ID of its own.
+    private readonly PowerBIEnvironment _environment = TestPowerBIService.Environment with { ClientId = Guid.NewGuid().ToString() };
+
     public void Dispose()
     {
         _directory.Dispose();
@@ -37,6 +41,8 @@ public sealed class MsalSignInClientTests : IDisposable
     [Fact]
     public async Task SignInAsync_AccountSignsIn_ReturnsItsCredential()
     {
+        var start = TimeProvider.System.GetUtcNow();
+
         var credential = await SignInAsync(CreateClient(), SignInMethod.SystemBrowser);
 
         Assert.NotNull(credential);
@@ -44,6 +50,23 @@ public sealed class MsalSignInClientTests : IDisposable
         Assert.Equal(TestEntra.UserPrincipalName, credential.Account.UserPrincipalName);
         Assert.Equal("Test User", credential.Account.DisplayName);
         var accessToken = await credential.GetAccessTokenAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(TestEntra.AccessToken, accessToken.Token);
+        Assert.InRange(accessToken.ExpiresOn, start.AddMinutes(59), TimeProvider.System.GetUtcNow().AddMinutes(61));
+    }
+
+    // The Analysis Services client library asks for a new token shortly before the token of a connection expires.
+    // The cached token is still valid then, so without a forced refresh MSAL would return it again.
+    [Fact]
+    public async Task RefreshAccessTokenAsync_CachedTokenStillValid_GetsANewTokenFromEntra()
+    {
+        var credential = await SignInAsync(CreateClient(), SignInMethod.SystemBrowser);
+        var requestCount = _entra.TokenRequestCount;
+        await credential!.GetAccessTokenAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(requestCount, _entra.TokenRequestCount);
+
+        var accessToken = await credential.RefreshAccessTokenAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(requestCount + 1, _entra.TokenRequestCount);
         Assert.Equal(TestEntra.AccessToken, accessToken.Token);
     }
 
@@ -57,7 +80,7 @@ public sealed class MsalSignInClientTests : IDisposable
         var page = Assert.Single(_browser.SignInPages);
         var query = HttpUtility.ParseQueryString(page.Query);
         Assert.Equal("https://login.bravo.test/common/oauth2/v2.0/authorize", page.GetLeftPart(UriPartial.Path));
-        Assert.Equal(TestPowerBIService.Environment.ClientId, query["client_id"]);
+        Assert.Equal(_environment.ClientId, query["client_id"]);
         Assert.Equal(TestEntra.UserPrincipalName, query["login_hint"]);
         Assert.Equal("select_account", query["prompt"]);
         Assert.Equal("0", query["msafed"]);
@@ -87,7 +110,7 @@ public sealed class MsalSignInClientTests : IDisposable
         var requestCount = _entra.TokenRequestCount;
 
         var credential = await CreateClient().SignInSilentlyAsync(
-            TestPowerBIService.Environment,
+            _environment,
             TestEntra.UserPrincipalName.ToUpperInvariant(),
             SignInMethod.Broker,
             TestContext.Current.CancellationToken);
@@ -101,7 +124,7 @@ public sealed class MsalSignInClientTests : IDisposable
     public async Task SignInSilentlyAsync_AccountThatNeverSignedIn_ReturnsNullWithoutATokenRequest()
     {
         var credential = await CreateClient().SignInSilentlyAsync(
-            TestPowerBIService.Environment, TestEntra.UserPrincipalName, SignInMethod.Broker, TestContext.Current.CancellationToken);
+            _environment, TestEntra.UserPrincipalName, SignInMethod.Broker, TestContext.Current.CancellationToken);
 
         Assert.Null(credential);
         Assert.Equal(0, _entra.TokenRequestCount);
@@ -234,7 +257,7 @@ public sealed class MsalSignInClientTests : IDisposable
     [Fact]
     public async Task SignInAsync_EnvironmentThatTheLibraryRefuses_ThrowsSignInFailedWithoutARequest()
     {
-        var environment = TestPowerBIService.Environment with { Authority = new Uri("https://login.bravo.test/") };
+        var environment = _environment with { Authority = new Uri("https://login.bravo.test/") };
 
         var exception = await Assert.ThrowsAsync<BravoException>(
             () => SignInAsync(CreateClient(), SignInMethod.Broker, environment));
@@ -273,20 +296,18 @@ public sealed class MsalSignInClientTests : IDisposable
     }
 
     // An account that can't renew its token because Microsoft Entra ID is unavailable must not look signed out. The
-    // library retries a server error once, and then throttles the same request for the whole process, so this test
-    // has a client ID of its own.
+    // library retries a server error once.
     [Fact]
     public async Task SignInSilentlyAsync_EntraUnavailableWhileTheTokenIsRenewed_ThrowsServerUnreachable()
     {
-        var environment = TestPowerBIService.Environment with { ClientId = "22222222-2222-3333-4444-555555555555" };
         var client = CreateClient();
         _entra.ExpiresIn = 60;
-        await SignInAsync(client, SignInMethod.SystemBrowser, environment);
+        await SignInAsync(client, SignInMethod.SystemBrowser);
         _entra.AddTokenError("""{ "error": "temporarily_unavailable" }""", HttpStatusCode.ServiceUnavailable);
         _entra.AddTokenError("""{ "error": "temporarily_unavailable" }""", HttpStatusCode.ServiceUnavailable);
 
         var exception = await Assert.ThrowsAsync<BravoException>(() => client.SignInSilentlyAsync(
-            environment, TestEntra.UserPrincipalName, SignInMethod.SystemBrowser, TestContext.Current.CancellationToken));
+            _environment, TestEntra.UserPrincipalName, SignInMethod.SystemBrowser, TestContext.Current.CancellationToken));
 
         Assert.Equal(ErrorCode.ServerUnreachable, exception.Code);
         Assert.Contains("login.bravo.test", exception.Message, StringComparison.Ordinal);
@@ -327,7 +348,7 @@ public sealed class MsalSignInClientTests : IDisposable
         await cancellation.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => CreateClient().SignInAsync(
-            TestPowerBIService.Environment, TestEntra.UserPrincipalName, SignInMethod.Broker, cancellation.Token));
+            _environment, TestEntra.UserPrincipalName, SignInMethod.Broker, cancellation.Token));
     }
 
     [Fact]
@@ -336,13 +357,16 @@ public sealed class MsalSignInClientTests : IDisposable
         var client = CreateClient();
         var credential = await SignInAsync(client, SignInMethod.Broker);
 
-        await client.SignOutAsync(TestPowerBIService.Environment, SignInMethod.Broker, TestContext.Current.CancellationToken);
+        await client.SignOutAsync(_environment, SignInMethod.Broker, TestContext.Current.CancellationToken);
 
         var exception = await Assert.ThrowsAsync<BravoException>(
             () => credential!.GetAccessTokenAsync(TestContext.Current.CancellationToken));
         Assert.Equal(ErrorCode.SignInRequired, exception.Code);
+        exception = await Assert.ThrowsAsync<BravoException>(
+            () => credential!.RefreshAccessTokenAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(ErrorCode.SignInRequired, exception.Code);
         Assert.Null(await CreateClient().SignInSilentlyAsync(
-            TestPowerBIService.Environment, TestEntra.UserPrincipalName, SignInMethod.Broker, TestContext.Current.CancellationToken));
+            _environment, TestEntra.UserPrincipalName, SignInMethod.Broker, TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -439,7 +463,7 @@ public sealed class MsalSignInClientTests : IDisposable
             _logger);
     }
 
-    private static async Task<IPowerBICredential?> SignInAsync(
+    private async Task<IPowerBICredential?> SignInAsync(
         MsalSignInClient client,
         SignInMethod method,
         PowerBIEnvironment? environment = null)
@@ -450,6 +474,6 @@ public sealed class MsalSignInClientTests : IDisposable
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
 
         return await client.SignInAsync(
-            environment ?? TestPowerBIService.Environment, TestEntra.UserPrincipalName, method, timeout.Token);
+            environment ?? _environment, TestEntra.UserPrincipalName, method, timeout.Token);
     }
 }
