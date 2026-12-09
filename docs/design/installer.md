@@ -168,8 +168,10 @@ dotnet build installer/Bravo.Installer.wixproj -c Release --no-restore -t:BuildP
   says why it suppresses ICE60, ICE61, and ICE80.
 - WiX builds each package in a folder whose path is about 140 characters longer than the repository path. If that
   path exceeds about 250 characters, the build fails with WIX0301. Clone the repository into a shorter path.
-- Nothing is signed unless `BravoSigning` is set, to `KeyVault` or `TestCertificate`. `installer/Sign-Files.ps1`
-  describes both, and signs `Bravo.exe`, the `Bravo*.dll` assemblies, `Bravo.Setup.CA.dll`, and the packages.
+- Nothing is signed unless `BravoSigning` is set to `KeyVault` or `TestCertificate`. `installer/Sign-Files.ps1`
+  describes both, and signs `Bravo.exe`, the `Bravo*.dll` assemblies, `Bravo.Setup.CA.dll`, and the packages. The
+  release workflow (`.github/workflows/release.yml`) runs `BuildRelease` with `KeyVault` for a release and with
+  `TestCertificate` for a dry run.
 - A staged `Bravo.exe` is a release build. It uses `%LOCALAPPDATA%\Bravo` and the installed application's single
   instance, and it sends telemetry to the Application Insights resource of the releases. Don't start it on a
   development machine.
@@ -207,9 +209,10 @@ The build fails if a package has an ICE warning, or if a release build lacks the
 where every restore is in locked mode, it also fails if a lock file doesn't match.
 
 `installer/tests/Test-Packages.ps1` installs, upgrades, and uninstalls the packages silently, as a deployment tool
-does, on the GitHub Actions runner of the `test-installer` job. It refuses to run anywhere else. It turns telemetry
-off for the whole run, with `INSTALLERTELEMETRYENABLED=0` on every installation and on every uninstall of an
-earlier version, and with the `TelemetryEnabled` machine policy for the application.
+does. It runs only on a GitHub Actions runner. The `test-installer` job of the CI workflow runs it on unsigned
+packages, and the `test` job of the release workflow runs it on the signed ones. The script turns telemetry off for
+the whole run, with `INSTALLERTELEMETRYENABLED=0` on every installation and on every uninstall of an earlier
+version, and with the `TelemetryEnabled` machine policy for the application.
 
 - After every installation that leaves a single product installed, the installation folder has exactly the package
   files, with their sizes, and the registry values exist and are REG_SZ.
@@ -227,8 +230,9 @@ earlier version, and with the `TelemetryEnabled` machine policy for the applicat
 - In the package tables, the installer telemetry choice is on by default, `RemoveUserData` is the last action
   before `InstallFinalize`, and every package contains the application files and none that only the build needs.
 
-With `-SignerThumbprint`, the tests also check that the installed `Bravo.exe` and `Bravo*.dll` files have the
-signature of the build. The `test-installer` job uploads the Windows Installer logs when the tests fail.
+The release workflow passes `-SignerThumbprint`, so the tests also check that the installed `Bravo.exe` and
+`Bravo*.dll` files are signed with the same certificate as the packages. Both jobs upload the Windows Installer logs
+when the tests fail.
 
 No test covers the dialogs, a Remote Desktop Session Host, an installation in the system context, a per-machine
 uninstall by a standard user, an uninstall while the application runs, an `Install` or `Uninstall` event that is

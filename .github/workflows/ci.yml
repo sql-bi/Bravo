@@ -1,6 +1,6 @@
 name: CI
 
-# The CI workflow. It doesn't sign or publish anything.
+# The CI workflow. It doesn't sign anything or create a release. The release workflow, release.yml, does both.
 #
 # A push event runs the workflow file from the pushed commit, so the workflow also runs on branches other than
 # the default branch. A manual run (workflow_dispatch) requires this file to exist on the default branch.

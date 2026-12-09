@@ -66,3 +66,10 @@ The web UI in `web/` is TypeScript code that communicates with the host only thr
 The MSI packages in `installer/` install the application per machine or per user. [installer.md](installer.md)
 explains what they install, the values that installed versions and deployments depend on, how they're built, and
 how they're tested.
+
+## Release
+
+The release workflow, `.github/workflows/release.yml`, builds the six release files
+([updates](updates.md#release-files)), signs the packages and the host files in them, runs the package tests on the
+signed packages, and creates a draft GitHub release. `release/Release.psm1` writes the download list and the update
+feed ([updates](updates.md#update-feed)). The comments in the workflow explain how it works and what a dry run tests.

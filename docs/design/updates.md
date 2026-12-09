@@ -62,6 +62,11 @@ The feed can be UTF-8 or UTF-16. The host decodes it with the charset of the `Co
 header has none, with the encoding that the byte order mark indicates, or as UTF-8 if there's no byte order mark
 ([source](https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Net.Http/src/System/Net/Http/HttpContent.cs)).
 
+The release workflow writes the feed of each stable release with `New-UpdateFeed` in `release/Release.psm1`, as
+UTF-8 without a byte order mark. `Confirm-UpdateFeed` then reads it as installed versions do, and fails the run if
+they couldn't use it: for example, if its version isn't higher than every 1.0 file version, or if a file that they
+would request isn't in the release. It doesn't check that the version is higher than that of the previous release.
+
 The request has a `nocache` query parameter whose value is the current Unix time in seconds, so that no cache
 between the application and the storage account returns a feed that a release has since replaced.
 
@@ -132,6 +137,8 @@ release, both at startup and from the options dialog, and only after the check h
 - Don't send a request when the `UpdateCheckEnabled` policy disables the check.
 - Never let a development build or a test read the update feed of the releases.
 - Accept from the feed only URLs on a trusted site.
+- Make `Confirm-UpdateFeed` reject every feed that `ProductRelease` rejects, so that a release can't publish a feed
+  that the application can't read.
 
 ## Tests
 
@@ -147,3 +154,5 @@ No test reads the update feed of the releases or sends a request outside the mac
 - `BravoProcessNetworkTests` reads the feed through `Bravo.exe` with `--dev-update-feed` set to a host name that
   only the loopback `TestProxy` responds for. It tests the system proxy of .NET
   ([network and proxy](network-and-proxy.md#tests)).
+- `release/tests/Test-Release.ps1` fails if the release scripts change a feed member or a release file name, or
+  accept a feed that installed versions can't use. The release workflow runs it before it builds.
