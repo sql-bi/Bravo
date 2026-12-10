@@ -7,7 +7,7 @@ declare global {
         debug?: boolean,
         address: string
         version: string,
-        options: Options,
+        options?: Options,
         policies?: Policies,
         token?: string,
         telemetry?: TelemetryConfig

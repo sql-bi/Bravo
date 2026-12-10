@@ -61,7 +61,7 @@ export class Sidebar extends View {
             }
         }
         
-        this.toggle(optionsController.options.customOptions.sidebarCollapsed);
+        this.toggle(optionsController.options.customOptions.sidebarCollapsed, false);
 
         this.listen();
     }
@@ -223,7 +223,7 @@ export class Sidebar extends View {
         this.currentItem = null;
     }
 
-    toggle(collapse = !this.collapsed) {
+    toggle(collapse = !this.collapsed, save = true) {
 
         let root = _("#main-pane");
         if (collapse) {
@@ -235,7 +235,8 @@ export class Sidebar extends View {
             this.element.classList.remove("collapsed");
             root.classList.add("has-sidebar");
         }
-        optionsController.update("customOptions.sidebarCollapsed", collapse);
+        if (save)
+            optionsController.update("customOptions.sidebarCollapsed", collapse);
         this.collapsed = collapse;
     }
     

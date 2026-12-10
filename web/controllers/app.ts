@@ -87,8 +87,6 @@ export class App {
         this.listen();
 
         this.showWelcome();
-
-        this.checkForUpdates(true);
     }
 
     updatePanels() {

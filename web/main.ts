@@ -24,7 +24,7 @@ let debug = new Debug(!!CONFIG.debug);
 let host = new Host(CONFIG.address, CONFIG.token);
 let optionsController = new OptionsController(CONFIG.options, CONFIG.policies);
 let themeController = new ThemeController();
-let logger = new Logger(CONFIG.options.diagnosticLevel !== DiagnosticLevelType.None);
+let logger = new Logger(optionsController.options.diagnosticLevel !== DiagnosticLevelType.None);
 let telemetry = new Telemetry(CONFIG.telemetry);
 let auth = new Auth();
 let pbiDesktop = new PBIDesktop();

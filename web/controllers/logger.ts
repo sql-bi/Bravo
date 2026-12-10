@@ -171,12 +171,14 @@ export class Logger extends Dispatchable {
 
         const name = `${ i18n(strings.error) } ${ errorCode }: ${ error.message }`;
 
-        const content = {
+        const content: Dic<any> = {
             Code: errorCode,
             Message: error.message,
             TraceId: error.traceId,
             Details: errorDetails,
-        }; 
+        };
+        if (error.exception)
+            content.Exception = error.exception.split(/\r?\n/);
 
         this.log(name, { content: content }, DiagnosticLevelType.Basic, 0, "errorMessage", true);
     }

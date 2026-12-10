@@ -42,7 +42,7 @@ export class ErrorScene extends BackableScene {
 
                 <p class="message">
                     ${this.error.message}
-                    ${Utils.Obj.isString(this.error.details) ? `<br>${this.error.details}` : ""}
+                    ${Utils.Obj.isString(this.error.details) ? `<br>${Utils.Text.escapeHtml(this.error.details)}` : ""}
                 </p>
                 
                 <p class="context">

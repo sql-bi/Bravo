@@ -8,7 +8,7 @@ module.exports = (env, argv) => {
 
   return {
     entry: [
-      "./main.ts",
+      "./bootstrap.ts",
       "./css/main.less"
     ],
     mode: mode,

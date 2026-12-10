@@ -233,7 +233,6 @@ export class OptionsController extends OptionsStore<Options> {
             this.options = Utils.Obj.merge(this.defaultOptions, options);
         } else {
             this.options = this.defaultOptions;
-            this.load();
         }
     }
 

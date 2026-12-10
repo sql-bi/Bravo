@@ -47,6 +47,8 @@ export interface ProblemDetails {
     detail?: string
     instance?: string
     traceId?: string
+    code?: string       // Name of an expected failure; matches a member of AppProblem
+    exception?: string  // Full text of an unhandled exception, including the stack trace
 }
 
 export interface HostSignInRequest {
@@ -269,7 +271,7 @@ export class Host extends Dispatchable {
 
         let logMessageId = (logSettings ? this.apiLog(action, data, logSettings) : null);
 
-        return Utils.Request.ajax(`${this.address}/${action}`, data, options, this.token)
+        return Utils.Request.ajax(`${this.address}/${action}`, data, options, `Bearer ${this.token}`)
             .then(response => {
                 if (logSettings) {
                     logSettings.dataLevel = DiagnosticLevelType.Verbose; //Response data is visible only if Verbose

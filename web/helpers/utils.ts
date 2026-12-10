@@ -126,6 +126,10 @@ export module Utils {
             return text.toLowerCase().replace(/\s|\.|\/|\\|_/g, '-').replace(/'|"/g, '').replace(/\[|\]/g, '-');
         }
 
+        export function escapeHtml(text: string): string {
+            return text.replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`);
+        }
+
         export function ucfirst(text: string): string {
             return text.substring(0, 1).toUpperCase() + text.substring(1).toLocaleLowerCase();
         }
