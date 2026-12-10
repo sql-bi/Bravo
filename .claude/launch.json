@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "host",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": [ "run", "--project", "src/Bravo.Host", "--", "--port", "5180", "--environment", "Development" ],
+      "port": 5180
+    }
+  ]
+}
