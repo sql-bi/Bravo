@@ -2,4 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/Bravo.Host/Bravo.Host.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Bravo.Host.Tests/Bravo.Host.Tests.csproj" />
+  </Folder>
 </Solution>
