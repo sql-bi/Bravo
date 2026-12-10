@@ -11,7 +11,8 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  web:
+    name: Web UI
     runs-on: windows-latest
     steps:
       - name: Check out the repository
@@ -29,3 +30,28 @@ jobs:
       - name: Build the web UI
         working-directory: web
         run: npm run build
+
+  host:
+    name: Host (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          # Nerdbank.GitVersioning needs the full history to compute the version.
+          fetch-depth: 0
+
+      - name: Set up the .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Build the solution
+        run: dotnet build Bravo.slnx --configuration Release
+
+      - name: Run the tests
+        run: dotnet test --solution Bravo.slnx --configuration Release --no-build
