@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Bravo.Host/Bravo.Host.csproj" />
+  </Folder>
+</Solution>

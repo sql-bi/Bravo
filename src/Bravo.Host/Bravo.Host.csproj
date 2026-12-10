@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Uses the base SDK, not the Web SDK. The Web SDK adds static web assets, a web.config file and server GC,
+       which the back end of a desktop application doesn't need. -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- Generates ThisAssembly.NuGetPackageVersion, the SemVer 2 version shown in the web UI. -->
+    <NBGV_ThisAssemblyIncludesPackageVersion>true</NBGV_ThisAssemblyIncludesPackageVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Copies the web UI to the wwwroot folder: the static files in web/wwwroot and the bundle that
+         "npm run build" writes to web/dist. -->
+    <Content Include="..\..\web\wwwroot\**;..\..\web\dist\**" LinkBase="wwwroot" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Bravo.Host.Tests" />
+  </ItemGroup>
+
+</Project>
