@@ -357,6 +357,5 @@ MigrationBackup/
 .DS_Store
 Thumbs.db
 
-# Debug wwwroot
-src/wwwroot/js
-src/wwwroot/css
+# Web UI build output
+web/dist/

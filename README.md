@@ -1,4 +1,4 @@
-# <img style="display:inline-block; height:35px; width:45px" src="./src/wwwroot/images/bravo.svg"> Bravo for Power BI
+# <img style="display:inline-block; height:35px; width:45px" src="./web/wwwroot/images/bravo.svg"> Bravo for Power BI
 
 Bravo is your trusted mate who helps you create a Power BI model!
 
