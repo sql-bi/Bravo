@@ -1,0 +1,46 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+
+  <!-- The UpgradeCode, product name, manufacturer and install folder are the ones Bravo 1.x used. Changing any of
+       them would break the upgrade from installed copies. -->
+  <Package
+      Name="Bravo for Power BI"
+      Manufacturer="SQLBI"
+      Version="$(ProductVersion)"
+      UpgradeCode="888BDB48-B16A-4D9A-8FE6-0206897B1162"
+      Language="1033"
+      Scope="perMachine">
+
+    <!-- Windows Installer ignores the fourth field of the version, so a build replaces any other build of the
+         same release. -->
+    <MajorUpgrade
+        Schedule="afterInstallValidate"
+        AllowSameVersionUpgrades="yes"
+        DowngradeErrorMessage="A newer version of this application is already installed on this computer." />
+
+    <MediaTemplate EmbedCab="yes" />
+
+    <!-- Electron requires Windows 10, and .NET 10 requires version 1607 (build 14393) or Windows Server 2016.
+         Windows Installer documents no VersionNT or WindowsBuild values after Windows 8.1, so the build number
+         is read from the registry. -->
+    <Property Id="WINDOWSBUILDNUMBER">
+      <RegistrySearch
+          Root="HKLM"
+          Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion"
+          Name="CurrentBuildNumber"
+          Type="raw" />
+    </Property>
+    <Launch
+        Condition="Installed OR WINDOWSBUILDNUMBER &gt;= 14393"
+        Message="Bravo for Power BI requires Windows 10 version 1607 or later, or Windows Server 2016 or later." />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="ManufacturerFolder" Name="SQLBI">
+        <Directory Id="INSTALLFOLDER" Name="Bravo" />
+      </Directory>
+    </StandardDirectory>
+
+    <Files Include="$(ApplicationDirectory)\**" Directory="INSTALLFOLDER" />
+
+  </Package>
+
+</Wix>

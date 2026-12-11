@@ -1,0 +1,33 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+
+  <!-- Building this project builds the whole app: the web UI, the self-contained host and the packaged shell,
+       which the MSI installs as is. It runs npm, so run npm ci in web/ and shell/ first. -->
+
+  <PropertyGroup>
+    <OutputName>Bravo</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <RepositoryRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..'))</RepositoryRoot>
+    <PackageDirectory>$(RepositoryRoot)artifacts\package</PackageDirectory>
+    <!-- ICE60 flags the web UI's fonts, which aren't installed as Windows fonts. ICE61 flags that a build replaces
+         another build of the same version, which the upgrade rules allow on purpose. -->
+    <SuppressIces>ICE60;ICE61</SuppressIces>
+  </PropertyGroup>
+
+  <Target Name="PackageApplication" BeforeTargets="CoreCompile" DependsOnTargets="GetBuildVersion">
+    <PropertyGroup>
+      <HostDirectory>$(PackageDirectory)\host</HostDirectory>
+      <!-- @electron/packager names its output folder <name>-<platform>-<arch>. -->
+      <ApplicationDirectory>$(PackageDirectory)\Bravo-win32-x64</ApplicationDirectory>
+    </PropertyGroup>
+
+    <RemoveDir Directories="$(PackageDirectory)" />
+    <Exec Command="npm run build" WorkingDirectory="$(RepositoryRoot)web" />
+    <Exec Command="dotnet publish &quot;$(RepositoryRoot)src\Bravo.Host&quot; --configuration Release --runtime win-x64 --self-contained --output &quot;$(HostDirectory)&quot;" />
+    <Exec Command="npm run package -- --version=$(AssemblyFileVersion) --host=&quot;$(HostDirectory)&quot; --out=&quot;$(PackageDirectory)&quot;" WorkingDirectory="$(RepositoryRoot)shell" />
+
+    <PropertyGroup>
+      <DefineConstants>$(DefineConstants);ProductVersion=$(AssemblyFileVersion);ApplicationDirectory=$(ApplicationDirectory)</DefineConstants>
+    </PropertyGroup>
+  </Target>
+
+</Project>

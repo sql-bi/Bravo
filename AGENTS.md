@@ -18,7 +18,7 @@ Bravo for Power BI is a desktop tool. It is being rewritten, and so far it has t
 | `web/` | The web UI, bundled with webpack. Its static files are in `web/wwwroot`. |
 | `shell/` | The shell. Its tests, in `shell/tests`, drive the real shell with Playwright. `shell/assets` holds the application icon and the startup image. |
 | `design/` | The design decisions that the code can't show. Read the file for the area you change. |
-| `installer/wix/assets/` | The images, the license text and the external tool file of the installer. |
+| `installer/wix/` | The WiX project that builds the MSI. `tests/` contains the installation test, which only runs in CI, and `assets/` contains the installer's images, license text and external tool file. |
 | `policies/` | The Group Policy templates. |
 
 ## Build, test and run
@@ -42,6 +42,13 @@ Bravo for Power BI is a desktop tool. It is being rewritten, and so far it has t
 - The host's build fails while a host from the build output is running. Stop it first: the shell, or
   the `host` server of Claude Code.
 - The shell's tests open the application's window, so they need a desktop session.
+- Building the MSI also builds the web UI, publishes the host as a self-contained app and packages the shell,
+  so run `npm ci` in `web/` and `shell/` first. It only works on Windows and needs the full git history to
+  compute the version. The packaged app ends up in `artifacts/package/Bravo-win32-x64` (start it with
+  `Bravo.exe`), and the MSI in `artifacts/bin/Bravo.Installer/Release/Bravo.msi`.
+- The installation test, `installer/wix/tests/Test-Installation.ps1`, installs the MSI on the machine it runs
+  on, so it only runs on GitHub Actions. To inspect the MSI without installing it, extract it with
+  `msiexec /a <msi> /qn TARGETDIR=<folder>`.
 - Build output goes to `artifacts/`, and the shell's to `shell/dist`.
 - `global.json` pins the .NET SDK and selects Microsoft Testing Platform as the test runner.
 
