@@ -75,7 +75,8 @@ internal sealed partial class BravoApplication : IHost, IAsyncDisposable
         output.WriteLine(JsonSerializer.Serialize(connection, JsonSerializerOptions.Web));
         output.Flush();
 
-        if (_app.Environment.IsDevelopment())
+        // A parent process already has the token from the line above, and it may keep the host's log.
+        if (_app.Environment.IsDevelopment() && !ParentProcessWatcher.IsEnabled(_app.Configuration))
         {
             Log.WebUiAddress(_app.Logger, connection.Address, connection.Token);
         }

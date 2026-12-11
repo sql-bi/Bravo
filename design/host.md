@@ -31,12 +31,24 @@ own, so the web UI works in a plain browser with nothing else running.
   suffix, and sits in the same folder.
 - A behavior that comes from the pipeline and not from one of our types, such as the allowed host
   names or the static files, is tested with the application.
+- What the host does as a process, such as stopping when standard input closes, is tested on the
+  built executable, started as a child process the way the shell starts it.
 
 ## Connection information
 
 - Once it is listening, the host writes one line of JSON to standard output, with its address and the
   API token. This is how the process that started the host learns where to connect.
 - Standard output carries nothing else. Logs go to standard error.
+
+## Parent process
+
+- With `--stop-on-stdin-close true` the host stops when its standard input closes. The process that
+  started it holds the other end of that pipe for as long as it runs, so the host also stops when
+  that process is killed.
+- Without the option the host never reads standard input. A terminal, a test runner or a CI job can
+  hand it an input that is already closed, and the host must keep running on its own.
+- With the option the host doesn't log its address with the token. The parent process already has
+  both from the connection information, and it may keep the host's log.
 
 ## Page startup
 

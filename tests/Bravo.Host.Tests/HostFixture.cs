@@ -32,8 +32,8 @@ public sealed class HostFixture : IAsyncLifetime
         App.Endpoints.MapGet(BadRequestRoute, string () => throw new BadHttpRequestException(FailureMessage));
         await App.StartAsync(TestContext.Current.CancellationToken);
 
-        Client = CreateClient(App, withToken: true);
-        AnonymousClient = CreateClient(App, withToken: false);
+        Client = CreateClient(App.ConnectionInfo, withToken: true);
+        AnonymousClient = CreateClient(App.ConnectionInfo, withToken: false);
     }
 
     public async ValueTask DisposeAsync()
@@ -54,9 +54,8 @@ public sealed class HostFixture : IAsyncLifetime
         return app;
     }
 
-    internal static HttpClient CreateClient(BravoApplication app, bool withToken)
+    internal static HttpClient CreateClient(HostConnectionInfo connection, bool withToken)
     {
-        var connection = app.ConnectionInfo;
         var client = new HttpClient
         {
             BaseAddress = new Uri(connection.Address),

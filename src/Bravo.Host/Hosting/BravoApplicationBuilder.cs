@@ -64,5 +64,10 @@ internal sealed class BravoApplicationBuilder
         _innerBuilder.Services.AddErrorHandling();
         _innerBuilder.Services.AddAuthentication(ApiTokenAuthenticationDefaults.AuthenticationScheme).AddApiToken();
         _innerBuilder.Services.AddAuthorization();
+
+        if (ParentProcessWatcher.IsEnabled(_innerBuilder.Configuration))
+        {
+            _innerBuilder.Services.AddHostedService<ParentProcessWatcher>();
+        }
     }
 }
