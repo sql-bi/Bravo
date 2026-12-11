@@ -54,7 +54,7 @@ own, so the web UI works in a plain browser with nothing else running.
 
 - The page never gets the token from the host over HTTP: a route that hands out the token would hand
   it to any caller. In a browser the token is in the URL fragment (`#token=<token>`), which browsers
-  don't send to the server.
+  don't send to the server. In the shell the page asks the shell for it.
 - Everything else the page needs to start comes from `GET /api/bootstrap`.
 - The port changes at every start, and the page's origin changes with it. State that must survive a
   restart belongs in the host, not in `localStorage`.

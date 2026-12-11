@@ -359,3 +359,7 @@ Thumbs.db
 
 # Web UI build output
 web/dist/
+
+# Shell build output and test results
+shell/dist/
+shell/test-results/
