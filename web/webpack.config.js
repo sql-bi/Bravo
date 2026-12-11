@@ -12,6 +12,8 @@ module.exports = (env, argv) => {
       "./css/main.less"
     ],
     mode: mode,
+    // The default for development wraps every module in eval, which the page's content security policy blocks.
+    devtool: mode === "development" ? "source-map" : false,
     module: {
       rules: [
         {

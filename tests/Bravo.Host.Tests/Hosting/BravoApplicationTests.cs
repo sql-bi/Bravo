@@ -84,27 +84,4 @@ public sealed class BravoApplicationTests(HostFixture host)
             response.Headers,
             header => header.Key.StartsWith("Access-Control-", StringComparison.OrdinalIgnoreCase));
     }
-
-    [Fact]
-    public async Task Root_ReturnsThePage_WithoutToken()
-    {
-        using var response = await host.AnonymousClient.GetAsync("/", TestContext.Current.CancellationToken);
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
-
-        var page = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-        Assert.Contains("<div class=\"root\">", page);
-    }
-
-    [Fact]
-    public async Task StaticFile_IsServed_WithoutToken()
-    {
-        var requestUri = "/favicons/icon-228.png";
-
-        using var response = await host.AnonymousClient.GetAsync(requestUri, TestContext.Current.CancellationToken);
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("image/png", response.Content.Headers.ContentType?.MediaType);
-    }
 }

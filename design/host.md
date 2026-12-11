@@ -30,7 +30,7 @@ own, so the web UI works in a plain browser with nothing else running.
 - The test project mirrors the host: a test class is named after the type it tests, with a `Tests`
   suffix, and sits in the same folder.
 - A behavior that comes from the pipeline and not from one of our types, such as the allowed host
-  names or the static files, is tested with the application.
+  names, is tested with the application.
 - What the host does as a process, such as stopping when standard input closes, is tested on the
   built executable, started as a child process the way the shell starts it.
 
@@ -66,3 +66,6 @@ own, so the web UI works in a plain browser with nothing else running.
   folder next to the executable.
 - The host finds that folder relative to its executable, not to the working directory, so it behaves
   the same from the build output and from a published folder.
+- The host sends the web UI files with a content security policy that lets the page load and call
+  only the host. The browser then enforces that the page never calls the internet, in the shell and
+  in a plain browser alike.

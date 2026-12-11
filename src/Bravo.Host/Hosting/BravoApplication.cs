@@ -2,6 +2,7 @@
 using Bravo.Host.Authentication;
 using Bravo.Host.Bootstrap;
 using Bravo.Host.ErrorHandling;
+using Bravo.Host.WebUI;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -86,8 +87,7 @@ internal sealed partial class BravoApplication : IHost, IAsyncDisposable
     {
         _app.UseHostFiltering();
         _app.UseErrorHandling();
-        _app.UseDefaultFiles();
-        _app.UseStaticFiles();
+        _app.UseWebUI();
         _app.UseAuthentication();
         _app.UseAuthorization();
     }
