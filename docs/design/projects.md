@@ -41,6 +41,16 @@ folder new code goes in, and what each project may reference.
 - Each concept has one type, shared by `Bravo.Core` and `Bravo.Host`. `Bravo.Host` adds a separate
   contract type only where the JSON must differ from the type in `Bravo.Core`.
 
+## Folders
+
+- A project is organized by topic. Each topic has one folder, named after what it is in the product or in
+  ASP.NET Core, and that folder holds everything for the topic: endpoints, services, contracts, options and
+  the extension methods that register them.
+- Related topics share a parent folder: `PowerBI/Desktop` and `PowerBI/Service`, not `PowerBIDesktop` and
+  `PowerBIService`.
+- There are no catch-all folders such as `Helpers`, `Utils`, `Common`, `Models` or `Services`.
+- Each type has its own file, and its namespace matches its folder.
+
 ## Features
 
 - A feature is a page of the UI that works on a model: Analyze Model, Format DAX, Manage Dates and Export
