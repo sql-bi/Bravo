@@ -23,7 +23,7 @@ jobs:
         with:
           node-version: 26
 
-      - name: Install the packages of the web UI
+      - name: Install web UI dependencies
         working-directory: web
         run: npm ci
 
@@ -80,7 +80,7 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Install the packages of the web UI
+      - name: Install web UI dependencies
         working-directory: web
         run: npm ci
 
@@ -88,7 +88,7 @@ jobs:
         working-directory: web
         run: npm run build
 
-      - name: Install the packages of the shell
+      - name: Install shell dependencies
         working-directory: shell
         run: npm ci
 
@@ -98,6 +98,87 @@ jobs:
         run: npx install-electron
 
       # The test script builds the shell and the host before it runs the tests.
-      - name: Run the tests of the shell
+      - name: Run shell tests
         working-directory: shell
         run: npm test
+
+  package:
+    name: Package
+    runs-on: windows-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          # Nerdbank.GitVersioning needs the full history to compute the version.
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Set up the .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Install web UI dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Install shell dependencies
+        working-directory: shell
+        run: npm ci
+
+      - name: Build the MSI
+        run: dotnet build installer/wix --configuration Release
+
+      - name: Upload the MSI
+        uses: actions/upload-artifact@v7
+        with:
+          name: msi
+          path: artifacts/bin/Bravo.Installer/Release/Bravo.msi
+          retention-days: 14
+          # The MSI is already compressed.
+          compression-level: 0
+
+  install:
+    name: Install (${{ matrix.name }})
+    needs: package
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: clean machine
+          - name: upgrade from 1.0.14
+            previous: Bravo.1.0.14.x64.msi
+          - name: upgrade from framework-dependent 1.0.14
+            previous: Bravo.1.0.14.x64-frameworkdependent.msi
+    env:
+      PREVIOUS: ${{ matrix.previous }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Download the MSI
+        uses: actions/download-artifact@v8
+        with:
+          name: msi
+          path: msi
+
+      - name: Download Bravo 1.0.14
+        if: matrix.previous
+        run: gh release download v1.0.14 --repo "$env:GITHUB_REPOSITORY" --pattern "$env:PREVIOUS"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Run the installation test
+        run: ./installer/wix/tests/Test-Installation.ps1 -Package msi/Bravo.msi -PreviousPackage "$env:PREVIOUS"
+
+      - name: Upload msiexec logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: installer-logs (${{ matrix.name }})
+          path: ${{ runner.temp }}/installer-logs
