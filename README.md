@@ -31,7 +31,7 @@ If you add a new language, also add it to the list of languages in [web/model/i1
 ### Dates Template Translations
 
 You can [fork the Bravo repository](https://github.com/sql-bi/Bravo/fork) and create a pull request updating a file containing the strings used in the Dates templates.
-This folder contains the files used in the Dates templates: https://github.com/sql-bi/Bravo/tree/main/src/Assets/ManageDates/Templates.
+This folder contains the files used in the Dates templates: [src/Bravo.Core/Features/ManageDates/Assets/Templates](src/Bravo.Core/Features/ManageDates/Assets/Templates).
 
 ## Bravo Template Editor
 
