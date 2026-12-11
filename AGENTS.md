@@ -2,10 +2,12 @@
 
 ## The application
 
-Bravo for Power BI is a desktop tool. It is being rewritten, and so far it has two parts:
+Bravo for Power BI is a desktop tool. It is being rewritten, and so far it has three parts:
 
 - The host, a .NET process that serves the web UI and an HTTP API on a loopback port.
 - The web UI, a single page in TypeScript that calls the API.
+- The shell, an Electron application in TypeScript that starts the host and shows the web UI in its
+  window.
 
 ## Layout
 
@@ -14,8 +16,8 @@ Bravo for Power BI is a desktop tool. It is being rewritten, and so far it has t
 | `src/Bravo.Host/` | The host. `Assets/` holds the date templates and their JSON schemas, which nothing uses yet. |
 | `tests/Bravo.Host.Tests/` | The host's tests. They start the host in the test process and call the API over HTTP, and their folders mirror the host's. |
 | `web/` | The web UI, bundled with webpack. Its static files are in `web/wwwroot`. |
+| `shell/` | The shell. Its tests, in `shell/tests`, drive the real shell with Playwright. `shell/assets` holds the application icon and the startup image. |
 | `design/` | The design decisions that the code can't show. Read the file for the area you change. |
-| `shell/assets/` | The application icon and the startup image. |
 | `installer/wix/assets/` | The images, the license text and the external tool file of the installer. |
 | `policies/` | The Group Policy templates. |
 
@@ -26,13 +28,21 @@ Bravo for Power BI is a desktop tool. It is being rewritten, and so far it has t
 | Install the packages of the web UI | `npm ci` | `web/` |
 | Build the web UI | `npm run build` | `web/` |
 | Build the host and its tests | `dotnet build Bravo.slnx` | the repository root |
-| Run the tests | `dotnet test --solution Bravo.slnx` | the repository root |
+| Run the host's tests | `dotnet test --solution Bravo.slnx` | the repository root |
 | Run the host | `dotnet run --project src/Bravo.Host` | the repository root |
+| Install the packages of the shell | `npm ci` | `shell/` |
+| Run the shell | `npm start` | `shell/` |
+| Run the shell's tests | `npm test` | `shell/` |
 
 - `npm run build` writes the bundle to `web/dist`. The host's build copies `web/wwwroot` and `web/dist`
   to the `wwwroot` folder next to the executable. It doesn't run npm, so build the web UI first, and
   after a change to the web UI build it again and restart the host.
-- Build output goes to `artifacts/`.
+- In `shell/`, `npm start` and `npm test` build the shell and the host before they run, but not the
+  web UI. The shell starts the host from the build output.
+- The host's build fails while a host from the build output is running. Stop it first: the shell, or
+  the `host` server of Claude Code.
+- The shell's tests open the application's window, so they need a desktop session.
+- Build output goes to `artifacts/`, and the shell's to `shell/dist`.
 - `global.json` pins the .NET SDK and selects Microsoft Testing Platform as the test runner.
 
 ## Open the web UI in a browser
