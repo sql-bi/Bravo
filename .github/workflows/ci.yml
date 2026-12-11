@@ -55,3 +55,49 @@ jobs:
 
       - name: Run the tests
         run: dotnet test --solution Bravo.slnx --configuration Release --no-build
+
+  shell:
+    name: Shell (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          # Nerdbank.GitVersioning needs the full history to compute the version.
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Set up the .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Install the packages of the web UI
+        working-directory: web
+        run: npm ci
+
+      - name: Build the web UI
+        working-directory: web
+        run: npm run build
+
+      - name: Install the packages of the shell
+        working-directory: shell
+        run: npm ci
+
+      # Electron downloads its binary the first time it starts, which would count against the tests' timeout.
+      - name: Download Electron
+        working-directory: shell
+        run: npx install-electron
+
+      # The test script builds the shell and the host before it runs the tests.
+      - name: Run the tests of the shell
+        working-directory: shell
+        run: npm test

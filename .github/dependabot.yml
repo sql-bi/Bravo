@@ -18,6 +18,17 @@ updates:
     assignees:
     - "albertospelta"
       
+  - package-ecosystem: "npm"
+    directory: "/shell"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: "build"
+      include: "scope"
+    assignees:
+    - "albertospelta"
+
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
