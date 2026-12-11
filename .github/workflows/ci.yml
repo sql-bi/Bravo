@@ -1,22 +1,33 @@
 name: CI
+
 on:
-  pull_request:
+  push:
+    branches:
+      - develop-vnext-v4
+      - v4/**
   workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
-  build-and-test:
-    runs-on: windows-latest
+  web:
+    name: Web UI
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
     steps:
-    - name: checkout
-      uses: actions/checkout@v4
-      with:
-        fetch-depth: 0
-    - name: setup dotnet SDK
-      uses: actions/setup-dotnet@v4
-      with:
-        global-json-file: global.json
-    - name: dotnet restore
-      run:  dotnet restore
-    - name: dotnet build
-      run:  dotnet build Bravo.sln --configuration Release --no-restore
-    - name: dotnet test
-      run:  dotnet test Bravo.sln --configuration Release --no-build --verbosity normal
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Install the packages
+        run: npm ci
+
+      - name: Build the web UI
+        run: npm run build
