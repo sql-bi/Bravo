@@ -38,7 +38,7 @@ Bravo for Power BI is a desktop tool. It is being rewritten, and so far it has t
 ## Open the web UI in a browser
 
 1. Run the host on a fixed port in the Development environment:
-   `dotnet run --project src/Bravo.Host -- --port 5180 --environment Development`
+   `dotnet run --project src/Bravo.Host -- --port=5180 --environment=Development`
    In Claude Code, the `host` server in `.claude/launch.json` runs this command.
 2. The host logs a line such as `Open the web UI at http://127.0.0.1:5180/#token=...`. Open that
    address. The token changes at every start.

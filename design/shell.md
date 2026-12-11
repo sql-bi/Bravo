@@ -12,7 +12,7 @@ the host serves, and does for the page only what needs the window or the desktop
 
 ## Host process
 
-- The shell starts the host with `--stop-on-stdin-close true` and keeps that pipe open. It never
+- The shell starts the host with `--stop-on-stdin-close=true` and keeps that pipe open. It never
   tells the host to stop: the pipe closes when the shell exits, so a normal close and a kill end the
   host the same way.
 - When the host doesn't start, doesn't report its address in time, or fails while the window is

@@ -28,7 +28,7 @@ public sealed class BravoApplicationTests(HostFixture host)
     [Fact]
     public async Task Run_InDevelopment_LogsTheAddressWithTheToken()
     {
-        await using var process = await HostProcess.StartAsync("--environment", "Development");
+        await using var process = await HostProcess.StartAsync("--environment=Development");
 
         Assert.True(await process.WaitForStandardErrorAsync(process.Token));
     }
@@ -37,7 +37,7 @@ public sealed class BravoApplicationTests(HostFixture host)
     public async Task Run_InDevelopmentWithStopOnStdinClose_DoesNotLogTheToken()
     {
         await using var process = await HostProcess.StartAsync(
-            "--environment", "Development", "--stop-on-stdin-close", "true");
+            "--environment=Development", "--stop-on-stdin-close=true");
 
         process.CloseStandardInput();
         await process.WaitForExitAsync();

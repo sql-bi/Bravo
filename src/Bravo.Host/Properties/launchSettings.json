@@ -2,7 +2,7 @@
   "profiles": {
     "Bravo.Host": {
       "commandName": "Project",
-      "commandLineArgs": "--port 5180 --environment Development"
+      "commandLineArgs": "--port=5180 --environment=Development"
     }
   }
 }

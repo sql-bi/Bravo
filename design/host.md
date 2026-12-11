@@ -42,7 +42,7 @@ own, so the web UI works in a plain browser with nothing else running.
 
 ## Parent process
 
-- With `--stop-on-stdin-close true` the host stops when its standard input closes. The process that
+- With `--stop-on-stdin-close=true` the host stops when its standard input closes. The process that
   started it holds the other end of that pipe for as long as it runs, so the host also stops when
   that process is killed.
 - Without the option the host never reads standard input. A terminal, a test runner or a CI job can

@@ -27,7 +27,7 @@ public sealed class BootstrapEndpointsTests(HostFixture host)
     [Fact]
     public async Task Bootstrap_InDevelopment_TurnsDebugOn()
     {
-        await using var app = await HostFixture.StartHostAsync("--environment", "Development");
+        await using var app = await HostFixture.StartHostAsync("--environment=Development");
         using var client = HostFixture.CreateClient(app.ConnectionInfo, withToken: true);
 
         var bootstrap = await client.GetFromJsonAsync<JsonElement>(

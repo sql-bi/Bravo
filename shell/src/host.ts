@@ -21,9 +21,9 @@ export interface Host {
  * itself when its standard input closes, which happens when the shell exits, however it exits.
  */
 export async function startHost(): Promise<Host> {
-    const args = ["--stop-on-stdin-close", "true"];
+    const args = ["--stop-on-stdin-close=true"];
     if (!app.isPackaged) {
-        args.push("--environment", "Development");
+        args.push("--environment=Development");
     }
 
     const host = spawn(getHostPath(), args, { windowsHide: true });

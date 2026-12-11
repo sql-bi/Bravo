@@ -4,7 +4,7 @@
     {
       "name": "host",
       "runtimeExecutable": "dotnet",
-      "runtimeArgs": [ "run", "--project", "src/Bravo.Host", "--", "--port", "5180", "--environment", "Development" ],
+      "runtimeArgs": [ "run", "--project", "src/Bravo.Host", "--", "--port=5180", "--environment=Development" ],
       "port": 5180
     }
   ]

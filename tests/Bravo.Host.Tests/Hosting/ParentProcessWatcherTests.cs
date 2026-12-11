@@ -10,7 +10,7 @@ public sealed class ParentProcessWatcherTests
     [Fact]
     public async Task Host_WithStopOnStdinClose_StopsWhenStandardInputCloses()
     {
-        await using var host = await HostProcess.StartAsync("--stop-on-stdin-close", "true");
+        await using var host = await HostProcess.StartAsync("--stop-on-stdin-close=true");
         using var response = await host.Client.GetAsync(AnyApiRoute, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 

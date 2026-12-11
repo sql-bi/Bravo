@@ -1,5 +1,4 @@
-﻿using System.Globalization;
-using System.Net;
+﻿using System.Net;
 using System.Net.Sockets;
 using Xunit;
 
@@ -22,7 +21,7 @@ public sealed class BravoApplicationBuilderTests
     {
         var port = GetFreePort();
 
-        await using var app = await HostFixture.StartHostAsync("--port", port.ToString(CultureInfo.InvariantCulture));
+        await using var app = await HostFixture.StartHostAsync($"--port={port}");
 
         Assert.Equal($"http://127.0.0.1:{port}", app.ConnectionInfo.Address);
     }
