@@ -26,7 +26,13 @@ export class Telemetry {
    history: string[] = [];
    idle: Idle;
 
-   constructor(config: TelemetryConfig) {
+   constructor(config?: TelemetryConfig) {
+
+      // The host doesn't send a configuration yet, so the page sends nothing.
+      if (!config) {
+         this.enabled = false;
+         return;
+      }
 
       this.enabled = optionsController.getOption("telemetryEnabled");
 

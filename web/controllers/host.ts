@@ -201,20 +201,26 @@ export interface ApiLogSettings {
     dataLevel?: DiagnosticLevelType // Minimum diagnostic level required to log the obj data
 }
 
+export interface ApplicationInfo {
+    version: string
+    culture: string
+    debug: boolean
+}
+
 export class Host extends Dispatchable {
 
     static DEFAULT_TIMEOUT = 0;
 
     address: string;
-    token: string;
+    authorization: string;
     requests: Dic<ApiRequest>;
 
-    constructor(address: string, token: string) {
+    constructor(token: string) {
         super();
         this.listen();
         this.requests = {};
-        this.address = address;
-        this.token = token;
+        this.address = location.origin;
+        this.authorization = `Bearer ${token}`;
     }
 
     // Listen for events
@@ -269,7 +275,7 @@ export class Host extends Dispatchable {
 
         let logMessageId = (logSettings ? this.apiLog(action, data, logSettings) : null);
 
-        return Utils.Request.ajax(`${this.address}/${action}`, data, options, this.token)
+        return Utils.Request.ajax(`${this.address}/${action}`, data, options, this.authorization)
             .then(response => {
                 if (logSettings) {
                     logSettings.dataLevel = DiagnosticLevelType.Verbose; //Response data is visible only if Verbose
@@ -401,6 +407,13 @@ export class Host extends Dispatchable {
     }
 
     /**** APIs ****/
+
+    /* Application */
+
+    // The page calls this before it creates the other controllers, which apiCall uses.
+    getApplication() {
+        return <Promise<ApplicationInfo>>Utils.Request.ajax(`${this.address}/api/application`, {}, {}, this.authorization);
+    }
 
     /* Authentication */
     getEnvironments(email: string) {

@@ -5,7 +5,8 @@
 */
 import { App, AppVersion } from './controllers/app';
 import { Auth } from './controllers/auth';
-import { Host } from './controllers/host';
+import { ApplicationInfo, Host } from './controllers/host';
+import { getApiToken } from './controllers/api-token';
 import { DiagnosticLevelType, OptionsController } from './controllers/options';
 import { ThemeController } from './controllers/theme';
 import { Telemetry } from './controllers/telemetry';
@@ -20,18 +21,47 @@ import { Tabulator, ColumnCalcsModule, DataTreeModule, FilterModule, FormatModul
 Tabulator.registerModule([ColumnCalcsModule, DataTreeModule, FilterModule, FormatModule, InteractionModule, ResizeColumnsModule, ResizeTableModule, SelectRowModule, SortModule, TooltipModule]);
 
 // Init the app
-let debug = new Debug(!!CONFIG.debug);
-let host = new Host(CONFIG.address, CONFIG.token);
-let optionsController = new OptionsController(CONFIG.options, CONFIG.policies);
-let themeController = new ThemeController();
-let logger = new Logger(CONFIG.options.diagnosticLevel !== DiagnosticLevelType.None);
-let telemetry = new Telemetry(CONFIG.telemetry);
-let auth = new Auth();
-let pbiDesktop = new PBIDesktop();
-let notificationCenter = new NotifyCenter();
+let applicationInfo: ApplicationInfo;
+let debug: Debug;
+let host: Host;
+let optionsController: OptionsController;
+let themeController: ThemeController;
+let logger: Logger;
+let telemetry: Telemetry;
+let auth: Auth;
+let pbiDesktop: PBIDesktop;
+let notificationCenter: NotifyCenter;
+let app: App;
 
-let app = new App(new AppVersion({
-    version: CONFIG.version
-}));
+start();
 
-export { debug, host, optionsController, themeController, auth, telemetry, pbiDesktop, notificationCenter, logger, app };
+async function start() {
+
+    const token = await getApiToken();
+    if (token) {
+        host = new Host(token);
+        applicationInfo = await host.getApplication().catch(() => null);
+    }
+
+    if (!applicationInfo) {
+        // Opening the address that Bravo printed changes only the fragment, which doesn't reload the page.
+        window.addEventListener("hashchange", () => location.reload());
+        document.querySelector(".root").textContent = "This address has no valid API token. Open the address that Bravo printed when it started.";
+        return;
+    }
+
+    debug = new Debug(applicationInfo.debug);
+    optionsController = new OptionsController();
+    themeController = new ThemeController();
+    logger = new Logger(optionsController.options.diagnosticLevel !== DiagnosticLevelType.None);
+    telemetry = new Telemetry();
+    auth = new Auth();
+    pbiDesktop = new PBIDesktop();
+    notificationCenter = new NotifyCenter();
+
+    app = new App(new AppVersion({
+        version: applicationInfo.version
+    }));
+}
+
+export { applicationInfo, debug, host, optionsController, themeController, auth, telemetry, pbiDesktop, notificationCenter, logger, app };
