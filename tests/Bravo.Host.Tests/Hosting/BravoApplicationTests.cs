@@ -12,7 +12,7 @@ public sealed class BravoApplicationTests(BravoApplicationFixture fixture)
     [Fact]
     public void Address_BeforeStart_Throws()
     {
-        using var app = BravoApplication.CreateBuilder([]).Build();
+        using var app = BravoApplication.CreateBuilder().Build();
 
         Assert.Throws<InvalidOperationException>(() => app.Address);
     }

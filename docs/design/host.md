@@ -14,14 +14,17 @@ application.
 
 ## Configuration
 
-- The command line is the only configuration. The host reads no settings files and no environment variables,
-  so a variable such as `ASPNETCORE_ENVIRONMENT`, set on the machine for other applications, can't change how
-  Bravo runs.
+- The code that creates the application configures it with `BravoApplicationOptions`, and nothing else does.
+  The host reads no settings files, no environment variables and no command-line arguments. A variable such as
+  `ASPNETCORE_ENVIRONMENT`, set on the machine for other applications, can't change how Bravo runs, and no
+  argument given to the executable can turn on what exists only for development.
 
 ## Web UI files
 
 - The build of `Bravo.Host` copies the web UI, as `npm run build` last left it, into the output of every
   project that references `Bravo.Host`.
+- `WebRootPaths` serves the web UI from other folders in place of that copy. Pointed at the folders that
+  `npm run build` writes to, it shows a new build of the web UI at the next reload, without a .NET build.
 - The host sends the web UI files with a content security policy that lets the page load and call only the
   host. The browser then keeps the page from calling the internet, in the window and in a browser alike.
 

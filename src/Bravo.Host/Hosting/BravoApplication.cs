@@ -58,7 +58,9 @@ public sealed class BravoApplication : IHost, IAsyncDisposable
     /// </summary>
     internal IEndpointRouteBuilder Endpoints => _app;
 
-    public static BravoApplicationBuilder CreateBuilder(string[] args) => new(args);
+    public static BravoApplicationBuilder CreateBuilder() => new(new BravoApplicationOptions());
+
+    public static BravoApplicationBuilder CreateBuilder(BravoApplicationOptions options) => new(options);
 
     public Task StartAsync(CancellationToken cancellationToken = default) => _app.StartAsync(cancellationToken);
 

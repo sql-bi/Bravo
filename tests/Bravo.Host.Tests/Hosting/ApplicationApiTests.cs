@@ -3,6 +3,7 @@ using System.Net.Http;
 using System.Net.Http.Json;
 using System.Threading.Tasks;
 using Bravo.Host.Hosting;
+using Microsoft.Extensions.Hosting;
 using Xunit;
 
 namespace Bravo.Host.Tests.Hosting;
@@ -24,7 +25,10 @@ public sealed class ApplicationApiTests(BravoApplicationFixture fixture)
     [Fact]
     public async Task Get_InDevelopment_ReturnsDebug()
     {
-        await using var app = await BravoApplicationFixture.StartApplicationAsync("--environment=Development");
+        await using var app = await BravoApplicationFixture.StartApplicationAsync(new BravoApplicationOptions
+        {
+            EnvironmentName = Environments.Development,
+        });
         using var client = BravoApplicationFixture.CreateClient(app, withToken: true);
 
         var application = await GetApplicationAsync(client);

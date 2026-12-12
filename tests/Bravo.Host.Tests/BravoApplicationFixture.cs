@@ -19,9 +19,9 @@ public sealed class BravoApplicationFixture : IAsyncLifetime
 
     public HttpClient AnonymousClient { get; private set; } = null!;
 
-    public static async Task<BravoApplication> StartApplicationAsync(params string[] args)
+    public static async Task<BravoApplication> StartApplicationAsync(BravoApplicationOptions? options = null)
     {
-        var app = BravoApplication.CreateBuilder(args).Build();
+        var app = BravoApplication.CreateBuilder(options ?? new BravoApplicationOptions()).Build();
         app.Endpoints.MapTestApi();
 
         await app.StartAsync(TestContext.Current.CancellationToken);

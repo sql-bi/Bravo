@@ -7,10 +7,10 @@ namespace Bravo.Host.Hosting;
 
 internal static class LoopbackServerExtensions
 {
-    public static IWebHostBuilder UseLoopbackServer(this IWebHostBuilder builder)
+    public static IWebHostBuilder UseLoopbackServer(this IWebHostBuilder builder, int port)
     {
         builder.UseKestrelCore();
-        builder.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, 0));
+        builder.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, port));
 
         // Rejecting requests for any other host name blocks DNS rebinding.
         builder.ConfigureServices(services =>

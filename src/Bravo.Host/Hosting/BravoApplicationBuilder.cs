@@ -1,6 +1,7 @@
 ﻿using System;
 using Bravo.Host.Authentication;
 using Bravo.Host.ErrorHandling;
+using Bravo.Host.WebUI;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -10,16 +11,20 @@ public sealed class BravoApplicationBuilder
 {
     private readonly WebApplicationBuilder _builder;
 
-    internal BravoApplicationBuilder(string[] args)
+    internal BravoApplicationBuilder(BravoApplicationOptions options)
     {
-        // Use the empty builder so that environment variables and settings files can't change how Bravo runs.
+        ArgumentNullException.ThrowIfNull(options);
+
+        // The empty builder reads no environment variables and no settings files, and it gets no command-line
+        // arguments, so only the options can change how Bravo runs.
         _builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions
         {
-            Args = args,
+            EnvironmentName = options.EnvironmentName,
             ContentRootPath = AppContext.BaseDirectory,
         });
 
-        _builder.WebHost.UseLoopbackServer();
+        _builder.WebHost.UseLoopbackServer(options.Port);
+        _builder.WebHost.UseWebRootPaths(options.WebRootPaths);
         _builder.Services.AddRoutingCore();
         _builder.Services.ConfigureOptions<HttpJsonOptionsSetup>();
         _builder.Services.AddErrorHandling();
