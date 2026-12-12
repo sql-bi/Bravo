@@ -28,6 +28,18 @@ application.
 - The host sends the web UI files with a content security policy that lets the page load and call only the
   host. The browser then keeps the page from calling the internet, in the window and in a browser alike.
 
+## Running without a window
+
+- `scripts/serve-web.cs` is a .NET file-based app that runs Bravo without a window, for a browser. It builds the
+  application with `BravoApplication.CreateBuilder`, as the executable does, so the browser shows the same
+  application. It runs on every operating system the host supports, Linux included.
+- It runs in Development, so the page runs in its debug mode, on port 5180, which `.claude/launch.json` opens,
+  and with `WebRootPaths` set to `web/wwwroot` and `web/dist`.
+- It prints the address of the web UI with the API token in the fragment. The token is random at every start, as
+  in the executable: a fixed development token would be a known credential, and the host would need a way to
+  take its token from outside.
+- `Bravo.slnx` doesn't include it, so CI builds it in a step of its own.
+
 ## Tests
 
 - Every test calls the HTTP API of a running host, the way the page does. No test creates a class of the host

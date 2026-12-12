@@ -54,5 +54,8 @@ jobs:
       - name: Build the solution
         run: dotnet build Bravo.slnx --configuration Release
 
+      - name: Build the script that serves the web UI
+        run: dotnet build scripts/serve-web.cs --configuration Release
+
       - name: Run the tests
         run: dotnet test --solution Bravo.slnx --configuration Release --no-build

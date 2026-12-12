@@ -1,0 +1,13 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "bravo",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": [ "run", "scripts/serve-web.cs" ],
+      "port": 5180,
+      "autoPort": false,
+      "url": "http://127.0.0.1:5180"
+    }
+  ]
+}
