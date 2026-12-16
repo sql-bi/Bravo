@@ -9,12 +9,14 @@ namespace Bravo.Host.Tests.Application;
 
 public sealed class ApplicationApiTests(BravoHostFixture fixture)
 {
+    private readonly BravoHostFixture _fixture = fixture;
+
     [Fact]
     public async Task GetApplication_ReturnsVersionAndCulture()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
 
-        using var response = await fixture.Client.GetAsync("/api/application", cancellationToken);
+        using var response = await _fixture.Client.GetAsync("/api/application", cancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         // The web UI reads a response as JSON only when its content type starts with "application/json;".
