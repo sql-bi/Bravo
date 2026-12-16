@@ -71,3 +71,7 @@ jobs:
 
       - name: Test the .NET code
         run: dotnet test --solution Bravo.slnx --no-build
+
+      # The solution doesn't include the script, so nothing above compiles it.
+      - name: Build the script that runs Bravo in a browser
+        run: dotnet build scripts/bravo-web.cs

@@ -8,9 +8,23 @@
 | Build the web UI | `npm run build` | `web/` |
 | Build the .NET code | `dotnet build Bravo.slnx` | the repository root |
 | Test the .NET code | `dotnet test --solution Bravo.slnx` | the repository root |
+| Run Bravo in a browser | `dotnet run --file scripts/bravo-web.cs` | the repository root |
 
 Build the web UI before the .NET code: the .NET build copies `web/wwwroot` and `web/dist` into its output,
 and the tests check that the host serves them.
+
+`scripts/bravo-web.cs` starts Bravo without its window, on Windows or Linux, and prints the address to
+open in a browser. Claude's browser pane starts it from `.claude/launch.json`. Use it to work on the web
+UI and to test it by hand:
+
+- It serves the web UI from `web/wwwroot` and `web/dist`, so after you rebuild the web UI you only need
+  to reload the page. After a change to the .NET code, restart the script.
+- While you work on the web UI, build it with `npm run build:UI`, or keep `npm run watch:UI` running. A
+  development build writes to the browser console, and a production build silences it.
+- It listens on the port in the `PORT` environment variable, or on a free port if `PORT` isn't set.
+- At startup the page still calls three routes of the 1.x API that don't exist yet: `GET api/GetOptions`,
+  `POST api/UpdateOptions` and `GET api/GetCurrentVersion`. Expect their 404 errors in the console until
+  those routes come back, and treat any other error there as a bug.
 
 ## Architecture
 

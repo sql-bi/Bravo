@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "bravo",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": [ "run", "--file", "scripts/bravo-web.cs" ],
+      "port": 5280,
+      "autoPort": true
+    }
+  ]
+}
