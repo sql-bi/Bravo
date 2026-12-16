@@ -5,7 +5,7 @@
 */
 import { App, AppVersion } from './controllers/app';
 import { Auth } from './controllers/auth';
-import { Host } from './controllers/host';
+import { ApplicationInfo, Host } from './controllers/host';
 import { DiagnosticLevelType, OptionsController } from './controllers/options';
 import { ThemeController } from './controllers/theme';
 import { Telemetry } from './controllers/telemetry';
@@ -19,19 +19,38 @@ import { Tabulator, ColumnCalcsModule, DataTreeModule, FilterModule, FormatModul
 
 Tabulator.registerModule([ColumnCalcsModule, DataTreeModule, FilterModule, FormatModule, InteractionModule, ResizeColumnsModule, ResizeTableModule, SelectRowModule, SortModule, TooltipModule]);
 
-// Init the app
-let debug = new Debug(!!CONFIG.debug);
-let host = new Host(CONFIG.address, CONFIG.token);
-let optionsController = new OptionsController(CONFIG.options, CONFIG.policies);
-let themeController = new ThemeController();
-let logger = new Logger(CONFIG.options.diagnosticLevel !== DiagnosticLevelType.None);
-let telemetry = new Telemetry(CONFIG.telemetry);
-let auth = new Auth();
-let pbiDesktop = new PBIDesktop();
-let notificationCenter = new NotifyCenter();
+let debug: Debug;
+let host: Host;
+let applicationInfo: ApplicationInfo;
+let optionsController: OptionsController;
+let themeController: ThemeController;
+let logger: Logger;
+let telemetry: Telemetry;
+let auth: Auth;
+let pbiDesktop: PBIDesktop;
+let notificationCenter: NotifyCenter;
+let app: App;
 
-let app = new App(new AppVersion({
-    version: CONFIG.version
-}));
+async function start() {
+    debug = new Debug(process.env.NODE_ENV === "development");
+    host = new Host(location.origin);
+    applicationInfo = await host.getApplication();
 
-export { debug, host, optionsController, themeController, auth, telemetry, pbiDesktop, notificationCenter, logger, app };
+    // Build the controllers below without awaiting anything in between: they use each other as soon as a response
+    // or an event arrives.
+    optionsController = new OptionsController();
+    themeController = new ThemeController();
+    logger = new Logger(optionsController.options.diagnosticLevel !== DiagnosticLevelType.None);
+    telemetry = new Telemetry();
+    auth = new Auth();
+    pbiDesktop = new PBIDesktop();
+    notificationCenter = new NotifyCenter();
+
+    app = new App(new AppVersion({
+        version: applicationInfo.version
+    }));
+}
+
+start();
+
+export { debug, host, applicationInfo, optionsController, themeController, auth, telemetry, pbiDesktop, notificationCenter, logger, app };

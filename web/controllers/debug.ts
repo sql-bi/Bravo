@@ -33,22 +33,6 @@ export class Debug {
     test() {
         if (!this.enabled) return;
 
-        if (typeof CONFIG === "undefined") {
-            globalThis.CONFIG = {
-                debug: true,
-                address: "http://localhost",
-                version: "0.0.0-debug",
-                options: null,
-                token: "",
-                culture: {
-                    ietfLanguageTag: navigator.language
-                },
-                telemetry: {
-                    connectionString: ""
-                }
-            }
-        }
-
         //window.setTimeout(()=> { this.sendTestNotification("This is a test notification"); }, 3000);
         //window.setTimeout(()=> { this.sendUnknownWebMessage("Invalid"); }, 5000);
     }

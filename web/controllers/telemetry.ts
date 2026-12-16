@@ -22,11 +22,13 @@ export class Telemetry {
 
    appInsights: ApplicationInsights;
    appOpenTracked: boolean;
-   enabled: boolean;
+   enabled = false;
    history: string[] = [];
    idle: Idle;
 
-   constructor(config: TelemetryConfig) {
+   constructor(config?: TelemetryConfig) {
+
+      if (!config) return;
 
       this.enabled = optionsController.getOption("telemetryEnabled");
 

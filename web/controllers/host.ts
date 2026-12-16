@@ -189,6 +189,11 @@ export interface CreateDateTemplateRequest {
     configuration?: DateConfiguration
 }
 
+export interface ApplicationInfo {
+    version: string
+    culture: string
+}
+
 export interface BravoUpdate {
     version?: string
     downloadUrl?: string
@@ -206,15 +211,13 @@ export class Host extends Dispatchable {
     static DEFAULT_TIMEOUT = 0;
 
     address: string;
-    token: string;
     requests: Dic<ApiRequest>;
 
-    constructor(address: string, token: string) {
+    constructor(address: string) {
         super();
         this.listen();
         this.requests = {};
         this.address = address;
-        this.token = token;
     }
 
     // Listen for events
@@ -269,7 +272,7 @@ export class Host extends Dispatchable {
 
         let logMessageId = (logSettings ? this.apiLog(action, data, logSettings) : null);
 
-        return Utils.Request.ajax(`${this.address}/${action}`, data, options, this.token)
+        return Utils.Request.ajax(`${this.address}/${action}`, data, options)
             .then(response => {
                 if (logSettings) {
                     logSettings.dataLevel = DiagnosticLevelType.Verbose; //Response data is visible only if Verbose
@@ -601,6 +604,10 @@ export class Host extends Dispatchable {
     }
 
     /* Application */
+
+    getApplication() {
+        return <Promise<ApplicationInfo>>this.apiCall("api/application", {}, {}, false);
+    }
 
     changeTheme(theme: ThemeType) {
         return this.apiCall("api/ChangeTheme", { theme: theme });

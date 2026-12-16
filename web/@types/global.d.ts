@@ -1,18 +1,11 @@
 import * as CodeMirror from 'codemirror';
-import { Options, Policies } from '../controllers/options';
-import { TelemetryConfig } from '../controllers/telemetry';
 
 declare global {
-    var CONFIG: {
-        debug?: boolean,
-        address: string
-        version: string,
-        options: Options,
-        policies?: Policies,
-        token?: string,
-        telemetry?: TelemetryConfig
-        culture: {
-            ietfLanguageTag: string
+    // webpack replaces the expression process.env.NODE_ENV with its mode when it builds the bundle. The browser has no
+    // process object.
+    var process: {
+        env: {
+            NODE_ENV: "development" | "production"
         }
     };
 

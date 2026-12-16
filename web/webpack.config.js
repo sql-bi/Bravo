@@ -1,4 +1,3 @@
-const webpack = require("webpack");
 const path = require("path");
 const MiniCssExtractPlugin = require("mini-css-extract-plugin");
 const CssMinimizerPlugin = require("css-minimizer-webpack-plugin");
@@ -63,9 +62,6 @@ module.exports = (env, argv) => {
       hints: false
     },
     plugins:[
-      new webpack.DefinePlugin({
-        'process.env.MODE': JSON.stringify(mode)
-      }),
       new MiniCssExtractPlugin({
           filename: "./css/[name].css"
       }),
