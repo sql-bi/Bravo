@@ -31,9 +31,21 @@ let pbiDesktop: PBIDesktop;
 let notificationCenter: NotifyCenter;
 let app: App;
 
+// Whoever opens the page puts the API key in the fragment of its address, which a browser never sends to a server.
+// Keep the key for this tab, so that the page still has it after a reload, and take it out of the address.
+function takeApiKey() {
+    const apiKey = new URLSearchParams(location.hash.slice(1)).get("key");
+    if (apiKey) {
+        sessionStorage.setItem("bravo-api-key", apiKey);
+        history.replaceState(null, "", "/");
+    }
+
+    return sessionStorage.getItem("bravo-api-key");
+}
+
 async function start() {
     debug = new Debug(process.env.NODE_ENV === "development");
-    host = new Host(location.origin);
+    host = new Host(location.origin, takeApiKey());
     applicationInfo = await host.getApplication();
 
     // Build the controllers below without awaiting anything in between: they use each other as soon as a response

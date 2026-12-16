@@ -211,13 +211,15 @@ export class Host extends Dispatchable {
     static DEFAULT_TIMEOUT = 0;
 
     address: string;
+    apiKey: string | null;
     requests: Dic<ApiRequest>;
 
-    constructor(address: string) {
+    constructor(address: string, apiKey: string | null) {
         super();
         this.listen();
         this.requests = {};
         this.address = address;
+        this.apiKey = apiKey;
     }
 
     // Listen for events
@@ -272,7 +274,7 @@ export class Host extends Dispatchable {
 
         let logMessageId = (logSettings ? this.apiLog(action, data, logSettings) : null);
 
-        return Utils.Request.ajax(`${this.address}/${action}`, data, options)
+        return Utils.Request.ajax(`${this.address}/${action}`, data, options, `Bearer ${this.apiKey}`)
             .then(response => {
                 if (logSettings) {
                     logSettings.dataLevel = DiagnosticLevelType.Verbose; //Response data is visible only if Verbose

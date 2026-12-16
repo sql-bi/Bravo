@@ -38,15 +38,13 @@ export module Utils {
 
             let defaultOptions: RequestInit = {
                 method: "GET", // *GET, POST, PUT, DELETE, etc.
-                mode: "cors", // no-cors, *cors, same-origin
+                mode: "same-origin", // The browser refuses to send a call, and the API key with it, to any other origin
                 cache: "no-cache", // *default, no-cache, reload, force-cache, only-if-cached
                 credentials: "omit", // include, *same-origin, omit
                 headers: {
-                    "Content-Type": "application/json",
-                    "Access-Control-Allow-Origin": "*"
+                    "Content-Type": "application/json"
                 },
                 redirect: "follow", // manual, *follow, error
-                referrerPolicy: "unsafe-url", // no-referrer, *no-referrer-when-downgrade, origin, origin-when-cross-origin, same-origin, strict-origin, strict-origin-when-cross-origin, unsafe-url
             };
 
             let mergedOptions = {...defaultOptions, ...options};
