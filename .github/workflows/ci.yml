@@ -31,3 +31,43 @@ jobs:
 
       - name: Build the web UI
         run: npm run build
+
+  dotnet:
+    name: .NET (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - windows-latest
+          - ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          # Nerdbank.GitVersioning computes the version from the commit history.
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Install the packages of the web UI
+        working-directory: web
+        run: npm ci
+
+      - name: Build the web UI
+        working-directory: web
+        run: npm run build
+
+      - name: Build the .NET code
+        run: dotnet build Bravo.slnx
+
+      - name: Test the .NET code
+        run: dotnet test --solution Bravo.slnx --no-build

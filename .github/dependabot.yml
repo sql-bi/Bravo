@@ -11,6 +11,28 @@ updates:
     assignees:
       - "albertospelta"
 
+  - package-ecosystem: "nuget"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: "build"
+      include: "scope"
+    assignees:
+      - "albertospelta"
+
+  - package-ecosystem: "dotnet-sdk"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: "build"
+      include: "scope"
+    assignees:
+      - "albertospelta"
+
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
