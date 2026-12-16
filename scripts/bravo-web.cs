@@ -9,6 +9,8 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Bravo.Host;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 
@@ -20,10 +22,11 @@ internal static class Program
     {
         // Claude's browser pane passes the port in the PORT environment variable.
         var port = int.Parse(Environment.GetEnvironmentVariable("PORT") ?? "0", CultureInfo.InvariantCulture);
-        await using var app = BravoHost.Create(new BravoHostOptions
+        var options = new BravoHostOptions
         {
             Port = port,
-        });
+        };
+        await using var app = BravoHost.Create(options);
 
         // Serve the web UI from its source folders, so that a new build shows up as soon as the page is reloaded.
         // The host reads its web root when it starts, so the web root can still be replaced here.
@@ -31,6 +34,22 @@ internal static class Program
         app.Environment.WebRootFileProvider = new CompositeFileProvider(
             new PhysicalFileProvider(Path.Combine(web, "wwwroot")),
             new PhysicalFileProvider(Path.Combine(web, "dist")));
+
+        // The window opens the page with the API key in the fragment of its address. A browser opens the address
+        // printed below, so the root sends it on to the page with the key. The page then sets its address back to
+        // the root, so a reload comes through here again and gets the key of this run.
+        app.MapGet("/", (HttpRequest request) =>
+        {
+            // A browser sets Sec-Fetch-Site and a page can't change it. "none" means that the user, or Claude's
+            // browser pane, opened the address, and "same-origin" means that Bravo's own page reloaded. A page of
+            // another site that links to Bravo or shows it in a frame gets the page without the key. Any program
+            // on this computer can send the header itself and get the key, so this route belongs in this script
+            // and never in Bravo.
+            var site = request.Headers["Sec-Fetch-Site"].ToString();
+            var page = site is "none" or "same-origin" ? $"/index.html#key={options.ApiKey}" : "/index.html";
+
+            return Results.Redirect(page);
+        });
 
         await app.StartAsync();
         Console.WriteLine($"Bravo is running at {app.Urls.Single()}. Press Ctrl+C to stop.");
