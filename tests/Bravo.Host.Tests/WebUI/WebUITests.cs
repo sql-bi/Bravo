@@ -2,7 +2,7 @@
 using System.Threading.Tasks;
 using Xunit;
 
-namespace Bravo.Host.Tests;
+namespace Bravo.Host.Tests.WebUI;
 
 public sealed class WebUITests(BravoHostFixture fixture)
 {
@@ -18,5 +18,15 @@ public sealed class WebUITests(BravoHostFixture fixture)
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(mediaType, response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/js/main.js")]
+    public async Task Get_TellsBrowserNotToReuseCachedFileWithoutAsking(string path)
+    {
+        using var response = await fixture.Client.GetAsync(path, TestContext.Current.CancellationToken);
+
+        Assert.Equal("no-cache", response.Headers.CacheControl?.ToString());
     }
 }

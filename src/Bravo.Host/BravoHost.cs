@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Net;
 using Bravo.Host.Application;
+using Bravo.Host.WebUI;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
@@ -33,7 +34,7 @@ public static class BravoHost
         builder.Services.ConfigureOptions<JsonOptionsSetup>();
 
         var app = builder.Build();
-        app.UseFileServer();
+        app.UseWebUI();
 
         var api = app.MapGroup("/api");
         api.MapApplicationApi();
