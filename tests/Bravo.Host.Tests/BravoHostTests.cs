@@ -9,8 +9,35 @@ using Xunit;
 
 namespace Bravo.Host.Tests;
 
-public sealed class BravoHostTests
+public sealed class BravoHostTests(BravoHostFixture fixture)
 {
+    private readonly BravoHostFixture _fixture = fixture;
+
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/api/application")]
+    public async Task Get_RefusesRequestSentToAnotherHostName(string path)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        // A page that uses DNS rebinding reaches Bravo under its own host name.
+        request.Headers.Host = $"attacker.example:{_fixture.Client.BaseAddress!.Port}";
+
+        using var response = await _fixture.Client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Get_AcceptsRequestSentToLocalhost()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/");
+        request.Headers.Host = $"localhost:{_fixture.Client.BaseAddress!.Port}";
+
+        using var response = await _fixture.Client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
     [Fact]
     public async Task StartAsync_ListensOnLoopbackAtPortChosenBySystem()
     {
