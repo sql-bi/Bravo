@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <OutputType>Exe</OutputType>
+    <!-- CI also builds the solution on Linux, where a project that targets Windows needs this to build. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- The tests need Windows and the WebView2 Runtime. On other systems the project still builds, but this keeps
+         dotnet test from running it. -->
+    <IsTestingPlatformApplication Condition="!$([MSBuild]::IsOSPlatform('Windows'))">false</IsTestingPlatformApplication>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Bravo\Bravo.csproj" />
+  </ItemGroup>
+
+</Project>

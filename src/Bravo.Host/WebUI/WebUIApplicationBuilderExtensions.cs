@@ -8,6 +8,10 @@ internal static class WebUIApplicationBuilderExtensions
     {
         return app.UseFileServer(new FileServerOptions
         {
+            DefaultFilesOptions =
+            {
+                DefaultFileNames = ["index.html"],
+            },
             StaticFileOptions =
             {
                 OnPrepareResponse = context =>

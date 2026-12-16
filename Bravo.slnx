@@ -1,8 +1,10 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Bravo/Bravo.csproj" />
     <Project Path="src/Bravo.Host/Bravo.Host.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Bravo.Host.Tests/Bravo.Host.Tests.csproj" />
+    <Project Path="tests/Bravo.Tests/Bravo.Tests.csproj" />
   </Folder>
 </Solution>

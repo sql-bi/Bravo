@@ -1,0 +1,13 @@
+<Project>
+
+  <!-- The WebView2 package adds a reference to its WPF control even to a project that doesn't use WPF. There the
+       reference conflicts with another assembly, and the build reports warning MSB3277. The package does this to
+       every project that references one that uses it, so the reference is removed here rather than in each
+       project file. https://github.com/MicrosoftEdge/WebView2Feedback/issues/4959 -->
+  <Target Name="RemoveWebView2WpfReference" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+    </ItemGroup>
+  </Target>
+
+</Project>

@@ -13,6 +13,10 @@
 Build the web UI before the .NET code: the .NET build copies `web/wwwroot` and `web/dist` into its output,
 and the tests check that the host serves them.
 
+`src/Bravo` and `tests/Bravo.Tests` target Windows. They build on Linux too, but `dotnet test` only runs
+their tests on Windows. Those tests use the real WebView2, so the computer needs the WebView2 Runtime,
+which comes with Windows 11. Each test opens a small window for about a second.
+
 `scripts/bravo-web.cs` starts Bravo without its window, on Windows or Linux, and prints the address to
 open in a browser. Claude's browser pane starts it from `.claude/launch.json`. Use it to work on the web
 UI and to test it by hand:
