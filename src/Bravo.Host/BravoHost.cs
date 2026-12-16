@@ -9,8 +9,12 @@ namespace Bravo.Host;
 
 public static class BravoHost
 {
-    public static WebApplication Create()
+    public static WebApplication Create() => Create(new BravoHostOptions());
+
+    public static WebApplication Create(BravoHostOptions options)
     {
+        ArgumentNullException.ThrowIfNull(options);
+
         // The empty builder reads no environment variables, settings files or command-line arguments, so nothing on
         // the user's machine can change how Bravo runs.
         var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions
@@ -20,10 +24,10 @@ public static class BravoHost
         });
 
         builder.WebHost.UseKestrelCore();
-        builder.WebHost.ConfigureKestrel(options =>
+        builder.WebHost.ConfigureKestrel(serverOptions =>
         {
-            // Port 0 lets the operating system choose a free port. ListenLocalhost doesn't accept port 0.
-            options.Listen(IPAddress.Loopback, 0);
+            // ListenLocalhost doesn't accept port 0, which is the default.
+            serverOptions.Listen(IPAddress.Loopback, options.Port);
         });
         builder.Services.AddRoutingCore();
         builder.Services.ConfigureOptions<JsonOptionsSetup>();
