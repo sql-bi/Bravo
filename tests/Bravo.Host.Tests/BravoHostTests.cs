@@ -5,6 +5,8 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Routing;
 using Xunit;
 
 namespace Bravo.Host.Tests;
@@ -36,6 +38,17 @@ public sealed class BravoHostTests(BravoHostFixture fixture)
         using var response = await _fixture.Client.SendAsync(request, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public void Create_RequiresApiKeyOnEveryEndpoint()
+    {
+        using var host = BravoHost.Create();
+
+        var endpoints = ((IEndpointRouteBuilder)host).DataSources.SelectMany(dataSource => dataSource.Endpoints);
+
+        Assert.NotEmpty(endpoints);
+        Assert.All(endpoints, endpoint => Assert.NotNull(endpoint.Metadata.GetMetadata<IAuthorizeData>()));
     }
 
     [Fact]

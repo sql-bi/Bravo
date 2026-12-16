@@ -1,4 +1,6 @@
-﻿namespace Bravo.Host;
+﻿using System.Security.Cryptography;
+
+namespace Bravo.Host;
 
 public sealed class BravoHostOptions
 {
@@ -6,4 +8,11 @@ public sealed class BravoHostOptions
     /// The port the host listens on. The default, 0, lets the operating system choose a free port.
     /// </summary>
     public int Port { get; init; }
+
+    /// <summary>
+    /// The key that the web UI must send with every call to the API. Whoever starts the host gives it to the page in
+    /// the fragment of the page's address (<c>#key=</c>), which a browser never sends to a server. Don't put it in
+    /// a query string, on a command line or in a log.
+    /// </summary>
+    public string ApiKey { get; } = RandomNumberGenerator.GetHexString(32, lowercase: true);
 }

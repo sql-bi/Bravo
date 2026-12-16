@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Net;
 using Bravo.Host.Application;
+using Bravo.Host.Authentication;
 using Bravo.Host.WebUI;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -37,14 +38,24 @@ public static class BravoHost
             // site.
             hostFilteringOptions.AllowedHosts = ["127.0.0.1", "localhost"];
         });
+        builder.Services.AddApiKeyAuthentication(options.ApiKey);
+        builder.Services.AddAuthorization();
         builder.Services.AddRoutingCore();
         builder.Services.ConfigureOptions<JsonOptionsSetup>();
 
         var app = builder.Build();
+        // WebApplication adds routing, authentication and authorization by itself, but ahead of everything added
+        // here. Adding them by hand keeps host filtering first.
         app.UseHostFiltering();
+        app.UseRouting();
+        app.UseAuthentication();
+        app.UseAuthorization();
         app.UseWebUI();
 
-        var api = app.MapGroup("/api");
+        // Only Bravo's own page has the API key, so this turns away every other caller: pages of other sites, pages
+        // that other programs on this computer serve, and other users' programs. Never enable CORS on the host: a
+        // browser lets a page of another origin send the Authorization header only if the host allows it.
+        var api = app.MapGroup("/api").RequireAuthorization();
         api.MapApplicationApi();
 
         return app;

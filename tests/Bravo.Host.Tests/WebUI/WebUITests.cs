@@ -14,7 +14,8 @@ public sealed class WebUITests(BravoHostFixture fixture)
     [InlineData("/images/bravo-shadows.svg", "image/svg+xml")]
     public async Task Get_ServesBuiltWebUI(string path, string mediaType)
     {
-        using var response = await fixture.Client.GetAsync(path, TestContext.Current.CancellationToken);
+        // A browser loads the page's files without the API key: only the page's script can send it.
+        using var response = await fixture.AnonymousClient.GetAsync(path, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(mediaType, response.Content.Headers.ContentType?.MediaType);
@@ -25,7 +26,7 @@ public sealed class WebUITests(BravoHostFixture fixture)
     [InlineData("/js/main.js")]
     public async Task Get_TellsBrowserNotToReuseCachedFileWithoutAsking(string path)
     {
-        using var response = await fixture.Client.GetAsync(path, TestContext.Current.CancellationToken);
+        using var response = await fixture.AnonymousClient.GetAsync(path, TestContext.Current.CancellationToken);
 
         Assert.Equal("no-cache", response.Headers.CacheControl?.ToString());
     }
