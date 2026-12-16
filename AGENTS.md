@@ -1,63 +1,79 @@
 # AGENTS.md
 
-Operating instructions for agents working on this repository.
+## Build
 
-## The application
+| Task | Command | Run from |
+| --- | --- | --- |
+| Install the packages of the web UI | `npm ci` | `web/` |
+| Build the web UI | `npm run build` | `web/` |
 
-Bravo for Power BI, a Windows desktop tool. A WinForms shell hosts a WebView2 view for the UI and an
-in-process ASP.NET Core server on loopback for the API that view calls. The .NET host lives in `src/`, the
-TypeScript frontend in `src/Scripts` and is built into `src/wwwroot`.
+## Architecture
 
-## Build and test
+Bravo runs as a single process. A WinForms window hosts WebView2, which shows the web UI in `web/`,
+and the web UI calls an API that Bravo hosts in the same process. Bravo runs only on Windows, but
+the code is organized so that WinForms can be swapped for another UI toolkit and Bravo can be
+ported to other operating systems.
 
-| Task | Command |
-| --- | --- |
-| Build and test | `build.cmd` |
-| Build | `dotnet build Bravo.sln` |
-| Test | `dotnet test test/Bravo.Tests/Bravo.Tests.csproj` |
-| One test | `dotnet test test/Bravo.Tests/Bravo.Tests.csproj --filter "FullyQualifiedName~<Name>"` |
+| Project | Contents | Put a file here if |
+| --- | --- | --- |
+| `src/Bravo` | The executable: the window, WebView2, native dialogs and the composition of the application | it would change if another UI toolkit replaced WinForms |
+| `src/Bravo.Platform.Windows` | What only Windows can do: the registry, Power BI Desktop processes, Credential Manager | it can't run on another operating system |
+| `src/Bravo.Host` | How Bravo runs and serves the web UI: the application lifetime, the API, its security and its errors | it deals with HTTP or with the application lifetime |
+| `src/Bravo.Core` | What Bravo does: the features, access to Power BI Desktop and the Power BI service, the settings | none of the rows above applies |
 
-The .NET build runs `npm install` and webpack for the frontend. Add `-p:ClientAssetsEnabled=false` to skip
-that step for a C#-only change: it needs no Node.js and is considerably faster. That flag also skips type
-checking, so run a full build before finishing any change that touches `src/Scripts` or the shape of the
-configuration passed to the frontend.
+Use the first row that applies. Project references point toward `Bravo.Core`: `Bravo` references
+`Bravo.Host` and `Bravo.Platform.Windows`, and both of them reference `Bravo.Core`, which doesn't
+reference any other Bravo project, ASP.NET Core or WinForms. Don't create a project until there's
+code to put in it. Tests for a project go in `tests/<Project>.Tests`.
 
-`global.json` pins the SDK. The project targets `net10.0-windows`, `win-x64`. Tests use xUnit and reach the
-internals of `Bravo` through `InternalsVisibleTo`. The build stamps the version from git history, so a clone
-or a CI checkout must be complete: with a shallow clone the build fails or produces a wrong version.
+## Principles
+
+Follow these principles. If you think one of them doesn't fit a change, explain why to the
+maintainer and propose an alternative instead of quietly doing something else. The same goes for
+design choices already in the code: stay consistent with them unless the maintainer agrees to a
+change.
+
+1. Make the logic easy to read. Each type represents one concept, and each method reads like the
+   list of steps it performs, all at the same level of detail. Write the least code that does the
+   job: no wrappers that only forward calls, no mappings between types with the same members, no
+   options that nothing sets.
+2. Draw boundaries where things change independently: the UI toolkit, the operating system, the
+   API that the web UI calls, and the features. Code that changes together stays together.
+3. Let project references enforce the direction of dependencies. Feature code knows nothing about
+   the window, HTTP or Windows.
+4. Treat each feature (Analyze Model, Format DAX, Export Data, Manage Dates) as a vertical slice.
+   It has a folder named after it in every project that contains code for it, and it owns its
+   endpoints, logic, types and tests. A feature never uses another feature, and code moves out of
+   a feature only when a second feature needs it.
+5. Keep components general and let the application make Bravo's decisions. Components such as the
+   web view, the API host and access to Power BI Desktop expose options and events, and the code
+   that composes them sets those options and handles those events.
+6. Use the framework the way it was designed to be used: the generic host, dependency injection,
+   options, logging, problem details, Minimal APIs, `TimeProvider` and `IHttpClientFactory`. Don't
+   build abstractions on top of them.
+7. Add an interface only at a real boundary: the operating system, the UI toolkit or an external
+   service. Don't add one just so that a class can be mocked; test with the real implementations.
+   Don't design for future needs other than the two named under Architecture.
+8. Encapsulate by default: make types `internal` and `sealed` unless another assembly or a derived
+   class needs more, keep data immutable, and don't use mutable static state.
+9. Other programs and installed versions of Bravo depend on some of its behavior: the 1.x settings
+   file, the policy keys in the registry, the registration as a Power BI Desktop external tool, the
+   routes and files used by the published VS Code extension, the MSI upgrade code, the names of
+   stored credentials, the update feed that installed versions read, and the names of telemetry
+   events. Preserve all of these and cover each one with a test. Everything else can change.
 
 ## Code
 
-Which rule applies, in order of precedence:
-
-1. `.editorconfig` and the analyzers, for everything they cover. Editors apply `.editorconfig`, agent file tools
-   do not: write `.cs` files as UTF-8 with BOM, keep the line endings of a file you edit, and use CRLF in a new
-   one. A different encoding or line ending shows the whole file as changed.
-2. The Microsoft [.NET design guidelines](https://learn.microsoft.com/dotnet/standard/design-guidelines/) for
-   names and API design in code you add or change, also where the surrounding code differs.
-3. Code you do not otherwise change is not changed for conformance alone. Align a type when a pull request
-   changes it for another reason, with the rename in its own commit.
-4. Contracts that installed clients and other tools depend on win over all of the above.
-
-## Documentation
-
-| Location | Content |
-| --- | --- |
-| `docs/design/` | Current behavior that the code cannot state: invariants, ownership, external constraints, each with the consequence of breaking it |
-| `docs/adr/` | One decision per file, with its reasons and rejected alternatives |
-
-Planned work and its status are not kept in this repository.
-
-Update a document in the same pull request that changes what it describes, and delete statements that no
-longer hold. Do not add or change a rule in this file, or a decision in `docs/adr/`, unless the maintainer
-asked for it.
-
-## Read before you write
-
-| Document | Read it before |
-| --- | --- |
-| [docs/design/architecture.md](docs/design/architecture.md) | changing startup, service ownership, UI threading, frontend/host contracts, API authentication, single-instance activation, or policy composition. |
-| [docs/design/diagnostics.md](docs/design/diagnostics.md) | catching, logging, or reporting an exception, or touching the crash dialog, the diagnostics pane, or telemetry. |
-| [docs/design/versioning.md](docs/design/versioning.md) | touching `version.json`, the build number, or any code that compares versions. |
-| [ADR 0001](docs/adr/0001-releases-without-update-channels.md) | touching the update check, the update feed, or the release of a version. |
-| [ADR 0002](docs/adr/0002-shared-msi-upgrade-code.md) | changing `UpgradeCode`, `MajorUpgrade` or the product version in `installer/wix`. |
+- `.editorconfig` is based on the one in dotnet/runtime. Follow the runtime's
+  [coding style](https://github.com/dotnet/runtime/blob/main/docs/coding-guidelines/coding-style.md)
+  and, for names and API design, the
+  [.NET Framework Design Guidelines](https://learn.microsoft.com/dotnet/standard/design-guidelines/).
+- Before you design a component, find the closest equivalent in Microsoft's code (dotnet/aspnetcore,
+  dotnet/runtime, dotnet/maui) or in AvaloniaUI, and follow how it divides types and
+  responsibilities. Keep in mind that these are libraries: copy how they structure components, but
+  don't give application code a public API like theirs.
+- Name folders and namespaces after components or features, never after kinds of types
+  (`Controls`, `Extensions`) or layers (`Http`).
+- Write comments, XML documentation and Markdown in plain, natural English, the way a native
+  English-speaking developer would. Add a comment only for what the code can't show, such as the
+  reason for a choice or a constraint imposed from outside.
