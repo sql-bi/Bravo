@@ -6,6 +6,11 @@
 | --- | --- | --- |
 | Install the packages of the web UI | `npm ci` | `web/` |
 | Build the web UI | `npm run build` | `web/` |
+| Build the .NET code | `dotnet build Bravo.slnx` | the repository root |
+| Test the .NET code | `dotnet test --solution Bravo.slnx` | the repository root |
+
+Build the web UI before the .NET code: the .NET build copies `web/wwwroot` and `web/dist` into its output,
+and the tests check that the host serves them.
 
 ## Architecture
 

@@ -4,6 +4,9 @@
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <UseArtifactsOutput>true</UseArtifactsOutput>
+    <!-- Bravo reports ThisAssembly.NuGetPackageVersion as its version because, unlike the informational version, it's
+         valid SemVer 2. -->
+    <NBGV_ThisAssemblyIncludesPackageVersion>true</NBGV_ThisAssemblyIncludesPackageVersion>
   </PropertyGroup>
 
 </Project>
