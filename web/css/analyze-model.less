@@ -34,7 +34,9 @@
 
         .table {
             width:100%;
-            .flex(1 1 0);
+            // As tall as its rows, so that the totals sit right under the last one, but never taller than the
+            // column: with more rows the table shrinks to fit and scrolls.
+            .flex(0 1 auto);
             min-height: 0;
             overflow: hidden;
 
