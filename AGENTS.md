@@ -16,8 +16,8 @@ and the tests check that the host serves them.
 
 `src/Bravo` and `tests/Bravo.Tests` target Windows. They build on Linux too, but `dotnet test` only runs
 their tests on Windows. Those tests use the real WebView2, so the computer needs the WebView2 Runtime,
-which comes with Windows 11. The web view tests each open a small window for about a second. The main
-window tests open Bravo's window, which takes the focus, and one test starts `Bravo.exe` and closes it.
+which comes with Windows 11. They run one at a time and open Bravo's window, which takes the focus, and
+one test starts `Bravo.exe` and closes it.
 
 `dotnet run --project src/Bravo` builds Bravo and opens its window. The window shows the copy of the web
 UI in the build output, so build the web UI first and run the command again after every change to it. In

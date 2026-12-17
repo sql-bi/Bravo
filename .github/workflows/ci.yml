@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - develop-vnext-v4
-      - v4/**
   workflow_dispatch:
 
 permissions:

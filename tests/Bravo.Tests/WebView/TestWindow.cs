@@ -25,7 +25,6 @@ internal sealed class TestWindow : Form
 
     public WebViewControl WebView { get; }
 
-    // The tests show their windows, because WebView2 raises no permission request in a window that isn't shown. This
-    // keeps those windows from taking the focus from whoever is using the computer.
+    // Keeps the window from taking the focus from whoever is using the computer.
     protected override bool ShowWithoutActivation => true;
 }

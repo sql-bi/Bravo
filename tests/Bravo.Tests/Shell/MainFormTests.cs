@@ -330,6 +330,28 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
     });
 
     [Fact]
+    public Task ProcessFailed_ProcessThatWebView2StartsAgain_KeepsWindowOpen() => UIThread.RunAsync(async () =>
+    {
+        using var window = CreateWindow();
+        var webView = await ShowPageAsync(window);
+        var isClosed = false;
+        window.FormClosed += (_, _) => isClosed = true;
+        // The window handles this event before the test does, because it subscribed first.
+        var failed = new TaskCompletionSource<CoreWebView2ProcessFailedEventArgs>();
+        webView.CoreWebView2.ProcessFailed += (_, e) => failed.TrySetResult(e);
+
+        webView.KillProcesses(CoreWebView2ProcessKind.Utility);
+        var failure = await failed.Task.WithTimeout();
+        // The window shows its error only after the WebView2 event has returned. Yielding gives a pending error the
+        // chance to appear before the assertions.
+        await Task.Yield();
+
+        Assert.Equal(CoreWebView2ProcessFailedKind.UtilityProcessExited, failure.ProcessFailedKind);
+        Assert.Empty(_dialogService.Errors);
+        Assert.False(isClosed);
+    });
+
+    [Fact]
     public Task Close_WhileBrowserStarts_ShowsNoError() => UIThread.RunAsync(async () =>
     {
         using var window = CreateWindow();
