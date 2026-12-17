@@ -171,12 +171,18 @@ export class Logger extends Dispatchable {
 
         const name = `${ i18n(strings.error) } ${ errorCode }: ${ error.message }`;
 
+        // The pane writes every field name in the same style, including the exception's, which the API sends in
+        // camelCase.
         const content = {
             Code: errorCode,
             Message: error.message,
             TraceId: error.traceId,
             Details: errorDetails,
-            Exception: error.exception,
+            Exception: error.exception ? {
+                Type: error.exception.type,
+                Message: error.exception.message,
+                StackTrace: error.exception.stackTrace,
+            } : undefined,
         };
 
         this.log(name, { content: content }, DiagnosticLevelType.Basic, 0, "errorMessage", true);
