@@ -113,6 +113,10 @@ change.
   (`Controls`, `Extensions`) or layers (`Http`). The one exception is the `Fakes` folder of a test
   project: it holds the test doubles, each named after what it replaces with a `Fake` prefix, such
   as `FakeDialogService`.
+- Name an extension that sets up a framework feature with Bravo's settings after the framework's
+  own method, with Bravo in it: `AddBravoProblemDetails` for `AddProblemDetails`,
+  `ConfigureBravoHttpJsonOptions` for `ConfigureHttpJsonOptions`. An extension for one of Bravo's
+  own components keeps the component's name, such as `UseWebUI`.
 - The API reports every error as problem details (RFC 9457). The host's own errors (401, 404, 405,
   500) carry only their status, and the page tells them apart by it. A 500 from an unhandled
   exception also carries the exception and its stack trace in an `exception` member, but only to a

@@ -40,7 +40,7 @@ internal sealed class BravoHostBuilder
             hostFilteringOptions.AllowedHosts = ["127.0.0.1", "localhost"];
         });
         Services.AddBravoProblemDetails();
-        Services.AddApiKeyAuthentication(options.ApiKey);
+        Services.AddBravoAuthentication(options.ApiKey);
         Services.AddAuthorization();
         Services.AddRoutingCore();
         Services.ConfigureBravoHttpJsonOptions();

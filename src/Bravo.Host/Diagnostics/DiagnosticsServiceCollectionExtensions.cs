@@ -7,9 +7,9 @@ internal static class DiagnosticsServiceCollectionExtensions
 {
     public static IServiceCollection AddBravoProblemDetails(this IServiceCollection services)
     {
-        services.AddProblemDetails(problemDetailsOptions =>
+        services.AddProblemDetails(options =>
         {
-            problemDetailsOptions.CustomizeProblemDetails = AddException;
+            options.CustomizeProblemDetails = AddException;
         });
 
         return services;
