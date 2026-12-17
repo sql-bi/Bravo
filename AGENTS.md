@@ -34,6 +34,8 @@ UI and to test it by hand:
 - While you work on the web UI, build it with `npm run build:UI`, or keep `npm run watch:UI` running. A
   development build writes to the browser console, and a production build silences it.
 - It listens on the port in the `PORT` environment variable, or on a free port if `PORT` isn't set.
+- It writes the host's warnings and errors to its console, so a call that fails with 500 shows its
+  exception there. `Bravo.exe` doesn't log anything yet.
 - The API refuses any call that doesn't carry the API key, which the host creates each time it starts.
   The script gives the key to a browser that opens its address, so the page works without any extra step,
   and a reload gets the key again. To call the API yourself, read the key from the `Location` header of

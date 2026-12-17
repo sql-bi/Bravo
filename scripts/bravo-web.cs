@@ -11,8 +11,10 @@ using System.Threading.Tasks;
 using Bravo.Host;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace Bravo;
 
@@ -26,7 +28,14 @@ internal static class Program
         {
             Port = port,
         };
-        await using var app = BravoHost.Create(options);
+        var builder = BravoHost.CreateBuilder(options);
+        // Shows what goes wrong, such as the exception behind a 500 response, without a line for every request.
+        builder.Services.AddLogging(logging =>
+        {
+            logging.SetMinimumLevel(LogLevel.Warning);
+            logging.AddConsole();
+        });
+        await using var app = builder.Build();
 
         // Serve the web UI from its source folders, so that a new build shows up as soon as the page is reloaded.
         // The host reads its web root when it starts, so the web root can still be replaced here.
