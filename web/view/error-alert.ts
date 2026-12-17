@@ -28,8 +28,14 @@ export class ErrorAlert extends Dialog {
         let html = `
             <p class="message">
                 ${this.error.message}
-                ${Utils.Obj.isString(this.error.details) ? `<br>${this.error.details}` : ""}
             </p>
+
+            ${Utils.Obj.isString(this.error.details) ? `
+                <div class="details">
+                    <div class="details-label">${i18n(strings.errorDetails)}</div>
+                    <div class="details-text"></div>
+                </div>
+            ` : ""}
 
             <p class="context">
                 ${i18n(strings.version)}: ${app.currentVersion.toString()}
@@ -39,6 +45,10 @@ export class ErrorAlert extends Dialog {
             <p><span class="copy-error link">${i18n(strings.copyErrorDetails)}</span></p>
         `;
         this.body.insertAdjacentHTML("beforeend", html);
+
+        // The details are the technical message of the error's cause, so they're shown as text, never as markup.
+        if (Utils.Obj.isString(this.error.details))
+            _(".details-text", this.body).textContent = this.error.details;
 
         _(".copy-error", this.element).addEventListener("click", e =>{
             e.preventDefault();

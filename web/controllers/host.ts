@@ -201,6 +201,28 @@ export interface ApplicationInfo {
     culture: string
 }
 
+export interface ModelInfo {
+    totalSize: number
+    columnCount: number
+    unreferencedColumnCount: number
+    tables: TableInfo[]
+}
+
+export interface TableInfo {
+    name: string
+    rowCount: number
+    columns: ColumnInfo[]
+}
+
+export interface ColumnInfo {
+    name: string
+    dataType: string
+    cardinality: number
+    totalSize: number
+    weight: number
+    isReferenced: boolean
+}
+
 export interface BravoUpdate {
     version?: string
     downloadUrl?: string
@@ -216,6 +238,10 @@ export interface ApiLogSettings {
 export class Host extends Dispatchable {
 
     static DEFAULT_TIMEOUT = 0;
+
+    // The host's limit for a VPAX file, which File Explorer shows as 100 MB. The page checks it before it sends a file,
+    // because a browser can report a closed connection instead of the host's 413.
+    static MAX_VPAX_FILE_SIZE = 100 * 1024 * 1024;
 
     address: string;
     apiKey: string | null;
@@ -453,6 +479,18 @@ export class Host extends Dispatchable {
 
 
     /* Analyze Model */
+
+    analyzeVpax(file: File) {
+        if (file.size > Host.MAX_VPAX_FILE_SIZE)
+            return Promise.reject(AppError.InitFromProblem({ status: Utils.ResponseStatusCode.ContentTooLarge }));
+
+        const logSettings: ApiLogSettings = {};
+
+        const formData = new FormData();
+        formData.append("file", file, file.name);
+
+        return <Promise<ModelInfo>>this.apiCall("api/vpax/analyze", {}, { method: "POST", body: formData, headers: { /* IMPORTANT: empty so browser sets multipart boundary */ } }, false, logSettings);
+    }
 
     getModelFromVpax(file: File, dictionaryFile?: File) {
         const logSettings: ApiLogSettings = {};

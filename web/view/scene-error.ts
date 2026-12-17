@@ -29,11 +29,6 @@ export class ErrorScene extends BackableScene {
     render() {
         super.render();
 
-        // Removed because we added diagnostic log
-        /*${ this.error.details ? `
-            <blockquote>${this.error.details}</blockquote>
-        ` : "" }*/
-
         // Before the app has started there is no version to show, and the diagnostics pane and the links don't
         // work.
         let context: string[] = [];
@@ -50,9 +45,15 @@ export class ErrorScene extends BackableScene {
 
                 <p class="message">
                     ${this.error.message}
-                    ${Utils.Obj.isString(this.error.details) ? `<br>${this.error.details}` : ""}
                 </p>
-                
+
+                ${Utils.Obj.isString(this.error.details) ? `
+                    <div class="details">
+                        <div class="details-label">${i18n(strings.errorDetails)}</div>
+                        <div class="details-text"></div>
+                    </div>
+                ` : ""}
+
                 <p class="context">
                     ${context.join(" - ")}
                 </p>
@@ -73,7 +74,11 @@ export class ErrorScene extends BackableScene {
             </div>
         `;
 
-        this.element.insertAdjacentHTML("beforeend", html); 
+        this.element.insertAdjacentHTML("beforeend", html);
+
+        // The details are the technical message of the error's cause, so they're shown as text, never as markup.
+        if (Utils.Obj.isString(this.error.details))
+            _(".details-text", this.element).textContent = this.error.details;
 
         _(".copy-error", this.element).addEventListener("click", e =>{
             e.preventDefault();

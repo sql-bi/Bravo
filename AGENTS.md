@@ -42,9 +42,12 @@ UI and to test it by hand:
   `curl -si -H "Sec-Fetch-Site: none" http://127.0.0.1:<port>/` and send it as
   `Authorization: Bearer <key>`.
 - At startup the page still calls three routes of the 1.x API that don't exist yet: `GET api/GetOptions`,
-  `POST api/UpdateOptions` and `GET api/GetCurrentVersion`. Until those routes come back, the browser
-  logs a 404 for each of them, and a development build also logs the page's own error for the first and
-  the last. Treat any other error in the console as a bug.
+  `POST api/UpdateOptions` and `GET api/GetCurrentVersion`. The connect dialog also calls
+  `GET api/ListReports` when it opens and every 10 seconds while it stays open, whichever tab it shows.
+  Until those routes come back, the browser logs a 404 for each call, and a development build also logs
+  the page's own error for `GetOptions` and `GetCurrentVersion`. A file that isn't a valid VPAX file adds
+  a 400, and a development build also logs the page's error for it. Treat any other error in the console
+  as a bug.
 
 ## Architecture
 

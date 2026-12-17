@@ -126,7 +126,9 @@ export enum strings {
     errorDatasetConnectionUnknown,
     errorDatasetsEmptyListing,
     errorDatasetsListing,
+    errorDetails,
     errorExportDataFileError,
+    errorFileTooLarge,
     
     errorGetEnvironments,
     errorManageDateNoTemplates,

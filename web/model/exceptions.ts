@@ -4,10 +4,10 @@
  * https://www.sqlbi.com
 */
 
-import { ExceptionDetails, ProblemDetails } from '../controllers/host';
-import { Utils } from '../helpers/utils';
+import { ExceptionDetails, Host, ProblemDetails } from '../controllers/host';
+import { Dic, Utils } from '../helpers/utils';
 import { app, logger, telemetry } from '../main';
-import { i18n } from '../model/i18n'; 
+import { I18n, i18n } from '../model/i18n';
 import { pii } from './pii';
 import { strings } from './strings';
 
@@ -17,6 +17,11 @@ export enum AppProblem {
     ConnectionUnsupported = 200,
     ExportDataFileError = 700
 }
+
+// The localized message for each type of problem that the API reports.
+const problemMessages: Dic<strings> = {
+    "https://docs.sqlbi.com/bravo/problems/analyze-model/invalid-vpax-file": strings.errorVpaxFileImportError
+};
 
 export enum AppErrorType {
     Managed,
@@ -81,6 +86,19 @@ export class AppError {
         if (problem.status == Utils.ResponseStatusCode.NotAuthorized) {
             errorType = AppErrorType.Response;
             errorMessage = i18n(strings.errorPageNotConnected);
+
+        // A feature's problem: its message, with the technical message of its cause as the details
+        } else if (problem.type in problemMessages) {
+            errorType = AppErrorType.Response;
+            errorMessage = i18n(problemMessages[problem.type]);
+            errorDetails = problem.detail;
+
+        // A file over the host's limit
+        } else if (problem.status == Utils.ResponseStatusCode.ContentTooLarge) {
+            errorType = AppErrorType.Response;
+            // No decimals: "100 MB" rather than "100.00 MB".
+            const limit = Utils.Format.bytes(Host.MAX_VPAX_FILE_SIZE, I18n.instance.locale.locale, 0);
+            errorMessage = i18n(strings.errorFileTooLarge, { limit });
 
         // Aborted
         } else if (problem.status == Utils.ResponseStatusCode.Aborted) {

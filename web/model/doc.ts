@@ -5,6 +5,7 @@
 */
 
 import { host } from "../main";
+import { ModelInfo } from '../controllers/host';
 import { Dic, Utils } from '../helpers/utils';
 import { daxName, FormattedMeasure, TabularDatabase, TabularDatabaseFeature, TabularDatabaseFeatureUnsupportedReason, TabularDatabaseInfo, TabularMeasure } from './tabular';
 import { deepEqual } from 'fast-equals';
@@ -106,9 +107,9 @@ export class Doc {
 
         if (this.sourceData) {
             if (this.type == DocType.vpax) {
-                return host.getModelFromVpax(<File>this.sourceData)
-                    .then(response => processResponse(response));
-                
+                return host.analyzeVpax(<File>this.sourceData)
+                    .then(model => this.loadVpaxModel(model));
+
             } else if (this.type == DocType.dataset) {
                 return host.getModelFromDataset(<PBICloudDataset>this.sourceData)
                     .then(response => {
@@ -141,6 +142,37 @@ export class Doc {
         return new Promise((resolve, reject) => { 
             reject(AppError.InitFromResponseStatus(Utils.ResponseStatusCode.InternalError)); 
         });
+    }
+
+    private loadVpaxModel(model: ModelInfo) {
+        this.model = Doc.toTabularDatabaseInfo(model);
+        this.measures = [];
+        this.formattedMeasures = {};
+        this.loaded = true;
+        this.lastSync = Date.now();
+    }
+
+    // Turns what the API returns for a VPAX file into the model that the pages read.
+    private static toTabularDatabaseInfo(model: ModelInfo): TabularDatabaseInfo {
+        return {
+            size: model.totalSize,
+            columnsCount: model.columnCount,
+            unreferencedCount: model.unreferencedColumnCount,
+            tables: model.tables.map(table => ({
+                name: table.name,
+                rowsCount: table.rowCount
+            })),
+            columns: model.tables.flatMap(table => table.columns.map(column => ({
+                name: daxName(table.name, column.name),
+                columnName: column.name,
+                tableName: table.name,
+                columnCardinality: column.cardinality,
+                size: column.totalSize,
+                weight: column.weight,
+                isReferenced: column.isReferenced,
+                dataType: column.dataType
+            })))
+        };
     }
 
     deobfuscate(dictionaryFile: File) {
@@ -183,7 +215,9 @@ export class Doc {
 
     featureSupported(feature: string, pageType?: PageType): [boolean, string] {
 
-        if (!this.features) return [false, null];
+        if (!this.loaded) return [false, null];
+
+        if (this.type == DocType.vpax) return Doc.vpaxFeatureSupported(feature, pageType);
 
         let pageFeaturesPrefixes = {
             [PageType.AnalyzeModel]: "AnalyzeModel",
@@ -235,5 +269,19 @@ export class Doc {
         }
 
         return [supported, reasonMessage];
+    }
+
+    // The API returns only what Analyze Model shows for a VPAX file. Manage Dates and Export Data need a live model.
+    private static vpaxFeatureSupported(feature: string, pageType?: PageType): [boolean, string] {
+        switch (pageType) {
+            case PageType.AnalyzeModel:
+                return [feature == "Page", ""];
+            case PageType.ManageDates:
+            case PageType.ExportData:
+                return [false, i18n(strings.sceneUnsupportedReasonMetadataOnly)];
+            default:
+                // Without a reason the page shows its generic message.
+                return [false, ""];
+        }
     }
 }

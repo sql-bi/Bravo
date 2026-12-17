@@ -17,6 +17,7 @@ export module Utils {
         NotAuthorized = 401,
         NotFound = 404,
         Timeout = 408,
+        ContentTooLarge = 413,
         Aborted = 418, // Actual meaning is "I'm a teapot" (April Fool joke)
         InternalError = 500
     }

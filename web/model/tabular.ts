@@ -35,12 +35,12 @@ export interface TabularDatabaseInfo extends TabularDatabaseServer, TabularDatab
     etag?:	string
     name?: string
     culture?: string
-    tablesCount: number
+    tablesCount?: number
     columnsCount: number
-    maxRows: number
+    maxRows?: number
     size: number
     unreferencedCount: number
-    autoLineBreakStyle: DaxLineBreakStyle
+    autoLineBreakStyle?: DaxLineBreakStyle
 }
 export interface TabularTable {
     name?: string

@@ -186,12 +186,21 @@
             .dark & { color: @notice-color-dark }
         }
 
-        blockquote {
-            font-size: 13px;
-            max-width: 70%;
-            word-break: break-word;
-            font-family: @code-font;
-            margin:0 0 20px 0;
+        .details {
+            max-width: 700px;
+            margin: 0 0 20px 0;
+
+            .details-label {
+                font-size: 14px;
+                color: @notice-color;
+
+                .dark & { color: @notice-color-dark }
+            }
+
+            .details-text {
+                font-size: 16px;
+                word-break: break-word;
+            }
         }
     }
 
