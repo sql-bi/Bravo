@@ -7,6 +7,8 @@ using System.Net.Sockets;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace Bravo.Host.Tests;
@@ -49,6 +51,28 @@ public sealed class BravoHostTests(BravoHostFixture fixture)
 
         Assert.NotEmpty(endpoints);
         Assert.All(endpoints, endpoint => Assert.NotNull(endpoint.Metadata.GetMetadata<IAuthorizeData>()));
+    }
+
+    [Fact]
+    public void CreateBuilder_AddsServicesOfCallerToHost()
+    {
+        var builder = BravoHost.CreateBuilder();
+        var service = new object();
+        builder.Services.AddSingleton(service);
+
+        using var host = builder.Build();
+
+        Assert.Same(service, host.Services.GetRequiredService<object>());
+    }
+
+    [Fact]
+    public void CreateBuilder_GivesHostItsOptions()
+    {
+        var options = new BravoHostOptions();
+
+        using var host = BravoHost.CreateBuilder(options).Build();
+
+        Assert.Same(options, host.Services.GetRequiredService<IOptions<BravoHostOptions>>().Value);
     }
 
     [Fact]

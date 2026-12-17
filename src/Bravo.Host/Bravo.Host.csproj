@@ -8,6 +8,12 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Bravo.Host.Tests" />
+    <!-- scripts/bravo-web.cs, which runs Bravo in a browser. -->
+    <InternalsVisibleTo Include="bravo-web" />
+  </ItemGroup>
+
   <!-- The page loads files from both folders through relative paths, so they share one web root. -->
   <ItemGroup>
     <Content Include="..\..\web\wwwroot\**" LinkBase="wwwroot" CopyToOutputDirectory="PreserveNewest" />

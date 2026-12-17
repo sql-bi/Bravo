@@ -24,7 +24,7 @@ public sealed class ApplicationApiTests(BravoHostFixture fixture)
         var application = await response.Content.ReadFromJsonAsync<Dictionary<string, string>>(cancellationToken);
         var expected = new Dictionary<string, string>
         {
-            // The tests are built from the same commit as the host, so they get the same version.
+            // The host's own ThisAssembly class: this project doesn't generate one.
             ["version"] = ThisAssembly.NuGetPackageVersion,
             ["culture"] = CultureInfo.CurrentCulture.IetfLanguageTag,
         };
