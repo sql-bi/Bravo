@@ -4,9 +4,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Xunit;
 
-namespace Bravo.Host.Tests;
+namespace Bravo.Host.Tests.Json;
 
-public sealed class JsonOptionsSetupTests
+public sealed class JsonOptionsTests
 {
     [Fact]
     public void Serialize_WritesCamelCaseNamesAndEnumsAndOmitsNulls()

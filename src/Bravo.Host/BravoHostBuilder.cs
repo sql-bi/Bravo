@@ -3,6 +3,7 @@ using System.Net;
 using Bravo.Host.Application;
 using Bravo.Host.Authentication;
 using Bravo.Host.Diagnostics;
+using Bravo.Host.Json;
 using Bravo.Host.WebUI;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -42,7 +43,7 @@ internal sealed class BravoHostBuilder
         Services.AddApiKeyAuthentication(options.ApiKey);
         Services.AddAuthorization();
         Services.AddRoutingCore();
-        Services.ConfigureOptions<JsonOptionsSetup>();
+        Services.ConfigureBravoHttpJsonOptions();
         // Lets the code that opens the web UI read the API key.
         Services.AddSingleton(Options.Create(options));
     }
