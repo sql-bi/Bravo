@@ -176,7 +176,8 @@ export class Logger extends Dispatchable {
             Message: error.message,
             TraceId: error.traceId,
             Details: errorDetails,
-        }; 
+            Exception: error.exception,
+        };
 
         this.log(name, { content: content }, DiagnosticLevelType.Basic, 0, "errorMessage", true);
     }

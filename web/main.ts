@@ -13,6 +13,9 @@ import { PBIDesktop } from './controllers/pbi-desktop';
 import { NotifyCenter } from './controllers/notifications';
 import { Logger } from './controllers/logger';
 import { Debug } from './controllers/debug';
+import { _ } from './helpers/utils';
+import { AppError } from './model/exceptions';
+import { ErrorScene } from './view/scene-error';
 
 // Load Tabulator modules
 import { Tabulator, ColumnCalcsModule, DataTreeModule, FilterModule, FormatModule, InteractionModule, ResizeColumnsModule, ResizeTableModule, SelectRowModule, SortModule, TooltipModule  } from 'tabulator-tables';
@@ -63,6 +66,9 @@ async function start() {
     }));
 }
 
-start();
+start().catch(error => {
+    // Nothing else is on the page yet, so the error takes its place.
+    new ErrorScene("startup-error", _(".root"), error instanceof AppError ? error : AppError.InitFromError(error));
+});
 
 export { debug, host, applicationInfo, optionsController, themeController, auth, telemetry, pbiDesktop, notificationCenter, logger, app };

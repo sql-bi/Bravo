@@ -88,7 +88,8 @@ export class App {
 
         this.showWelcome();
 
-        this.checkForUpdates(true);
+        // An automatic update check fails quietly. A check that the user starts from the About dialog shows its error.
+        this.checkForUpdates(true)?.catch((error: AppError) => logger.logError(error));
     }
 
     updatePanels() {

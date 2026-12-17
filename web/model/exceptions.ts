@@ -4,31 +4,18 @@
  * https://www.sqlbi.com
 */
 
-import { ProblemDetails } from '../controllers/host';
+import { ExceptionDetails, ProblemDetails } from '../controllers/host';
 import { Utils } from '../helpers/utils';
 import { app, logger, telemetry } from '../main';
 import { i18n } from '../model/i18n'; 
 import { pii } from './pii';
 import { strings } from './strings';
 
+// The errors that the page raises itself. The API identifies its own errors by the type of their problem details.
 export enum AppProblem {
-    None = 0,
-    AnalysisServicesConnectionFailed = 10,
-
-    TOMDatabaseDatabaseNotFound = 101,
-    TOMDatabaseUpdateFailed = 102,
-    TOMDatabaseUpdateConflictMeasure = 103,
     TOMDatabaseUpdateErrorMeasure = 104,
     ConnectionUnsupported = 200,
-    UserSettingsSaveError = 300,
-    SignInMsalExceptionOccurred = 400,
-    VpaxFileImportError = 500,
-    VpaxFileExportError = 501,
-    NetworkError = 600,
-    ExportDataFileError = 700,
-    ManageDateTemplateError = 800,
-    VpaxObfuscationError = 1000,
-    VpaxDeobfuscationError = 1001
+    ExportDataFileError = 700
 }
 
 export enum AppErrorType {
@@ -46,10 +33,11 @@ export class AppError {
     message: string;
     details: string;
     traceId: string;
+    exception: ExceptionDetails;
     readonly requestAborted: boolean;
     readonly requestTimedout: boolean;
 
-    private constructor(type: AppErrorType, message?: string, code?: number, traceId?: string, details?: string) {
+    private constructor(type: AppErrorType, message?: string, code?: number, traceId?: string, details?: string, exception?: ExceptionDetails) {
         if (!message)
             message = i18n(strings.errorUnspecified);
 
@@ -62,69 +50,66 @@ export class AppError {
         this.requestTimedout = (type == AppErrorType.Abort && code == Utils.ResponseStatusCode.Timeout);
 
         this.traceId = traceId;
+        this.exception = exception;
     }
 
-    toString(anonymize = false, includeTraceId = true, includeVersion = true) {
+    // Callers that put the text into HTML leave out the exception: its stack trace has characters such as < and >.
+    toString(anonymize = false, includeTraceId = true, includeVersion = true, includeException = false) {
 
-        let message = (anonymize ? Utils.Obj.anonymize(this.message, pii) : this.message);
-        let details = (this.details ? (anonymize ? Utils.Obj.anonymize(this.details, pii) : this.details) : null);
+        const text = (value: string) => (anonymize ? Utils.Obj.anonymize(value, pii) : value);
 
-        return `${ i18n(strings.error) }${ this.code ? ` ${this.type != AppErrorType.Managed ? "HTTP/" : "" }${ this.code }` : "" }: ${ message }${ details ? `\n${details}` : "" }${ includeTraceId && this.traceId ? `\n${ i18n(strings.traceId) }: ${this.traceId}` : ""}${ includeVersion ? `\n${i18n(strings.version)}: ${app.currentVersion.toString()}` : ""}`;
+        let lines = [`${ i18n(strings.error) }${ this.code ? ` ${this.type != AppErrorType.Managed ? "HTTP/" : "" }${ this.code }` : "" }: ${ text(this.message) }`];
+        if (this.details)
+            lines.push(text(this.details));
+        if (includeTraceId && this.traceId)
+            lines.push(`${ i18n(strings.traceId) }: ${this.traceId}`);
+        if (includeVersion && app)
+            lines.push(`${i18n(strings.version)}: ${app.currentVersion.toString()}`);
+        if (includeException && this.exception)
+            lines.push(text(this.exception.stackTrace));
+
+        return lines.join("\n");
     }
 
     static InitFromProblem(problem: ProblemDetails, message?: string) {
 
         let errorType;
-        let errorCode;
         let errorMessage;
         let errorDetails;
 
-        let traceId = problem.traceId;
+        // Not authorized: the page doesn't have the host's API key. This never asks for a Power BI sign-in.
+        if (problem.status == Utils.ResponseStatusCode.NotAuthorized) {
+            errorType = AppErrorType.Response;
+            errorMessage = i18n(strings.errorPageNotConnected);
 
-        // 400 (Handled)
-        if (problem.status == Utils.ResponseStatusCode.BadRequest) { 
-            errorType = AppErrorType.Managed;
-            errorCode = Number(problem.instance);
-            const key = `error${AppProblem[errorCode]}`;
-            errorMessage = i18n(key in strings ? (<any>strings)[key] : strings.errorUnhandled);
-            errorDetails = problem.detail;
+        // Aborted
+        } else if (problem.status == Utils.ResponseStatusCode.Aborted) {
+            errorType = AppErrorType.Abort;
+            errorMessage = i18n(strings.errorAborted);
 
+        // Timeout
+        } else if (problem.status == Utils.ResponseStatusCode.Timeout) {
+            errorType = AppErrorType.Abort;
+            errorMessage = i18n(strings.errorTimeout);
+
+        // HTTP error (unhandled)
         } else {
-            errorCode = problem.status;
+            errorType = AppErrorType.Response;
+            errorMessage = problem.title ? problem.title : i18n(strings.errorUnspecified);
+            if (errorMessage.trim().slice(-1) != ".") errorMessage += ".";
 
-            // Not authorized
-            if (problem.status == Utils.ResponseStatusCode.NotAuthorized) {
-                errorType = AppErrorType.Auth;
-                errorMessage = i18n(strings.errorNotAuthorized);
-            
-            // Aborted
-            } else if (problem.status == Utils.ResponseStatusCode.Aborted) {
-                errorType = AppErrorType.Abort;
-                errorMessage = i18n(strings.errorAborted);
-
-            // Timeout
-            } else if (problem.status == Utils.ResponseStatusCode.Timeout) {
-                errorType = AppErrorType.Abort;
-                errorMessage = i18n(strings.errorTimeout);
-
-            // HTTP error (unhandled)
-            } else {
-                errorType = AppErrorType.Response;
-                errorMessage = problem.title ? problem.title : i18n(strings.errorUnspecified);
-                if (errorMessage.trim().slice(-1) != ".") errorMessage += "."; 
-                
-                errorDetails = problem.detail;
-                
-            }
+            errorDetails = problem.detail;
         }
 
         if (message) errorMessage = message;
 
-        return new AppError(errorType, errorMessage, errorCode, traceId, errorDetails);
+        return new AppError(errorType, errorMessage, problem.status, problem.traceId, errorDetails, problem.exception);
     }
 
-    static InitFromProblemCode(code: number, message?: string, details?: string) {
-        return AppError.InitFromProblem({ status: Utils.ResponseStatusCode.BadRequest, instance: String(code), detail: details }, message);
+    static InitFromProblemCode(code: AppProblem, message?: string, details?: string) {
+        if (!message) message = i18n((<any>strings)[`error${AppProblem[code]}`]);
+
+        return new AppError(AppErrorType.Managed, message, code, undefined, details);
     }
 
     //This error is not generated by the host, so it should be tracked if >= 500

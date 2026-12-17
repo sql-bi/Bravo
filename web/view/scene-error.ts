@@ -34,6 +34,14 @@ export class ErrorScene extends BackableScene {
             <blockquote>${this.error.details}</blockquote>
         ` : "" }*/
 
+        // Before the app has started there is no version to show, and the diagnostics pane and the links don't
+        // work.
+        let context: string[] = [];
+        if (app)
+            context.push(`${i18n(strings.version)}: ${app.currentVersion.toString()}`);
+        if (this.error.traceId)
+            context.push(`${i18n(strings.traceId)}: ${this.error.traceId}`);
+
         let html = `
             <div class="error">
                 <div class="icon icon-alert"></div>
@@ -46,17 +54,17 @@ export class ErrorScene extends BackableScene {
                 </p>
                 
                 <p class="context">
-                    ${i18n(strings.version)}: ${app.currentVersion.toString()}
-                    ${this.error.traceId ? ` - ${i18n(strings.traceId)}: ${this.error.traceId}` : ""}
+                    ${context.join(" - ")}
                 </p>
 
                 <p>
-                    <span class="copy-error link">${i18n(strings.copyErrorDetails)}</span> 
-                     &nbsp;&nbsp;&nbsp; 
-                    <span class="show-diagnostics link">${i18n(strings.showDiagnosticPane)}</span> 
-                     &nbsp;&nbsp;&nbsp; 
+                    <span class="copy-error link">${i18n(strings.copyErrorDetails)}</span>
+                    ${ app ? `
+                     &nbsp;&nbsp;&nbsp;
+                    <span class="show-diagnostics link">${i18n(strings.showDiagnosticPane)}</span>
+                     &nbsp;&nbsp;&nbsp;
                     <span class="link create-issue" href="${Logger.GithubIssueUrl(this.error.toString(true, false, false), this.error.traceId ? `${ i18n(strings.traceId) }: ${this.error.traceId}` : "")}">${i18n(strings.createIssue)}</span>
-
+                    ` : "" }
                 </p>
             
                 ${ this.onRetry ? `
@@ -69,7 +77,7 @@ export class ErrorScene extends BackableScene {
 
         _(".copy-error", this.element).addEventListener("click", e =>{
             e.preventDefault();
-            navigator.clipboard.writeText(this.error.toString(true));
+            navigator.clipboard.writeText(this.error.toString(true, true, true, true));
 
             let ctrl = <HTMLElement>e.currentTarget;
             ctrl.innerText = i18n(strings.copiedErrorDetails);
@@ -78,10 +86,12 @@ export class ErrorScene extends BackableScene {
             }, 1500);
         });
 
-        _(".show-diagnostics", this.element).addEventListener("click", e =>{
-            e.preventDefault();
-            app.toggleDiagnostics(true);
-        });
+        if (app) {
+            _(".show-diagnostics", this.element).addEventListener("click", e =>{
+                e.preventDefault();
+                app.toggleDiagnostics(true);
+            });
+        }
 
         if (this.onRetry){
             _(".retry-call", this.element).addEventListener("click", e => {

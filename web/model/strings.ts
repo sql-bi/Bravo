@@ -137,6 +137,7 @@ export enum strings {
     errorNotConnected,
     errorNotFound,
     errorOperationFailedDetails,
+    errorPageNotConnected,
     errorPathNotFound,
     errorReportConnectionUnknown,
     errorReportConnectionUnsupportedAnalysisServicesCompatibilityMode, 

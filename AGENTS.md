@@ -42,8 +42,9 @@ UI and to test it by hand:
   `curl -si -H "Sec-Fetch-Site: none" http://127.0.0.1:<port>/` and send it as
   `Authorization: Bearer <key>`.
 - At startup the page still calls three routes of the 1.x API that don't exist yet: `GET api/GetOptions`,
-  `POST api/UpdateOptions` and `GET api/GetCurrentVersion`. Expect their 404 errors in the console until
-  those routes come back, and treat any other error there as a bug.
+  `POST api/UpdateOptions` and `GET api/GetCurrentVersion`. Until those routes come back, the browser
+  logs a 404 for each of them, and a development build also logs the page's own error for the first and
+  the last. Treat any other error in the console as a bug.
 
 ## Architecture
 

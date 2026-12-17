@@ -45,8 +45,15 @@ export interface ProblemDetails {
     title?:	string
     status?: number
     detail?: string
-    instance?: string
     traceId?: string
+    exception?: ExceptionDetails
+}
+
+// The unhandled exception behind a 500 response.
+export interface ExceptionDetails {
+    type: string
+    message: string
+    stackTrace: string
 }
 
 export interface HostSignInRequest {
@@ -302,7 +309,7 @@ export class Host extends Dispatchable {
                         title: response.message
                     }
                 } else {
-                    problem = await response.json(); 
+                    problem = await this.readProblem(response);
                 }
 
                 let error = AppError.InitFromProblem(problem);
@@ -350,6 +357,13 @@ export class Host extends Dispatchable {
             .finally(()=>{
                 this.apiCallCompleted(requestId);
             });
+    }
+
+    async readProblem(response: Response): Promise<ProblemDetails> {
+        const isProblem = response.headers.get("Content-Type")?.startsWith("application/problem+json");
+        const problem: ProblemDetails = (isProblem ? await response.json() : {});
+
+        return { ...problem, status: response.status };
     }
 
     apiCallCompleted(requestId: string) {
