@@ -9,7 +9,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Bravo" />
     <InternalsVisibleTo Include="Bravo.Host.Tests" />
+    <InternalsVisibleTo Include="Bravo.Tests" />
     <!-- scripts/bravo-web.cs, which runs Bravo in a browser. -->
     <InternalsVisibleTo Include="bravo-web" />
   </ItemGroup>

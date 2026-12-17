@@ -1,5 +1,4 @@
 ﻿using System;
-using System.IO;
 using System.Linq;
 using System.Net;
 using System.Threading.Tasks;
@@ -14,8 +13,7 @@ namespace Bravo.Tests.WebView;
 public sealed class WebViewFixture : IAsyncLifetime
 {
     private readonly WebApplication _site;
-    private readonly string _userDataFolders =
-        Path.Combine(Path.GetTempPath(), "Bravo.Tests", Path.GetRandomFileName());
+    private readonly UserDataFolders _userDataFolders = new();
 
     public WebViewFixture()
     {
@@ -38,13 +36,9 @@ public sealed class WebViewFixture : IAsyncLifetime
 
     public Uri Address { get; private set; } = null!;
 
-    /// <summary>
-    /// Gives each test a folder of its own, so that it also gets browser processes of its own: tests that end those
-    /// processes, or that change what the browser remembers, can't disturb the others.
-    /// </summary>
     public string CreateUserDataFolder()
     {
-        return Directory.CreateDirectory(Path.Combine(_userDataFolders, Path.GetRandomFileName())).FullName;
+        return _userDataFolders.Create();
     }
 
     public async ValueTask InitializeAsync()
@@ -57,20 +51,7 @@ public sealed class WebViewFixture : IAsyncLifetime
     {
         await _site.StopAsync(TestContext.Current.CancellationToken);
         await _site.DisposeAsync();
-
-        // The browsers of the last tests take a moment to end, and until then their folders can't be deleted.
-        for (var attempt = 1; attempt <= 20; attempt++)
-        {
-            try
-            {
-                Directory.Delete(_userDataFolders, recursive: true);
-                break;
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                await Task.Delay(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken);
-            }
-        }
+        await _userDataFolders.DeleteAsync();
     }
 
     private static IResult Html(string content)

@@ -9,7 +9,7 @@ namespace Bravo.WebView;
 /// <see cref="WebView2.CoreWebView2"/>. That object doesn't exist until the browser has started, so without these
 /// events an application would have to wait until then to subscribe.
 /// </summary>
-public sealed class WebViewControl : WebView2
+internal sealed class WebViewControl : WebView2
 {
     public WebViewControl()
     {

@@ -8,6 +8,7 @@
 | Build the web UI | `npm run build` | `web/` |
 | Build the .NET code | `dotnet build Bravo.slnx` | the repository root |
 | Test the .NET code | `dotnet test --solution Bravo.slnx` | the repository root |
+| Run Bravo in its window | `dotnet run --project src/Bravo` | the repository root |
 | Run Bravo in a browser | `dotnet run --file scripts/bravo-web.cs` | the repository root |
 
 Build the web UI before the .NET code: the .NET build copies `web/wwwroot` and `web/dist` into its output,
@@ -15,7 +16,14 @@ and the tests check that the host serves them.
 
 `src/Bravo` and `tests/Bravo.Tests` target Windows. They build on Linux too, but `dotnet test` only runs
 their tests on Windows. Those tests use the real WebView2, so the computer needs the WebView2 Runtime,
-which comes with Windows 11. Each test opens a small window for about a second.
+which comes with Windows 11. The web view tests each open a small window for about a second. The main
+window tests open Bravo's window, which takes the focus, and one test starts `Bravo.exe` and closes it.
+
+`dotnet run --project src/Bravo` builds Bravo and opens its window. The window shows the copy of the web
+UI in the build output, so build the web UI first and run the command again after every change to it. In
+a Debug build, the browser's developer tools (F12), default context menu and keyboard shortcuts are on. A
+Release build (`-c Release`) turns them off, as Bravo ships. The browser keeps its data in
+`%LOCALAPPDATA%\Bravo\WebView2`.
 
 `scripts/bravo-web.cs` starts Bravo without its window, on Windows or Linux, and prints the address to
 open in a browser. Claude's browser pane starts it from `.claude/launch.json`. Use it to work on the web
@@ -101,7 +109,9 @@ change.
   responsibilities. Keep in mind that these are libraries: copy how they structure components, but
   don't give application code a public API like theirs.
 - Name folders and namespaces after components or features, never after kinds of types
-  (`Controls`, `Extensions`) or layers (`Http`).
+  (`Controls`, `Extensions`) or layers (`Http`). The one exception is the `Fakes` folder of a test
+  project: it holds the test doubles, each named after what it replaces with a `Fake` prefix, such
+  as `FakeDialogService`.
 - Write comments, XML documentation and Markdown in plain, natural English, the way a native
   English-speaking developer would. Add a comment only for what the code can't show, such as the
   reason for a choice or a constraint imposed from outside.

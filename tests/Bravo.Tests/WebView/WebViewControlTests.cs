@@ -1,12 +1,8 @@
 ﻿using System;
-using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Net;
 using System.Net.Sockets;
-using System.Text.Json;
 using System.Threading.Tasks;
-using Bravo.WebView;
 using Microsoft.Web.WebView2.Core;
 using Xunit;
 
@@ -14,8 +10,6 @@ namespace Bravo.Tests.WebView;
 
 public sealed class WebViewControlTests(WebViewFixture fixture) : IClassFixture<WebViewFixture>
 {
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
-
     private readonly WebViewFixture _fixture = fixture;
 
     [Fact]
@@ -24,11 +18,11 @@ public sealed class WebViewControlTests(WebViewFixture fixture) : IClassFixture<
         using var window = ShowWindow();
         var webView = window.WebView;
 
-        var completed = await NavigateAsync(webView, () => webView.Source = new Uri(_fixture.Address, "/#key=value"));
+        var completed = await webView.NavigateAsync(() => webView.Source = new Uri(_fixture.Address, "/#key=value"));
 
         Assert.True(completed.IsSuccess);
-        Assert.Equal("Page", await EvaluateAsync(webView, "document.title"));
-        Assert.Equal("#key=value", await EvaluateAsync(webView, "location.hash"));
+        Assert.Equal("Page", await webView.EvaluateAsync("document.title"));
+        Assert.Equal("#key=value", await webView.EvaluateAsync("location.hash"));
     });
 
     [Fact]
@@ -36,13 +30,13 @@ public sealed class WebViewControlTests(WebViewFixture fixture) : IClassFixture<
     {
         using var window = ShowWindow();
         var webView = window.WebView;
-        await NavigateAsync(webView, () => webView.Source = _fixture.Address);
+        await webView.NavigateAsync(() => webView.Source = _fixture.Address);
         await webView.ExecuteScriptAsync("sessionStorage.setItem('key', 'value')");
 
-        await NavigateAsync(webView, webView.Reload);
+        await webView.NavigateAsync(webView.Reload);
 
-        Assert.Equal("reload", await EvaluateAsync(webView, "performance.getEntriesByType('navigation')[0].type"));
-        Assert.Equal("value", await EvaluateAsync(webView, "sessionStorage.getItem('key')"));
+        Assert.Equal("reload", await webView.EvaluateAsync("performance.getEntriesByType('navigation')[0].type"));
+        Assert.Equal("value", await webView.EvaluateAsync("sessionStorage.getItem('key')"));
     });
 
     [Fact]
@@ -52,7 +46,7 @@ public sealed class WebViewControlTests(WebViewFixture fixture) : IClassFixture<
         using var window = ShowWindow(userDataFolder);
         var webView = window.WebView;
 
-        await NavigateAsync(webView, () => webView.Source = _fixture.Address);
+        await webView.NavigateAsync(() => webView.Source = _fixture.Address);
 
         Assert.NotEmpty(Directory.EnumerateFileSystemEntries(userDataFolder));
     });
@@ -64,9 +58,9 @@ public sealed class WebViewControlTests(WebViewFixture fixture) : IClassFixture<
         var webView = window.WebView;
         webView.CoreWebView2InitializationCompleted += (_, _) => webView.CoreWebView2.Settings.IsScriptEnabled = false;
 
-        await NavigateAsync(webView, () => webView.Source = new Uri(_fixture.Address, "/script"));
+        await webView.NavigateAsync(() => webView.Source = new Uri(_fixture.Address, "/script"));
 
-        Assert.Equal("Unchanged", await EvaluateAsync(webView, "document.title"));
+        Assert.Equal("Unchanged", await webView.EvaluateAsync("document.title"));
     });
 
     [Fact]
@@ -80,7 +74,7 @@ public sealed class WebViewControlTests(WebViewFixture fixture) : IClassFixture<
         webView.CoreWebView2InitializationCompleted += (_, e) => completed.TrySetResult(e);
 
         webView.Source = _fixture.Address;
-        var initialization = await WithTimeout(completed.Task);
+        var initialization = await completed.Task.WithTimeout();
 
         Assert.False(initialization.IsSuccess);
         Assert.IsType<WebView2RuntimeNotFoundException>(initialization.InitializationException);
@@ -91,16 +85,16 @@ public sealed class WebViewControlTests(WebViewFixture fixture) : IClassFixture<
     {
         var userDataFolder = _fixture.CreateUserDataFolder();
         using var otherWindow = ShowWindow(userDataFolder);
-        await NavigateAsync(otherWindow.WebView, () => otherWindow.WebView.Source = _fixture.Address);
+        await otherWindow.WebView.NavigateAsync(() => otherWindow.WebView.Source = _fixture.Address);
         using var window = ShowWindow(userDataFolder);
         var webView = window.WebView;
-        // A browser that is running on a folder refuses a web view that asks for the same folder with other options.
+        // A browser running on a folder refuses a web view that asks for the same folder with different options.
         webView.CreationProperties.Language = "it";
         var completed = new TaskCompletionSource<CoreWebView2InitializationCompletedEventArgs>();
         webView.CoreWebView2InitializationCompleted += (_, e) => completed.TrySetResult(e);
 
         webView.Source = _fixture.Address;
-        var initialization = await WithTimeout(completed.Task);
+        var initialization = await completed.Task.WithTimeout();
 
         Assert.False(initialization.IsSuccess);
         Assert.NotNull(initialization.InitializationException);
@@ -112,13 +106,13 @@ public sealed class WebViewControlTests(WebViewFixture fixture) : IClassFixture<
     {
         using var window = ShowWindow();
         var webView = window.WebView;
-        await NavigateAsync(webView, () => webView.Source = _fixture.Address);
+        await webView.NavigateAsync(() => webView.Source = _fixture.Address);
         webView.NavigationStarting += (_, e) => e.Cancel = true;
 
-        var completed = await NavigateAsync(webView, () => webView.Source = new Uri(_fixture.Address, "/script"));
+        var completed = await webView.NavigateAsync(() => webView.Source = new Uri(_fixture.Address, "/script"));
 
         Assert.Equal(CoreWebView2WebErrorStatus.OperationCanceled, completed.WebErrorStatus);
-        Assert.Equal("Page", await EvaluateAsync(webView, "document.title"));
+        Assert.Equal("Page", await webView.EvaluateAsync("document.title"));
     });
 
     [Fact]
@@ -133,10 +127,10 @@ public sealed class WebViewControlTests(WebViewFixture fixture) : IClassFixture<
             e.Cancel = true;
         };
 
-        await NavigateAsync(webView, () => webView.Source = new Uri(_fixture.Address, "/frame"));
+        await webView.NavigateAsync(() => webView.Source = new Uri(_fixture.Address, "/frame"));
 
         Assert.Equal(_fixture.Address.AbsoluteUri, frameAddress);
-        Assert.Equal("", await EvaluateAsync(webView, "document.querySelector('iframe').contentDocument.title"));
+        Assert.Equal("", await webView.EvaluateAsync("document.querySelector('iframe').contentDocument.title"));
     });
 
     [Fact]
@@ -144,7 +138,7 @@ public sealed class WebViewControlTests(WebViewFixture fixture) : IClassFixture<
     {
         using var window = ShowWindow();
         var webView = window.WebView;
-        await NavigateAsync(webView, () => webView.Source = _fixture.Address);
+        await webView.NavigateAsync(() => webView.Source = _fixture.Address);
         string? requestedAddress = null;
         webView.NewWindowRequested += (_, e) =>
         {
@@ -164,7 +158,7 @@ public sealed class WebViewControlTests(WebViewFixture fixture) : IClassFixture<
         var userDataFolder = _fixture.CreateUserDataFolder();
         using var window = ShowWindow(userDataFolder);
         var webView = window.WebView;
-        await NavigateAsync(webView, () => webView.Source = _fixture.Address);
+        await webView.NavigateAsync(() => webView.Source = _fixture.Address);
         var file = Path.Combine(userDataFolder, "download.bin");
         var stopped = new TaskCompletionSource<CoreWebView2DownloadOperation>();
         webView.DownloadStarting += (_, e) =>
@@ -176,7 +170,7 @@ public sealed class WebViewControlTests(WebViewFixture fixture) : IClassFixture<
         };
 
         webView.CoreWebView2.Navigate(new Uri(_fixture.Address, "/download").AbsoluteUri);
-        var download = await WithTimeout(stopped.Task);
+        var download = await stopped.Task.WithTimeout();
 
         Assert.Equal(CoreWebView2DownloadInterruptReason.UserCanceled, download.InterruptReason);
         Assert.False(File.Exists(file));
@@ -187,7 +181,7 @@ public sealed class WebViewControlTests(WebViewFixture fixture) : IClassFixture<
     {
         using var window = ShowWindow();
         var webView = window.WebView;
-        await NavigateAsync(webView, () => webView.Source = _fixture.Address);
+        await webView.NavigateAsync(() => webView.Source = _fixture.Address);
         CoreWebView2PermissionKind? requestedPermission = null;
         webView.PermissionRequested += (_, e) =>
         {
@@ -198,7 +192,7 @@ public sealed class WebViewControlTests(WebViewFixture fixture) : IClassFixture<
         webView.CoreWebView2.DocumentTitleChanged += (_, _) => answered.TrySetResult();
 
         await webView.ExecuteScriptAsync("Notification.requestPermission().then(answer => document.title = answer)");
-        await WithTimeout(answered.Task);
+        await answered.Task.WithTimeout();
 
         Assert.Equal(CoreWebView2PermissionKind.Notifications, requestedPermission);
         Assert.Equal("denied", webView.CoreWebView2.DocumentTitle);
@@ -210,7 +204,7 @@ public sealed class WebViewControlTests(WebViewFixture fixture) : IClassFixture<
         using var window = ShowWindow();
         var webView = window.WebView;
 
-        var completed = await NavigateAsync(webView, () => webView.Source = new Uri(_fixture.Address, "/missing"));
+        var completed = await webView.NavigateAsync(() => webView.Source = new Uri(_fixture.Address, "/missing"));
 
         Assert.False(completed.IsSuccess);
         Assert.Equal(404, completed.HttpStatusCode);
@@ -223,7 +217,7 @@ public sealed class WebViewControlTests(WebViewFixture fixture) : IClassFixture<
         var webView = window.WebView;
         var address = new Uri($"http://127.0.0.1:{GetFreePort()}/");
 
-        var completed = await NavigateAsync(webView, () => webView.Source = address);
+        var completed = await webView.NavigateAsync(() => webView.Source = address);
 
         Assert.False(completed.IsSuccess);
         Assert.Equal(0, completed.HttpStatusCode);
@@ -234,12 +228,12 @@ public sealed class WebViewControlTests(WebViewFixture fixture) : IClassFixture<
     {
         using var window = ShowWindow();
         var webView = window.WebView;
-        await NavigateAsync(webView, () => webView.Source = _fixture.Address);
+        await webView.NavigateAsync(() => webView.Source = _fixture.Address);
         var terminated = new TaskCompletionSource<CoreWebView2ProcessFailedEventArgs>();
         webView.ProcessTerminated += (_, e) => terminated.TrySetResult(e);
 
-        KillProcesses(webView, CoreWebView2ProcessKind.Browser);
-        var failure = await WithTimeout(terminated.Task);
+        webView.KillProcesses(CoreWebView2ProcessKind.Browser);
+        var failure = await terminated.Task.WithTimeout();
 
         Assert.Equal(CoreWebView2ProcessFailedKind.BrowserProcessExited, failure.ProcessFailedKind);
     });
@@ -249,12 +243,12 @@ public sealed class WebViewControlTests(WebViewFixture fixture) : IClassFixture<
     {
         using var window = ShowWindow();
         var webView = window.WebView;
-        await NavigateAsync(webView, () => webView.Source = _fixture.Address);
+        await webView.NavigateAsync(() => webView.Source = _fixture.Address);
         var terminated = new TaskCompletionSource<CoreWebView2ProcessFailedEventArgs>();
         webView.ProcessTerminated += (_, e) => terminated.TrySetResult(e);
 
-        KillProcesses(webView, CoreWebView2ProcessKind.Renderer);
-        var failure = await WithTimeout(terminated.Task);
+        webView.KillProcesses(CoreWebView2ProcessKind.Renderer);
+        var failure = await terminated.Task.WithTimeout();
 
         Assert.Equal(CoreWebView2ProcessFailedKind.RenderProcessExited, failure.ProcessFailedKind);
     });
@@ -264,15 +258,15 @@ public sealed class WebViewControlTests(WebViewFixture fixture) : IClassFixture<
     {
         using var window = ShowWindow();
         var webView = window.WebView;
-        await NavigateAsync(webView, () => webView.Source = _fixture.Address);
+        await webView.NavigateAsync(() => webView.Source = _fixture.Address);
         var isReported = false;
         webView.ProcessTerminated += (_, _) => isReported = true;
         // The control handles this event before the test does, because it subscribed first.
         var failed = new TaskCompletionSource<CoreWebView2ProcessFailedEventArgs>();
         webView.CoreWebView2.ProcessFailed += (_, e) => failed.TrySetResult(e);
 
-        KillProcesses(webView, CoreWebView2ProcessKind.Utility);
-        var failure = await WithTimeout(failed.Task);
+        webView.KillProcesses(CoreWebView2ProcessKind.Utility);
+        var failure = await failed.Task.WithTimeout();
 
         Assert.Equal(CoreWebView2ProcessFailedKind.UtilityProcessExited, failure.ProcessFailedKind);
         Assert.False(isReported);
@@ -283,58 +277,17 @@ public sealed class WebViewControlTests(WebViewFixture fixture) : IClassFixture<
     {
         using var window = ShowWindow();
         var webView = window.WebView;
-        await NavigateAsync(webView, () => webView.Source = _fixture.Address);
+        await webView.NavigateAsync(() => webView.Source = _fixture.Address);
         var terminated = new TaskCompletionSource();
         webView.ProcessTerminated += (_, _) => terminated.TrySetResult();
-        KillProcesses(webView, CoreWebView2ProcessKind.Renderer);
-        await WithTimeout(terminated.Task);
+        webView.KillProcesses(CoreWebView2ProcessKind.Renderer);
+        await terminated.Task.WithTimeout();
 
-        var completed = await NavigateAsync(webView, webView.Reload);
+        var completed = await webView.NavigateAsync(webView.Reload);
 
         Assert.True(completed.IsSuccess);
-        Assert.Equal("Page", await EvaluateAsync(webView, "document.title"));
+        Assert.Equal("Page", await webView.EvaluateAsync("document.title"));
     });
-
-    private static async Task<CoreWebView2NavigationCompletedEventArgs> NavigateAsync(
-        WebViewControl webView,
-        Action navigate)
-    {
-        var completed = new TaskCompletionSource<CoreWebView2NavigationCompletedEventArgs>();
-        webView.NavigationCompleted += OnNavigationCompleted;
-        try
-        {
-            navigate();
-
-            return await WithTimeout(completed.Task);
-        }
-        finally
-        {
-            webView.NavigationCompleted -= OnNavigationCompleted;
-        }
-
-        void OnNavigationCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs e)
-        {
-            completed.TrySetResult(e);
-        }
-    }
-
-    private static async Task<string?> EvaluateAsync(WebViewControl webView, string script)
-    {
-        var json = await webView.ExecuteScriptAsync(script);
-
-        return JsonSerializer.Deserialize<string>(json);
-    }
-
-    private static void KillProcesses(WebViewControl webView, CoreWebView2ProcessKind kind)
-    {
-        var processes = webView.CoreWebView2.Environment.GetProcessInfos().Where(process => process.Kind == kind);
-
-        Assert.NotEmpty(processes);
-        foreach (var process in processes)
-        {
-            Process.GetProcessById(process.ProcessId).Kill();
-        }
-    }
 
     private static int GetFreePort()
     {
@@ -342,16 +295,6 @@ public sealed class WebViewControlTests(WebViewFixture fixture) : IClassFixture<
         listener.Start();
 
         return ((IPEndPoint)listener.LocalEndpoint).Port;
-    }
-
-    private static Task WithTimeout(Task task)
-    {
-        return task.WaitAsync(s_timeout, TestContext.Current.CancellationToken);
-    }
-
-    private static Task<T> WithTimeout<T>(Task<T> task)
-    {
-        return task.WaitAsync(s_timeout, TestContext.Current.CancellationToken);
     }
 
     private TestWindow ShowWindow(string? userDataFolder = null)

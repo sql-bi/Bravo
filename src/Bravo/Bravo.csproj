@@ -1,14 +1,32 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationIcon>Assets\bravo.ico</ApplicationIcon>
+    <Product>Bravo for Power BI</Product>
     <!-- CI also builds the solution on Linux, where a project that targets Windows needs this to build. -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>
 
+  <!-- Named after the file alone, so that the name doesn't change when the code that loads it moves. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\bravo.ico" LogicalName="bravo.ico" />
+    <EmbeddedResource Include="Assets\bravo.png" LogicalName="bravo.png" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Bravo.Host\Bravo.Host.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Bravo.Tests" />
   </ItemGroup>
 
 </Project>
