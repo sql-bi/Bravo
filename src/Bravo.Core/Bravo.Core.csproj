@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- Bravo.Host sees this project's internal types and has a ThisAssembly class of its own. A second class with the
+         same name would clash with it (CS0436). -->
+    <NBGV_EmitThisAssemblyClass>false</NBGV_EmitThisAssemblyClass>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Dax.Vpax" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Bravo.Core.Tests" />
+    <InternalsVisibleTo Include="Bravo.Host" />
+    <InternalsVisibleTo Include="Bravo.Host.Tests" />
+  </ItemGroup>
+
+</Project>
