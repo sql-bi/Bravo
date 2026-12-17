@@ -16,9 +16,10 @@ internal static class DiagnosticsServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Adds an unhandled exception, with its stack trace, to the 500 response, so that the web UI can show it in its
-    /// diagnostics. Microsoft advises against this for an app on the internet, but only a caller with the API key gets
-    /// it: Bravo's own page, which runs on the same computer.
+    /// Adds the exception behind a problem, with its stack trace, so that the web UI can show it in its diagnostics:
+    /// an unhandled exception behind a 500, or a feature's exception behind an expected error. Microsoft advises
+    /// against this for an app on the internet, but only a caller with the API key gets it: Bravo's own page, which
+    /// runs on the same computer.
     /// </summary>
     private static void AddException(ProblemDetailsContext context)
     {

@@ -9,6 +9,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Bravo.Core\Bravo.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Bravo" />
     <InternalsVisibleTo Include="Bravo.Host.Tests" />
     <InternalsVisibleTo Include="Bravo.Tests" />

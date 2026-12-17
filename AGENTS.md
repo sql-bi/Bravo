@@ -65,6 +65,15 @@ Use the first row that applies. Project references point toward `Bravo.Core`: `B
 reference any other Bravo project, ASP.NET Core or WinForms. Don't create a project until there's
 code to put in it. Tests for a project go in `tests/<Project>.Tests`.
 
+Each project keeps a feature's code in `Features/<Feature>/`, such as
+`src/Bravo.Core/Features/AnalyzeModel/`, and its test project mirrors it. In `Bravo.Core` the folder
+holds what the feature does: its object model, its logic and its `<Feature>Exception`. In
+`Bravo.Host` it holds the feature's API: a `Map<Feature>Api` extension with the endpoints and their
+response types, an `Add<Feature>` extension with the feature's services, and its exception handler.
+`BravoHostBuilder` calls both, so `Bravo.exe`, `scripts/bravo-web.cs` and the host's tests all get
+every feature. Code that doesn't belong to a feature is organized by component, such as
+`src/Bravo.Host/Authentication/`.
+
 ## Principles
 
 Follow these principles. If you think one of them doesn't fit a change, explain why to the
@@ -79,9 +88,9 @@ change.
 3. Let project references enforce the direction of dependencies. Feature code knows nothing about
    the window, HTTP or Windows.
 4. Treat each feature (Analyze Model, Format DAX, Export Data, Manage Dates) as a vertical slice.
-   It has a folder named after it in every project that contains code for it, and it owns its
-   endpoints, logic, types and tests. A feature never uses another feature, and code moves out of
-   a feature only when a second feature needs it.
+   It has a folder named after it under `Features/` in every project that contains code for it, and
+   it owns its endpoints, logic, types and tests. A feature never uses another feature, and code
+   moves out of a feature only when a second feature needs it.
 5. Keep components general and let the application make Bravo's decisions. Components such as the
    web view, the API host and access to Power BI Desktop expose options and events, and the code
    that composes them sets those options and handles those events.
@@ -118,18 +127,20 @@ change.
   `ConfigureBravoHttpJsonOptions` for `ConfigureHttpJsonOptions`. An extension for one of Bravo's
   own components keeps the component's name, such as `UseWebUI`.
 - The API reports every error as problem details (RFC 9457). The host's own errors (401, 404, 405,
-  500) carry only their status, and the page tells them apart by it. A 500 from an unhandled
-  exception also carries the exception and its stack trace in an `exception` member, but only to a
-  caller with the API key. The page shows it in the diagnostics pane and in the text that "Copy
-  Error" copies, never in its HTML. No other problem carries an exception's message or the user's
-  data.
+  413, 500) carry only their status, and the page tells them apart by it. A problem caused by an
+  exception, either an unhandled one behind a 500 or a feature's expected error, also carries the
+  exception and its stack trace in an `exception` member, but only to a caller with the API key. The
+  page shows it in the diagnostics pane and in the text that "Copy Error" copies, never in its HTML.
 - A feature reports an expected error, such as a file that isn't a valid VPAX, by throwing its own
-  exception from `Bravo.Core`, named `<Feature>Exception`. Once the feature has a second such error,
-  the exception also carries a `<Feature>Error` value that says which one it is. The feature's
-  endpoint catches only that exception and returns `TypedResults.Problem` with a fixed English title
-  and a `type` such as `https://docs.sqlbi.com/bravo/problems/analyze-model/invalid-vpax-file`. The
-  page maps each `type` to a localized message in `web/model/exceptions.ts`. Any other exception
-  becomes a 500.
+  exception from `Bravo.Core`, named `<Feature>Exception`. The exception carries a `<Feature>Error`
+  value that says which error it is, and the exception that caused it, if any, as its inner
+  exception. The feature's `<Feature>ExceptionHandler` in `Bravo.Host`, an `IExceptionHandler`,
+  handles only that exception. It answers with a problem that has the `type` and the fixed English
+  title of that `<Feature>Error` value, such as
+  `https://docs.sqlbi.com/bravo/problems/analyze-model/invalid-vpax-file`, and in `detail` the
+  message of the inner exception, or of the feature's exception when there's none. The page maps
+  each `type` to a localized message in `web/model/exceptions.ts` and shows the `detail` under it, as
+  text. Any other exception becomes a 500.
 - Write comments, XML documentation and Markdown in plain, natural English, the way a native
   English-speaking developer would. Add a comment only for what the code can't show, such as the
   reason for a choice or a constraint imposed from outside.

@@ -3,6 +3,7 @@ using System.Net;
 using Bravo.Host.Application;
 using Bravo.Host.Authentication;
 using Bravo.Host.Diagnostics;
+using Bravo.Host.Features.AnalyzeModel;
 using Bravo.Host.Json;
 using Bravo.Host.WebUI;
 using Microsoft.AspNetCore.Builder;
@@ -46,6 +47,7 @@ internal sealed class BravoHostBuilder
         Services.ConfigureBravoHttpJsonOptions();
         // Lets the code that opens the web UI read the API key.
         Services.AddSingleton(Options.Create(options));
+        Services.AddAnalyzeModel();
     }
 
     public IServiceCollection Services => _builder.Services;
@@ -68,6 +70,7 @@ internal sealed class BravoHostBuilder
         // browser lets a page of another origin send the Authorization header only if the host allows it.
         var api = app.MapGroup("/api").RequireAuthorization();
         api.MapApplicationApi();
+        api.MapAnalyzeModelApi();
 
         return app;
     }

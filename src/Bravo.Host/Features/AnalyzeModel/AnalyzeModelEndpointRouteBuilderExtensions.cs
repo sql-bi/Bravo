@@ -1,0 +1,41 @@
+﻿using Bravo.Core.Features.AnalyzeModel;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
+
+namespace Bravo.Host.Features.AnalyzeModel;
+
+internal static class AnalyzeModelEndpointRouteBuilderExtensions
+{
+    /// <summary>
+    /// The largest VPAX file the API reads, which File Explorer shows as 100 MB. The page checks this size before it
+    /// sends a file, because a browser can report a closed connection instead of the 413 that the host answers for a
+    /// request over its limit.
+    /// </summary>
+    public const long MaxVpaxFileSize = 100 * 1024 * 1024;
+
+    /// <summary>
+    /// Leaves room for what the form adds around the file, such as its boundaries and the file's name, so that a file
+    /// the page lets through never makes the request too large.
+    /// </summary>
+    public const long MaxRequestSize = MaxVpaxFileSize + 64 * 1024;
+
+    public static IEndpointConventionBuilder MapAnalyzeModelApi(this IEndpointRouteBuilder endpoints)
+    {
+        return endpoints.MapPost("/vpax/analyze", AnalyzeVpax)
+            // Antiforgery protects requests that a browser authenticates with its cookies. The API accepts only the key
+            // in the Authorization header, which a page of another site can't send.
+            .DisableAntiforgery()
+            .WithMetadata(new RequestSizeLimitAttribute(MaxRequestSize));
+    }
+
+    private static Ok<ModelInfo> AnalyzeVpax(IFormFile file)
+    {
+        using var stream = file.OpenReadStream();
+        var model = VpaxFile.Read(stream);
+
+        return TypedResults.Ok(new ModelInfo(model));
+    }
+}
