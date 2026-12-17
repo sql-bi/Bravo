@@ -2,6 +2,7 @@
 using System.Net;
 using Bravo.Host.Application;
 using Bravo.Host.Authentication;
+using Bravo.Host.Diagnostics;
 using Bravo.Host.WebUI;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -37,6 +38,7 @@ internal sealed class BravoHostBuilder
             // site.
             hostFilteringOptions.AllowedHosts = ["127.0.0.1", "localhost"];
         });
+        Services.AddBravoProblemDetails();
         Services.AddApiKeyAuthentication(options.ApiKey);
         Services.AddAuthorization();
         Services.AddRoutingCore();
@@ -53,6 +55,8 @@ internal sealed class BravoHostBuilder
         // WebApplication adds routing, authentication and authorization by itself, but ahead of everything added
         // here. Adding them by hand keeps host filtering first.
         app.UseHostFiltering();
+        app.UseExceptionHandler();
+        app.UseStatusCodePages();
         app.UseRouting();
         app.UseAuthentication();
         app.UseAuthorization();

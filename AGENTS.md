@@ -110,6 +110,19 @@ change.
   (`Controls`, `Extensions`) or layers (`Http`). The one exception is the `Fakes` folder of a test
   project: it holds the test doubles, each named after what it replaces with a `Fake` prefix, such
   as `FakeDialogService`.
+- The API reports every error as problem details (RFC 9457). The host's own errors (401, 404, 405,
+  500) carry only their status, and the page tells them apart by it. A 500 from an unhandled
+  exception also carries the exception and its stack trace in an `exception` member, but only to a
+  caller with the API key. The page shows it in the diagnostics pane and in the text that "Copy
+  Error" copies, never in its HTML. No other problem carries an exception's message or the user's
+  data.
+- A feature reports an expected error, such as a file that isn't a valid VPAX, by throwing its own
+  exception from `Bravo.Core`, named `<Feature>Exception`. Once the feature has a second such error,
+  the exception also carries a `<Feature>Error` value that says which one it is. The feature's
+  endpoint catches only that exception and returns `TypedResults.Problem` with a fixed English title
+  and a `type` such as `https://docs.sqlbi.com/bravo/problems/analyze-model/invalid-vpax-file`. The
+  page maps each `type` to a localized message in `web/model/exceptions.ts`. Any other exception
+  becomes a 500.
 - Write comments, XML documentation and Markdown in plain, natural English, the way a native
   English-speaking developer would. Add a comment only for what the code can't show, such as the
   reason for a choice or a constraint imposed from outside.
