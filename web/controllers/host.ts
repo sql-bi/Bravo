@@ -16,10 +16,10 @@ import { Account, SignInRequest } from './auth';
 import { DiagnosticLevelType, FormatDaxOptions, Options } from './options';
 import { PBIDesktopReport, PBIDesktopReportConnectionMode } from '../model/pbi-report';
 import { ThemeType } from './theme';
-import { i18n } from '../model/i18n';
+import { i18nText } from '../model/i18n';
 import { strings } from '../model/strings';
 import { LogMessageObj } from './logger';
-import { DateConfiguration, DateTemplate, sanitizeTemplates, TableValidation } from '../model/dates';
+import { DateConfiguration, DateTemplate, TableValidation, withDefaultNames } from '../model/dates';
 import { ModelChanges } from '../model/model-changes';
 import { CloudEnvironment } from '../model/pbi-cloud';
 import { PowerBISignin } from '../view/powerbi-signin';
@@ -518,7 +518,7 @@ export class Host extends Dispatchable {
 
         const connectionError = (connectionMode: PBIDesktopReportConnectionMode) => {
             let errorKey = `errorReportConnection${PBIDesktopReportConnectionMode[connectionMode]}`;
-            let message = i18n(errorKey in strings ? (<any>strings)[errorKey] : strings.errorConnectionUnsupported);
+            let message = i18nText(errorKey in strings ? (<any>strings)[errorKey] : strings.errorConnectionUnsupported);
 
             return AppError.InitFromProblemCode(AppProblem.ConnectionUnsupported, message);
         };
@@ -547,7 +547,7 @@ export class Host extends Dispatchable {
 
         const connectionError = (connectionMode: PBICloudDatasetConnectionMode, diagnostic?: any) => {
             let errorKey = `errorDatasetConnection${PBICloudDatasetConnectionMode[connectionMode]}`;
-            let message = i18n(errorKey in strings ? (<any>strings)[errorKey] : strings.errorConnectionUnsupported);
+            let message = i18nText(errorKey in strings ? (<any>strings)[errorKey] : strings.errorConnectionUnsupported);
             let details = (diagnostic ? JSON.stringify(diagnostic) : null);
 
             return AppError.InitFromProblemCode(AppProblem.ConnectionUnsupported, message, details);
@@ -725,18 +725,18 @@ export class Host extends Dispatchable {
 
     getOrganizationTemplates() {
         return this.apiCall("TemplateDevelopment/GetOrganizationCustomPackages")
-            .then((templates: DateTemplate[]) => templates && sanitizeTemplates(templates));
+            .then((templates: DateTemplate[]) => templates && withDefaultNames(templates));
     }
 
     browseDateTemplate(includeWorkspaces = true) {
 
         return this.apiCall("TemplateDevelopment/BrowseUserCustomPackage", { includeWorkspaces: includeWorkspaces})
-            .then((template: DateTemplate) => template && sanitizeTemplates([template])[0]);
+            .then((template: DateTemplate) => template && withDefaultNames([template])[0]);
     }
 
     createDateTemplate(request: CreateDateTemplateRequest) {
         return this.apiCall("TemplateDevelopment/CreateWorkspace", request, { method: "POST" })
-            .then((template: DateTemplate) => template && sanitizeTemplates([template])[0]);
+            .then((template: DateTemplate) => template && withDefaultNames([template])[0]);
     }
 
     verifyDateTemplate(template: DateTemplate) {

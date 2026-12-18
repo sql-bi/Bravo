@@ -3,7 +3,8 @@
  * Copyright (c) SQLBI corp. - All rights reserved.
  * https://www.sqlbi.com
 */
-import { i18n } from '../model/i18n'; 
+import { Html, html } from '../helpers/html';
+import { i18n } from '../model/i18n';
 import { strings } from '../model/strings';
 import { Dialog } from './dialog';
 
@@ -18,12 +19,9 @@ export class Confirm extends Dialog {
         this.element.classList.add("dialog-confirm");
     }
 
-    show(message?: string) {
+    show(message?: string | Html) {
 
-        let html = `
-            ${message}
-        `;
-        this.body.insertAdjacentHTML("beforeend", html);
+        this.body.append(html`${message}`.toFragment());
 
         return super.show();
     }

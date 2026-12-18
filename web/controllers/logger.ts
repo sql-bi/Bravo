@@ -8,7 +8,7 @@ import { Dispatchable } from '../helpers/dispatchable';
 import { Dic, Utils } from '../helpers/utils';
 import { app, host, optionsController } from '../main';
 import { AppError, AppErrorType } from '../model/exceptions';
-import { i18n } from '../model/i18n';
+import { i18nText } from '../model/i18n';
 import { pii } from '../model/pii';
 import { strings } from '../model/strings';
 import { DiagnosticLogEntry, DiagnosticLogPage, HostLogLevel } from './host';
@@ -169,7 +169,7 @@ export class Logger extends Dispatchable {
             errorDetails = JSON.parse(error.details);
         } catch(ignore){}
 
-        const name = `${ i18n(strings.error) } ${ errorCode }: ${ error.message }`;
+        const name = `${ i18nText(strings.error) } ${ errorCode }: ${ error.message }`;
 
         // The pane writes every field name in the same style, including the exception's, which the API sends in
         // camelCase.

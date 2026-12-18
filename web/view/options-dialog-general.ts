@@ -6,6 +6,7 @@
 
 import { ThemeType } from '../controllers/theme';
 import { OptionStruct, OptionType, Renderer } from '../helpers/renderer';
+import { html } from '../helpers/html';
 import {  Utils, _, __ } from '../helpers/utils';
 import { app, auth, optionsController } from '../main';
 import { I18n, i18n } from '../model/i18n'; 
@@ -67,7 +68,7 @@ export class OptionsDialogGeneral {
                 description: i18n(strings.optionResetAlertsDescription),
                 type: OptionType.buttonAlt,
                 value: i18n(strings.optionResetAlertsButton),
-                attributes: (Utils.Obj.isEmpty(optionsController.options.customOptions.alerts) ? "disabled" : ""),
+                attributes: (Utils.Obj.isEmpty(optionsController.options.customOptions.alerts) ? html`disabled` : html``),
                 onClick: e => {
                     optionsController.update("customOptions.alerts", {});
                     (<HTMLElement>e.target).toggleAttr("disabled", true);
@@ -79,12 +80,12 @@ export class OptionsDialogGeneral {
                 name: i18n(strings.optionAccount),
                 description: i18n(strings.optionAccountDescription),
                 type: OptionType.customCtrl,
-                customHtml: () => `
+                customHtml: () => html`
                     <p>
                         ${auth.signedIn ? 
-                            `${i18n(strings.signedInCtrlTitle, {name: auth.account.username})} 
+                            html`${i18n(strings.signedInCtrlTitle, {name: auth.account.username})} 
                                 <br><span class="link signout">${i18n(strings.signOut)}</span>` :
-                            `<div class="button signin">${i18n(strings.signIn)}</div>`
+                            html`<div class="button signin">${i18n(strings.signIn)}</div>`
                         }
                     </p>
                 `
@@ -110,10 +111,10 @@ export class OptionsDialogGeneral {
             signinDialog.show()
                 .then((response: DialogResponse) => { 
                     if (response.action == "signin")
-                        _element.parentElement.innerHTML = `
+                        _element.parentElement.replaceChildren(html`
                             ${i18n(strings.signedInCtrlTitle, {name: auth.account.username})} 
                             <span class="link signout">${i18n(strings.signOut)}</span>
-                        `;
+                        `.toFragment());
                 })
                 .catch(ignore => {});
         });
@@ -122,9 +123,9 @@ export class OptionsDialogGeneral {
             e.preventDefault();
             auth.signOut()
                 .then(()=>{
-                    _element.parentElement.innerHTML = `
+                    _element.parentElement.replaceChildren(html`
                         <div class="button signin">${i18n(strings.signIn)}</div>
-                    `;
+                    `.toFragment());
                 }); 
         });
     }

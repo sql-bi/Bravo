@@ -4,18 +4,19 @@
  * https://www.sqlbi.com
 */
 
-import * as sanitizeHtml from 'sanitize-html';
 import { Tabulator } from 'tabulator-tables';
 import { ExportDataFormat, ExportDataStatus, ExportDelimitedTextFromPBICloudDatasetRequest, ExportDelimitedTextFromPBIReportRequest, ExportDelimitedTextSettings, ExportExcelFromPBICloudDatasetRequest, ExportExcelFromPBIReportRequest, ExportExcelSettings } from '../controllers/host';
 import { OptionsStore } from '../controllers/options';
 import { PageType } from '../controllers/page';
 import { ContextMenu } from '../helpers/contextmenu';
+import { html } from '../helpers/html';
 import { OptionStruct, OptionType, Renderer } from '../helpers/renderer';
 import { Utils, _, __ } from '../helpers/utils';
 import { host, optionsController, telemetry } from '../main';
 import { Doc, DocType } from '../model/doc';
 import { AppError, AppProblem } from '../model/exceptions';
-import { I18n, i18n } from '../model/i18n';
+import { I18n, i18n, i18nText } from '../model/i18n';
+import { tabulatorTextTooltip } from '../model/extend-tabulator';
 import { strings } from '../model/strings';
 import { TabularTable, TabularTableFeature, TabularTableFeatureUnsupportedReason } from '../model/tabular';
 import { ErrorScene } from './scene-error';
@@ -45,7 +46,7 @@ export class ExportDataScene extends DocScene {
     }
 
     constructor(id: string, container: HTMLElement, doc: Doc, type: PageType) {
-        super(id, container, [doc.name, i18n(strings.ExportData)], doc, type, true); 
+        super(id, container, [doc.name, i18nText(strings.ExportData)], doc, type, true);
 
         this.element.classList.add("export-data");
         this.config = new OptionsStore<ExportSettings>({
@@ -61,7 +62,7 @@ export class ExportDataScene extends DocScene {
     render() {
         if (!super.render()) return false;
 
-        let html = `
+        const markup = html`
             <div class="summary">
                 <p></p>
             </div>
@@ -97,7 +98,7 @@ export class ExportDataScene extends DocScene {
                 <div class="do-export button disable-on-syncing disable-if-orphan" disabled>${i18n(strings.exportDataExport)}</div>
             </div>
         `;
-        this.body.insertAdjacentHTML("beforeend", html);
+        this.body.append(markup.toFragment());
         
         this.searchBox = <HTMLInputElement>_(".search input", this.body);
 
@@ -168,7 +169,7 @@ export class ExportDataScene extends DocScene {
                 option: "customDelimiter",
                 parent: "format",
                 name: i18n(strings.exportDataCSVCustomDelimiter),
-                attributes: `placeholder="${i18n(strings.exportDataCSVDelimiterPlaceholder)}" maxlength="1"`,
+                attributes: html`placeholder="${i18n(strings.exportDataCSVDelimiterPlaceholder)}" maxlength="1"`,
                 toggledBy: {
                     option: "delimiter",
                     value: "{custom}"
@@ -210,7 +211,7 @@ export class ExportDataScene extends DocScene {
         this.updateTable();
 
         const exportableCount = this.doc.model.tables.filter(table => this.isExportable(table)).length;
-        _(".summary p", this.element).innerHTML = i18n(strings.exportDataSummary, {count: exportableCount});
+        _(".summary p", this.element).replaceChildren(i18n(strings.exportDataSummary, {count: exportableCount}).toFragment());
     }
 
     listen() {
@@ -291,13 +292,13 @@ export class ExportDataScene extends DocScene {
                     );
                     let tooltip = (this.isExportable(table) ? 
                         (this.isTruncated(table) ? 
-                            i18n(strings.exportDataTruncated) : 
+                            i18nText(strings.exportDataTruncated) :
                             ""
                         ) : 
                         this.notExportableReason(table)
                     );
 
-                    return `<div class="icon-${icon}" title="${tooltip}"></div>`;
+                    return html`<div class="icon-${icon}" title="${tooltip}"></div>`.toFragment();
                 }, 
                 sorter: (a, b, aRow, bRow, column, dir, sorterParams) => {
                     const tableA = <TabularTable>aRow.getData();
@@ -310,38 +311,38 @@ export class ExportDataScene extends DocScene {
   
             columns.push({ 
                 field: "name", 
-                tooltip: true,
-                title: i18n(strings.tableColTable),
+                tooltip: tabulatorTextTooltip,
+                title: i18n(strings.tableColTable).toString(),
                 cssClass: "column-name",
                 bottomCalc: this.canExport ? "count" : null,
-                bottomCalcFormatter: cell=> i18n(strings.tableSelectedCount, {count: this.getSelectedData().length})
+                bottomCalcFormatter: cell=> new Text(i18nText(strings.tableSelectedCount, {count: this.getSelectedData().length}))
             });
 
             columns.push({ 
                 field: "rowsCount",
                 width: 100, 
-                title: i18n(strings.tableColRows),
+                title: i18n(strings.tableColRows).toString(),
                 hozAlign:"right",
-                formatter: (cell)=>Utils.Format.compress(cell.getValue()), 
+                formatter: (cell)=>new Text(Utils.Format.compress(cell.getValue())),
                 bottomCalc: this.canExport ? "sum" : null,
                 bottomCalcFormatter: cell => {
                     let sum = 0;
                     this.getSelectedData().forEach((table: TabularTable) => {
                         sum += table.rowsCount;
                     });
-                    return (sum ? Utils.Format.compress(sum) : "");
+                    return new Text(sum ? Utils.Format.compress(sum) : "");
                 }
             });
 
             columns.push({ 
                 field: "size", 
-                title: i18n(strings.tableColSize), 
+                title: i18n(strings.tableColSize).toString(),
                 hozAlign:"right",
                 width: 100,
                 sorter: "number", 
                 formatter: cell=>{   
                     let value = cell.getValue();
-                    return (Utils.Obj.isSet(value) ? Utils.Format.bytes(value, I18n.instance.locale.locale) : "N/A");
+                    return new Text(Utils.Obj.isSet(value) ? Utils.Format.bytes(value, I18n.instance.locale.locale) : "N/A");
                 },
                 bottomCalc: this.canExport ? "sum" : null,
                 bottomCalcFormatter: cell => {
@@ -349,7 +350,7 @@ export class ExportDataScene extends DocScene {
                     this.getSelectedData().forEach((table: TabularTable) => {
                         sum += table.size;
                     });
-                    return (sum ? Utils.Format.bytes(sum, I18n.instance.locale.locale) : "");
+                    return new Text(sum ? Utils.Format.bytes(sum, I18n.instance.locale.locale) : "");
                 }
             });
 
@@ -411,11 +412,11 @@ export class ExportDataScene extends DocScene {
     notExportableReason(table: TabularTable): string {
 
         if ((table.featureUnsupportedReasons & TabularTableFeatureUnsupportedReason.ExportDataNoColumns) === TabularTableFeatureUnsupportedReason.ExportDataNoColumns) {
-            return i18n(strings.exportDataNoColumns);
+            return i18nText(strings.exportDataNoColumns);
         }
 
         if ((table.featureUnsupportedReasons & TabularTableFeatureUnsupportedReason.ExportDataNotQueryable) === TabularTableFeatureUnsupportedReason.ExportDataNotQueryable) {
-            return i18n(strings.exportDataNotQueryable);
+            return i18nText(strings.exportDataNotQueryable);
         }
 
         return "";
@@ -430,7 +431,7 @@ export class ExportDataScene extends DocScene {
             this.table.clearFilter();
 
             if (this.searchBox.value)
-                this.table.addFilter("name", "like", sanitizeHtml(this.searchBox.value, { allowedTags: [], allowedAttributes: {}}));
+                this.table.addFilter("name", "like", this.searchBox.value);
         }
     }
 

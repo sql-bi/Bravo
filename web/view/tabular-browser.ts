@@ -6,13 +6,13 @@
 
 import { Tabulator } from 'tabulator-tables';
 import { View } from './view';
-import * as sanitizeHtml from 'sanitize-html';
 import { TabularDatabaseModel } from '../model/tabular';
 import { Dic, Utils, _, __ } from '../helpers/utils';
 import { strings } from '../model/strings';
-import { i18n } from '../model/i18n';
+import { i18n, i18nText } from '../model/i18n';
+import { Html, html } from '../helpers/html';
 import { ContextMenu } from '../helpers/contextmenu';
-import { tabulatorGetAllRows, tabulatorTreeChildrenFilter, TabulatorTreeChildrenFilterParams } from '../model/extend-tabulator';
+import { tabulatorGetAllRows, tabulatorTextTooltip, tabulatorTreeChildrenFilter, TabulatorTreeChildrenFilterParams } from '../model/extend-tabulator';
 
 
 export enum BranchType {
@@ -51,7 +51,7 @@ export interface TabularBrowserConfig {
     showSelectionCount?: boolean
     initialSelected?: string[]
     noBorders?: boolean
-    placeholder?: string
+    placeholder?: Html
     additionalColumns?: Tabulator.ColumnDefinition[]
     toggableTree?: PlainTreeFilter
     rowFormatter?: (branch: Branch, element: HTMLElement)=>void
@@ -88,22 +88,22 @@ export class TabularBrowser extends View {
 
     render() {
 
-        let html = `
-            ${ this.config.search || Utils.Obj.isSet(this.config.toggableTree) ? `
+        const markup = html`
+            ${ this.config.search || Utils.Obj.isSet(this.config.toggableTree) ? html`
                 <div class="toolbar">
-                    ${ this.config.search ? `
+                    ${ this.config.search ? html`
                         <div class="search">
                             <input type="search" placeholder="${i18n(strings.searchPlaceholder)}">
                         </div>
                     ` : "" }
-                    ${ Utils.Obj.isSet(this.config.toggableTree) ? `
+                    ${ Utils.Obj.isSet(this.config.toggableTree) ? html`
                         <div class="toggle-tree toggle icon-group ${this.viewAsTree ? "active" : ""}" title="${i18n(strings.toggleTree)}"></div>
                     ` : "" }
                 </div>
             ` : ""}
             <div class="table"></div>
         `;
-        this.element.insertAdjacentHTML("beforeend", html);
+        this.element.append(markup.toFragment());
 
         if (this.config.search) {
             this.searchBox = <HTMLInputElement>_(".tabular-browser .search input", this.element);
@@ -192,16 +192,16 @@ export class TabularBrowser extends View {
             
             columns.push({ 
                 field: "name", 
-                title: this.config.selectable ? i18n(strings.tableColPath) : undefined,
+                title: this.config.selectable ? i18n(strings.tableColPath).toString() : undefined,
                 resizable: false,
                 headerSort: false,
                 cssClass: "column-name",
-                tooltip: true,
+                tooltip: tabulatorTextTooltip,
                 bottomCalc: this.config.selectable && this.config.showSelectionCount ? "count" : null,
-                bottomCalcFormatter: cell=> i18n(strings.tableSelectedCount, {count: this.table.getSelectedData().length}),
+                bottomCalcFormatter: cell=> new Text(i18nText(strings.tableSelectedCount, {count: this.table.getSelectedData().length})),
                 formatter: (cell) => {
                     const item = <Branch>cell.getData();
-                    return `<span class="item-type icon-type-${item.dataType}"></span>${item.name}`;
+                    return html`<span class="item-type icon-type-${item.dataType}"></span>${item.name}`.toFragment();
                 }
             });
 
@@ -213,7 +213,7 @@ export class TabularBrowser extends View {
                 selectable: this.config.selectable,
                 headerVisible: this.config.selectable,
                 layout: "fitColumns",
-                placeholder: (this.config.placeholder ? this.config.placeholder : " "), // This fixes scrollbar appearing with empty tables
+                placeholder: (this.config.placeholder ? this.config.placeholder.toString() : " "), // This fixes scrollbar appearing with empty tables
                 dataTree: this.viewAsTree,
                 dataTreeCollapseElement:`<span class="tree-toggle icon icon-collapse"></span>`,
                 dataTreeExpandElement:`<span class="tree-toggle icon icon-expand"></span>`,
@@ -325,7 +325,7 @@ export class TabularBrowser extends View {
     }
 
     filter(branch: Branch, params: TabularBrowserFilter): boolean {
-        let searchValue = (params.searchValue != "" ? sanitizeHtml(params.searchValue, { allowedTags: [], allowedAttributes: {}}) : "");
+        let searchValue = params.searchValue;
         if (searchValue != "") {
             if (params.viewAsTree) {
                 if (!tabulatorTreeChildrenFilter(branch, <TabulatorTreeChildrenFilterParams>{ 

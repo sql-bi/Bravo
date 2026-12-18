@@ -5,6 +5,7 @@
 */
 
 import { DiagnosticLevelType } from '../controllers/options';
+import { html } from '../helpers/html';
 import { OptionStruct, OptionType, Renderer } from '../helpers/renderer';
 import {  _, __ } from '../helpers/utils';
 import { optionsController } from '../main';
@@ -31,7 +32,7 @@ export class OptionsDialogTelemetry {
                 icon: "bug",
                 name: i18n(strings.optionDiagnostic),
                 description: i18n(strings.optionDiagnosticDescription),
-                additionalNotes: `${i18n(strings.optionDiagnosticMore)} <span class="link" href="https://github.com/sql-bi/bravo/issues">github.com/sql-bi/bravo/issues</span>`,
+                additionalNotes: html`${i18n(strings.optionDiagnosticMore)} <span class="link" href="https://github.com/sql-bi/bravo/issues">github.com/sql-bi/bravo/issues</span>`,
                 type: OptionType.select,
                 valueType: "number",
                 values: [

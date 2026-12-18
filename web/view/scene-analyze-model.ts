@@ -4,7 +4,8 @@
  * https://www.sqlbi.com
 */
 import { host, telemetry, themeController } from "../main";
-import { i18n, I18n } from '../model/i18n'; 
+import { i18n, i18nText, I18n } from '../model/i18n';
+import { html } from '../helpers/html';
 import { Dic, Utils, _, __ } from '../helpers/utils';
 import { Doc, DocType } from '../model/doc';
 import { strings } from '../model/strings';
@@ -13,14 +14,13 @@ import { ThemeType } from '../controllers/theme';
 import { Tabulator } from 'tabulator-tables';
 import Chart from "chart.js/auto";
 import { TreemapController, TreemapElement, TreemapScriptableContext } from 'chartjs-chart-treemap';
-import * as sanitizeHtml from 'sanitize-html';
 import { ContextMenu } from '../helpers/contextmenu';
 import { DocScene } from './scene-doc';
 import { LoaderScene } from './scene-loader';
 import { AppError } from '../model/exceptions';
 import { ErrorScene } from './scene-error';
 import { PageType } from '../controllers/page';
-import { tabulatorTreeChildrenFilter, TabulatorTreeChildrenFilterParams } from '../model/extend-tabulator';
+import { tabulatorTextTooltip, tabulatorTreeChildrenFilter, TabulatorTreeChildrenFilterParams } from '../model/extend-tabulator';
 
 Chart.register(TreemapController, TreemapElement);
 interface ExtendedTabularColumn extends TabularColumn {
@@ -64,7 +64,7 @@ export class AnalyzeModelScene extends DocScene {
     render() {
         if (!super.render()) return false;
 
-        let html = `
+        const markup = html`
             <div class="summary">
                 <p></p>
             </div>
@@ -108,7 +108,7 @@ export class AnalyzeModelScene extends DocScene {
             </div>
         `;
 
-        this.body.insertAdjacentHTML("beforeend", html);
+        this.body.append(markup.toFragment());
 
         this.searchBox = <HTMLInputElement>_(".search input", this.body);
         this.expandAll = _(".expand-all", this.element);
@@ -145,9 +145,9 @@ export class AnalyzeModelScene extends DocScene {
         });
         if (otherColumns.count)
             aggregatedData.push({
-                name: i18n(strings.aggregatedTableName),
-                tableName: i18n(strings.aggregatedTableName),
-                columnName: i18n(strings.otherColumnsRowName),
+                name: i18nText(strings.aggregatedTableName),
+                tableName: i18nText(strings.aggregatedTableName),
+                columnName: i18nText(strings.otherColumnsRowName),
                 size: otherColumns.size,
                 weight: otherColumns.weight,
                 columnCardinality: otherColumns.cardinality,
@@ -227,7 +227,7 @@ export class AnalyzeModelScene extends DocScene {
             const columnNameFormatter = (cell: Tabulator.CellComponent) => {
                 let cellData = <ExtendedTabularColumn>cell.getData();
                 let type = (cellData.dataType ? cellData.dataType.toLowerCase() : "");
-                return `<span class="item-type icon-type-${type}"></span>${cellData.columnName}`;
+                return html`<span class="item-type icon-type-${type}"></span>${cellData.columnName}`.toFragment();
             };
 
             const colConfig: Dic<Tabulator.ColumnDefinition> = {
@@ -240,7 +240,7 @@ export class AnalyzeModelScene extends DocScene {
                     cssClass: "column-icon",
                     formatter: (cell) => {
                         let cellData = <ExtendedTabularColumn>cell.getData();
-                        return (cellData.isReferenced === false ? `<div class="icon icon-broken-link" title="${i18n(strings.columnUnreferencedTooltip)}"></div>` : "");
+                        return (cellData.isReferenced === false ? html`<div class="icon icon-broken-link" title="${i18n(strings.columnUnreferencedTooltip)}"></div>`.toFragment() : null);
                     }, 
                     sorter: (a, b, aRow, bRow, column, dir, sorterParams) => {
 
@@ -262,41 +262,41 @@ export class AnalyzeModelScene extends DocScene {
                 },*/
                 cardinality: { 
                     field: "columnCardinality", 
-                    title: i18n(strings.tableColCardinality),  
+                    title: i18n(strings.tableColCardinality).toString(),
                     width: 120,
                     hozAlign:"right",
                     bottomCalc: "sum",
                     sorter: "number", 
-                    headerTooltip: i18n(strings.tableColCardinalityTooltip),
-                    formatter: (cell)=>Utils.Format.compress(cell.getValue()), 
-                    bottomCalcFormatter: (cell)=>Utils.Format.compress(cell.getValue()),
+                    headerTooltip: i18n(strings.tableColCardinalityTooltip).toString(),
+                    formatter: (cell)=>new Text(Utils.Format.compress(cell.getValue())), 
+                    bottomCalcFormatter: (cell)=>new Text(Utils.Format.compress(cell.getValue())),
                 },
                 path: { 
                     field: "columnName", 
-                    title: i18n(strings.tableColPath), 
-                    tooltip: true,
+                    title: i18n(strings.tableColPath).toString(),
+                    tooltip: tabulatorTextTooltip,
                     cssClass: "column-name",
                     formatter: columnNameFormatter
                 },
                 columnName: { 
                     field: "columnName", 
-                    tooltip: true,
-                    title: i18n(strings.tableColColumn), 
+                    tooltip: tabulatorTextTooltip,
+                    title: i18n(strings.tableColColumn).toString(),
                     cssClass: "column-name",
                     formatter: columnNameFormatter
                 },
                 tableName: { 
                     field: "tableName", 
-                    tooltip: true,
-                    title: i18n(strings.tableColTable),  
+                    tooltip: tabulatorTextTooltip,
+                    title: i18n(strings.tableColTable).toString(),
                     formatter: (cell) => {
                         let cellData = <ExtendedTabularColumn>cell.getData();
-                        return (cellData._aggregated ? "" : cell.getValue())
+                        return (cellData._aggregated ? null : new Text(cellData.tableName));
                     }
                 },
                 size: { 
                     field: "size", 
-                    title: i18n(strings.tableColSize), 
+                    title: i18n(strings.tableColSize).toString(),
                     hozAlign:"right",
                     width: 100,
                     bottomCalc: "sum",
@@ -305,19 +305,19 @@ export class AnalyzeModelScene extends DocScene {
                         let cellData = <ExtendedTabularColumn>cell.getData();
                         let value = cell.getValue();
                         let sizePerc = Math.round((value / (cellData._children ? this.topSize.tables : this.topSize.columns)) * 100);
-                        return `${Utils.Format.bytes(value, I18n.instance.locale.locale)}<div class="${cellData._children ? "size-indicator-alt" : "size-indicator"}" style="width:${sizePerc}%"></div>`;
+                        return html`${Utils.Format.bytes(value, I18n.instance.locale.locale)}<div class="${cellData._children ? "size-indicator-alt" : "size-indicator"}" style="width:${sizePerc}%"></div>`.toFragment();
                     }, 
-                    bottomCalcFormatter: (cell)=>Utils.Format.bytes(cell.getValue(), I18n.instance.locale.locale),
+                    bottomCalcFormatter: (cell)=>new Text(Utils.Format.bytes(cell.getValue(), I18n.instance.locale.locale)),
                 },
                 weight: { 
                     field: "weight", 
-                    title: i18n(strings.tableColWeight), 
+                    title: i18n(strings.tableColWeight).toString(),
                     hozAlign: "right", 
                     width: 100,
                     bottomCalc: "sum",
                     sorter: "number", 
-                    formatter: (cell)=>Utils.Format.percentage(cell.getValue(), I18n.instance.locale.locale, 0),
-                    bottomCalcFormatter: (cell)=>Utils.Format.percentage(cell.getValue(), I18n.instance.locale.locale, 0)
+                    formatter: (cell)=>new Text(Utils.Format.percentage(cell.getValue(), I18n.instance.locale.locale, 0)),
+                    bottomCalcFormatter: (cell)=>new Text(Utils.Format.percentage(cell.getValue(), I18n.instance.locale.locale, 0))
                 }
             };
 
@@ -500,7 +500,7 @@ export class AnalyzeModelScene extends DocScene {
                 return false;
         }
 
-        let searchValue = (params.searchValue != "" ? sanitizeHtml(params.searchValue, { allowedTags: [], allowedAttributes: {}}) : "");
+        let searchValue = params.searchValue;
         if (searchValue != "") {
             if (!tabulatorTreeChildrenFilter(column, { 
                 column: "columnName",
@@ -665,9 +665,9 @@ export class AnalyzeModelScene extends DocScene {
                                 if (item) {
                                     let lines = [];
                                     if (item.columnName) {
-                                        lines.push(`${i18n(strings.tableColTable)}: ${item.tableName}`);
+                                        lines.push(`${i18nText(strings.tableColTable)}: ${item.tableName}`);
                                     }
-                                    lines.push(`${i18n(strings.tableColSize)}: ${Utils.Format.bytes(item.size, I18n.instance.locale.locale)}`);
+                                    lines.push(`${i18nText(strings.tableColSize)}: ${Utils.Format.bytes(item.size, I18n.instance.locale.locale)}`);
                                     return lines;
                                 }
                             },
@@ -766,7 +766,7 @@ export class AnalyzeModelScene extends DocScene {
         this.updateTable(false);
         this.updateChart();
 
-        _(".summary p", this.element).innerHTML = i18n(strings.analyzeModelSummary, {size: this.doc.model.size, count: this.doc.model.columnsCount}) + i18n(strings.analyzeModelSummary2, {count: this.doc.model.unreferencedCount});
+        _(".summary p", this.element).replaceChildren(html`${i18n(strings.analyzeModelSummary, {size: this.doc.model.size, count: this.doc.model.columnsCount})}${i18n(strings.analyzeModelSummary2, {count: this.doc.model.unreferencedCount})}`.toFragment());
     }
 
     listen() {
@@ -846,7 +846,7 @@ export class AnalyzeModelScene extends DocScene {
             el.toggleAttr("disabled", true);
             if (this.canExportVpax) {
 
-                let exportingScene = new LoaderScene(Utils.DOM.uniqueId(), this.element.parentElement, i18n(strings.savingVpax), ()=>{
+                let exportingScene = new LoaderScene(Utils.DOM.uniqueId(), this.element.parentElement, i18nText(strings.savingVpax), ()=>{
                     host.abortExportVpax(this.doc.type);
                 });
                 this.push(exportingScene);

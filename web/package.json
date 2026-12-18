@@ -13,7 +13,6 @@
   "devDependencies": {
     "@types/codemirror": "^5.60.17",
     "@types/draggabilly": "^2.1.6",
-    "@types/sanitize-html": "^2.16.0",
     "css-loader": "^6.11.0",
     "css-minimizer-webpack-plugin": "^8.0.0",
     "less": "^4.5.1",
@@ -34,7 +33,6 @@
     "draggabilly": "^2.4.1",
     "fast-equals": "^2.0.4",
     "json-formatter-js": "^2.5.23",
-    "sanitize-html": "^2.17.1",
     "split.js": "^1.6.5",
     "tabulator-tables": "6.3.0",
     "ts-md5": "1.2.11"

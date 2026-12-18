@@ -3,6 +3,7 @@
  * Copyright (c) SQLBI corp. - All rights reserved.
  * https://www.sqlbi.com
 */
+import { Html, html } from '../helpers/html';
 import { Utils, _, __ } from '../helpers/utils';
 import { Doc, DocType } from '../model/doc';
 import { strings } from '../model/strings';
@@ -33,7 +34,7 @@ export abstract class DocScene extends NavigatorScene {
         this.showToolbar = showToolbar;
     }
 
-    get supported(): [boolean, string] {
+    get supported(): [boolean, Html] {
         return this.doc.featureSupported("Page", this.type);
     }
 
@@ -71,12 +72,12 @@ export abstract class DocScene extends NavigatorScene {
     }
 
     renderToolbar() {
-        let toolbarHtml = `
+        const toolbar = html`
             <div class="orphan badge show-if-orphan" ${this.doc.orphan ? "" : "hidden"} title="${i18n(this.doc.type == DocType.pbix ? strings.sheetOrphanPBIXTooltip : strings.sheetOrphanTooltip)}">${i18n(strings.sheetOrphan)}</div>
                         
             <div class="readonly badge show-if-limited" ${this.limited ? "" : "hidden"} title="${i18n(strings.docLimitedTooltip)}">${i18n(strings.docLimited)}</div>
             
-            ${this.showToolbar ? `
+            ${this.showToolbar ? html`
                 <div class="ctrl-deobfuscate obfuscated badge icon-lock show-if-deobfuscable" ${this.canDeobfuscate ? "" : "hidden"} title="${i18n(strings.docObfuscatedTooltip)}">${i18n(strings.docObfuscated)}</div>
 
                 <div class="ctrl-sync ctrl icon-sync show-if-syncable" ${this.canSync ? "" : "hidden"} title="${i18n(strings.syncCtrlTitle)}"></div>
@@ -84,7 +85,7 @@ export abstract class DocScene extends NavigatorScene {
                 <div class="ctrl-help ctrl icon-help" title="${i18n(strings.helpCtrlTitle)}"></div>
             ` : ""}
         `;
-        this.toolbar.insertAdjacentHTML("beforeend", toolbarHtml);
+        this.toolbar.append(toolbar.toFragment());
 
         if (this.showToolbar) {
             _(".ctrl-deobfuscate", this.toolbar).addEventListener("click", e => {

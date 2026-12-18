@@ -4,6 +4,7 @@
  * https://www.sqlbi.com
 */
 
+import { html } from './html';
 import { _ } from './utils';
 
 export class Loader {
@@ -16,7 +17,10 @@ export class Loader {
     }
 
     add(append = true, solo = true, manual = false) {
-        (append ? this.container.insertAdjacentHTML("beforeend", Loader.html(solo, manual)) : this.container.innerHTML = Loader.html(solo, manual));
+        if (append)
+            this.container.append(Loader.html(solo, manual).toFragment());
+        else
+            this.container.replaceChildren(Loader.html(solo, manual).toFragment());
     }
 
     remove() {
@@ -43,6 +47,6 @@ export class Loader {
     }
 
     static html(solo = true, manual = false, speed = 0|1|2|3|5|20) {
-        return `<div class="loader${solo ? " solo" : ""}${manual ? " manual p0" : ""}${speed ? ` s${speed}` : ""}"></div>`;
+        return html`<div class="loader${solo ? " solo" : ""}${manual ? " manual p0" : ""}${speed ? ` s${speed}` : ""}"></div>`;
     }
 }

@@ -5,6 +5,7 @@
 */
 
 import { AppVersion } from '../controllers/app';
+import { html } from '../helpers/html';
 import { Loader } from '../helpers/loader';
 import {  _, __ } from '../helpers/utils';
 import { app, logger, optionsController, themeController } from '../main';
@@ -26,7 +27,7 @@ export class OptionsDialogAbout {
 
     render(element: HTMLElement) {
 
-        let html = `
+        const markup = html`
             <div class="cols">
                 <div class="col coll">
                     <img src="images/bravo-shadows.svg">
@@ -37,11 +38,11 @@ export class OptionsDialogAbout {
                         <span class="display-version">${i18n(strings.appVersion, { version: app.currentVersion.info.version})}</span>
                         <span class="ctrl copy-version icon-copy" title="${i18n(strings.copy)}"></span>
                     </div>
-                    ${this.canCheckForUpdates ? `<div class="update-status list"></div>` : ""}
+                    ${this.canCheckForUpdates ? html`<div class="update-status list"></div>` : ""}
                     <div class="auto-check-option">
                         <label><input type="checkbox" ${optionsController.getOption("updateCheckEnabled") ? " checked" : ""} ${!this.canChangeCheckForUpdates ? "disabled" : ""}>  &nbsp;${i18n(strings.optionCheckForUpdates)}</label>
                     </div>
-                    ${!this.canChangeCheckForUpdates ? `
+                    ${!this.canChangeCheckForUpdates ? html`
                         <div class="policy-notice">
                             ${i18n(strings.optionPolicyNotice)}
                         </div>
@@ -60,7 +61,7 @@ export class OptionsDialogAbout {
                 </div>
             </div>
         `;
-        element.insertAdjacentHTML("beforeend", html);
+        element.append(markup.toFragment());
         this.updateStatusDiv = _(".update-status", element);
 
         _(".copy-version", element).addEventListener("click", e => {
@@ -82,32 +83,32 @@ export class OptionsDialogAbout {
         if (!this.canCheckForUpdates) return;
 
         const statusHtml = (newVersion: AppVersion) => 
-            newVersion ? `
+            newVersion ? html`
                 <div>
                     <div class="pending-update">${i18n(strings.appUpdateAvailable, { version: newVersion.toString() })}</div>
                     <span class="button" href="${newVersion.info.downloadUrl}" target="downloader">${i18n(strings.appUpdateDownload)}</span> &nbsp; 
                     <span class="link" href="${newVersion.info.changelogUrl}">${i18n(strings.appUpdateChangelog)}</span>
                 </div>
-            ` : `
+            ` : html`
                 <div class="up-to-date">${i18n(strings.appUpToDate)}</div>
             `;
 
         if (!app.newVersion) {
 
-            this.updateStatusDiv.innerHTML = Loader.html(false, false, 5);
+            this.updateStatusDiv.replaceChildren(Loader.html(false, false, 5).toFragment());
             
             app.checkForUpdates()
                 .then(newVersion => {
-                    this.updateStatusDiv.innerHTML = statusHtml(newVersion);
+                    this.updateStatusDiv.replaceChildren(statusHtml(newVersion).toFragment());
                 })
                 .catch((error: AppError) => {
 
-                    this.updateStatusDiv.innerHTML = `<div class="notice">${i18n(strings.errorCheckForUpdates)}</div>`;
+                    this.updateStatusDiv.replaceChildren(html`<div class="notice">${i18n(strings.errorCheckForUpdates)}</div>`.toFragment());
  
                     try { logger.logError(error); } catch(ignore) {}
                 });
         } else {
-            this.updateStatusDiv.innerHTML = statusHtml(app.newVersion);
+            this.updateStatusDiv.replaceChildren(statusHtml(app.newVersion).toFragment());
         }
     }
 }

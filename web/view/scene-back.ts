@@ -3,6 +3,7 @@
  * Copyright (c) SQLBI corp. - All rights reserved.
  * https://www.sqlbi.com
 */
+import { html } from '../helpers/html';
 import { _ } from '../helpers/utils';
 import { i18n } from '../model/i18n'; 
 import { strings } from '../model/strings';
@@ -21,11 +22,9 @@ export class BackableScene extends Scene {
         super.render();
 
         if (this.onBack) {
-            let html = `
+            this.element.append(html`
                 <div class="go-back solo ctrl icon-previous" title="${i18n(strings.goBackCtrlTitle)}"></div>
-            `;
-
-            this.element.insertAdjacentHTML("beforeend", html); 
+            `.toFragment());
 
             _(".go-back", this.element).addEventListener("click", e => {
                 e.preventDefault();

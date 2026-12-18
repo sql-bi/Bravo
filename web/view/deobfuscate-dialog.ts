@@ -3,6 +3,7 @@
  * Copyright (c) SQLBI corp. - All rights reserved.
  * https://www.sqlbi.com
 */
+import { html } from '../helpers/html';
 import { _, __ } from '../helpers/utils';
 import { i18n } from '../model/i18n';
 import { strings } from '../model/strings';
@@ -15,7 +16,7 @@ export class DeobfuscateDialog extends Dialog {
     }
 
     show() {
-        let html = `
+        const markup = html`
             <div class="deobfuscate-content">
                 <div class="drop-area list">
                     <p>${i18n(strings.deobfuscateDialogDragFile)}</p>
@@ -29,7 +30,7 @@ export class DeobfuscateDialog extends Dialog {
             </div>
         `;
 
-        this.body.insertAdjacentHTML("beforeend", html);
+        this.body.append(markup.toFragment());
 
         // Browse button click
         _(".browse", this.element).addEventListener("click", e => {

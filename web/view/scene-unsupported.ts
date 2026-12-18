@@ -4,6 +4,7 @@
  * https://www.sqlbi.com
 */
 
+import { Html, html } from '../helpers/html';
 import { _ } from '../helpers/utils';
 import { i18n } from '../model/i18n'; 
 import { strings } from '../model/strings';
@@ -14,7 +15,7 @@ export class UnsupportedScene extends Scene {
 
     parent: DocScene
 
-    constructor(id: string, container: HTMLElement, parent: DocScene, reason?: string) {
+    constructor(id: string, container: HTMLElement, parent: DocScene, reason?: Html) {
         super(id, container, "");
         
         this.element.classList.add("unsupported-scene");
@@ -23,10 +24,10 @@ export class UnsupportedScene extends Scene {
         this.render(reason);
     }
     
-    render(reason?: string) {
+    render(reason?: Html) {
         super.render();
 
-        let html = `
+        const markup = html`
             <header>
                 <div class="toolbar">
                     <div class="ctrl-sync ctrl icon-sync" title="${i18n(strings.syncCtrlTitle)}"></div>
@@ -39,7 +40,7 @@ export class UnsupportedScene extends Scene {
             </div>
         `;
 
-        this.element.insertAdjacentHTML("beforeend", html); 
+        this.element.append(markup.toFragment());
 
         _(".ctrl-sync", this.element).addEventListener("click", e => {
             e.preventDefault();

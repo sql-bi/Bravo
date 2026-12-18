@@ -4,6 +4,7 @@
  * https://www.sqlbi.com
 */
 
+import { html } from '../helpers/html';
 import {  _, __ } from '../helpers/utils';
 import { Doc, DocType } from '../model/doc';
 import { i18n } from '../model/i18n'; 
@@ -15,7 +16,7 @@ export class ConnectFile extends ConnectMenuItem {
     render(element: HTMLElement) {
         super.render(element);
         
-        let html = `
+        const markup = html`
             <div class="drop-area list">
                 <p>${i18n(strings.connectDragFile)}</p>
             
@@ -25,7 +26,7 @@ export class ConnectFile extends ConnectMenuItem {
             </div>
             <input type="file" class="file-browser" accept=".vpax,.ovpax">
         `;
-        this.element.insertAdjacentHTML("beforeend", html);
+        this.element.append(markup.toFragment());
 
         _(".browse", this.element).addEventListener("click", e => {
             _(".file-browser", this.element).dispatchEvent(new MouseEvent("click"));

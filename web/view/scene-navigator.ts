@@ -3,6 +3,7 @@
  * Copyright (c) SQLBI corp. - All rights reserved.
  * https://www.sqlbi.com
 */
+import { Html, html } from '../helpers/html';
 import { _ } from '../helpers/utils';
 import { i18n } from '../model/i18n';
 import { strings } from '../model/strings';
@@ -23,30 +24,30 @@ export class NavigatorScene extends Scene {
     render() {
         super.render();
 
-        let breadcrumbHtml = ``;
+        let breadcrumb: Html[] = [];
         this.path.forEach((value, index) => {
             if (index)
-                breadcrumbHtml += `<div class="slash icon-right"></div>`;
+                breadcrumb.push(html`<div class="slash icon-right"></div>`);
 
             const single = (this.path.length == 1);
             const parent = (index == 0);
             const clickable = (index > 0 && index < this.path.length - 1);
-            breadcrumbHtml += `<div class="item${parent ? " parent": (clickable ? " child" : "")}${single? " solo" : ""}"${parent ? ` title="${value}"` : ""} data-index="${index}">${value}</div>`;
+            breadcrumb.push(html`<div class="item${parent ? " parent": (clickable ? " child" : "")}${single? " solo" : ""}"${parent ? html` title="${value}"` : ""} data-index="${index}">${value}</div>`);
         });
 
-        let html = `
+        const markup = html`
             <header>
                 <h1 class="icon">
-                    <div class="breadcrumb">${breadcrumbHtml}</div>
+                    <div class="breadcrumb">${breadcrumb}</div>
                 </h1>
                 <div class="toolbar"></div>
             </header>
-            ${this.onBack ? `
+            ${this.onBack ? html`
                 <div class="go-back ctrl icon-previous" title="${i18n(strings.goBackCtrlTitle)}"></div>
             ` : ""}
             <div class="scene-content"></div>
         `;
-        this.element.insertAdjacentHTML("beforeend", html);
+        this.element.append(markup.toFragment());
         this.toolbar = _("header .toolbar", this.element);
         this.body = _(".scene-content", this.element);
 

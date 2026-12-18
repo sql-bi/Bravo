@@ -4,6 +4,7 @@
  * https://www.sqlbi.com
 */
 
+import { html } from '../helpers/html';
 import { _, __ } from '../helpers/utils';
 import { help } from '../model/help';
 import { i18n } from '../model/i18n'; 
@@ -22,7 +23,7 @@ export class WelcomeScene extends Scene {
     render() {
         super.render();
 
-        let html = `
+        const markup = html`
             <div class="cols">
                 <div class="col coll">
                     <header>
@@ -56,9 +57,9 @@ export class WelcomeScene extends Scene {
 
                         <div class="videos">
                             <ul>
-                                ${Object.keys(help).map(id => `
+                                ${Object.keys(help).map(id => html`
                                     <li><span class="help-video ctrl icon-video" data-id="${id}">${i18n(help[id].title)}</span></li>
-                                `).join("")}
+                                `)}
                             </ul>
                         </div>
 
@@ -70,7 +71,7 @@ export class WelcomeScene extends Scene {
             </div>
         `;
 
-        this.element.insertAdjacentHTML("beforeend", html);
+        this.element.append(markup.toFragment());
 
         this.listen();
     }

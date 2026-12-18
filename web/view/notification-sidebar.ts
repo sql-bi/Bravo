@@ -7,7 +7,8 @@
 import { Notify } from '../controllers/notifications';
 import { Utils, _, __ } from '../helpers/utils';
 import { notificationCenter, telemetry } from '../main';
-import { I18n, i18n } from '../model/i18n';
+import { html } from '../helpers/html';
+import { I18n, i18n, i18nText } from '../model/i18n';
 import { strings } from '../model/strings';
 import { Toast } from './toast';
 import { View } from './view';
@@ -25,14 +26,14 @@ export class NotificationSidebar extends View {
 
         this.timeFormatter = new Intl.RelativeTimeFormat(I18n.instance.locale.locale, { numeric: "auto", style: "long" });
 
-        let html = `
+        const markup = html`
             <div id="ctrl-notifications" class="ctrl toggle notification-ctrl icon-notifications solo" title="${i18n(strings.notificationCtrlTitle)}"><div class="unread"></div></div> 
 
             <div class="items-title"></div>
 
             <div class="items"></div>
         `;
-        this.element.insertAdjacentHTML("beforeend", html);
+        this.element.append(markup.toFragment());
 
         this.ctrlNotifications = _("#ctrl-notifications", this.element);
         this.itemsTitle = _(".items-title", this.element);
@@ -109,7 +110,7 @@ export class NotificationSidebar extends View {
                 unreadBadge.style.opacity = "0";
                 this.itemsContainer.innerHTML = "";
             }
-            this.itemsTitle.innerText = (count ? i18n(strings.notificationsTitle, { count: count }) : "");
+            this.itemsTitle.innerText = (count ? i18nText(strings.notificationsTitle, { count: count }) : "");
         }
     }
 
@@ -118,23 +119,23 @@ export class NotificationSidebar extends View {
         const now = new Date().getTime();
         const daysAgo = Math.round((notification.time - now) / (1000 * 60 * 60 * 24));
 
-        let html = `
+        const markup = html`
             <div class="item" data-id="${notification.id}">
-                ${notification.dismissable ?  `
+                ${notification.dismissable ? html`
                     <div class="remove-item ctrl solo icon-close"></div>
                 ` : ""}
                 <div class="title">${notification.message}</div>
                 
                 <div class="time">${Utils.Text.ucfirst(this.timeFormatter.format(daysAgo, 'day'))}</div>
 
-                ${ notification.actions ? `
+                ${ notification.actions ? html`
                     <div class="actions">
-                        ${notification.actions}
+                        ${notification.actions.map((action, index) => html`${index ? html` &nbsp;&nbsp; ` : ""}<span class="link" href="${action.url}"${action.download ? html` target="downloader"` : ""}>${action.name}</span>`)}
                     </div>
                 ` : ""}
             </div>
         `;
-        this.itemsContainer.insertAdjacentHTML("afterbegin", html);
+        this.itemsContainer.prepend(markup.toFragment());
 
         this.updateUnreadCount();
 

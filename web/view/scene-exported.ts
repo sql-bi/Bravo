@@ -6,10 +6,11 @@
 
 import { Tabulator } from 'tabulator-tables';
 import { ExportDataFormat, ExportDataJob, ExportDataStatus, ExportDataTable } from '../controllers/host';
+import { html } from '../helpers/html';
 import { Utils, _ } from '../helpers/utils';
 import { host, logger } from '../main';
 import { AppError } from '../model/exceptions';
-import { I18n, i18n } from '../model/i18n'; 
+import { I18n, i18n, i18nText } from '../model/i18n';
 import { strings } from '../model/strings';
 import { ErrorAlert } from './error-alert';
 import { Scene } from './scene';
@@ -46,7 +47,7 @@ export class ExportedScene extends Scene {
         });
         const isFile = (this.format == ExportDataFormat.Xlsx);
 
-        let html = `
+        const markup = html`
             <div class="success">
 
                 <div class="success-message">
@@ -54,7 +55,7 @@ export class ExportedScene extends Scene {
                     <div class="job-message">
                         <div class="icon big ${warningCount ? "icon-alert" : (errorCount ? "icon-error" : "icon-completed")}"></div>
                         <p>${i18n(strings.exportDataSuccessSceneMessage, { count: successCount + warningCount, total: count})}</p>
-                        ${successCount || warningCount ? `
+                        ${successCount || warningCount ? html`
                             <p>
                                 <span class="open-path link">${i18n(isFile ? strings.exportDataOpenFile : strings.exportDataOpenFolder)}</span> 
                             </p>
@@ -70,7 +71,7 @@ export class ExportedScene extends Scene {
             </div>
         `;
 
-        this.element.insertAdjacentHTML("beforeend", html);
+        this.element.append(markup.toFragment());
 
         _(".dismiss", this.element).addEventListener("click", e => {
             e.preventDefault();
@@ -82,7 +83,7 @@ export class ExportedScene extends Scene {
             if (this.job.path) {
                 host.fileSystemOpen(this.job.path)
                     .catch(error => {
-                        const alert = new ErrorAlert(AppError.InitFromString(i18n(strings.errorPathNotFound)));
+                        const alert = new ErrorAlert(AppError.InitFromString(i18nText(strings.errorPathNotFound)));
                         alert.show();
                         try { logger.logError(AppError.InitFromError(error)); } catch(ignore) {}
                     });
@@ -106,14 +107,14 @@ export class ExportedScene extends Scene {
                     const status = <ExportDataStatus>cell.getValue();
                     switch (status) { 
                         case ExportDataStatus.Completed:
-                            return `<div class="icon icon-completed" title="${i18n(strings.columnExportedCompleted)}"></div>`;
+                            return html`<div class="icon icon-completed" title="${i18n(strings.columnExportedCompleted)}"></div>`.toFragment();
                         case ExportDataStatus.Canceled:
                         case ExportDataStatus.Failed:
-                            return `<div class="icon icon-error" title="${i18n(strings.columnExportedFailed)}"></div>`;
+                            return html`<div class="icon icon-error" title="${i18n(strings.columnExportedFailed)}"></div>`.toFragment();
                         case ExportDataStatus.Truncated:
-                            return `<div class="icon icon-alert" title="${i18n(strings.columnExportedTruncated)}"></div>`;
+                            return html`<div class="icon icon-alert" title="${i18n(strings.columnExportedTruncated)}"></div>`.toFragment();
                         default:
-                            return "";
+                            return null;
                     }
                 }, 
                 sorter: (a, b, aRow, bRow, column, dir, sorterParams) => {
@@ -130,25 +131,25 @@ export class ExportedScene extends Scene {
                 field: "name", 
                 resizable: false, 
                 width: 150,
-                title: i18n(strings.tableColTable),
+                title: i18n(strings.tableColTable).toString(),
                 cssClass: "table-name",
             },
             { 
                 field: "rows",
                 resizable: false, 
                 width: 100, 
-                title: i18n(strings.tableColRows),
+                title: i18n(strings.tableColRows).toString(),
                 hozAlign:"right",
                 cssClass: "table-rows",
                 formatter: (cell)=>{
 
                     const table = <ExportDataTable>cell.getData();
                     if (table.status == ExportDataStatus.Canceled) {
-                        return i18n(strings.canceled);
+                        return new Text(i18nText(strings.canceled));
                     } else if (table.status == ExportDataStatus.Failed) {
-                        return i18n(strings.failed);
+                        return new Text(i18nText(strings.failed));
                     } else {
-                        return Utils.Format.compress(cell.getValue());
+                        return new Text(Utils.Format.compress(cell.getValue()));
                     }
                 }, 
             },

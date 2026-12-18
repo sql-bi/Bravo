@@ -5,13 +5,15 @@
 */
 
 import { OptionsStore } from '../controllers/options';
+import { html } from '../helpers/html';
 import { Loader } from '../helpers/loader';
 import { Dic, Utils, _ } from '../helpers/utils';
 import { host, logger, optionsController, telemetry } from '../main';
 import { AutoScanEnum, DateConfiguration, DateTemplateType, TableValidation } from '../model/dates';
 import { Doc } from '../model/doc';
 import { AppError, AppErrorType } from '../model/exceptions';
-import { i18n } from '../model/i18n';
+import { i18n, i18nText } from '../model/i18n';
+import { tabulatorTextColumns } from '../model/extend-tabulator';
 import { PBIDesktopReport } from '../model/pbi-report';
 import { strings } from '../model/strings';
 import { Menu, MenuItem } from './menu';
@@ -49,7 +51,7 @@ export class ManageDatesScene extends DocScene {
     previewError: AppError;
     
     constructor(id: string, container: HTMLElement, doc: Doc, type: PageType) {
-        super(id, container, [doc.name, i18n(strings.ManageDates)], doc, type, true); 
+        super(id, container, [doc.name, i18nText(strings.ManageDates)], doc, type, true);
         this.element.classList.add("manage-dates");
 
         this.config = new OptionsStore<ManageDatesConfig>();
@@ -62,7 +64,7 @@ export class ManageDatesScene extends DocScene {
     render() {
         if (!super.render()) return false;
 
-        let html = `
+        const markup = html`
             <div class="cols">
                 <div class="col coll">
                     <div class="model-check">
@@ -88,7 +90,7 @@ export class ManageDatesScene extends DocScene {
                 <div class="do-proceed button disable-on-syncing enable-if-editable" disabled>${i18n(strings.manageDatesPreviewCtrlTitle)}</div>
             </div>
         `;
-        this.body.insertAdjacentHTML("beforeend", html);
+        this.body.append(markup.toFragment());
 
         this.modelCheckElement = _(".model-check .status", this.body);
         this.previewButton = _(".do-proceed", this.body);
@@ -212,7 +214,7 @@ export class ManageDatesScene extends DocScene {
         }
 
         if (!dateConfigurations.length)
-            throw AppError.InitFromString(i18n(strings.errorManageDateNoTemplates));
+            throw AppError.InitFromString(i18nText(strings.errorManageDateNoTemplates));
 
         // Remove templates duplicates and assign current
         let currentDateConfiguration: DateConfiguration;
@@ -240,7 +242,7 @@ export class ManageDatesScene extends DocScene {
     loadSampleData() {
         
         let renderSampleDataError = ()=> {
-            _(".sample-data .table", this.element).innerHTML = `<div class="error">${i18n(strings.manageDatesSampleDataError)}</div>`;
+            _(".sample-data .table", this.element).replaceChildren(html`<div class="error">${i18n(strings.manageDatesSampleDataError)}</div>`.toFragment());
         };
 
         if (this.doc.orphan) {
@@ -306,10 +308,9 @@ export class ManageDatesScene extends DocScene {
             placeholder: " ", // This fixes scrollbar appearing with empty tables
             columnDefaults:{
                 maxWidth: 100,
-                tooltip: true,
-                headerTooltip: true
             },
             autoColumns: true,
+            autoColumnsDefinitions: tabulatorTextColumns,
             data: data
         });
     }
@@ -474,11 +475,11 @@ export class ManageDatesScene extends DocScene {
 
         let disabled = false;
 
-        let html = ``;
+        let markup = html``;
         if (!this.canEdit) {
 
             disabled = true;
-            html = `
+            markup = html`
                 <div class="status-incompatible">
                     <div class="icon icon-error"></div>
                     <div class="message">
@@ -491,7 +492,7 @@ export class ManageDatesScene extends DocScene {
 
             if (tableNamesValidity == TableValidation.InvalidExists) {
                 disabled = true;
-                html = `
+                markup = html`
                     <div class="status-incompatible">
                         <div class="icon icon-alert"></div>
                         <div class="message">
@@ -504,7 +505,7 @@ export class ManageDatesScene extends DocScene {
                 if (this.previewError) {
                     disabled = true;
         
-                    html = `
+                    markup = html`
                         <div class="status-incompatible">
                             <div class="icon icon-error"></div>
                             <div class="message">
@@ -513,7 +514,7 @@ export class ManageDatesScene extends DocScene {
                         </div>
                     `;
                 } else if (tableNamesValidity == TableValidation.ValidAlterable) {
-                    html = `
+                    markup = html`
                         <div class="status-compatible">
                             <div class="icon icon-updatable"></div>
                             <div class="message">
@@ -522,7 +523,7 @@ export class ManageDatesScene extends DocScene {
                         </div>
                     `;
                 } else {
-                    html = `
+                    markup = html`
                         <div class="status-ok">
                             <div class="icon icon-valid"></div>
                             <div class="message">
@@ -535,7 +536,7 @@ export class ManageDatesScene extends DocScene {
 
         }
 
-        this.modelCheckElement.innerHTML = html;
+        this.modelCheckElement.replaceChildren(markup.toFragment());
         this.previewButton.toggleAttribute("disabled", disabled);
                     
     }

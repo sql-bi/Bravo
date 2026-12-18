@@ -8,6 +8,7 @@ import { View } from './view';
 import * as CodeMirror from 'codemirror';
 import 'codemirror/addon/mode/simple';
 import { ContextMenu } from '../helpers/contextmenu';
+import { html } from '../helpers/html';
 import { _, __ } from '../helpers/utils';
 import { Control, ControlConfig } from './control';
 import { DaxError } from '../model/tabular';
@@ -52,12 +53,10 @@ export class DaxEditor extends View {
 
     render() {
 
-        let html = `
+        this.element.append(html`
             <div class="cm"></div>
             <div class="toolbar"></div>
-        `;
-
-        this.element.insertAdjacentHTML("beforeend", html);
+        `.toFragment());
         
         let toolbar = _(".toolbar", this.element);
 
@@ -66,18 +65,18 @@ export class DaxEditor extends View {
                 new Control(toolbar, controlConfig);
             });
 
-        toolbar.insertAdjacentHTML("beforeend", `
+        toolbar.append(html`
             <div class="toggle-whitespaces ctrl icon-paragraph solo toggle${this.whitespaces ? " active" : ""}" title="${i18n(strings.whitespacesTitle)}"></div>
 
             <div class="wrapping ctrl icon-wrapping solo toggle${this.wrapping ? " active" : ""}" title="${i18n(strings.wrappingTitle)}"></div>
-        `);
+        `.toFragment());
 
         if (this.zoom) {
-            toolbar.insertAdjacentHTML("beforeend", `
+            toolbar.append(html`
                 <select class="zoom">
                     <option value="1" selected>100%</option>
                 </select>
-            `);
+            `.toFragment());
 
             _(".zoom", this.element).addEventListener("change", e => {
                 this.updateZoom(parseFloat((<HTMLSelectElement>e.currentTarget).value));

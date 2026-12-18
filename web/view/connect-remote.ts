@@ -5,7 +5,8 @@
 */
 
 import { auth, host } from '../main';
-import { i18n } from '../model/i18n'; 
+import { i18n, i18nText } from '../model/i18n';
+import { html } from '../helpers/html';
 import { Utils, _, __ } from '../helpers/utils';
 import { Doc, DocType } from '../model/doc';
 import { strings } from '../model/strings';
@@ -14,7 +15,6 @@ import { Tabulator } from 'tabulator-tables';
 import { Loader } from '../helpers/loader';
 import { ContextMenu } from '../helpers/contextmenu';
 import { ConnectMenuItem } from './connect-item';
-import * as sanitizeHtml from 'sanitize-html';
 import { AppError } from '../model/exceptions';
 import { PowerBISignin } from './powerbi-signin';
 import { DialogResponse } from './dialog';
@@ -29,22 +29,21 @@ export class ConnectRemote extends ConnectMenuItem {
     render(element: HTMLElement) {
         super.render(element);
 
-        let html = `
+        this.element.append(html`
             <div class="list">
             </div>
-        `;
-        this.element.insertAdjacentHTML("beforeend", html);
+        `.toFragment());
         this.listElement = _(".list", this.element);
 
         if (!auth.signedIn) {
-            this.listElement.innerHTML = `
+            this.listElement.replaceChildren(html`
                 <div class="quick-signin notice">
                     <div>
                         <p>${i18n(strings.errorNotConnected)}</p>
                         <div class="signin button">${i18n(strings.signIn)}</div>
                     </div>
                 </div>
-            `;
+            `.toFragment());
 
             _(".signin", this.element).addEventListener("click", e => {
                 e.preventDefault();
@@ -111,9 +110,9 @@ export class ConnectRemote extends ConnectMenuItem {
                             const dataset = <PBICloudDataset>cell.getData();
 
                             let icon = (dataset.connectionMode == PBICloudDatasetConnectionMode.Supported ? "dataset" : "alert");
-                            let tooltip = (dataset.connectionMode != PBICloudDatasetConnectionMode.Supported ? i18n((<any>strings)[`errorDatasetConnection${PBICloudDatasetConnectionMode[dataset.connectionMode]}`]) : "");
+                            let tooltip = (dataset.connectionMode != PBICloudDatasetConnectionMode.Supported ? i18nText((<any>strings)[`errorDatasetConnection${PBICloudDatasetConnectionMode[dataset.connectionMode]}`]) : "");
 
-                            return `<div class="icon-${icon}" title="${tooltip}"></div>`;
+                            return html`<div class="icon-${icon}" title="${tooltip}"></div>`.toFragment();
                         }, 
                         sorter: (a, b, aRow, bRow, column, dir, sorterParams) => {
                             const datasetA = <PBICloudDataset>aRow.getData();
@@ -125,16 +124,16 @@ export class ConnectRemote extends ConnectMenuItem {
                     },
                     { 
                         field: "name", 
-                        title: i18n(strings.connectDatasetsTableNameCol),
+                        title: i18n(strings.connectDatasetsTableNameCol).toString(),
    
                     },
                     { 
                         field: "endorsement", 
                         width: 125,
-                        title: i18n(strings.connectDatasetsTableEndorsementCol), 
+                        title: i18n(strings.connectDatasetsTableEndorsementCol).toString(),
                         formatter: (cell) => {
                             let dataset = <PBICloudDataset>cell.getData();
-                            return (!dataset.endorsement ? '' : `<span class="endorsement-badge icon-${PBICloudDatasetEndorsement[dataset.endorsement].toLowerCase()}">${PBICloudDatasetEndorsement[dataset.endorsement]}</span>`);
+                            return (!dataset.endorsement ? null : html`<span class="endorsement-badge icon-${PBICloudDatasetEndorsement[dataset.endorsement].toLowerCase()}">${PBICloudDatasetEndorsement[dataset.endorsement]}</span>`.toFragment());
                         },
                         sorter: (a, b, aRow, bRow, column, dir, sorterParams) => {
                             const datasetA = <PBICloudDataset>aRow.getData();
@@ -147,13 +146,13 @@ export class ConnectRemote extends ConnectMenuItem {
                     { 
                         field: "owner", 
                         width: 100,
-                        title: i18n(strings.connectDatasetsTableOwnerCol),
+                        title: i18n(strings.connectDatasetsTableOwnerCol).toString(),
                         cssClass: "column-owner",
                     },
                     { 
                         field: "workspaceName", 
 
-                        title: i18n(strings.connectDatasetsTableWorkspaceCol)
+                        title: i18n(strings.connectDatasetsTableWorkspaceCol).toString()
                     },
                 ],
                 data: unopenedDatasets
@@ -203,7 +202,7 @@ export class ConnectRemote extends ConnectMenuItem {
             //this.table.addFilter(dataset => this.unsupportedFilter(dataset));
 
             if (this.searchBox.value)
-                this.table.addFilter("name", "like", sanitizeHtml(this.searchBox.value, { allowedTags: [], allowedAttributes: {}}));
+                this.table.addFilter("name", "like", this.searchBox.value);
         }
     }
 
@@ -221,8 +220,8 @@ export class ConnectRemote extends ConnectMenuItem {
             .then((datasets: PBICloudDataset[]) => {
                 let tableId = Utils.DOM.uniqueId();
 
-                let html = `
-                    ${datasets.length ? `
+                const markup = html`
+                    ${datasets.length ? html`
                         <div class="toolbar">
                             <div class="search">
                                 <input type="search" placeholder="${i18n(strings.searchDatasetPlaceholder)}">
@@ -243,7 +242,7 @@ export class ConnectRemote extends ConnectMenuItem {
                 /*
                     
                 */
-                this.listElement.innerHTML = html;
+                this.listElement.replaceChildren(markup.toFragment());
 
                 this.searchBox = <HTMLInputElement>_(".search input", this.element);
                 ["keyup", "search", "paste"].forEach(listener => {

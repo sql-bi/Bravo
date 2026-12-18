@@ -12,9 +12,9 @@ import { deepEqual } from 'fast-equals';
 import { PBICloudDataset } from './pbi-dataset';
 import { PBIDesktopReport } from './pbi-report';
 import { AppError } from '../model/exceptions';
-import * as sanitizeHtml from 'sanitize-html';
 import { Md5 } from 'ts-md5/dist/md5';
-import { i18n } from './i18n';
+import { Html } from '../helpers/html';
+import { i18n, i18nText } from './i18n';
 import { strings } from './strings';
 import { Page, PageType } from '../controllers/page';
 
@@ -50,7 +50,7 @@ export class Doc {
     }
 
     constructor(name: string, type: DocType, sourceData: File | PBICloudDataset | PBIDesktopReport) {
-        this.name = (name ? sanitizeHtml(name, { allowedTags: [], allowedAttributes: {} }) : i18n(strings.defaultTabName));
+        this.name = (name ? name : i18nText(strings.defaultTabName));
         this.type = type;
         this.sourceData = sourceData;
         this.id = Doc.getId(type, sourceData);
@@ -116,7 +116,7 @@ export class Doc {
 
                         // Update the source dataset as it may have changed
                         this.sourceData = response[1]; 
-                        this.name = sanitizeHtml(this.sourceData.name, { allowedTags: [], allowedAttributes: {} });
+                        this.name = this.sourceData.name;
 
                         return processResponse(response[0]);
                     });
@@ -132,7 +132,7 @@ export class Doc {
                         // Update report compatibility mode with the one in the response
                         this.sourceData.compatibilityMode = response[0].model.compatibilityMode;
 
-                        this.name = sanitizeHtml(this.sourceData.reportName, { allowedTags: [], allowedAttributes: {} });
+                        this.name = this.sourceData.reportName;
 
                         return processResponse(response[0])
                     });
@@ -213,7 +213,7 @@ export class Doc {
         return MeasureStatus.NotAnalyzed;
     }
 
-    featureSupported(feature: string, pageType?: PageType): [boolean, string] {
+    featureSupported(feature: string, pageType?: PageType): [boolean, Html] {
 
         if (!this.loaded) return [false, null];
 
@@ -262,7 +262,7 @@ export class Doc {
         let group = (pageType && (featurePrefix in reasons) ? featurePrefix : "common");
         let reason = (reasons[group].length ? reasons[group][reasons[group].length - 1] : "");
 
-        let reasonMessage = "";
+        let reasonMessage: Html = null;
         if (reason) {
             try { reasonMessage = i18n((<any>strings)[`sceneUnsupportedReason${reason}`]); }
             catch(ignore){}
@@ -272,16 +272,16 @@ export class Doc {
     }
 
     // The API returns only what Analyze Model shows for a VPAX file. Manage Dates and Export Data need a live model.
-    private static vpaxFeatureSupported(feature: string, pageType?: PageType): [boolean, string] {
+    private static vpaxFeatureSupported(feature: string, pageType?: PageType): [boolean, Html] {
         switch (pageType) {
             case PageType.AnalyzeModel:
-                return [feature == "Page", ""];
+                return [feature == "Page", null];
             case PageType.ManageDates:
             case PageType.ExportData:
                 return [false, i18n(strings.sceneUnsupportedReasonMetadataOnly)];
             default:
                 // Without a reason the page shows its generic message.
-                return [false, ""];
+                return [false, null];
         }
     }
 }

@@ -5,8 +5,9 @@
 */
 
 import { AppError, AppErrorType } from '../model/exceptions';
+import { html } from '../helpers/html';
 import { Utils, _ } from '../helpers/utils';
-import { i18n } from '../model/i18n'; 
+import { i18n, i18nText } from '../model/i18n';
 import { strings } from '../model/strings';
 import { BackableScene } from './scene-back';
 import { app, logger } from '../main';
@@ -33,11 +34,11 @@ export class ErrorScene extends BackableScene {
         // work.
         let context: string[] = [];
         if (app)
-            context.push(`${i18n(strings.version)}: ${app.currentVersion.toString()}`);
+            context.push(`${i18nText(strings.version)}: ${app.currentVersion.toString()}`);
         if (this.error.traceId)
-            context.push(`${i18n(strings.traceId)}: ${this.error.traceId}`);
+            context.push(`${i18nText(strings.traceId)}: ${this.error.traceId}`);
 
-        let html = `
+        const markup = html`
             <div class="error">
                 <div class="icon icon-alert"></div>
 
@@ -47,7 +48,7 @@ export class ErrorScene extends BackableScene {
                     ${this.error.message}
                 </p>
 
-                ${Utils.Obj.isString(this.error.details) ? `
+                ${Utils.Obj.isString(this.error.details) ? html`
                     <div class="details">
                         <div class="details-label">${i18n(strings.errorDetails)}</div>
                         <div class="details-text"></div>
@@ -60,21 +61,21 @@ export class ErrorScene extends BackableScene {
 
                 <p>
                     <span class="copy-error link">${i18n(strings.copyErrorDetails)}</span>
-                    ${ app ? `
+                    ${ app ? html`
                      &nbsp;&nbsp;&nbsp;
                     <span class="show-diagnostics link">${i18n(strings.showDiagnosticPane)}</span>
                      &nbsp;&nbsp;&nbsp;
-                    <span class="link create-issue" href="${Logger.GithubIssueUrl(this.error.toString(true, false, false), this.error.traceId ? `${ i18n(strings.traceId) }: ${this.error.traceId}` : "")}">${i18n(strings.createIssue)}</span>
+                    <span class="link create-issue" href="${Logger.GithubIssueUrl(this.error.toString(true, false, false), this.error.traceId ? `${ i18nText(strings.traceId) }: ${this.error.traceId}` : "")}">${i18n(strings.createIssue)}</span>
                     ` : "" }
                 </p>
             
-                ${ this.onRetry ? `
+                ${ this.onRetry ? html`
                     <p><div class="retry-call button button-alt">${i18n(strings.errorRetry)}</div></p>
                 ` : "" }
             </div>
         `;
 
-        this.element.insertAdjacentHTML("beforeend", html);
+        this.element.append(markup.toFragment());
 
         // The details are the technical message of the error's cause, so they're shown as text, never as markup.
         if (Utils.Obj.isString(this.error.details))
@@ -85,9 +86,9 @@ export class ErrorScene extends BackableScene {
             navigator.clipboard.writeText(this.error.toString(true, true, true, true));
 
             let ctrl = <HTMLElement>e.currentTarget;
-            ctrl.innerText = i18n(strings.copiedErrorDetails);
+            ctrl.innerText = i18nText(strings.copiedErrorDetails);
             window.setTimeout(() => {
-                ctrl.innerText = i18n(strings.copyErrorDetails);
+                ctrl.innerText = i18nText(strings.copyErrorDetails);
             }, 1500);
         });
 

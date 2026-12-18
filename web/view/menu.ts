@@ -4,11 +4,12 @@
  * https://www.sqlbi.com
 */
 
+import { Html, html } from '../helpers/html';
 import { Dic, Utils, _, __ } from '../helpers/utils';
 import { View } from './view';
 
 export interface MenuItem {
-    name: string
+    name: string | Html
     onRender?: (element: HTMLElement) => void
     onChange?: (element: HTMLElement) => void
     onDestroy?: () => void
@@ -29,21 +30,21 @@ export class Menu extends View {
 
         this.items = items;
 
-        let html = `
+        const markup = html`
             <div class="menu">
-                ${ Object.keys(items).map(id => `
+                ${ Object.keys(items).map(id => html`
                     <div id="item-${id}" class="item ${this.items[id].disabled ? "disabled" : ""}" ${this.items[id].hidden ? "hidden" : ""}>
                         <span class="name">${this.items[id].name}</span>
                         <span class="selector"></span>
                     </div>
-                `).join("") } 
+                `) }
             </div>
 
             <div class="menu-body">
             </div>
         `;
 
-        this.element.insertAdjacentHTML("beforeend", html);
+        this.element.append(markup.toFragment());
         this.header = _(".menu", this.element);
         this.body = _(".menu-body", this.element);
 
@@ -89,8 +90,7 @@ export class Menu extends View {
         let itemBody = this.getItemElement(id);
         if (itemBody.empty) {
 
-            let html = `<div id="body-${id}" class="item-body"></div>`;
-            this.body.insertAdjacentHTML("beforeend", html);
+            this.body.append(html`<div id="body-${id}" class="item-body"></div>`.toFragment());
 
             itemBody = this.getItemElement(id);
 

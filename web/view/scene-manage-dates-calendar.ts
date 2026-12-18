@@ -5,11 +5,12 @@
 */
 
 import { OptionStruct, OptionToggler, OptionType, Renderer } from '../helpers/renderer';
+import { html } from '../helpers/html';
 import { Utils, _ } from '../helpers/utils';
 import { host, logger, optionsController, telemetry } from '../main';
 import { DateConfiguration, QuarterWeekType, TypeStartFiscalYear, WeeklyType, dateConfigurationName } from '../model/dates';
 import { AppError } from '../model/exceptions';
-import { I18n, i18n } from '../model/i18n';
+import { I18n, i18n, i18nText } from '../model/i18n';
 import { strings } from '../model/strings';
 import { ErrorAlert } from './error-alert';
 import { OptionsDialog } from './options-dialog';
@@ -25,7 +26,7 @@ export class ManageDatesSceneCalendar extends ManageDatesScenePane {
                 option: "templateUri",
                 icon: "calendar",
                 name: i18n(strings.manageDatesCalendarTemplateName),
-                description: `${i18n(strings.manageDatesCalendarTemplateNameDesc)} <span class="link manage-templates">${i18n(strings.manageDatesManageTemplates)}</span>`,
+                description: html`${i18n(strings.manageDatesCalendarTemplateNameDesc)} <span class="link manage-templates">${i18n(strings.manageDatesManageTemplates)}</span>`,
                 bold: true,
                 type: OptionType.select,
                 values: [],
@@ -64,11 +65,11 @@ export class ManageDatesSceneCalendar extends ManageDatesScenePane {
         optionsStruct.push(this.conditionalOption("typeStartFiscalYear"));
         optionsStruct.push(this.conditionalOption("weeklyType"));
 
-        let html = `
+        const markup = html`
             <div class="menu-body-desc">${i18n(strings.manageDatesCalendarDesc)}</div>
             <div class="options"></div>
         `;
-        element.insertAdjacentHTML("beforeend", html);
+        element.append(markup.toFragment());
 
         optionsStruct.forEach(struct => {
             Renderer.Options.render(struct, _(".options", element), this.config);
@@ -92,13 +93,13 @@ export class ManageDatesSceneCalendar extends ManageDatesScenePane {
                 values.push([dateConfiguration.templateUri, dateConfigurationName(dateConfiguration)]);
             });
             if (optionsController.getOption("customTemplatesEnabled"))
-                values.push(["{browse}", `(${i18n(strings.devTemplatesBrowse)}...)`]);
+                values.push(["{browse}", `(${i18nText(strings.devTemplatesBrowse)}...)`]);
 
-            selectElement.innerHTML = `
-                ${values.map(value => `
+            selectElement.replaceChildren(html`
+                ${values.map(value => html`
                     <option value="${value[0]}" ${this.config.options.templateUri == value[0] ? "selected" : ""}>${value[1]}</option>
                 `)}
-            `;
+            `.toFragment());
             selectElement.dispatchEvent(new Event("change"));
         }
     }

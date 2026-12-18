@@ -5,6 +5,7 @@
 */
 
 import { OptionStruct, OptionType, Renderer } from '../helpers/renderer';
+import { html } from '../helpers/html';
 import { Dic, Utils, _ } from '../helpers/utils';
 import { i18n } from '../model/i18n';
 import { strings } from '../model/strings';
@@ -60,11 +61,11 @@ export class ManageDatesSceneTimeIntelligence extends ManageDatesScenePane {
             },
         ];
 
-        let html = `
+        const markup = html`
             <div class="menu-body-desc">${i18n(strings.manageDatesTimeIntelligenceDesc)}</div>
             <div class="options"></div>
         `;
-        element.insertAdjacentHTML("beforeend", html);
+        element.append(markup.toFragment());
 
         optionsStruct.forEach(struct => {
             Renderer.Options.render(struct, _(".options", element), this.config);

@@ -4,16 +4,17 @@
  * https://www.sqlbi.com
 */
 import { host, optionsController, telemetry, themeController } from '../main';
-import { i18n } from '../model/i18n'; 
+import { i18n, i18nText } from '../model/i18n';
+import { html } from '../helpers/html';
 import { Tabulator  } from 'tabulator-tables';
 import { Dic, Utils, _, __ } from '../helpers/utils';
+import { tabulatorTextTooltip } from '../model/extend-tabulator';
 import { Doc, DocType, MeasureStatus } from '../model/doc';
 import { strings } from '../model/strings';
 import { Alert } from './alert';
 import { FormattedMeasure, TabularMeasure, daxName } from '../model/tabular';
 import { ContextMenu } from '../helpers/contextmenu';
 import { Loader } from '../helpers/loader';
-import * as sanitizeHtml from 'sanitize-html';
 import { DocScene } from './scene-doc';
 import { LoaderScene } from './scene-loader';
 import { ErrorScene } from './scene-error';
@@ -56,7 +57,7 @@ export class DaxFormatterScene extends DocScene {
     }
 
     constructor(id: string, container: HTMLElement, doc: Doc, type: PageType) {
-        super(id, container, [doc.name, i18n(strings.DaxFormatter)], doc, type, true);
+        super(id, container, [doc.name, i18nText(strings.DaxFormatter)], doc, type, true);
 
         this.element.classList.add("dax-formatter");
     }
@@ -78,7 +79,7 @@ export class DaxFormatterScene extends DocScene {
     render() {
         if (!super.render()) return false;
 
-        let html = `
+        const markup = html`
             <div class="summary">
                 <p></p>
             </div>
@@ -109,7 +110,7 @@ export class DaxFormatterScene extends DocScene {
                 <div class="do-format button disable-on-syncing enable-if-editable" disabled>${i18n(!this.canFormat && this.doc.type == DocType.vpax ? strings.daxFormatterFormatDisabled : strings.daxFormatterFormat)}</div>
             </div>
         `;
-        this.body.insertAdjacentHTML("beforeend", html);
+        this.body.append(markup.toFragment());
 
         this.previewContainer = _(".preview", this.body);
 
@@ -131,7 +132,7 @@ export class DaxFormatterScene extends DocScene {
                         {
                             className: ["refresh", "disable-on-syncing"],
                             icon: "refresh",
-                            title: i18n(strings.refreshPreviewCtrlTitle),
+                            title: i18nText(strings.refreshPreviewCtrlTitle),
                             onClick: (e) => {
                                 this.generateFormattedPreview(this.formattableMeasures);
                             }
@@ -139,7 +140,7 @@ export class DaxFormatterScene extends DocScene {
                         {
                             className: ["open-with-dax-formatter", "disable-on-syncing"],
                             icon: "send-to-dax-formatter",
-                            title: i18n(strings.openWithDaxFormatterCtrlTitle),
+                            title: i18nText(strings.openWithDaxFormatterCtrlTitle),
                             onClick: (e) => {
                                 this.formatWithDaxFormatter();
                             }
@@ -180,7 +181,7 @@ export class DaxFormatterScene extends DocScene {
     }
 
     renderPreviewOverlay() {
-        let html = `
+        const markup = html`
             <div class="gen-preview-action">
                 ${i18n(strings.daxFormatterPreviewDesc)} 
                 <span class="show-data-usage link hide-if-editable">${i18n(strings.dataUsageLink)}</span>
@@ -193,7 +194,7 @@ export class DaxFormatterScene extends DocScene {
                 <label class="switch"><input type="checkbox" id="gen-preview-auto-option" ${optionsController.options.customOptions.formatting.preview ? "checked" : ""}><span class="slider"></span></label> <label for="gen-preview-auto-option">${i18n(strings.daxFormatterAutoPreviewOption)}</label>
             </div>
         `;
-        this.previewOverlay.innerHTML = html;
+        this.previewOverlay.replaceChildren(markup.toFragment());
         this.togglePreviewOverlay(true);
     }
 
@@ -202,17 +203,17 @@ export class DaxFormatterScene extends DocScene {
         this.previewing = {};
         const retryId = Utils.DOM.uniqueId();
 
-        this.previewOverlay.innerHTML = `
+        this.previewOverlay.replaceChildren(html`
             <div class="notice">
                 <div>
                     <p>${error.toString()}</p>
                     <p><span class="copy-error link">${i18n(strings.copyErrorDetails)}</span></p>
-                    ${ retry ? `
+                    ${ retry ? html`
                         <div id="${retryId}" class="button button-alt">${i18n(strings.errorRetry)}</div>
                     ` : ""}
                 </div>
             </div>
-        `;
+        `.toFragment());
         this.togglePreviewOverlay(true);
 
         _(".copy-error", this.element).addEventListener("click", e =>{
@@ -220,9 +221,9 @@ export class DaxFormatterScene extends DocScene {
             navigator.clipboard.writeText(error.toString(true, true, true));
 
             let ctrl = <HTMLElement>e.currentTarget;
-            ctrl.innerText = i18n(strings.copiedErrorDetails);
+            ctrl.innerText = i18nText(strings.copiedErrorDetails);
             window.setTimeout(() => {
-                ctrl.innerText = i18n(strings.copyErrorDetails);
+                ctrl.innerText = i18nText(strings.copyErrorDetails);
             }, 1500);
         });
 
@@ -380,21 +381,21 @@ export class DaxFormatterScene extends DocScene {
                     const measure = <TabularMeasure>cell.getData();
 
                     if (daxName(measure.tableName, measure.name) in this.previewing) 
-                        return `<div class="loader"></div>`;
+                        return html`<div class="loader"></div>`.toFragment();
 
                     const status = this.doc.analizeMeasure(measure);
 
                     if (status == MeasureStatus.NotFormatted) {
-                        return `<div class="icon icon-unformatted" title="${i18n(strings.columnMeasureNotFormattedTooltip)}"></div>`;
+                        return html`<div class="icon icon-unformatted" title="${i18n(strings.columnMeasureNotFormattedTooltip)}"></div>`.toFragment();
                     } else if (status == MeasureStatus.WithErrors) {
-                        return `<div class="icon icon-alert" title="${i18n(strings.columnMeasureWithError)}"></div>`;
+                        return html`<div class="icon icon-alert" title="${i18n(strings.columnMeasureWithError)}"></div>`.toFragment();
                     } else if (status == MeasureStatus.Formatted) {
-                        return `<div class="icon icon-completed" title="${i18n(strings.columnMeasureFormatted)}"></div>`;
+                        return html`<div class="icon icon-completed" title="${i18n(strings.columnMeasureFormatted)}"></div>`.toFragment();
                     } else {
                         if (optionsController.options.customOptions.formatting.preview) {
-                            return `<div class="loader"></div>`;
+                            return html`<div class="loader"></div>`.toFragment();
                         } else {
-                            return "";
+                            return null;
                         }
                     }
                 }, 
@@ -414,11 +415,11 @@ export class DaxFormatterScene extends DocScene {
    
             columns.push({ 
                 field: "name", 
-                title: i18n(strings.tableColMeasure),
-                tooltip: true,
+                title: i18n(strings.tableColMeasure).toString(),
+                tooltip: tabulatorTextTooltip,
                 cssClass: "column-name",
                 bottomCalc: this.canFormat ? "count" : null,
-                bottomCalcFormatter: (cell)=> i18n(strings.tableSelectedCount, {count: this.table.getSelectedData().length}),
+                bottomCalcFormatter: (cell)=> new Text(i18nText(strings.tableSelectedCount, {count: this.table.getSelectedData().length})),
                 resizable: false
             });
 
@@ -518,7 +519,7 @@ export class DaxFormatterScene extends DocScene {
             }
         });
 
-        _(".summary p", this.element).innerHTML = i18n(summary.analyzable ? strings.daxFormatterSummary : strings.daxFormatterSummaryNoAnalysis, summary);
+        _(".summary p", this.element).replaceChildren(i18n(summary.analyzable ? strings.daxFormatterSummary : strings.daxFormatterSummaryNoAnalysis, summary).toFragment());
     }
 
     getFormatDaxRequest(measures: TabularMeasure[]): FormatDaxRequest {
@@ -574,7 +575,7 @@ export class DaxFormatterScene extends DocScene {
 
         this.formatButton.toggleAttr("disabled", true);
 
-        let formattingScene = new LoaderScene(Utils.DOM.uniqueId(), this.element.parentElement, i18n(strings.formattingMeasures), ()=>{
+        let formattingScene = new LoaderScene(Utils.DOM.uniqueId(), this.element.parentElement, i18nText(strings.formattingMeasures), ()=>{
             host.abortFormatDax(this.doc.type);
         });
         this.push(formattingScene);
@@ -604,7 +605,7 @@ export class DaxFormatterScene extends DocScene {
 
                 if (measuresWithErrors.length) {
 
-                    throw AppError.InitFromProblemCode(AppProblem.TOMDatabaseUpdateErrorMeasure, i18n(strings.errorTryingToUpdateMeasuresWithErrors, {measures: measuresWithErrors.join(", ")}));
+                    throw AppError.InitFromProblemCode(AppProblem.TOMDatabaseUpdateErrorMeasure, undefined, measuresWithErrors.join(", "));
                 }
 
                 let updateRequest;
@@ -723,7 +724,7 @@ export class DaxFormatterScene extends DocScene {
                     if (response.action == "ok") {
 
                         element.toggleAttr("disabled", true);
-                        element.innerHTML = Loader.html(false);
+                        element.replaceChildren(Loader.html(false).toFragment());
                         
                         this.generateFormattedPreview(this.formattableMeasures);
 
@@ -814,12 +815,12 @@ export class DaxFormatterScene extends DocScene {
 
     showDataUsageDialog() {
         const dialog = new Alert("data-usage", i18n(strings.dataUsageTitle));
-        let html = `
+        const markup = html`
             <img src="images/dax-formatter${themeController.isDark ? "-dark" : ""}.svg">
             ${i18n(strings.dataUsageMessage)}
             <p><span class="link" href="https://www.daxformatter.com">www.daxformatter.com</span></p>
         `;
-        dialog.show(html);
+        dialog.show(markup);
 
         telemetry.track("Data Usage Dialog");
     }
@@ -831,7 +832,7 @@ export class DaxFormatterScene extends DocScene {
             this.table.addFilter(data => this.measuresFilter(data));
 
             if (this.searchBox.value)
-                this.table.addFilter("name", "like", sanitizeHtml(this.searchBox.value, { allowedTags: [], allowedAttributes: {}}));
+                this.table.addFilter("name", "like", this.searchBox.value);
         }
     }
 

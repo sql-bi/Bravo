@@ -6,6 +6,7 @@
 
 import { ProxyType } from '../controllers/options';
 import { ThemeType } from '../controllers/theme';
+import { html } from '../helpers/html';
 import { OptionStruct, OptionType, Renderer } from '../helpers/renderer';
 import {  _, __ } from '../helpers/utils';
 import { app, auth, host, optionsController } from '../main';
@@ -80,7 +81,7 @@ export class OptionsDialogProxy {
                     value: [ProxyType.Custom, ProxyType.System]
                 },
                 name: i18n(strings.optionProxyCustomCredentials),
-                description: `${i18n(strings.optionProxyCustomCredentialsDescription)} <span class="link open-credential-manager">${i18n(strings.optionProxyCustomCredentialsEdit)}</span>`,
+                description: html`${i18n(strings.optionProxyCustomCredentialsDescription)} <span class="link open-credential-manager">${i18n(strings.optionProxyCustomCredentialsEdit)}</span>`,
                 type: OptionType.switch,
                 reverse: true,
                 onBeforeChange: (e, value) => {

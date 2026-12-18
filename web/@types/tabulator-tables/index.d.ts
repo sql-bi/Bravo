@@ -1014,7 +1014,8 @@ declare module "tabulator-tables" {
                 function - a callback function that returns the string for the cell
                 * Note: setting a tooltip value on a column will override the global setting.
             */
-            tooltip?: string | GlobalTooltipOption | undefined;
+            // Bravo: Tabulator puts a string tooltip, or the value when the tooltip is true, into the page as HTML.
+            tooltip?: GlobalTooltipOption | undefined;
             /** sets css classes on header and cells in this column. (value should be a string containing space separated class names) */
             cssClass?: string | undefined;
             /** sets the column as a row handle, allowing it to be used to drag movable rows. */
@@ -1156,7 +1157,8 @@ declare module "tabulator-tables" {
         string - a string that will be displayed for the tooltip.
         function - a callback function that returns the string for the column header*
         */
-            headerTooltip?: boolean | string | ((column: ColumnComponent) => string) | undefined;
+            // Bravo: a function returns an element, because Tabulator puts a string into the page as HTML.
+            headerTooltip?: boolean | string | ((event: MouseEvent, column: ColumnComponent, onRendered: EmptyCallback) => HTMLElement | null) | undefined;
             /** change the orientation of the column header to vertical* * The headerVertical property can take one of three values:
 
         false - vertical columns disabled (default value)
@@ -1288,7 +1290,7 @@ declare module "tabulator-tables" {
 
         type GroupValuesArg = any[][];
         type TextDirection = 'auto' | 'ltr' | 'rtl';
-        type GlobalTooltipOption = boolean | ((cell: CellComponent) => string);
+        type GlobalTooltipOption = false | ((event: MouseEvent, cell: CellComponent, onRendered: EmptyCallback) => HTMLElement | null);
         type CustomMutator = (
             value: any,
             data: any,
@@ -1326,7 +1328,6 @@ declare module "tabulator-tables" {
         type Formatter =
             | 'plaintext'
             | 'textarea'
-            | 'html'
             | 'money'
             | 'image'
             | 'datetime'
@@ -1344,7 +1345,9 @@ declare module "tabulator-tables" {
             | 'handle'
             | 'rowSelection'
             | 'responsiveCollapse'
-            | ((cell: CellComponent, formatterParams: {}, onRendered: EmptyCallback) => string | HTMLElement);
+            // Bravo: no html formatter, and a function returns nodes, because Tabulator puts a string into the page as
+            // HTML.
+            | ((cell: CellComponent, formatterParams: {}, onRendered: EmptyCallback) => Node | null);
         type FormatterParams =
             | MoneyParams
             | ImageParams

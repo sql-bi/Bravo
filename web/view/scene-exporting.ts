@@ -8,7 +8,7 @@ import { ExportDataStatus } from '../controllers/host';
 import { Utils, _, __ } from '../helpers/utils';
 import { host } from '../main';
 import { Doc } from '../model/doc';
-import { I18n, i18n } from '../model/i18n';
+import { I18n, i18nText } from '../model/i18n';
 import { PBICloudDataset } from '../model/pbi-dataset';
 import { PBIDesktopReport } from '../model/pbi-report';
 import { strings } from '../model/strings';
@@ -23,7 +23,7 @@ export class ExportingScene extends LoaderScene {
     count: number;
 
     constructor(id: string, container: HTMLElement, doc: Doc, count: number) {
-        super(id, container, i18n(strings.exportDataStartExporting), ()=>{
+        super(id, container, i18nText(strings.exportDataStartExporting), ()=>{
             host.abortExportData(doc.type);
         }, true); 
 
@@ -49,11 +49,11 @@ export class ExportingScene extends LoaderScene {
                             progress /= this.count;
 
                             let tableName = job.tables[job.tables.length - 1].name;
-                            this.update(i18n(strings.exportDataExporting, { table: tableName }), Math.max(0.05, progress));
+                            this.update(i18nText(strings.exportDataExporting, { table: tableName }), Math.max(0.05, progress));
                         }
 
                     } else if (job.status == ExportDataStatus.Completed) {
-                        this.update(i18n(strings.exportDataExportingDone), 1);
+                        this.update(i18nText(strings.exportDataExportingDone), 1);
                     } 
                 }
             })

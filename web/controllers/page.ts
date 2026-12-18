@@ -6,7 +6,7 @@
 
 import { Utils } from '../helpers/utils';
 import { Doc } from '../model/doc';
-import { i18n } from '../model/i18n'; 
+import { i18nText } from '../model/i18n';
 import { strings } from '../model/strings';
 import { Scene } from '../view/scene';
 import { AnalyzeModelScene } from '../view/scene-analyze-model';
@@ -30,7 +30,7 @@ export class Page extends View {
     scenes: Scene[] = [];
 
     get name(): string {
-        return i18n(strings[this.type]);
+        return i18nText(strings[this.type]);
     }
 
     get lastScene() {

@@ -4,6 +4,7 @@
  * https://www.sqlbi.com
 */
 
+import { Html, html } from '../helpers/html';
 import { Utils } from '../helpers/utils';
 import { View } from '../view/view';
 
@@ -13,7 +14,7 @@ export interface ControlConfig {
     activable?: boolean
     disable?: boolean
     icon?: string
-    label?: string
+    label?: string | Html
     onClick?: (e: Event) => void
 }
 
@@ -34,7 +35,7 @@ export class Control extends View {
         if (config.icon)
            this.element.classList.add("icon", `icon-${config.icon}`);
         if (config.label)
-            this.element.innerHTML = config.label;
+            this.element.replaceChildren(html`${config.label}`.toFragment());
         else if (config.icon)
             this.element.classList.add("solo");
 

@@ -5,9 +5,10 @@
 */
 
 import { OptionStruct, OptionType, Renderer } from '../helpers/renderer';
+import { html } from '../helpers/html';
 import { Dic, Utils, _ } from '../helpers/utils';
 import { AutoScanEnum } from '../model/dates';
-import { i18n } from '../model/i18n';
+import { i18n, i18nText } from '../model/i18n';
 import { strings } from '../model/strings';
 import { ManageDatesScenePane } from './scene-manage-dates-pane';
 import { Branch, BranchType, TabularBrowser } from './tabular-browser';
@@ -32,7 +33,7 @@ export class ManageDatesSceneInterval extends ManageDatesScenePane {
             },
             {
                 option: "firstYear",
-                parent: i18n(strings.manageDatesYearRange),
+                parent: i18nText(strings.manageDatesYearRange),
                 name: i18n(strings.manageDatesAutoScanFirstYear),
                 description: i18n(strings.manageDatesAutoScanFirstYearDesc),
                 placeholder: i18n(strings.manageDatesAuto),
@@ -47,7 +48,7 @@ export class ManageDatesSceneInterval extends ManageDatesScenePane {
             },
             {
                 option: "lastYear",
-                parent: i18n(strings.manageDatesYearRange),
+                parent: i18nText(strings.manageDatesYearRange),
                 name: i18n(strings.manageDatesAutoScanLastYear),
                 description: i18n(strings.manageDatesAutoScanLastYearDesc),
                 placeholder: i18n(strings.manageDatesAuto),
@@ -62,7 +63,7 @@ export class ManageDatesSceneInterval extends ManageDatesScenePane {
             },
             {
                 option: "autoScan",
-                parent: i18n(strings.manageDatesYearRange),
+                parent: i18nText(strings.manageDatesYearRange),
                 //icon: "date-scan",
                 name: i18n(strings.manageDatesAutoScan),
                 description: i18n(strings.manageDatesAutoScanDesc),
@@ -89,11 +90,11 @@ export class ManageDatesSceneInterval extends ManageDatesScenePane {
             
         ];
 
-        let html = `
+        const markup = html`
             <div class="menu-body-desc">${i18n(strings.manageDatesIntervalDesc)}</div>
             <div class="options"></div>
         `;
-        element.insertAdjacentHTML("beforeend", html);
+        element.append(markup.toFragment());
 
         optionsStruct.forEach(struct => {
             Renderer.Options.render(struct, _(".options", element), this.config);

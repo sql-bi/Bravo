@@ -8,6 +8,13 @@ import { Md5 } from 'ts-md5';
 import { Dispatchable } from '../helpers/dispatchable';
 import { Dic, _ } from '../helpers/utils';
 import { CacheHelper } from './cache';
+export interface NotifyAction {
+    name: string
+    url: string
+    // Opens the address in the hidden frame that downloads files.
+    download?: boolean
+}
+
 export class Notify extends Dispatchable {
 
     id: string;
@@ -18,9 +25,9 @@ export class Notify extends Dispatchable {
     unread: boolean;
     dismissable: boolean;
     temporary: boolean;
-    actions: string;
+    actions: NotifyAction[];
 
-    constructor(message: string, data?: any, actions?: string, dismissable = true, temporary = false, expiration: number = 0) {
+    constructor(message: string, data?: any, actions?: NotifyAction[], dismissable = true, temporary = false, expiration: number = 0) {
         super();
 
         this.message = message;

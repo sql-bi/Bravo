@@ -8,6 +8,7 @@
 */
 
 import { i18n } from '../model/i18n';
+import { Html, html } from './html';
 import { strings } from '../model/strings';
 import { Utils } from './utils';
 
@@ -18,9 +19,9 @@ export interface ContextMenuOptions {
 }
 
 export interface ContextMenuItemOptions {
-    label: string
+    label: string | Html
     type?: ContextMenuItemType
-    markup?: string
+    markup?: Html
     icon?: string
     cssIcon?: string
     shortcut?: string
@@ -55,7 +56,7 @@ export class ContextMenu{
         ContextMenu.closeMenu();
 
         this.position = options.isSticky != null ? options.isSticky : false;
-        this.menuControl = createElement(`<ul class='contextualJs contextualMenu'></ul>`);
+        this.menuControl = createElement(html`<ul class='contextualJs contextualMenu'></ul>`);
 
         if (options.width != "auto")
             this.menuControl.style.width = (options.width != null ? options.width + 'px' : '200px');
@@ -215,21 +216,21 @@ export class ContextMenuItem{
         }
     }
 
-    label (label: string, icon = '', cssIcon = '') {
-        this.element = createElement( `
+    label (label: string | Html, icon = '', cssIcon = '') {
+        this.element = createElement(html`
             <li class='contextualJs contextualMenuItemOuter'>
                 <div class='contextualJs contextualMenuItem static'>
-                    ${icon != ''? `<img src='${icon}' class='contextualJs contextualMenuItemIcon'/>` : `<div class='contextualJs contextualMenuItemIcon ${cssIcon != '' ? cssIcon : ''}'></div>`}
+                    ${icon != ''? html`<img src='${icon}' class='contextualJs contextualMenuItemIcon'/>` : html`<div class='contextualJs contextualMenuItemIcon ${cssIcon != '' ? cssIcon : ''}'></div>`}
                     <span class='contextualJs contextualMenuItemTitle'>${label}</span>
                 </div>
             </li>`);               
     }
 
-    button(label: string, onClick: () => void, shortcut = '', icon = '', cssIcon = '', enabled = true){
-        this.element = createElement( `
+    button(label: string | Html, onClick: () => void, shortcut = '', icon = '', cssIcon = '', enabled = true){
+        this.element = createElement(html`
             <li class='contextualJs contextualMenuItemOuter'>
                 <div class='contextualJs contextualMenuItem ${enabled == true ? '' : 'disabled'}'>
-                    ${icon != ''? `<img src='${icon}' class='contextualJs contextualMenuItemIcon'/>` : `<div class='contextualJs contextualMenuItemIcon ${cssIcon != '' ? cssIcon : ''}'></div>`}
+                    ${icon != ''? html`<img src='${icon}' class='contextualJs contextualMenuItemIcon'/>` : html`<div class='contextualJs contextualMenuItemIcon ${cssIcon != '' ? cssIcon : ''}'></div>`}
                     <span class='contextualJs contextualMenuItemTitle'>${label}</span>
                     <span class='contextualJs contextualMenuItemTip'>${shortcut == ''? '' : shortcut}</span>
                 </div>
@@ -243,14 +244,14 @@ export class ContextMenuItem{
                 }, false);
             } 
     }
-    custom(markup: string){
-        this.element = createElement(`<li class='contextualJs contextualCustomEl'>${markup}</li>`);
+    custom(markup: Html){
+        this.element = createElement(html`<li class='contextualJs contextualCustomEl'>${markup}</li>`);
     }
-    hoverMenu(label: string, items?: ContextMenuItemOptions[], icon = '', cssIcon = '', enabled = true){
-        this.element = createElement(`
+    hoverMenu(label: string | Html, items?: ContextMenuItemOptions[], icon = '', cssIcon = '', enabled = true){
+        this.element = createElement(html`
             <li class='contextualJs contextualHoverMenuOuter'>
                 <div class='contextualJs contextualHoverMenuItem ${enabled == true ? '' : 'disabled'}'>
-                    ${icon != ''? `<img src='${icon}' class='contextualJs contextualMenuItemIcon'/>` : `<div class='contextualJs contextualMenuItemIcon ${cssIcon != '' ? cssIcon : ''}'></div>`}
+                    ${icon != ''? html`<img src='${icon}' class='contextualJs contextualMenuItemIcon'/>` : html`<div class='contextualJs contextualMenuItemIcon ${cssIcon != '' ? cssIcon : ''}'></div>`}
                     <span class='contextualJs contextualMenuItemTitle'>${label}</span>
                     <span class='contextualJs contextualMenuItemOverflow'>></span>
                 </div>
@@ -274,7 +275,7 @@ export class ContextMenuItem{
         }
     }
     multiButton(items: ContextMenuItemOptions[]) {
-        this.element = createElement(`
+        this.element = createElement(html`
             <li class='contextualJs contextualMultiItem'>
             </li>
         `);
@@ -283,11 +284,11 @@ export class ContextMenuItem{
             this.element.appendChild(item.element);
         });
     }
-    subMenu(label: string, items?: ContextMenuItemOptions[], icon = '', cssIcon = '', enabled = true) {
-        this.element = createElement( `
+    subMenu(label: string | Html, items?: ContextMenuItemOptions[], icon = '', cssIcon = '', enabled = true) {
+        this.element = createElement(html`
             <li class='contextualJs contextualMenuItemOuter'>
                 <div class='contextualJs contextualMenuItem ${enabled == true ? '' : 'disabled'}'>
-                    ${icon != ''? `<img src='${icon}' class='contextualJs contextualMenuItemIcon'/>` : `<div class='contextualJs contextualMenuItemIcon ${cssIcon != '' ? cssIcon : ''}'></div>`}
+                    ${icon != ''? html`<img src='${icon}' class='contextualJs contextualMenuItemIcon'/>` : html`<div class='contextualJs contextualMenuItemIcon ${cssIcon != '' ? cssIcon : ''}'></div>`}
                     <span class='contextualJs contextualMenuItemTitle'>${label}</span>
                     <span class='contextualJs contextualMenuItemOverflow'>
                         <span class='contextualJs contextualMenuItemOverflowLine'></span>
@@ -316,12 +317,10 @@ export class ContextMenuItem{
         }
     }
     separator() {
-        this.element = createElement(`<li class='contextualJs contextualMenuSeparator'><span></span></li>`);
+        this.element = createElement(html`<li class='contextualJs contextualMenuSeparator'><span></span></li>`);
     }
 }
 
-function createElement(html: string) {
-    var el = document.createElement('div');
-    el.innerHTML = html;
-    return <HTMLElement>el.firstElementChild;
+function createElement(markup: Html) {
+    return <HTMLElement>markup.toFragment().firstElementChild;
 }

@@ -4,12 +4,14 @@
  * https://www.sqlbi.com
 */
 
+import { html } from '../helpers/html';
 import { Dic, Utils, _, __ } from '../helpers/utils';
 import { host, optionsController, telemetry } from '../main';
 import { ManageDatesPBIDesktopReportConfigurationRequest, ManageDatesPreviewChangesFromPBIDesktopReportRequest } from '../controllers/host';
 import { DateConfiguration } from '../model/dates';
 import { Doc } from '../model/doc';
-import { i18n } from '../model/i18n';
+import { i18n, i18nText } from '../model/i18n';
+import { tabulatorTextColumns } from '../model/extend-tabulator';
 import { strings } from '../model/strings';
 import { PBIDesktopReport } from '../model/pbi-report';
 import { AppError } from '../model/exceptions';
@@ -48,7 +50,7 @@ export class ManageDatesPreviewScene extends DocScene {
     applyButton: HTMLElement;
 
     constructor(id: string, container: HTMLElement, path: string[], doc: Doc, type: PageType, dateConfiguration: DateConfiguration) {
-        super(id, container, [...path, i18n(strings.manageDatesPreview)], doc, type, false, ()=>{
+        super(id, container, [...path, i18nText(strings.manageDatesPreview)], doc, type, false, ()=>{
             host.abortManageDatesPreviewChanges();
         }); 
 
@@ -341,7 +343,7 @@ export class ManageDatesPreviewScene extends DocScene {
         let hasHolidays = this.hasHolidays(changes);
         let hasTimeIntelligence = this.hasTimeIntelligence(changes);
 
-        let html = `
+        const markup = html`
             <div class="cols">
                 <div class="coll browser-pane">
                 </div>
@@ -357,15 +359,15 @@ export class ManageDatesPreviewScene extends DocScene {
                 <div class="do-proceed button enable-if-editable" disabled>${i18n(strings.manageDatesApplyCtrlTitle)}</div>
             </div>
         `;
-        this.body.insertAdjacentHTML("beforeend", html); 
+        this.body.append(markup.toFragment());
 
         let treeMenuItems: Dic<MenuItem> = {
             "date-tree": {
                 name: i18n(hasHolidays ? strings.manageDatesMenuPreviewTreeDateHolidays : strings.manageDatesMenuPreviewTreeDate),
                 onRender: element => {
-                    element.insertAdjacentHTML("beforeend", `
+                    element.append(html`
                         <div class="columns-browser changes-browser"></div>
-                    `);
+                    `.toFragment());
                 },
                 onChange: element => {
                     this.selectOnMenuChange(".columns-browser");
@@ -377,9 +379,9 @@ export class ManageDatesPreviewScene extends DocScene {
             treeMenuItems["tm-tree"] = {
                 name: i18n(strings.manageDatesMenuPreviewTreeTimeIntelligence),
                 onRender: element => {
-                    element.insertAdjacentHTML("beforeend", `
+                    element.append(html`
                         <div class="measures-browser changes-browser"></div>
-                    `);
+                    `.toFragment());
                 },
                 onChange: element => {
                     this.selectOnMenuChange(".measures-browser");
@@ -392,9 +394,9 @@ export class ManageDatesPreviewScene extends DocScene {
             "sample-preview": {
                 name: i18n(strings.manageDatesMenuPreviewTable),
                 onRender: element => {
-                    element.insertAdjacentHTML("beforeend", `
+                    element.append(html`
                         <div class="table-preview"></div>
-                    `);
+                    `.toFragment());
                 }
             },
             "expression-preview": {
@@ -483,7 +485,7 @@ export class ManageDatesPreviewScene extends DocScene {
 
         telemetry.track("Manage Dates: Apply");
         
-        let savingScene = new LoaderScene(Utils.DOM.uniqueId(), this.element.parentElement, i18n(strings.manageDatesCreatingTables));
+        let savingScene = new LoaderScene(Utils.DOM.uniqueId(), this.element.parentElement, i18nText(strings.manageDatesCreatingTables));
         this.push(savingScene);
 
 
@@ -532,9 +534,9 @@ export class ManageDatesPreviewScene extends DocScene {
                         const item = <Branch>cell.getData();
                         if (Utils.Obj.isSet(item.attributes)) {
                             let statusText = ChangeType[item.attributes];
-                            return `<span class="status-${statusText}" title="${i18n((<any>strings)[`changeStatus${statusText}Title`])}">${i18n((<any>strings)[`changeStatus${statusText}`])}</span>`;
+                            return html`<span class="status-${statusText}" title="${i18n((<any>strings)[`changeStatus${statusText}Title`])}">${i18n((<any>strings)[`changeStatus${statusText}`])}</span>`.toFragment();
                         } else {
-                            return "";
+                            return null;
                         }
                     }
                 }
@@ -614,10 +616,9 @@ export class ManageDatesPreviewScene extends DocScene {
             placeholder: " ", // This fixes scrollbar appearing with empty tables
             columnDefaults:{
                 maxWidth: (columnsCount > 4 ? 100 : 1000),
-                tooltip: true,
-                headerTooltip: true
             },
             autoColumns: true,
+            autoColumnsDefinitions: tabulatorTextColumns,
             data: data
         });
     }

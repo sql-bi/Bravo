@@ -7,7 +7,7 @@
 import { ExceptionDetails, Host, ProblemDetails } from '../controllers/host';
 import { Dic, Utils } from '../helpers/utils';
 import { app, logger, telemetry } from '../main';
-import { I18n, i18n } from '../model/i18n';
+import { I18n, i18nText } from '../model/i18n';
 import { pii } from './pii';
 import { strings } from './strings';
 
@@ -44,7 +44,7 @@ export class AppError {
 
     private constructor(type: AppErrorType, message?: string, code?: number, traceId?: string, details?: string, exception?: ExceptionDetails) {
         if (!message)
-            message = i18n(strings.errorUnspecified);
+            message = i18nText(strings.errorUnspecified);
 
         this.message = message;
         this.details = details;
@@ -58,18 +58,18 @@ export class AppError {
         this.exception = exception;
     }
 
-    // Callers that put the text into HTML leave out the exception: its stack trace has characters such as < and >.
+    // The stack trace is long, so only the text that "Copy Error" copies includes it.
     toString(anonymize = false, includeTraceId = true, includeVersion = true, includeException = false) {
 
         const text = (value: string) => (anonymize ? Utils.Obj.anonymize(value, pii) : value);
 
-        let lines = [`${ i18n(strings.error) }${ this.code ? ` ${this.type != AppErrorType.Managed ? "HTTP/" : "" }${ this.code }` : "" }: ${ text(this.message) }`];
+        let lines = [`${ i18nText(strings.error) }${ this.code ? ` ${this.type != AppErrorType.Managed ? "HTTP/" : "" }${ this.code }` : "" }: ${ text(this.message) }`];
         if (this.details)
             lines.push(text(this.details));
         if (includeTraceId && this.traceId)
-            lines.push(`${ i18n(strings.traceId) }: ${this.traceId}`);
+            lines.push(`${ i18nText(strings.traceId) }: ${this.traceId}`);
         if (includeVersion && app)
-            lines.push(`${i18n(strings.version)}: ${app.currentVersion.toString()}`);
+            lines.push(`${i18nText(strings.version)}: ${app.currentVersion.toString()}`);
         if (includeException && this.exception)
             lines.push(text(this.exception.stackTrace));
 
@@ -85,12 +85,12 @@ export class AppError {
         // Not authorized: the page doesn't have the host's API key. This never asks for a Power BI sign-in.
         if (problem.status == Utils.ResponseStatusCode.NotAuthorized) {
             errorType = AppErrorType.Response;
-            errorMessage = i18n(strings.errorPageNotConnected);
+            errorMessage = i18nText(strings.errorPageNotConnected);
 
         // A feature's problem: its message, with the technical message of its cause as the details
         } else if (problem.type in problemMessages) {
             errorType = AppErrorType.Response;
-            errorMessage = i18n(problemMessages[problem.type]);
+            errorMessage = i18nText(problemMessages[problem.type]);
             errorDetails = problem.detail;
 
         // A file over the host's limit
@@ -98,22 +98,22 @@ export class AppError {
             errorType = AppErrorType.Response;
             // No decimals: "100 MB" rather than "100.00 MB".
             const limit = Utils.Format.bytes(Host.MAX_VPAX_FILE_SIZE, I18n.instance.locale.locale, 0);
-            errorMessage = i18n(strings.errorFileTooLarge, { limit });
+            errorMessage = i18nText(strings.errorFileTooLarge, { limit });
 
         // Aborted
         } else if (problem.status == Utils.ResponseStatusCode.Aborted) {
             errorType = AppErrorType.Abort;
-            errorMessage = i18n(strings.errorAborted);
+            errorMessage = i18nText(strings.errorAborted);
 
         // Timeout
         } else if (problem.status == Utils.ResponseStatusCode.Timeout) {
             errorType = AppErrorType.Abort;
-            errorMessage = i18n(strings.errorTimeout);
+            errorMessage = i18nText(strings.errorTimeout);
 
         // HTTP error (unhandled)
         } else {
             errorType = AppErrorType.Response;
-            errorMessage = problem.title ? problem.title : i18n(strings.errorUnspecified);
+            errorMessage = problem.title ? problem.title : i18nText(strings.errorUnspecified);
             if (errorMessage.trim().slice(-1) != ".") errorMessage += ".";
 
             errorDetails = problem.detail;
@@ -125,7 +125,7 @@ export class AppError {
     }
 
     static InitFromProblemCode(code: AppProblem, message?: string, details?: string) {
-        if (!message) message = i18n((<any>strings)[`error${AppProblem[code]}`]);
+        if (!message) message = i18nText((<any>strings)[`error${AppProblem[code]}`]);
 
         return new AppError(AppErrorType.Managed, message, code, undefined, details);
     }

@@ -12,6 +12,7 @@
 
 import Draggabilly from 'draggabilly';
 import { Dispatchable } from '../helpers/dispatchable';
+import { html } from '../helpers/html';
 import { _, __, Utils } from '../helpers/utils';
 
 const TAB_CONTENT_MARGIN = 9
@@ -42,7 +43,7 @@ const closest = (value:number, array: any[]) => {
   return closestIndex
 }
 
-const tabTemplate = `
+const tabTemplate = html`
   <div class="chrome-tab">
     <div class="chrome-tab-dividers"></div>
     <div class="chrome-tab-background">
@@ -221,13 +222,11 @@ export class ChromeTabs extends Dispatchable {
           }
         `
       })
-      this.styleEl.innerHTML = styleHTML
+      this.styleEl.textContent = styleHTML
     }
 
     createNewTabEl() {
-      const div = document.createElement('div')
-      div.innerHTML = tabTemplate
-      return <HTMLElement>div.firstElementChild
+      return <HTMLElement>tabTemplate.toFragment().firstElementChild
     }
 
     addTab(tabProperties: ChromeTabsProperties, { animate = true, background = false } = {}) {

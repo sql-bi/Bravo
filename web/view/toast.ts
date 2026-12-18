@@ -4,24 +4,25 @@
  * https://www.sqlbi.com
 */
 
+import { Html, html } from '../helpers/html';
 import { _, __ } from '../helpers/utils';
 import { View } from './view';
 
 export class Toast extends View {
 
-    constructor(id: string, message: string, timeout = 10000) {
+    constructor(id: string, message: string | Html, timeout = 10000) {
         super(`toast-${id}`, document.body);
 
         this.element.classList.add("toast");
 
-        let html = `
+        const markup = html`
             <div class="content">
                 <div class="unread"></div>
                 <span>${message}</span>
             </div>
         `;
         
-        this.element.insertAdjacentHTML("beforeend", html);
+        this.element.append(markup.toFragment());
 
         this.element.addEventListener("click", e => {
             e.preventDefault();

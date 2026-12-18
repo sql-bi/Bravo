@@ -5,7 +5,8 @@
 */
 
 import { auth, optionsController, telemetry, themeController } from "../main";
-import { i18n } from '../model/i18n'; 
+import { Html, html } from '../helpers/html';
+import { i18n, i18nText } from '../model/i18n';
 import { ThemeChangeArg, ThemeType } from '../controllers/theme';
 import { __, _, Dic } from '../helpers/utils';
 import { strings } from '../model/strings';
@@ -18,29 +19,29 @@ export class Sidebar extends View {
 
     static DEFAULT_USER_PICTURE = "images/user.svg";
 
-    items: Dic<string> = {};
+    items: Dic<string | Html> = {};
     currentItem: string;
     collapsed = false;
 
-    constructor(id: string, container: HTMLElement, items: Dic<string>, autoSelect = false) {
+    constructor(id: string, container: HTMLElement, items: Dic<string | Html>, autoSelect = false) {
         super(id, container);
 
         this.items = items;
 
-        let html = `
+        const markup = html`
             <header>
                 <div id="ctrl-burger" class="ctrl icon-menu solo" title="${i18n(strings.menuCtrlTitle)}"></div>
                 <div class="logo hide-if-collapsed"><img src="images/bravo-shadows.svg" alt="${i18n(strings.appName)}"></div>
                 <div class="spacer"></div>
             </header>
             <div class="side-menu">
-                ${Object.keys(this.items).map(id => `
+                ${Object.keys(this.items).map(id => html`
                     <div id="item-${id}" class="item">
                         <span class="selector"></span>
                         <span class="icon icon-${id}"></span>
                         <span class="name hide-if-collapsed">${this.items[id]}</span>
                     </div>
-                `).join("")}
+                `)}
             </div>
             <footer>
                 <div id="ctrl-options" class="ctrl icon-options solo" title="${i18n(strings.settingsCtrlTitle)}"></div>
@@ -51,7 +52,7 @@ export class Sidebar extends View {
 
             </footer>
         `;
-        this.element.insertAdjacentHTML("beforeend", html);
+        this.element.append(markup.toFragment());
 
         // Auto Select first item
         if (autoSelect) {
@@ -111,11 +112,11 @@ export class Sidebar extends View {
         });
 
         auth.on(["signedIn", "avatarUpdated"], (account: Account) => {
-            this.changeProfilePicture(i18n(strings.signedInCtrlTitle, {name: account.username}), account.avatar);
+            this.changeProfilePicture(i18nText(strings.signedInCtrlTitle, {name: account.username}), account.avatar);
         });
 
         auth.on("signedOut", () => {
-            this.changeProfilePicture(i18n(strings.signInCtrlTitle));
+            this.changeProfilePicture(i18nText(strings.signInCtrlTitle));
         });
 
         _("#ctrl-options", this.element).addEventListener("click", e => {

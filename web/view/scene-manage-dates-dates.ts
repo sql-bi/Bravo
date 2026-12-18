@@ -5,6 +5,7 @@
 */
 
 import { OptionStruct, OptionType, Renderer } from '../helpers/renderer';
+import { html } from '../helpers/html';
 import { _ } from '../helpers/utils';
 import { i18n } from '../model/i18n';
 import { strings } from '../model/strings';
@@ -91,7 +92,7 @@ export class ManageDatesSceneDates extends ManageDatesScenePane {
                 parent: "region",
                 name: i18n(strings.manageDatesISOCustomFormatName),
                 description: i18n(strings.manageDatesISOCustomFormatDesc),
-                attributes: `placeholder="${i18n(strings.manageDatesISOFormatOtherPlaceholder)}" maxlength="5"`,
+                attributes: html`placeholder="${i18n(strings.manageDatesISOFormatOtherPlaceholder)}" maxlength="5"`,
                 toggledBy: {
                     option: "region",
                     value: "{custom}"
@@ -120,11 +121,11 @@ export class ManageDatesSceneDates extends ManageDatesScenePane {
             },
         ];
 
-        let html = `
+        const markup = html`
             <div class="menu-body-desc">${i18n(strings.manageDatesDatesDesc)}</div>
             <div class="options"></div>
         `;
-        element.insertAdjacentHTML("beforeend", html);
+        element.append(markup.toFragment());
 
         optionsStruct.forEach(struct => {
             Renderer.Options.render(struct, _(".options", element), this.config);

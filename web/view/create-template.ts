@@ -4,6 +4,7 @@
  * https://www.sqlbi.com
 */
 
+import { html } from '../helpers/html';
 import { Dic, Utils, _ } from '../helpers/utils';
 import { host, logger } from '../main';
 import { DateConfiguration, dateConfigurationName } from '../model/dates';
@@ -41,7 +42,7 @@ export class CreateTemplate extends Dialog {
             { name: i18n(strings.dialogCancel), action: "cancel", className: "button-alt" } 
         ]);
 
-        const html = `
+        const markup = html`
             <p class="form-section">
                 <label>${i18n(strings.devCreateTemplateLabelName)}</label>
                 <input type="text" class="template-name wide">
@@ -54,7 +55,7 @@ export class CreateTemplate extends Dialog {
                 ${i18n(strings.devCreateTemplateNotes)}
             </p>
         `;
-        this.body.insertAdjacentHTML("beforeend", html);
+        this.body.append(markup.toFragment());
 
         this.okButton = _(".button[data-action=ok]", this.element);
 

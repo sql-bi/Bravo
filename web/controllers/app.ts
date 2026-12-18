@@ -4,6 +4,7 @@
  * https://www.sqlbi.com
 */
 
+import { Html } from "../helpers/html";
 import { Dic, _, __, Utils } from "../helpers/utils";
 import { strings } from '../model/strings';
 import { Sidebar } from '../view/sidebar';
@@ -15,7 +16,7 @@ import { Connect, ConnectResponse } from '../view/connect';
 import { Sheet } from './sheet';
 import { PageType } from './page';
 import { host, logger, notificationCenter, optionsController, telemetry } from '../main';
-import { i18n } from '../model/i18n'; 
+import { i18n, i18nText } from '../model/i18n'; 
 import { PBICloudDatasetOpenWebMessage, PBIDesktopReportOpenWebMessage, UnknownWebMessage, VpaxFileOpenWebMessage, WebMessageType } from '../model/message';
 import { Notify } from './notifications';
 import { NotificationSidebar } from '../view/notification-sidebar';
@@ -69,7 +70,7 @@ export class App {
         this.currentVersion = version;
 
         let mainPane = _("#main-pane");
-        let sidebarItems: Dic<string> = {};
+        let sidebarItems: Dic<Html> = {};
         for(let type in PageType) {
             sidebarItems[type] = i18n((<any>strings)[type]);
         }
@@ -437,7 +438,10 @@ export class App {
                 this.newVersion = newVersion;
 
                 if (automatic && newVersion) {
-                    notificationCenter.add(new Notify(i18n(strings.updateMessage, { version: newVersion.info.version }), newVersion.info, `<span class="link" href="${newVersion.info.downloadUrl}" target="downloader">${i18n(strings.appUpdateDownload)}</span> &nbsp;&nbsp; <span class="link" href="${newVersion.info.changelogUrl}">${i18n(strings.appUpdateViewDetails)}</span>`, false, true));
+                    notificationCenter.add(new Notify(i18nText(strings.updateMessage, { version: newVersion.info.version }), newVersion.info, [
+                        { name: i18nText(strings.appUpdateDownload), url: newVersion.info.downloadUrl, download: true },
+                        { name: i18nText(strings.appUpdateViewDetails), url: newVersion.info.changelogUrl },
+                    ], false, true));
                 }
 
                 return newVersion;

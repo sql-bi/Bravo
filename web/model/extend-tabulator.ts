@@ -42,6 +42,39 @@ export function tabulatorTreeChildrenFilter(data: any, params: TabulatorTreeChil
     return matchNode(data);
 }
 
+/**
+ * Shows the cell's value in its tooltip as text. With tooltip: true, Tabulator would put the value into the page as
+ * HTML.
+ */
+export function tabulatorTextTooltip(event: MouseEvent, cell: Tabulator.CellComponent) {
+    return textElement(cell.getValue());
+}
+
+/**
+ * Column definitions for autoColumns that show the data's keys and values as text. Tabulator would put each key into
+ * its column's header as HTML.
+ */
+export function tabulatorTextColumns(columns: Tabulator.ColumnDefinition[]): Tabulator.ColumnDefinition[] {
+    return columns.map(column => ({
+        ...column,
+        titleFormatter: () => new Text(column.title),
+        headerTooltip: () => textElement(column.title),
+        tooltip: tabulatorTextTooltip,
+    }));
+}
+
+/**
+ * An element that holds the value as text, or null when there's nothing to show, so that Tabulator shows no tooltip.
+ */
+function textElement(value: unknown) {
+    if (value === null || value === undefined || value === "")
+        return null;
+
+    const element = document.createElement("div");
+    element.textContent = String(value);
+    return element;
+}
+
 export function tabulatorGetAllRows(table: Tabulator) {
 
     let rows: Tabulator.RowComponent[] = [];

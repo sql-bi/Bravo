@@ -9,7 +9,8 @@ import { ContextMenu } from '../helpers/contextmenu';
 import { Dic, Utils, _, __ } from '../helpers/utils';
 import { optionsController, themeController } from '../main';
 import { Doc, DocType } from '../model/doc';
-import { i18n } from '../model/i18n'; 
+import { html } from '../helpers/html';
+import { i18n, i18nText } from '../model/i18n';
 import { strings } from '../model/strings';
 import { ChromeTabs, ChromeTabsMenuEvent } from "./chrome-tabs";
 import { View } from './view';
@@ -36,7 +37,7 @@ export class Tabs extends View {
         super(id, container);
 
         // Chrome tabs
-        let html = `
+        const markup = html`
             <div class="chrome-tabs empty">
                 <div class="chrome-tabs-add ctrl icon-add">${i18n(strings.addCtrlTitle)}</div>
                 <div class="chrome-tabs-content"></div>
@@ -45,7 +46,7 @@ export class Tabs extends View {
             </div>
             <div class="content"></div>
         `;
-        this.element.insertAdjacentHTML("beforeend", html);
+        this.element.append(markup.toFragment());
         
         this.chromeTabsElement = _(".chrome-tabs", this.element);
         this.chromeTabs = new ChromeTabs();
@@ -105,7 +106,7 @@ export class Tabs extends View {
 
         this.tabIncremental++;
 
-        let name = (doc ? doc.name : `${i18n(strings.defaultTabName)}-${this.tabIncremental}`);
+        let name = (doc ? doc.name : `${i18nText(strings.defaultTabName)}-${this.tabIncremental}`);
         this.tabs[id] = name;
 
         this.trigger("add", <AddedTabInfo>{ id: id, doc: doc });

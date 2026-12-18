@@ -5,6 +5,7 @@
 */
 
 import { host, pbiDesktop } from '../main';
+import { html } from '../helpers/html';
 import { Utils, _, __ } from '../helpers/utils';
 import { Doc, DocType } from '../model/doc';
 import { strings } from '../model/strings';
@@ -24,13 +25,13 @@ export class ConnectLocal extends ConnectMenuItem {
 
         this.tableId = Utils.DOM.uniqueId();
 
-        let html = `
+        const markup = html`
             <div class="list">
                 <div id="${this.tableId}" class="table"></div>
                 <span class="browse-reports link">${i18n(strings.connectBrowse)}...</span>
             </div>
         `;
-        this.element.insertAdjacentHTML("beforeend", html);
+        this.element.append(markup.toFragment());
 
         // Browse
         _(".browse-reports", this.element).addEventListener("click", e => {
@@ -87,7 +88,7 @@ export class ConnectLocal extends ConnectMenuItem {
                 height: "calc(100% - 28px)",
                 headerVisible: false,
                 layout: "fitColumns",
-                placeholder: i18n(strings.errorReportsEmptyListing),
+                placeholder: i18n(strings.errorReportsEmptyListing).toString(),
                 initialSort:[
                     {column: "reportName", dir: "asc"}, 
                 ],
@@ -96,7 +97,7 @@ export class ConnectLocal extends ConnectMenuItem {
                         field: "reportName", 
                         formatter: (cell) => {
                             let report = <PBIDesktopReport>cell.getData();
-                            return `<span class="icon-pbix">${report.reportName}</span>`;
+                            return html`<span class="icon-pbix">${report.reportName}</span>`.toFragment();
                         }
                     }
                 ],
@@ -147,7 +148,7 @@ export class ConnectLocal extends ConnectMenuItem {
 
             let overlay = document.createElement("div");
             overlay.classList.add("observing");
-            overlay.innerHTML = `
+            overlay.append(html`
                 <div class="notice">
                     <div class="waiting-logo icon-powerbi"></div>
                     <p>
@@ -155,7 +156,7 @@ export class ConnectLocal extends ConnectMenuItem {
                         <span class="cancel-observing link">${i18n(strings.powerBiObservingCancel)}</span>
                     </p>
                 </div>
-            `;
+            `.toFragment());
             _(".list", this.element).append(overlay);
 
             _(".cancel-observing", overlay).addEventListener("click", e => {

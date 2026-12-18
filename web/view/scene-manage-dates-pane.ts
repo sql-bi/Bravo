@@ -9,7 +9,7 @@ import { OptionValidation } from '../helpers/renderer';
 import { host } from '../main';
 import { DateConfiguration, TableValidation } from '../model/dates';
 import { Doc } from '../model/doc';
-import { i18n } from '../model/i18n';
+import { i18n, i18nText } from '../model/i18n';
 import { PBIDesktopReport } from '../model/pbi-report';
 import { strings } from '../model/strings';
 import { ManageDatesConfig } from './scene-manage-dates';
@@ -84,7 +84,7 @@ export class ManageDatesScenePane {
             return new Promise<OptionValidation>((resolve, reject)=>{
                 resolve(<OptionValidation>{ 
                     valid: false,
-                    message: i18n(strings.tableValidationInvalid) 
+                    message: i18nText(strings.tableValidationInvalid) 
                 });
             });
         }
@@ -107,7 +107,7 @@ export class ManageDatesScenePane {
 
                 return <OptionValidation>{ 
                     valid: valid,
-                    message: i18n(valid ? strings.tableValidationValid : strings.tableValidationInvalid) 
+                    message: i18nText(valid ? strings.tableValidationValid : strings.tableValidationInvalid) 
                 };
 
             }).catch(ignore => {
@@ -115,7 +115,7 @@ export class ManageDatesScenePane {
                 this.config.update(validationField, TableValidation.InvalidNamingRequirements, !silentUpdate);
                 return <OptionValidation>{ 
                     valid: false,
-                    message: i18n(strings.tableValidationInvalid) 
+                    message: i18nText(strings.tableValidationInvalid) 
                 }
             });
         }

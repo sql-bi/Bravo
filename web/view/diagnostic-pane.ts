@@ -8,6 +8,7 @@ import { Logger, LogMessage, LogMessageUpdate } from '../controllers/logger';
 import { ContextMenu, ContextMenuItemOptions, ContextMenuItemType } from '../helpers/contextmenu';
 import { Utils, _, __ } from '../helpers/utils';
 import { host, logger, optionsController } from '../main';
+import { html } from '../helpers/html';
 import { I18n, i18n } from '../model/i18n';
 import { strings } from '../model/strings';
 import { View } from './view';
@@ -23,7 +24,7 @@ export class DiagnosticPane extends View {
     constructor(id: string, container: HTMLElement, title: string) {
         super(id, container);
 
-        let html = `
+        const markup = html`
             <div class="toolbar">
                 <div class="title">${title}</div>
                 <div class="controls"> 
@@ -44,7 +45,7 @@ export class DiagnosticPane extends View {
             <div class="log"></div>
         `;
 
-        this.element.insertAdjacentHTML("beforeend", html);
+        this.element.append(markup.toFragment());
 
         this.logTable = _(".log", this.element);
         this.diagnosticLevelElement = <HTMLSelectElement>_(".diagnostic-level", this.element);
@@ -121,7 +122,7 @@ export class DiagnosticPane extends View {
 
     appendMessage(message: LogMessage) {
 
-        let html = `
+        const markup = html`
             <div class="item ${message.className ? message.className : ""}" data-message="${message.id}">
                 <div class="message">
                     <div class="name">${message.name}</div> 
@@ -132,7 +133,7 @@ export class DiagnosticPane extends View {
                 </div>
             </div>
         `;
-        this.logTable.insertAdjacentHTML("beforeend", html);
+        this.logTable.append(markup.toFragment());
 
         let item = _(`.item[data-message=${message.id}]`, this.logTable);
 

@@ -4,9 +4,8 @@
  * https://www.sqlbi.com
 */
 
-import * as sanitizeHtml from 'sanitize-html'
 import { Utils } from '../helpers/utils'
-import { i18n } from './i18n'
+import { i18nText } from './i18n'
 import { strings } from './strings'
 
 export interface DateConfiguration {
@@ -156,33 +155,29 @@ export interface DateTemplate {
     hasPackage?: boolean
 }
 
-export function sanitizeTemplates(templates: DateTemplate[]) {
-    let sanitized: DateTemplate[] = [];
+export function withDefaultNames(templates: DateTemplate[]) {
     templates.forEach(template => {
-        template.name = (template.name ?
-            sanitizeHtml(template.name, { allowedTags: [], allowedAttributes: {}}) :
-            i18n(strings.devDefaultTemplateName)
-        );
-        sanitized.push(template);
+        if (!template.name)
+            template.name = i18nText(strings.devDefaultTemplateName);
     });
-    return sanitized;
+    return templates;
 }
 
 export function dateConfigurationName(dateConfiguration: DateConfiguration) {
-    let name = dateConfiguration.name || i18n(strings.devDefaultTemplateName);
+    let name = dateConfiguration.name || i18nText(strings.devDefaultTemplateName);
     const nameStr = `manageDatesTemplateName${Utils.Text.pascalCase(name)}`;
     if (nameStr in strings)
-        name = i18n((<any>strings)[nameStr]); 
+        name = i18nText((<any>strings)[nameStr]); 
 
     if (dateConfiguration.template) {
         if (dateConfiguration.template.name)
             name = dateConfiguration.template.name;
 
-        name += ` (${i18n(strings[`devTemplatesType${dateConfiguration.template.type == DateTemplateType.User ? "User" : "Organization"}`])})`;
+        name += ` (${i18nText(strings[`devTemplatesType${dateConfiguration.template.type == DateTemplateType.User ? "User" : "Organization"}`])})`;
     }
 
     if (dateConfiguration.isCurrent)
-        name += ` (${i18n(strings.manageDatesTemplateNameCurrent)})`;
+        name += ` (${i18nText(strings.manageDatesTemplateNameCurrent)})`;
 
     return name;
 }

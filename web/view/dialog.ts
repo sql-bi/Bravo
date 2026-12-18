@@ -6,12 +6,13 @@
 
 import { _, __ } from '../helpers/utils';
 import { optionsController } from '../main';
+import { Html, html } from '../helpers/html';
 import { i18n } from '../model/i18n';
 import { strings } from '../model/strings';
 import { View } from './view';
 
 export interface DialogButton {
-    name: string
+    name: string | Html
     action: string
     className?: string
     disabled?: boolean
@@ -31,39 +32,39 @@ export class Dialog extends View {
         return (optionsController.options.customOptions.alerts[this.id] !== false);
     }
 
-    constructor(id: string, container: HTMLElement, title: string, buttons: DialogButton[], iconClass = "", neverShowAgain = false, showX: "auto" | boolean = "auto") {
+    constructor(id: string, container: HTMLElement, title: string | Html, buttons: DialogButton[], iconClass = "", neverShowAgain = false, showX: "auto" | boolean = "auto") {
 
         super(`dialog-${id}`, container);
         if (!this.canShow) this.element.toggle(false);
 
         this.element.classList.add("dialog");
 
-        let html = `
+        const markup = html`
             <div class="dialog-back"></div>
             <div class="dialog-front">
-                ${title || iconClass || showX == true ? `
+                ${title || iconClass || showX == true ? html`
                     <header>
-                        <h1${iconClass ? ` class="${iconClass}"` : ""}>${title ? title : ""}</h1>
+                        <h1${iconClass ? html` class="${iconClass}"` : ""}>${title ? title : ""}</h1>
                         <div class="ctrl-close ctrl icon-close solo"></div>
                     </header>
                 ` : "" }
                 <div class="content"></div>
                 <footer>
-                    ${neverShowAgain ? `
+                    ${neverShowAgain ? html`
                         <div class="never-show-again">
                             <label><input type="checkbox" class="remember"> ${i18n(strings.dialogNeverShowAgain)}</label>
                         </div>
                     ` : ""} 
-                    ${buttons.map((button: DialogButton) => `
+                    ${buttons.map((button: DialogButton) => html`
                         <div class="button ${button.className ? button.className : ""}" data-action="${button.action}" ${button.disabled ? "disabled" : ""}>
                             ${button.name}
                         </div>
-                    `).join("")}
+                    `)}
                 </footer>
             </div>
         `;
         
-        this.element.insertAdjacentHTML("beforeend", html);
+        this.element.append(markup.toFragment());
         this.body = _(".content", this.element);
 
         __("footer .button", this.element).forEach((button: HTMLElement) => {

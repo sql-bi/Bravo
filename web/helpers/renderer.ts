@@ -6,7 +6,8 @@
 
 import { OptionsStore } from '../controllers/options';
 import { Utils, _, __ } from '../helpers/utils';
-import { i18n } from '../model/i18n';
+import { i18n, i18nText } from '../model/i18n';
+import { Html, html } from './html';
 import { strings } from '../model/strings';
 import { ContextMenu } from './contextmenu';
 
@@ -15,18 +16,18 @@ export interface OptionStruct {
     option?: string
     icon?: string
     bold?: boolean
-    placeholder?: string
+    placeholder?: string | Html
     readonly?: boolean
     lockedByPolicy?: boolean
     parent?: string
-    name?: string
-    description?: string
-    additionalNotes?: string
-    attributes?: string
+    name?: string | Html
+    description?: string | Html
+    additionalNotes?: string | Html
+    attributes?: Html
     cssClass?: string
     type: OptionType
     valueType?: "string"|"number"|"boolean"
-    values?: (string | number)[][]
+    values?: (string | number | Html)[][]
     range?: number[]
     value?: any
     toggledBy?: OptionToggler
@@ -34,7 +35,7 @@ export interface OptionStruct {
     invalidTooltip?: string
     silentUpdate?: boolean
     reverse?: boolean
-    customHtml?: ()=> string
+    customHtml?: () => Html
     validation?: (name: string, value: string, initial: boolean) => Promise<OptionValidation>
     onBeforeChange?: (e: Event, value: any) => Promise<boolean>
     onChange?: (e: Event, value: any) => void
@@ -68,21 +69,20 @@ export module Renderer {
 
     export module Text {
 
-        export function renderExpandable(text: string, maxLength: number, thresholdLength?: number, more?: string, less?: string) {
+        export function renderExpandable(text: string, maxLength: number, thresholdLength?: number, more?: string | Html, less?: string | Html) {
             if (!thresholdLength) thresholdLength = maxLength;
             if (!more) more = i18n(strings.more);
             if (!less) less = i18n(strings.less);
             if (text.length >= thresholdLength) {
                 let blocks = Utils.Text.splinter(text, maxLength);
-                let html = `
+                return html`
                     <span class="expandable">
                         ${blocks[0]} <span class="expandable-content">${blocks[1]}</span> 
                         <span class="expander" data-more="${more}" data-less="${less}">${more}</span>
                     </span>
                 `;
-                return html;
             } else {
-                return text;
+                return html`${text}`;
             }
         }
     }
@@ -91,7 +91,7 @@ export module Renderer {
 
         export function render(struct: OptionStruct, element: HTMLElement, store: OptionsStore<any>) {
 
-            let id = Utils.Text.slugify(struct.id ? struct.id : (struct.option ? struct.option : struct.name)); //Utils.DOM.uniqueId()
+            let id = Utils.Text.slugify(struct.id ? struct.id : (struct.option ? struct.option : struct.name.toString())); //Utils.DOM.uniqueId()
             let value = (Utils.Obj.isSet(struct.value) ? struct.value : (struct.option ? store.getOption(struct.option) : ""));
             let valid = (struct.option ? store.isValid(struct.option) : true);
             let valueType = (struct.valueType ? struct.valueType : 
@@ -99,34 +99,34 @@ export module Renderer {
                  struct.type == OptionType.number ? "number": 
                  "string")));
 
-            let ctrlHtml = "";
+            let ctrlHtml = html``;
             switch (struct.type) {
                 case OptionType.button: 
                 case OptionType.buttonAlt: 
-                    ctrlHtml = `
+                    ctrlHtml = html`
                         <div class="listener button${ struct.type == OptionType.buttonAlt ? " button-alt" : ""}" ${struct.readonly || struct.lockedByPolicy ? "disabled" : ""} ${struct.attributes ? struct.attributes : ""}>${value}</div>
                     `;
                     break;
 
                 case OptionType.description:
-                    ctrlHtml = `
+                    ctrlHtml = html`
                         <div class="notice" ${struct.attributes ? struct.attributes : ""}>${struct.description}</div>
                     `;
                     break;
 
                 case OptionType.select:
 
-                    ctrlHtml = `
+                    ctrlHtml = html`
                         <select class="listener" ${struct.readonly || struct.lockedByPolicy ? "disabled" : ""} ${struct.attributes ? struct.attributes : ""}>
-                            ${struct.values.map(_value => `
+                            ${struct.values.map(_value => html`
                                 <option value="${_value[0]}" ${value == _value[0] ? "selected" : ""}>${_value[1]}</option>
-                            `).join("")}
+                            `)}
                         </select>
                     `;
                     break;
 
                 case OptionType.switch:
-                    ctrlHtml = `
+                    ctrlHtml = html`
                         <div class="switch-container">
                             <label class="switch"><input type="checkbox" class="listener" ${(value && !struct.reverse) || (!value && struct.reverse) ? "checked" : ""} ${struct.readonly || struct.lockedByPolicy ? "disabled" : ""} ${struct.attributes ? struct.attributes : ""}><span class="slider"></span></label> 
                         </div>
@@ -134,10 +134,10 @@ export module Renderer {
                     break;
 
                 case OptionType.text:
-                    ctrlHtml = `
+                    ctrlHtml = html`
                         <div class="validation-container${!valid ? " invalid" : ""}">
                             <div class="validation-input">
-                                <input type="text" class="listener" value="${value}" ${struct.attributes ? struct.attributes : ""} ${struct.readonly || struct.lockedByPolicy ? "disabled" : ""} ${struct.placeholder ? ` placeholder="${struct.placeholder}"` : ""}>
+                                <input type="text" class="listener" value="${value}" ${struct.attributes ? struct.attributes : ""} ${struct.readonly || struct.lockedByPolicy ? "disabled" : ""} ${struct.placeholder ? html` placeholder="${struct.placeholder}"` : ""}>
                                 <div class="status icon"></div>
                             </div>
                             <div class="validation-desc">${!valid ? i18n(strings.optionInvalidValue) : ""}</div>
@@ -146,10 +146,10 @@ export module Renderer {
                     break;
 
                 case OptionType.textarea:
-                    ctrlHtml = `
+                    ctrlHtml = html`
                         <div class="validation-container contains-textarea${!valid ? " invalid" : ""}">
                             <div class="validation-input">
-                                <textarea rows="3" class="listener" ${struct.attributes ? struct.attributes : ""} ${struct.readonly || struct.lockedByPolicy ? "disabled" : ""} ${struct.placeholder ? ` placeholder="${struct.placeholder}"` : ""}>${value}</textarea>
+                                <textarea rows="3" class="listener" ${struct.attributes ? struct.attributes : ""} ${struct.readonly || struct.lockedByPolicy ? "disabled" : ""} ${struct.placeholder ? html` placeholder="${struct.placeholder}"` : ""}>${value}</textarea>
                                 <div class="status icon"></div>
                             </div>
                             <div class="validation-desc">${!valid ? i18n(strings.optionInvalidValue) : ""}</div>
@@ -158,8 +158,8 @@ export module Renderer {
                     break;
 
                 case OptionType.number:
-                    ctrlHtml = `
-                        <input type="number" ${struct.range && struct.range.length ? `min="${struct.range[0]}"` : ""} ${struct.readonly || struct.lockedByPolicy ? "disabled" : ""} ${struct.range && struct.range.length > 1 ? `max="${struct.range[1]}"` : ""} class="listener" value="${value}" ${struct.attributes ? struct.attributes : ""} ${struct.placeholder ? ` placeholder="${struct.placeholder}"` : ""}>
+                    ctrlHtml = html`
+                        <input type="number" ${struct.range && struct.range.length ? html`min="${struct.range[0]}"` : ""} ${struct.readonly || struct.lockedByPolicy ? "disabled" : ""} ${struct.range && struct.range.length > 1 ? html`max="${struct.range[1]}"` : ""} class="listener" value="${value}" ${struct.attributes ? struct.attributes : ""} ${struct.placeholder ? html` placeholder="${struct.placeholder}"` : ""}>
                     `;
                     break;
 
@@ -204,28 +204,28 @@ export module Renderer {
                 }
             }
 
-            let html = `
+            const option = html`
                 <div id="${id}" class="option ${struct.parent ? "child": ""} ${toggledByClass} ${struct.cssClass ? struct.cssClass : ""}" ${isHidden ? "hidden" : ""}> 
                     ${struct.type == OptionType.custom ? 
                         (
                             Utils.Obj.isSet(struct.customHtml) ? struct.customHtml() : ""
                         ) : 
-                        ` 
-                            ${struct.icon ? `<div class="option-icon icon icon-${struct.icon}"></div>` : (struct.parent ? `<div class="option-icon icon"></div>` : "")}
+                        html` 
+                            ${struct.icon ? html`<div class="option-icon icon icon-${struct.icon}"></div>` : (struct.parent ? html`<div class="option-icon icon"></div>` : "")}
                             <div class="title">
                                 <div class="name ${struct.bold ? "bold" : ""}">${struct.name}</div>
                                 ${struct.description && struct.type != OptionType.description ? 
-                                    `<div class="desc">${struct.description /*Renderer.Text.renderExpandable(struct.description, 150, 170)*/}</div>` :
+                                    html`<div class="desc">${struct.description /*Renderer.Text.renderExpandable(struct.description, 150, 170)*/}</div>` :
                                     ""
                                 }
-                                ${struct.lockedByPolicy ? `
+                                ${struct.lockedByPolicy ? html`
                                     <div class="policy-notice">
                                         ${i18n(strings.optionPolicyNotice)}
                                     </div>
                                 ` : ""}
                                 ${struct.type == OptionType.textarea ? ctrlHtml : ""}
                             </div>
-                            ${struct.type == OptionType.textarea ? "": `
+                            ${struct.type == OptionType.textarea ? "": html`
                                 <div class="action">
                                     ${ctrlHtml}
                                 </div>
@@ -241,14 +241,14 @@ export module Renderer {
                 if (!container.empty) 
                     container
                         .closest(".option-container")
-                        .insertAdjacentHTML("beforeend", html);
+                        .append(option.toFragment());
             } else {
-                element.insertAdjacentHTML("beforeend", `
-                    <div class="option-container">${html}</div>
-                    ${struct.additionalNotes ? `
+                element.append(html`
+                    <div class="option-container">${option}</div>
+                    ${struct.additionalNotes ? html`
                         <div class="option-notice">${struct.additionalNotes}</div>
                     ` : ""}
-                `);
+                `.toFragment());
             }
 
             const toggleOptionContainer = () => {
@@ -288,7 +288,7 @@ export module Renderer {
                             if (struct.option)
                                 store.update(struct.option, (struct.type == OptionType.switch && struct.reverse ? !newValue : newValue), (struct.silentUpdate ? false : true))
                                     .then(ok => {
-                                        renderCtrlStatus(el, { valid: ok, message: ok ? "": i18n(strings.optionInvalidValue) });
+                                        renderCtrlStatus(el, { valid: ok, message: ok ? "": i18nText(strings.optionInvalidValue) });
                                     });
                             
                             __(`.toggled-by-${id}`, element).forEach((div: HTMLElement) => {
@@ -363,9 +363,9 @@ export module Renderer {
                 validationContainer.classList.add("validating");
                 
                 let validationDesc = _(".validation-desc", validationContainer);
-                validationDesc.innerText = i18n(strings.validating);
+                validationDesc.innerText = i18nText(strings.validating);
 
-                struct.validation((struct.option ? struct.option : struct.name), (<HTMLInputElement>element).value, initial)
+                struct.validation((struct.option ? struct.option : struct.name.toString()), (<HTMLInputElement>element).value, initial)
                     .then(response => renderCtrlStatus(element, response));
             }
         }

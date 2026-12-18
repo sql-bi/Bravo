@@ -4,6 +4,7 @@
  * https://www.sqlbi.com
 */
 
+import { Html, html } from '../helpers/html';
 import { _ } from '../helpers/utils';
 import { i18n } from '../model/i18n'; 
 import { strings } from '../model/strings';
@@ -12,9 +13,9 @@ import { Scene } from './scene';
 export class SuccessScene extends Scene {
     
     onDismiss: ()=>void;
-    message: string;
+    message: string | Html;
 
-    constructor(id: string, container: HTMLElement, message: string, onDismiss: ()=>void) {
+    constructor(id: string, container: HTMLElement, message: string | Html, onDismiss: ()=>void) {
         super(id, container, "");
         this.message = message;
         this.onDismiss = onDismiss;
@@ -24,7 +25,7 @@ export class SuccessScene extends Scene {
     render() {
         super.render();
         
-        let html = `
+        const markup = html`
             <div class="success">
 
                 <div class="success-message">
@@ -37,7 +38,7 @@ export class SuccessScene extends Scene {
             </div>
         `;
 
-        this.element.insertAdjacentHTML("beforeend", html); 
+        this.element.append(markup.toFragment());
 
         _(".dismiss", this.element).addEventListener("click", e => {
             e.preventDefault();

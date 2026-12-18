@@ -4,6 +4,7 @@
  * https://www.sqlbi.com
 */
 
+import { Html, html } from '../helpers/html';
 import { _ } from '../helpers/utils';
 import { auth, host, logger, optionsController } from '../main';
 import { strings } from '../model/strings';
@@ -32,12 +33,12 @@ export class PowerBISignin extends Dialog {
             { name: i18n(strings.signInCtrlTitle), action: "signin", disabled: (!cachedAccount), className: "signin-do" },
         ], "icon-powerbi");
 
-        let html = `
+        const markup = html`
             <p>${i18n(strings.powerBiSigninDescription)}</p>
             <input class="signin-email" type="email" placeholder="${i18n(strings.emailAddressPlaceholder)}" value="${cachedAccount ? cachedAccount.email : ""}">
             <div class="env-list"></div>
         `;
-        this.body.insertAdjacentHTML("beforeend", html);
+        this.body.append(markup.toFragment());
 
         this.emailInput = <HTMLInputElement>_(".signin-email", this.element);
         if (!cachedAccount) this.emailInput.focus();
@@ -85,7 +86,7 @@ export class PowerBISignin extends Dialog {
             this.data = null;
 
             if (email != "") {
-                this.envListContainer.innerHTML = `<span class="status">${i18n(strings.checking)}</span>`;
+                this.envListContainer.replaceChildren(html`<span class="status">${i18n(strings.checking)}</span>`.toFragment());
 
                 window.clearTimeout(this.checkTimeout);
                 this.checkTimeout = window.setTimeout(() => {
@@ -121,26 +122,26 @@ export class PowerBISignin extends Dialog {
     }
 
     renderEnvironments() {
-        let html = "";
+        let markup = html``;
         if (this.data.environments && this.data.environments.length > 1) {
-            html = `    
+            markup = html`
                 <select class="signin-env">
-                    ${this.data.environments.map(environment => `
+                    ${this.data.environments.map(environment => html`
                         <option value="${environment.name}" ${environment.name == this.data.environmentName ? " selected": ""}>${environment.description}</option>
-                    `).join("")}
+                    `)}
                 </select>
             `;
         }
 
-        this.envListContainer.innerHTML = html;
+        this.envListContainer.replaceChildren(markup.toFragment());
     }
 
-    renderEnvironmentsError(message: string) {
-        this.envListContainer.innerHTML = `
+    renderEnvironmentsError(message: Html) {
+        this.envListContainer.replaceChildren(html`
             <span class="status">
                 ${message}
             </span>
-        `;
+        `.toFragment());
     }
 
     onAction(action: string, resolve: any, reject: any) {

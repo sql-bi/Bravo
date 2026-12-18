@@ -4,8 +4,8 @@
  * https://www.sqlbi.com
 */
 
-import * as sanitizeHtml from 'sanitize-html';
 import { optionsController } from '../main';
+import { Html, encodeHtml } from '../helpers/html';
 import { strings } from './strings';
 import locales from "./i18n/locales";
 import { Dic, Utils } from '../helpers/utils';
@@ -104,7 +104,11 @@ export class I18n {
         }
     }
 
-    localize(stringEnum: strings, args: any = {}, count?: number): string {
+    /**
+     * Localized strings are Bravo's own markup. Their arguments can come from a model, a file or the API, so the
+     * caller says how to write them: encoded for HTML, or as they are for text.
+     */
+    localize(stringEnum: strings, args: any, count: number | undefined, writeArgument: (value: unknown) => string): string {
         
         const locale = this.locale;
         let formatters = (locale.formatters? { ...this.formatters, ...locale.formatters } : this.formatters);
@@ -148,12 +152,11 @@ export class I18n {
                 );
 
                 if (arg in args) {
-                    let value = sanitizeHtml(args[arg], { allowedTags: [], allowedAttributes: {} });
-                    if (formatter in formatters) {
-                        replaceText = formatters[formatter](value, symbol);
-                    } else {
-                        replaceText = value;
-                    }
+                    let value = args[arg];
+                    if (formatter in formatters)
+                        value = formatters[formatter](value, symbol);
+
+                    replaceText = writeArgument(value);
                 }
             }
 
@@ -162,4 +165,14 @@ export class I18n {
     }
 }
 
-export const i18n = (stringEnum: strings, args: any = {}, count?: number) => I18n.instance.localize(stringEnum, args, count);
+/**
+ * The localized string as markup, with its arguments encoded.
+ */
+export const i18n = (stringEnum: strings, args: any = {}, count?: number) =>
+    Html.trusted(I18n.instance.localize(stringEnum, args, count, encodeHtml));
+
+/**
+ * The localized string as text, for a string without markup.
+ */
+export const i18nText = (stringEnum: strings, args: any = {}, count?: number) =>
+    I18n.instance.localize(stringEnum, args, count, value => (value === null || value === undefined ? "" : String(value)));

@@ -6,6 +6,7 @@
 
 import { View } from './view';
 import { Menu, MenuItem } from './menu';
+import { html } from '../helpers/html';
 import { Dic, _, __ } from '../helpers/utils';
 import Split, { SplitObject } from "split.js";
 
@@ -59,11 +60,11 @@ export class MultiViewPane extends View {
         this.element.classList.add("multiview-pane");
 
         this.menu = new Menu("multiview-menu", this.element, panes, false);
-         _("#multiview-menu .menu", this.element).insertAdjacentHTML("beforeend", `
+         _("#multiview-menu .menu", this.element).append(html`
             <div class="toolbar">
                 <div class="change-mode ctrl solo icon-${MultiViewPaneMode[mode]}"></div>
             </div>
-        `);
+        `.toFragment());
         this.changeModeControl = _(".change-mode", this.element);
 
         this.panes = panes;

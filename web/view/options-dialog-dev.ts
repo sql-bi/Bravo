@@ -5,10 +5,11 @@
 */
 
 import { OptionStruct, OptionType, Renderer } from '../helpers/renderer';
+import { html } from '../helpers/html';
 import { Utils, _, __ } from '../helpers/utils';
 import { host, logger, optionsController, telemetry } from '../main';
 import { AppError } from '../model/exceptions';
-import { i18n } from '../model/i18n'; 
+import { i18n, i18nText } from '../model/i18n'; 
 import { strings } from '../model/strings';
 import { Tabulator } from 'tabulator-tables';
 import { DateConfiguration, DateTemplate, DateTemplateType } from '../model/dates';
@@ -45,7 +46,7 @@ export class OptionsDialogDev {
                 id: "dev-container",
                 cssClass: "contains-tabulator",
                 type: OptionType.custom,
-                customHtml: ()=>`
+                customHtml: ()=>html`
                     <div class="templates-table">
                         <div id="${this.tableId}" class="table"></div>
                         <div class="templates-ctrl">
@@ -161,51 +162,51 @@ export class OptionsDialogDev {
         this.table = new Tabulator(`#${this.tableId}`, {
         
             maxHeight: "100%",
-            placeholder: i18n(strings.devTemplatesEmpty),
+            placeholder: i18n(strings.devTemplatesEmpty).toString(),
             layout: "fitColumns",
             columns: [
                 { 
                     field: "name", 
                     resizable: true,
-                    title: i18n(strings.devTemplatesColName),
+                    title: i18n(strings.devTemplatesColName).toString(),
                     formatter: (cell) => {
                         const template = <DateTemplate>cell.getData();
-                        return `
+                        return html`
                             <span class="${!template.hasPackage && !template.hasWorkspace ? "not-available" : (template.hasWorkspace ? "icon-template-project" : (template.type == DateTemplateType.Organization ? "icon-template-org" : "icon-template-user"))}" title="${(template.hasWorkspace? template.workspacePath : ( template.hasPackage ? template.path : i18n(strings.devTemplatesNotAvailable)))}">
                                 ${template.name}
                             </span>
-                        `;
+                        `.toFragment();
                     }
                 },
                 { 
                     field: "type", 
                     width: 100,
                     resizable: true,
-                    title: i18n(strings.devTemplatesColType),
+                    title: i18n(strings.devTemplatesColType).toString(),
                     formatter: (cell) => {
                         const template = <DateTemplate>cell.getData();
-                        return i18n(strings[`devTemplatesType${template.type == DateTemplateType.User ? "User" : "Organization"}`]);
+                        return new Text(i18nText(strings[`devTemplatesType${template.type == DateTemplateType.User ? "User" : "Organization"}`]));
                     }
                 },
                 { 
-                    title: i18n(strings.devTemplatesColAction),
+                    title: i18n(strings.devTemplatesColAction).toString(),
                     width: 150,
                     headerSort: false,
                     formatter: (cell) => {
                         const template = <DateTemplate>cell.getData();
-                        return `
+                        return html`
                             <div class="actions-ctrl">
-                                ${template.hasWorkspace ? `
+                                ${template.hasWorkspace ? html`
                                     <span class="edit-template ctrl caption icon-edit" title="${i18n(strings.devTemplatesEditTitle)}">${i18n(strings.devTemplatesEdit)}</span>
                                 ` : ""}
-                                ${template.type == DateTemplateType.User ? `
-                                    ${template.hasWorkspace || template.hasPackage ? `
+                                ${template.type == DateTemplateType.User ? html`
+                                    ${template.hasWorkspace || template.hasPackage ? html`
                                         <span class="show-folder ctrl icon-folder-open solo" title="${i18n(strings.devShowInFolder)}"></span>
                                     ` : ""}
                                     <span class="remove-template ctrl icon-trash solo" title="${i18n(strings.devTemplatesRemove)}"></span>
                                 ` : ""}
                             </div>
-                        `;
+                        `.toFragment();
                     }
                 }
             ],
@@ -323,7 +324,7 @@ export class OptionsDialogDev {
     showVSCodeDialog() {
 
         const dialog = new Alert("vscode", i18n(strings.devTemplatesVSCodeTitle), i18n(strings.dialogContinue), true);
-        let html = `
+        const markup = html`
             <img src="images/vscode.svg">
             ${i18n(strings.devTemplatesVSCodeMessage, { extension: i18n(strings.appExtensionName) })}
             <ol>
@@ -331,7 +332,7 @@ export class OptionsDialogDev {
                 <li><span class="link" href="https://marketplace.visualstudio.com/items?itemName=sqlbi.bravo-template-editor">${i18n(strings.devTemplatesVSCodeExtensionDownload, { extension: i18n(strings.appExtensionName) })}</span></li>
             </ol>
         `;
-        return dialog.show(html);
+        return dialog.show(markup);
     }
 
     /**
@@ -356,7 +357,7 @@ export class OptionsDialogDev {
     }
 
     templateNotFound(template: DateTemplate) {
-        const alert = new ErrorAlert(AppError.InitFromString(i18n(strings.errorPathNotFound)));
+        const alert = new ErrorAlert(AppError.InitFromString(i18nText(strings.errorPathNotFound)));
         alert.show();
 
         template.hasPackage = false;
