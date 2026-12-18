@@ -51,4 +51,14 @@ internal static class WebViewControlExtensions
             completed.TrySetResult(e);
         }
     }
+
+    public static async Task WaitUntilAsync(this WebViewControl webView, string condition)
+    {
+        var stopwatch = Stopwatch.StartNew();
+        while (await webView.ExecuteScriptAsync(condition) != "true")
+        {
+            Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(30), $"The page didn't meet {condition} in time.");
+            await Task.Delay(TimeSpan.FromMilliseconds(50), TestContext.Current.CancellationToken);
+        }
+    }
 }

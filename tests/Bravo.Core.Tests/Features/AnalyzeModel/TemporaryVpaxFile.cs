@@ -5,7 +5,8 @@ using Dax.Vpax.Tools;
 namespace Bravo.Core.Tests.Features.AnalyzeModel;
 
 /// <summary>
-/// A VPAX file in the temporary folder, deleted when the test disposes of it. The host's tests compile this file too.
+/// A VPAX file in the temporary folder, deleted when the test disposes of it. The host's and the window's tests compile
+/// this file too.
 /// </summary>
 internal sealed class TemporaryVpaxFile : IDisposable
 {
