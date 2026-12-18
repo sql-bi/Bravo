@@ -47,7 +47,7 @@ UI and to test it by hand:
   Until those routes come back, the browser logs a 404 for each call, and a development build also logs
   the page's own error for `GetOptions` and `GetCurrentVersion`. A file that isn't a valid VPAX file adds
   a 400, and a development build also logs the page's error for it. Treat any other error in the console
-  as a bug.
+  as a bug, including a violation of the page's content security policy.
 
 ## Architecture
 
@@ -144,6 +144,10 @@ change.
   message of the inner exception, or of the feature's exception when there's none. The page maps
   each `type` to a localized message in `web/model/exceptions.ts` and shows the `detail` under it, as
   text. Any other exception becomes a 500.
+- The host sends a content security policy with every file of the web UI (`src/Bravo.Host/WebUI/`).
+  The page runs script only from its own files and never through `eval`, so don't add inline script,
+  event handler attributes or an `eval` source map. When the page needs something from another
+  origin, such as a frame, add the origin to the policy's directive for it and to the host's test.
 - Write comments, XML documentation and Markdown in plain, natural English, the way a native
   English-speaking developer would. Add a comment only for what the code can't show, such as the
   reason for a choice or a constraint imposed from outside.

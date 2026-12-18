@@ -11,6 +11,8 @@ module.exports = (env, argv) => {
       "./css/main.less"
     ],
     mode: mode,
+    // Webpack's default source maps for development use eval, which the host's content security policy blocks.
+    devtool: (mode === "development" ? "source-map" : false),
     module: {
       rules: [
         {
@@ -53,7 +55,10 @@ module.exports = (env, argv) => {
       extensions: ['.tsx', '.ts', '.js'],
     },
     output: {
-      filename: "./js/main.js"
+      filename: "./js/main.js",
+      // Empty the output folder on every build. A production build writes no source map, so the one from an earlier
+      // development build would otherwise stay behind.
+      clean: true
     },
     watchOptions: {
       poll: true

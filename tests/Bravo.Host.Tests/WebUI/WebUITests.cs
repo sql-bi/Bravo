@@ -32,4 +32,19 @@ public sealed class WebUITests(BravoHostFixture fixture)
 
         Assert.Equal("no-cache", response.Headers.CacheControl?.ToString());
     }
+
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/js/main.js")]
+    [InlineData("/images/bravo-shadows.svg")]
+    public async Task Get_SendsContentSecurityPolicy(string path)
+    {
+        using var response = await _fixture.AnonymousClient.GetAsync(path, TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
+            "font-src 'self'; connect-src 'self'; frame-src https://player.vimeo.com; base-uri 'none'; " +
+            "form-action 'none'; frame-ancestors 'none'",
+            Assert.Single(response.Headers.GetValues("Content-Security-Policy")));
+    }
 }
