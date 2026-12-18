@@ -28,6 +28,8 @@ export class Html {
 
     toFragment() {
         const template = document.createElement("template");
+        // Only the html tag and i18n() create Html, and both encode the values they put into it.
+        // eslint-disable-next-line no-unsanitized/property
         template.innerHTML = this.markup;
         return template.content;
     }
