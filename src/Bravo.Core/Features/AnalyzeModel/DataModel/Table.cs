@@ -8,9 +8,8 @@ internal sealed class Table
     internal Table(Model model, Dax.Metadata.Table daxTable)
     {
         Model = model;
-        Name = daxTable.TableName?.Name ?? throw new AnalyzeModelException(
-            AnalyzeModelError.InvalidVpaxFile,
-            "A table in the file has no name.");
+        Name = daxTable.TableName?.Name
+            ?? throw new AnalyzeModelException(AnalyzeModelError.InvalidVpaxFile, "A table in the file has no name.");
         RowCount = daxTable.RowsCount;
         Columns = new ReadOnlyCollection<Column>([.. daxTable.Columns.Where(IsAnalyzed).Select(CreateColumn)]);
     }

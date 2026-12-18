@@ -7,9 +7,8 @@ internal sealed class Column
     internal Column(Table table, Dax.Metadata.Column daxColumn)
     {
         Table = table;
-        Name = daxColumn.ColumnName?.Name ?? throw new AnalyzeModelException(
-            AnalyzeModelError.InvalidVpaxFile,
-            "A column in the file has no name.");
+        Name = daxColumn.ColumnName?.Name
+            ?? throw new AnalyzeModelException(AnalyzeModelError.InvalidVpaxFile, "A column in the file has no name.");
         DataType = ParseDataType(daxColumn.DataType);
         Cardinality = daxColumn.ColumnCardinality;
         TotalSize = daxColumn.TotalSize;

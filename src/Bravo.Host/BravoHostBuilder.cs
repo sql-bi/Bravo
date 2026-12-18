@@ -19,25 +19,23 @@ internal sealed class BravoHostBuilder
 
     internal BravoHostBuilder(BravoHostOptions options)
     {
-        // The empty builder reads no environment variables, settings files or command-line arguments, so nothing on
-        // the user's machine can change how Bravo runs.
+        // The empty builder avoids implicit configuration sources so the host is configured explicitly and behaves
+        // consistently across machines.
         _builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions
         {
-            // Otherwise the content root is the current directory, which depends on whatever starts Bravo.
+            // Use the application directory rather than the working directory, which depends on the launching process.
             ContentRootPath = AppContext.BaseDirectory,
         });
 
         _builder.WebHost.UseKestrelCore();
         _builder.WebHost.ConfigureKestrel(serverOptions =>
         {
-            // ListenLocalhost doesn't accept port 0, which is the default.
+            // Bind explicitly to the loopback interface. ListenLocalhost does not support port 0.
             serverOptions.Listen(IPAddress.Loopback, options.Port);
         });
         Services.AddHostFiltering(hostFilteringOptions =>
         {
-            // Kestrel answers a request whatever host name it was sent to. Without this list, a web page could point
-            // its own host name at 127.0.0.1 (DNS rebinding) and the browser would treat Bravo as part of that page's
-            // site.
+            // Restrict accepted host names to prevent DNS rebinding attacks against the localhost API.
             hostFilteringOptions.AllowedHosts = ["127.0.0.1", "localhost"];
         });
         Services.AddBravoProblemDetails();
@@ -45,7 +43,7 @@ internal sealed class BravoHostBuilder
         Services.AddAuthorization();
         Services.AddRoutingCore();
         Services.ConfigureBravoHttpJsonOptions();
-        // Lets the code that opens the web UI read the API key.
+        // Expose the API key to the component responsible for launching the web UI.
         Services.AddSingleton(Options.Create(options));
         Services.AddAnalyzeModel();
     }
@@ -55,8 +53,8 @@ internal sealed class BravoHostBuilder
     public WebApplication Build()
     {
         var app = _builder.Build();
-        // WebApplication adds routing, authentication and authorization by itself, but ahead of everything added
-        // here. Adding them by hand keeps host filtering first.
+        // Register middleware explicitly to ensure host filtering runs before routing, authentication and
+        // authorization.
         app.UseHostFiltering();
         app.UseExceptionHandler();
         app.UseStatusCodePages();
@@ -65,9 +63,8 @@ internal sealed class BravoHostBuilder
         app.UseAuthorization();
         app.UseWebUI();
 
-        // Only Bravo's own page has the API key, so this turns away every other caller: pages of other sites, pages
-        // that other programs on this computer serve, and other users' programs. Never enable CORS on the host: a
-        // browser lets a page of another origin send the Authorization header only if the host allows it.
+        // Require authentication for all API endpoints. Only Bravo's UI receives the API key.
+        // Keep CORS disabled: allowing cross-origin requests would let other websites access the local API.
         var api = app.MapGroup("/api").RequireAuthorization();
         api.MapApplicationApi();
         api.MapAnalyzeModelApi();

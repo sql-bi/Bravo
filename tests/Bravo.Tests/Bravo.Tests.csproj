@@ -23,4 +23,9 @@
     <ProjectReference Include="..\..\src\Bravo\Bravo.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Bravo.Core.Tests\Features\AnalyzeModel\TemporaryVpaxFile.cs"
+             Link="Features\AnalyzeModel\TemporaryVpaxFile.cs" />
+  </ItemGroup>
+
 </Project>

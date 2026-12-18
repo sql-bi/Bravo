@@ -31,8 +31,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
         var webView = await ShowPageAsync(window);
 
         // The page draws its home screen only after its first API call succeeds, and that call needs the key.
-        await WaitUntilAsync(
-            async () => await webView.ExecuteScriptAsync("document.querySelector('.welcome') !== null") == "true");
+        await webView.WaitUntilAsync("document.querySelector('.welcome') !== null");
         Assert.Equal("", await webView.EvaluateAsync("location.hash"));
         Assert.Equal(_fixture.ApiKey, await webView.EvaluateAsync("sessionStorage.getItem('bravo-api-key')"));
     });
@@ -422,7 +421,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
         var stopwatch = Stopwatch.StartNew();
         while (!await condition())
         {
-            Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(30), "The condition wasn't met in 30 seconds.");
+            Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(30), "The condition wasn't true after 30 seconds.");
             await Task.Delay(TimeSpan.FromMilliseconds(50), TestContext.Current.CancellationToken);
         }
     }
