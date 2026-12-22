@@ -319,15 +319,17 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
     public Task Close_ShowsNoErrorWhileBrowserStarts() => UIThread.RunAsync(async () =>
     {
         using var window = CreateWindow();
-        var hasFailedToStart = false;
-        window.GetWebView().CoreWebView2InitializationCompleted += (_, e) => hasFailedToStart = !e.IsSuccess;
+        var completed = new TaskCompletionSource<bool>();
+        window.GetWebView().CoreWebView2InitializationCompleted += (_, e) => completed.TrySetResult(e.IsSuccess);
 
         window.Show();
         window.Close();
-        // Long enough for an error that the window deferred to appear.
-        await Task.Delay(TimeSpan.FromMilliseconds(200), TestContext.Current.CancellationToken);
+        var hasStarted = await completed.Task.WithTimeout();
+        // The window shows its error only after the WebView2 event has returned. Yielding gives a pending error the
+        // chance to appear before the assertions.
+        await Task.Yield();
 
-        Assert.True(hasFailedToStart);
+        Assert.False(hasStarted);
         Assert.Empty(_dialogService.FatalErrors);
     });
 
