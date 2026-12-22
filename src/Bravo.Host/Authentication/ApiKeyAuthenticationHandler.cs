@@ -6,14 +6,15 @@ using System.Text;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Options;
 
 namespace Bravo.Host.Authentication;
 
-internal sealed class ApiKeyAuthenticationHandler(string apiKey) : IAuthenticationHandler
+internal sealed class ApiKeyAuthenticationHandler(IOptions<BravoHostOptions> options) : IAuthenticationHandler
 {
     private const string Bearer = "Bearer";
 
-    private readonly string _apiKey = apiKey;
+    private readonly string _apiKey = options.Value.ApiKey;
     private AuthenticationScheme _scheme = null!;
     private HttpContext _context = null!;
 

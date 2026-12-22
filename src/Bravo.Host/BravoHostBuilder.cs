@@ -32,7 +32,7 @@ internal sealed class BravoHostBuilder
         ConfigureHostFiltering();
         Services.AddProblemDetails();
         Services.AddExceptionDetails();
-        Services.AddApiKeyAuthentication(options.ApiKey);
+        Services.AddApiKeyAuthentication();
         Services.AddAuthorization();
         Services.AddRoutingCore();
         ConfigureHttpJsonOptions();
