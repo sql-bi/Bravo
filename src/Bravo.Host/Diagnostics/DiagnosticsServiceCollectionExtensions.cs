@@ -5,9 +5,9 @@ namespace Bravo.Host.Diagnostics;
 
 internal static class DiagnosticsServiceCollectionExtensions
 {
-    public static IServiceCollection AddBravoProblemDetails(this IServiceCollection services)
+    public static IServiceCollection AddExceptionDetails(this IServiceCollection services)
     {
-        services.AddProblemDetails(options =>
+        services.Configure<ProblemDetailsOptions>(options =>
         {
             options.CustomizeProblemDetails = AddException;
         });

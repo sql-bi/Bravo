@@ -30,8 +30,9 @@ internal sealed class BravoHostBuilder
 
         ConfigureKestrel(options.Port);
         ConfigureHostFiltering();
-        Services.AddBravoProblemDetails();
-        Services.AddBravoAuthentication(options.ApiKey);
+        Services.AddProblemDetails();
+        Services.AddExceptionDetails();
+        Services.AddApiKeyAuthentication(options.ApiKey);
         Services.AddAuthorization();
         Services.AddRoutingCore();
         ConfigureHttpJsonOptions();
