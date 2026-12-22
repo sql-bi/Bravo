@@ -13,11 +13,21 @@ namespace Bravo.Core.Tests.Features.AnalyzeModel;
 
 public sealed class VpaxFileTests
 {
+    // The name of a part must start with a slash.
+    private const string InvalidPartName =
+        """
+        <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+          <Override PartName="DaxModel.json" ContentType="application/json" />
+        </Types>
+        """;
+
     public static TheoryData<byte[], Type> InvalidFiles => new()
     {
         { [], typeof(FileFormatException) },
         { Encoding.UTF8.GetBytes("This isn't a VPAX file."), typeof(FileFormatException) },
         { CreateZipFile("[Content_Types].xml", "<Types"), typeof(XmlException) },
+        { CreateZipFile("[Content_Types].xml", InvalidPartName), typeof(ArgumentException) },
+        { CreateDamagedPackage(), typeof(InvalidDataException) },
         { CreatePackage("/DaxModel.json", "{ \"Tables\": ["), typeof(Newtonsoft.Json.JsonException) },
     };
 
@@ -76,6 +86,15 @@ public sealed class VpaxFileTests
 
         Assert.Equal(AnalyzeModelError.InvalidVpaxFile, exception.Error);
         Assert.Null(exception.InnerException);
+    }
+
+    private static byte[] CreateDamagedPackage()
+    {
+        var package = CreatePackage("/DaxModel.json", "{}");
+        // The first byte belongs to the header of the first entry, which the ZIP reader checks when it opens the entry.
+        package[0] = 0;
+
+        return package;
     }
 
     private static byte[] CreatePackage(string partName, string content)

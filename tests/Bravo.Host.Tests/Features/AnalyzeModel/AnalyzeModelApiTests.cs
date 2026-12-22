@@ -1,4 +1,6 @@
-﻿using System.IO;
+﻿using System;
+using System.IO;
+using System.IO.Packaging;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
@@ -92,6 +94,38 @@ public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
     }
 
     [Fact]
+    public async Task AnalyzeVpax_ReturnsProblemForFileTooShortToBeVpax()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        // The stream of an uploaded file fails in its own way when the ZIP reader looks for the end of a file this
+        // short, so only a request can test it.
+        using var content = CreateContent(Encoding.UTF8.GetBytes("Too short"));
+
+        using var response = await _fixture.Client.PostAsync("/api/vpax/analyze", content, cancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(cancellationToken);
+        Assert.NotNull(problem);
+        Assert.Equal(InvalidVpaxFileType, problem.Type);
+    }
+
+    [Fact]
+    public async Task AnalyzeVpax_ReturnsProblemForPackageWithoutModel()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var content = CreateContent(CreatePackageWithoutModel());
+
+        using var response = await _fixture.Client.PostAsync("/api/vpax/analyze", content, cancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(cancellationToken);
+        Assert.NotNull(problem);
+        Assert.Equal(InvalidVpaxFileType, problem.Type);
+        // No library exception is behind this problem, so the detail is the message of the feature's own exception.
+        Assert.Equal("The file doesn't contain a VertiPaq Analyzer model.", problem.Detail);
+    }
+
+    [Fact]
     public async Task AnalyzeVpax_ReadsFileOfMaxSize()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -175,6 +209,17 @@ public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
         {
             { new ByteArrayContent(file), "file", "Model.vpax" },
         };
+    }
+
+    private static byte[] CreatePackageWithoutModel()
+    {
+        using var stream = new MemoryStream();
+        using (var package = Package.Open(stream, FileMode.Create))
+        {
+            package.CreatePart(new Uri("/Readme.txt", UriKind.Relative), "text/plain");
+        }
+
+        return stream.ToArray();
     }
 
     private static string GetLibraryMessage(byte[] file)

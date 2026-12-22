@@ -29,9 +29,15 @@ internal static class VpaxFile
                 AnalyzeModelError.InvalidVpaxFile,
                 "The file doesn't contain a VertiPaq Analyzer model.");
         }
-        // Dax.Vpax throws these when the package, its list of parts or the model in it is damaged.
-        catch (Exception exception)
-            when (exception is FileFormatException or XmlException or Newtonsoft.Json.JsonException)
+        // Dax.Vpax throws these when the package, its list of parts, its compressed data or the model in it is damaged.
+        // ArgumentException is for a part with an invalid name, and for a file shorter than 22 bytes, the smallest that
+        // a ZIP file can be: the ZIP reader then seeks to a negative position, which the stream of an uploaded file
+        // refuses.
+        catch (Exception exception) when (exception is ArgumentException
+            or FileFormatException
+            or InvalidDataException
+            or Newtonsoft.Json.JsonException
+            or XmlException)
         {
             throw new AnalyzeModelException(
                 AnalyzeModelError.InvalidVpaxFile,
