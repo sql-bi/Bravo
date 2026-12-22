@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using Bravo.Dialogs;
 using Bravo.Host;
 using Bravo.Shell;
 using Bravo.Tests.Fakes;
@@ -99,13 +100,10 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
 
         await webView.NavigateAsync(
             () => _ = webView.ExecuteScriptAsync($"location.href = {JsonSerializer.Serialize(address)}"));
-        // The window shows its error only after the WebView2 event has returned. Yielding gives a pending error the
-        // chance to appear before the assertions.
-        await Task.Yield();
 
         Assert.True(isCanceled);
         // A canceled navigation doesn't count as a page that failed to load.
-        Assert.Empty(_dialogService.FatalErrors);
+        await AssertShowsNoErrorAsync();
     });
 
     [Fact]
@@ -221,14 +219,8 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
                     creationProperties.UserDataFolder,
                     "NoRuntimeHere");
             });
-            var closed = WaitForCloseAsync(window);
 
-            window.Show();
-            await closed;
-
-            var (owner, error) = Assert.Single(_dialogService.FatalErrors);
-            Assert.Same(window, owner);
-            Assert.Same(MainFormErrors.RuntimeNotFound, error);
+            await AssertShowsErrorAndClosesAsync(window, window.Show, MainFormErrors.RuntimeNotFound);
         });
 
     [Fact]
@@ -246,14 +238,8 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
                 // options.
                 options.CreationProperties.Language = "it";
             });
-            var closed = WaitForCloseAsync(window);
 
-            window.Show();
-            await closed;
-
-            var (owner, error) = Assert.Single(_dialogService.FatalErrors);
-            Assert.Same(window, owner);
-            Assert.Same(MainFormErrors.BrowserStartFailed, error);
+            await AssertShowsErrorAndClosesAsync(window, window.Show, MainFormErrors.BrowserStartFailed);
         });
 
     [Fact]
@@ -265,14 +251,8 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
         host.Environment.WebRootFileProvider = new NullFileProvider();
         await host.StartAsync(cancellationToken);
         using var window = CreateWindow(options => options.PageAddress = new Uri(host.Urls.Single()));
-        var closed = WaitForCloseAsync(window);
 
-        window.Show();
-        await closed;
-
-        var (owner, error) = Assert.Single(_dialogService.FatalErrors);
-        Assert.Same(window, owner);
-        Assert.Same(MainFormErrors.PageNotLoaded, error);
+        await AssertShowsErrorAndClosesAsync(window, window.Show, MainFormErrors.PageNotLoaded);
         await host.StopAsync(cancellationToken);
     });
 
@@ -283,14 +263,11 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
     {
         using var window = CreateWindow();
         var webView = await window.ShowPageAsync();
-        var closed = WaitForCloseAsync(window);
 
-        webView.KillProcesses(kind);
-        await closed;
-
-        var (owner, error) = Assert.Single(_dialogService.FatalErrors);
-        Assert.Same(window, owner);
-        Assert.Same(MainFormErrors.BrowserTerminated, error);
+        await AssertShowsErrorAndClosesAsync(
+            window,
+            () => webView.KillProcesses(kind),
+            MainFormErrors.BrowserTerminated);
     });
 
     [Fact]
@@ -306,12 +283,9 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
 
         webView.KillProcesses(CoreWebView2ProcessKind.Utility);
         var failure = await failed.Task.WithTimeout();
-        // The window shows its error only after the WebView2 event has returned. Yielding gives a pending error the
-        // chance to appear before the assertions.
-        await Task.Yield();
 
         Assert.Equal(CoreWebView2ProcessFailedKind.UtilityProcessExited, failure.ProcessFailedKind);
-        Assert.Empty(_dialogService.FatalErrors);
+        await AssertShowsNoErrorAsync();
         Assert.False(isClosed);
     });
 
@@ -325,12 +299,9 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
         window.Show();
         window.Close();
         var hasStarted = await completed.Task.WithTimeout();
-        // The window shows its error only after the WebView2 event has returned. Yielding gives a pending error the
-        // chance to appear before the assertions.
-        await Task.Yield();
 
         Assert.False(hasStarted);
-        Assert.Empty(_dialogService.FatalErrors);
+        await AssertShowsNoErrorAsync();
     });
 
     [Fact]
@@ -360,12 +331,25 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
         }
     }
 
-    private static Task WaitForCloseAsync(MainForm window)
+    private async Task AssertShowsErrorAndClosesAsync(MainForm window, Action action, FatalError expected)
     {
         var closed = new TaskCompletionSource();
         window.FormClosed += (_, _) => closed.TrySetResult();
 
-        return closed.Task.WithTimeout();
+        action();
+        await closed.Task.WithTimeout();
+
+        var (owner, error) = Assert.Single(_dialogService.FatalErrors);
+        Assert.Same(window, owner);
+        Assert.Same(expected, error);
+    }
+
+    private async Task AssertShowsNoErrorAsync()
+    {
+        // The window shows its error only after the WebView2 event has returned. Yielding gives a pending error the
+        // chance to appear.
+        await Task.Yield();
+        Assert.Empty(_dialogService.FatalErrors);
     }
 
     private MainForm CreateWindow(Action<MainFormOptions>? configure = null)

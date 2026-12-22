@@ -3,7 +3,6 @@ using System.IO;
 using System.IO.Packaging;
 using System.Net;
 using System.Net.Http;
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -12,7 +11,6 @@ using Bravo.Core.Features.AnalyzeModel;
 using Bravo.Host.Features.AnalyzeModel;
 using Bravo.Tests.Shared;
 using Dax.Vpax.Tools;
-using Microsoft.AspNetCore.Mvc;
 using Xunit;
 
 namespace Bravo.Host.Tests.Features.AnalyzeModel;
@@ -78,15 +76,10 @@ public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
 
         using var response = await _fixture.Client.PostAsync("/api/vpax/analyze", content, cancellationToken);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
-        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(cancellationToken);
-        Assert.NotNull(problem);
-        Assert.Equal((int)HttpStatusCode.BadRequest, problem.Status);
+        var problem = await response.ReadProblemAsync(HttpStatusCode.BadRequest);
         Assert.Equal(InvalidVpaxFileType, problem.Type);
         Assert.Equal("The file isn't a valid VPAX file.", problem.Title);
         Assert.Equal(GetLibraryMessage(bytes), problem.Detail);
-        Assert.Contains("traceId", problem.Extensions);
         var exception = Assert.IsType<JsonElement>(problem.Extensions["exception"]);
         Assert.Equal(typeof(AnalyzeModelException).ToString(), exception.GetProperty("type").GetString());
         Assert.Contains(typeof(FileFormatException).ToString(), exception.GetProperty("stackTrace").GetString());
@@ -102,9 +95,7 @@ public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
 
         using var response = await _fixture.Client.PostAsync("/api/vpax/analyze", content, cancellationToken);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(cancellationToken);
-        Assert.NotNull(problem);
+        var problem = await response.ReadProblemAsync(HttpStatusCode.BadRequest);
         Assert.Equal(InvalidVpaxFileType, problem.Type);
     }
 
@@ -116,9 +107,7 @@ public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
 
         using var response = await _fixture.Client.PostAsync("/api/vpax/analyze", content, cancellationToken);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(cancellationToken);
-        Assert.NotNull(problem);
+        var problem = await response.ReadProblemAsync(HttpStatusCode.BadRequest);
         Assert.Equal(InvalidVpaxFileType, problem.Type);
         // No library exception is behind this problem, so the detail is the message of the feature's own exception.
         Assert.Equal("The file doesn't contain a VertiPaq Analyzer model.", problem.Detail);
@@ -135,8 +124,7 @@ public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
 
         using var response = await _fixture.Client.PostAsync("/api/vpax/analyze", content, cancellationToken);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        await response.ReadProblemAsync(HttpStatusCode.BadRequest);
     }
 
     [Fact]
@@ -147,8 +135,7 @@ public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
 
         using var response = await _fixture.Client.PostAsync("/api/vpax/analyze", content, cancellationToken);
 
-        Assert.Equal(HttpStatusCode.UnsupportedMediaType, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        await response.ReadProblemAsync(HttpStatusCode.UnsupportedMediaType);
     }
 
     [Fact]
@@ -160,16 +147,13 @@ public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
 
         using var response = await _fixture.Client.PostAsync("/api/vpax/analyze", content, cancellationToken);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(cancellationToken);
-        Assert.NotNull(problem);
+        var problem = await response.ReadProblemAsync(HttpStatusCode.BadRequest);
         Assert.Equal(InvalidVpaxFileType, problem.Type);
     }
 
     [Fact]
     public async Task AnalyzeVpax_ReturnsProblemForRequestOverSizeLimit()
     {
-        var cancellationToken = TestContext.Current.CancellationToken;
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/vpax/analyze")
         {
             Content = CreateContent(new byte[AnalyzeModelEndpointRouteBuilderExtensions.MaxRequestSize + 1]),
@@ -177,13 +161,9 @@ public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
         // The host refuses the request as soon as it reads its length, so the client never sends the body.
         request.Headers.ExpectContinue = true;
 
-        using var response = await _fixture.Client.SendAsync(request, cancellationToken);
+        using var response = await _fixture.Client.SendAsync(request, TestContext.Current.CancellationToken);
 
-        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
-        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(cancellationToken);
-        Assert.NotNull(problem);
-        Assert.Equal((int)HttpStatusCode.RequestEntityTooLarge, problem.Status);
+        var problem = await response.ReadProblemAsync(HttpStatusCode.RequestEntityTooLarge);
         Assert.DoesNotContain("exception", problem.Extensions);
     }
 
@@ -195,9 +175,8 @@ public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
 
         using var response = await _fixture.AnonymousClient.PostAsync("/api/vpax/analyze", content, cancellationToken);
 
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        await response.ReadProblemAsync(HttpStatusCode.Unauthorized);
         Assert.Equal("Bearer", response.Headers.WwwAuthenticate.ToString());
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
     }
 
     private static MultipartFormDataContent CreateContent(byte[] file)

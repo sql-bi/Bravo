@@ -1,8 +1,6 @@
 ﻿using System.Net;
 using System.Net.Http;
-using System.Net.Http.Json;
 using System.Threading.Tasks;
-using Microsoft.AspNetCore.Mvc;
 using Xunit;
 
 namespace Bravo.Host.Tests.Authentication;
@@ -22,22 +20,16 @@ public sealed class ApiKeyAuthenticationTests(BravoHostFixture fixture)
     [InlineData("{0}")]
     public async Task GetApplication_ReturnsProblemForMissingOrWrongApiKey(string? authorization)
     {
-        var cancellationToken = TestContext.Current.CancellationToken;
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/application");
         if (authorization is not null)
         {
             request.Headers.TryAddWithoutValidation("Authorization", string.Format(authorization, _fixture.ApiKey));
         }
 
-        using var response = await _fixture.AnonymousClient.SendAsync(request, cancellationToken);
+        using var response = await _fixture.AnonymousClient.SendAsync(request, TestContext.Current.CancellationToken);
 
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        await response.ReadProblemAsync(HttpStatusCode.Unauthorized);
         Assert.Equal("Bearer", response.Headers.WwwAuthenticate.ToString());
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
-        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(cancellationToken);
-        Assert.NotNull(problem);
-        Assert.Equal((int)HttpStatusCode.Unauthorized, problem.Status);
-        Assert.Contains("traceId", problem.Extensions);
     }
 
     [Fact]

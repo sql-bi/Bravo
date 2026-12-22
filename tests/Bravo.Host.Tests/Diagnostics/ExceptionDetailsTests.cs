@@ -3,11 +3,9 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Mvc;
 using Xunit;
 
 namespace Bravo.Host.Tests.Diagnostics;
@@ -32,12 +30,7 @@ public sealed class ExceptionDetailsTests
 
         using var response = await client.GetAsync("/api/throw", cancellationToken);
 
-        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
-        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(cancellationToken);
-        Assert.NotNull(problem);
-        Assert.Equal((int)HttpStatusCode.InternalServerError, problem.Status);
-        Assert.Contains("traceId", problem.Extensions);
+        var problem = await response.ReadProblemAsync(HttpStatusCode.InternalServerError);
         var exception = Assert.IsType<JsonElement>(problem.Extensions["exception"]);
         Assert.Equal(typeof(InvalidOperationException).ToString(), exception.GetProperty("type").GetString());
         Assert.Equal(ExceptionMessage, exception.GetProperty("message").GetString());
@@ -60,13 +53,8 @@ public sealed class ExceptionDetailsTests
 
         using var response = await client.GetAsync("/throw", cancellationToken);
 
-        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        var problem = await response.ReadProblemAsync(HttpStatusCode.InternalServerError);
         Assert.DoesNotContain(ExceptionMessage, await response.Content.ReadAsStringAsync(cancellationToken));
-        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(cancellationToken);
-        Assert.NotNull(problem);
-        Assert.Equal((int)HttpStatusCode.InternalServerError, problem.Status);
-        Assert.Contains("traceId", problem.Extensions);
         Assert.DoesNotContain("exception", problem.Extensions);
         await host.StopAsync(cancellationToken);
     }

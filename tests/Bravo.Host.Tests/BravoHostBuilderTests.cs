@@ -3,11 +3,9 @@ using System.Diagnostics;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
-using System.Net.Http.Json;
 using System.Net.Sockets;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -47,17 +45,10 @@ public sealed class BravoHostBuilderTests(BravoHostFixture fixture)
     [Fact]
     public async Task Get_ReturnsProblemForUnknownRoute()
     {
-        var cancellationToken = TestContext.Current.CancellationToken;
-
         // The page still calls this route of the 1.x API at startup.
-        using var response = await _fixture.Client.GetAsync("/api/GetOptions", cancellationToken);
+        using var response = await _fixture.Client.GetAsync("/api/GetOptions", TestContext.Current.CancellationToken);
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
-        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(cancellationToken);
-        Assert.NotNull(problem);
-        Assert.Equal((int)HttpStatusCode.NotFound, problem.Status);
-        Assert.Contains("traceId", problem.Extensions);
+        await response.ReadProblemAsync(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -67,13 +58,8 @@ public sealed class BravoHostBuilderTests(BravoHostFixture fixture)
 
         using var response = await _fixture.Client.PostAsync("/api/application", content: null, cancellationToken);
 
-        Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
+        await response.ReadProblemAsync(HttpStatusCode.MethodNotAllowed);
         Assert.Equal("GET", response.Content.Headers.Allow.Single());
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
-        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(cancellationToken);
-        Assert.NotNull(problem);
-        Assert.Equal((int)HttpStatusCode.MethodNotAllowed, problem.Status);
-        Assert.Contains("traceId", problem.Extensions);
     }
 
     [Fact]
