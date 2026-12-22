@@ -26,7 +26,7 @@ public sealed class ApplicationApiTests(BravoHostFixture fixture)
         {
             // The host's own ThisAssembly class: this project doesn't generate one.
             ["version"] = ThisAssembly.NuGetPackageVersion,
-            ["culture"] = CultureInfo.CurrentCulture.IetfLanguageTag,
+            ["culture"] = CultureInfo.CurrentCulture.Name,
         };
         Assert.Equal(expected, application);
     }

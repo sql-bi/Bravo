@@ -17,7 +17,7 @@ internal static class ApplicationEndpointRouteBuilderExtensions
     {
         var application = new ApplicationInfo(
             ThisAssembly.NuGetPackageVersion,
-            CultureInfo.CurrentCulture.IetfLanguageTag);
+            CultureInfo.CurrentCulture.Name);
 
         return TypedResults.Ok(application);
     }
