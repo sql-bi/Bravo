@@ -68,7 +68,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
     });
 
     [Fact]
-    public Task NavigationStarting_BravoOrigin_IsAllowed() => UIThread.RunAsync(async () =>
+    public Task NavigationStarting_AllowsBravoOrigin() => UIThread.RunAsync(async () =>
     {
         using var window = CreateWindow();
         var webView = await window.ShowPageAsync();
@@ -85,7 +85,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
     [Theory]
     [InlineData("https://example.com/")]
     [InlineData("mailto:someone@example.com")]
-    public Task NavigationStarting_OtherAddress_IsCanceled(string address) => UIThread.RunAsync(async () =>
+    public Task NavigationStarting_CancelsOtherAddresses(string address) => UIThread.RunAsync(async () =>
     {
         using var window = CreateWindow();
         var webView = await window.ShowPageAsync();
@@ -150,7 +150,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
     });
 
     [Fact]
-    public Task PermissionRequested_Notifications_AreDenied() => UIThread.RunAsync(async () =>
+    public Task PermissionRequested_DeniesNotifications() => UIThread.RunAsync(async () =>
     {
         using var window = CreateWindow();
         var webView = await window.ShowPageAsync();
@@ -164,7 +164,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
     });
 
     [Fact]
-    public Task PermissionRequested_ClipboardRead_IsAllowedButNotSaved() => UIThread.RunAsync(async () =>
+    public Task PermissionRequested_AllowsClipboardReadWithoutSavingAnswer() => UIThread.RunAsync(async () =>
     {
         using var window = CreateWindow();
         var webView = await window.ShowPageAsync();
@@ -211,7 +211,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
     });
 
     [Fact]
-    public Task CoreWebView2InitializationCompleted_MissingRuntime_ShowsErrorWithDownloadLinkAndCloses() =>
+    public Task CoreWebView2InitializationCompleted_ShowsErrorAndClosesWhenRuntimeIsMissing() =>
         UIThread.RunAsync(async () =>
         {
             using var window = CreateWindow(options =>
@@ -232,7 +232,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
         });
 
     [Fact]
-    public Task CoreWebView2InitializationCompleted_BrowserThatFailsToStart_ShowsErrorAndCloses() =>
+    public Task CoreWebView2InitializationCompleted_ShowsErrorAndClosesWhenBrowserFailsToStart() =>
         UIThread.RunAsync(async () =>
         {
             var userDataFolder = _fixture.CreateUserDataFolder();
@@ -257,7 +257,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
         });
 
     [Fact]
-    public Task NavigationCompleted_PageThatDoesNotLoad_ShowsErrorAndCloses() => UIThread.RunAsync(async () =>
+    public Task NavigationCompleted_ShowsErrorAndClosesWhenPageDoesNotLoad() => UIThread.RunAsync(async () =>
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var host = BravoHost.Create();
@@ -294,7 +294,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
     });
 
     [Fact]
-    public Task ProcessFailed_ProcessThatWebView2StartsAgain_KeepsWindowOpen() => UIThread.RunAsync(async () =>
+    public Task ProcessFailed_KeepsWindowOpenWhenWebView2RestartsProcess() => UIThread.RunAsync(async () =>
     {
         using var window = CreateWindow();
         var webView = await window.ShowPageAsync();
@@ -316,7 +316,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
     });
 
     [Fact]
-    public Task Close_WhileBrowserStarts_ShowsNoError() => UIThread.RunAsync(async () =>
+    public Task Close_ShowsNoErrorWhileBrowserStarts() => UIThread.RunAsync(async () =>
     {
         using var window = CreateWindow();
         var hasFailedToStart = false;
