@@ -52,15 +52,22 @@ internal static class WebViewControlExtensions
         }
     }
 
-    public static async Task WaitUntilAsync(this WebViewControl webView, string condition)
+    /// <summary>
+    /// Records what the page's content security policy blocks in a policyViolations array of the page, which holds the
+    /// name of the directive behind each violation. Reloads the page, so that the record also covers its startup.
+    /// </summary>
+    public static async Task RecordPolicyViolationsAsync(this WebViewControl webView)
     {
-        var stopwatch = Stopwatch.StartNew();
-        while (await webView.ExecuteScriptAsync(condition) != "true")
-        {
-            Assert.True(
-                stopwatch.Elapsed < TimeSpan.FromSeconds(30),
-                $"This wasn't true after 30 seconds: {condition}");
-            await Task.Delay(TimeSpan.FromMilliseconds(50), TestContext.Current.CancellationToken);
-        }
+        await webView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(
+            "window.policyViolations = []; document.addEventListener('securitypolicyviolation', "
+                + "e => policyViolations.push(e.effectiveDirective));");
+        var completed = await webView.NavigateAsync(webView.Reload);
+
+        Assert.True(completed.IsSuccess);
+    }
+
+    public static Task WaitUntilAsync(this WebViewControl webView, string condition)
+    {
+        return Wait.UntilAsync(async () => await webView.ExecuteScriptAsync(condition) == "true", condition);
     }
 }

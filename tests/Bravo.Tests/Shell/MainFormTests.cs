@@ -9,9 +9,7 @@ using Bravo.Host;
 using Bravo.Shell;
 using Bravo.Tests.Fakes;
 using Bravo.Tests.WebView;
-using Bravo.WebView;
 using Microsoft.Extensions.FileProviders;
-using Microsoft.Extensions.Options;
 using Microsoft.Web.WebView2.Core;
 using Xunit;
 
@@ -27,7 +25,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
     {
         using var window = CreateWindow();
 
-        var webView = await ShowPageAsync(window);
+        var webView = await window.ShowPageAsync();
 
         // The page draws its home screen only after its first API call succeeds, and that call needs the key.
         await webView.WaitUntilAsync("document.querySelector('.welcome') !== null");
@@ -40,7 +38,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
     {
         using var window = CreateWindow();
         var splashScreen = window.Controls.OfType<SplashScreen>().Single();
-        var webView = GetWebView(window);
+        var webView = window.GetWebView();
         var isOnTop = false;
 
         await webView.NavigateAsync(() =>
@@ -73,7 +71,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
     public Task NavigationStarting_BravoOrigin_IsAllowed() => UIThread.RunAsync(async () =>
     {
         using var window = CreateWindow();
-        var webView = await ShowPageAsync(window);
+        var webView = await window.ShowPageAsync();
         var isCanceled = true;
         // The window subscribed first, so it has already made its decision when this handler runs.
         webView.NavigationStarting += (_, e) => isCanceled = e.Cancel;
@@ -90,7 +88,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
     public Task NavigationStarting_OtherAddress_IsCanceled(string address) => UIThread.RunAsync(async () =>
     {
         using var window = CreateWindow();
-        var webView = await ShowPageAsync(window);
+        var webView = await window.ShowPageAsync();
         var isCanceled = false;
         webView.NavigationStarting += (_, e) =>
         {
@@ -114,7 +112,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
     public Task NewWindowRequested_OpensNoWindow() => UIThread.RunAsync(async () =>
     {
         using var window = CreateWindow();
-        var webView = await ShowPageAsync(window);
+        var webView = await window.ShowPageAsync();
         var isHandled = false;
         webView.NewWindowRequested += (_, e) =>
         {
@@ -132,7 +130,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
     public Task DownloadStarting_CancelsDownload() => UIThread.RunAsync(async () =>
     {
         using var window = CreateWindow();
-        var webView = await ShowPageAsync(window);
+        var webView = await window.ShowPageAsync();
         var file = Path.Combine(_fixture.CreateUserDataFolder(), "download.txt");
         var decision = new TaskCompletionSource<bool>();
         webView.DownloadStarting += (_, e) =>
@@ -155,7 +153,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
     public Task PermissionRequested_Notifications_AreDenied() => UIThread.RunAsync(async () =>
     {
         using var window = CreateWindow();
-        var webView = await ShowPageAsync(window);
+        var webView = await window.ShowPageAsync();
         var answered = new TaskCompletionSource();
         webView.CoreWebView2.DocumentTitleChanged += (_, _) => answered.TrySetResult();
 
@@ -169,7 +167,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
     public Task PermissionRequested_ClipboardRead_IsAllowedButNotSaved() => UIThread.RunAsync(async () =>
     {
         using var window = CreateWindow();
-        var webView = await ShowPageAsync(window);
+        var webView = await window.ShowPageAsync();
         var savesInProfile = true;
         webView.PermissionRequested += (_, e) => savesInProfile = e.SavesInProfile;
         var answered = new TaskCompletionSource();
@@ -195,7 +193,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
     {
         using var window = CreateWindow(options => options.AreDeveloperToolsEnabled = areDeveloperToolsEnabled);
 
-        var webView = await ShowPageAsync(window);
+        var webView = await window.ShowPageAsync();
 
         var settings = webView.CoreWebView2.Settings;
         Assert.Equal(areDeveloperToolsEnabled, settings.AreBrowserAcceleratorKeysEnabled);
@@ -284,7 +282,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
     public Task ProcessTerminated_ShowsErrorAndCloses(CoreWebView2ProcessKind kind) => UIThread.RunAsync(async () =>
     {
         using var window = CreateWindow();
-        var webView = await ShowPageAsync(window);
+        var webView = await window.ShowPageAsync();
         var closed = WaitForCloseAsync(window);
 
         webView.KillProcesses(kind);
@@ -299,7 +297,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
     public Task ProcessFailed_ProcessThatWebView2StartsAgain_KeepsWindowOpen() => UIThread.RunAsync(async () =>
     {
         using var window = CreateWindow();
-        var webView = await ShowPageAsync(window);
+        var webView = await window.ShowPageAsync();
         var isClosed = false;
         window.FormClosed += (_, _) => isClosed = true;
         // The window handles this event before the test does, because it subscribed first.
@@ -322,7 +320,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
     {
         using var window = CreateWindow();
         var hasFailedToStart = false;
-        GetWebView(window).CoreWebView2InitializationCompleted += (_, e) => hasFailedToStart = !e.IsSuccess;
+        window.GetWebView().CoreWebView2InitializationCompleted += (_, e) => hasFailedToStart = !e.IsSuccess;
 
         window.Show();
         window.Close();
@@ -337,19 +335,14 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
     public Task Close_EndsBrowserProcesses() => UIThread.RunAsync(async () =>
     {
         using var window = CreateWindow();
-        var webView = await ShowPageAsync(window);
+        var webView = await window.ShowPageAsync();
         var processes = webView.CoreWebView2.Environment.GetProcessInfos();
         var processIds = processes.Select(process => process.ProcessId).ToArray();
 
         window.Close();
 
-        await WaitUntilAsync(() => Task.FromResult(!processIds.Any(IsRunning)));
+        await Wait.UntilAsync(() => !processIds.Any(IsRunning));
     });
-
-    private static WebViewControl GetWebView(MainForm window)
-    {
-        return window.Controls.OfType<WebViewControl>().Single();
-    }
 
     private static bool IsRunning(int processId)
     {
@@ -365,16 +358,6 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
         }
     }
 
-    private static async Task<WebViewControl> ShowPageAsync(MainForm window)
-    {
-        var webView = GetWebView(window);
-        var completed = await webView.NavigateAsync(window.Show);
-
-        Assert.True(completed.IsSuccess);
-
-        return webView;
-    }
-
     private static Task WaitForCloseAsync(MainForm window)
     {
         var closed = new TaskCompletionSource();
@@ -383,25 +366,8 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
         return closed.Task.WithTimeout();
     }
 
-    private static async Task WaitUntilAsync(Func<Task<bool>> condition)
-    {
-        var stopwatch = Stopwatch.StartNew();
-        while (!await condition())
-        {
-            Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(30), "The condition wasn't true after 30 seconds.");
-            await Task.Delay(TimeSpan.FromMilliseconds(50), TestContext.Current.CancellationToken);
-        }
-    }
-
     private MainForm CreateWindow(Action<MainFormOptions>? configure = null)
     {
-        var options = new MainFormOptions
-        {
-            PageAddress = _fixture.PageAddress,
-        };
-        options.CreationProperties.UserDataFolder = _fixture.CreateUserDataFolder();
-        configure?.Invoke(options);
-
-        return new MainForm(Options.Create(options), _dialogService);
+        return _fixture.CreateWindow(_dialogService, configure);
     }
 }
