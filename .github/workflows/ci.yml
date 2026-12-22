@@ -32,14 +32,17 @@ jobs:
         run: npm run build
 
   dotnet:
-    name: .NET (${{ matrix.os }})
+    name: .NET (${{ matrix.os }}, ${{ matrix.configuration }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os:
-          - windows-latest
-          - ubuntu-latest
+        include:
+          # The tests of the window run only on Windows, so they check the build that Bravo ships.
+          - os: windows-latest
+            configuration: Release
+          - os: ubuntu-latest
+            configuration: Debug
     steps:
       - name: Check out the repository
         uses: actions/checkout@v7
@@ -66,10 +69,10 @@ jobs:
         run: npm run build
 
       - name: Build the .NET code
-        run: dotnet build Bravo.slnx
+        run: dotnet build Bravo.slnx --configuration ${{ matrix.configuration }}
 
       - name: Test the .NET code
-        run: dotnet test --solution Bravo.slnx --no-build
+        run: dotnet test --solution Bravo.slnx --configuration ${{ matrix.configuration }} --no-build
 
       # The solution doesn't include the script, so nothing above compiles it.
       - name: Build the script that runs Bravo in a browser
