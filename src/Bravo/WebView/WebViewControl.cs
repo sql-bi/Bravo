@@ -18,8 +18,6 @@ internal sealed class WebViewControl : WebView2
 
     public event EventHandler<CoreWebView2DownloadStartingEventArgs>? DownloadStarting;
 
-    public event EventHandler<CoreWebView2NavigationStartingEventArgs>? FrameNavigationStarting;
-
     public event EventHandler<CoreWebView2NewWindowRequestedEventArgs>? NewWindowRequested;
 
     public event EventHandler<CoreWebView2PermissionRequestedEventArgs>? PermissionRequested;
@@ -39,7 +37,6 @@ internal sealed class WebViewControl : WebView2
         }
 
         CoreWebView2.DownloadStarting += OnDownloadStarting;
-        CoreWebView2.FrameNavigationStarting += OnFrameNavigationStarting;
         CoreWebView2.NewWindowRequested += OnNewWindowRequested;
         CoreWebView2.PermissionRequested += OnPermissionRequested;
         CoreWebView2.ProcessFailed += OnProcessFailed;
@@ -48,11 +45,6 @@ internal sealed class WebViewControl : WebView2
     private void OnDownloadStarting(object? sender, CoreWebView2DownloadStartingEventArgs e)
     {
         DownloadStarting?.Invoke(this, e);
-    }
-
-    private void OnFrameNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
-    {
-        FrameNavigationStarting?.Invoke(this, e);
     }
 
     private void OnNewWindowRequested(object? sender, CoreWebView2NewWindowRequestedEventArgs e)

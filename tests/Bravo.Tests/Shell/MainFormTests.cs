@@ -110,38 +110,6 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
         Assert.Empty(_dialogService.FatalErrors);
     });
 
-    [Theory]
-    [InlineData("/", false)]
-    [InlineData("about:blank", false)]
-    [InlineData("https://player.vimeo.com/video/763673584", false)]
-    [InlineData("http://player.vimeo.com/video/763673584", true)]
-    [InlineData("https://vimeo.com/763673584", true)]
-    [InlineData("https://example.com/", true)]
-    public Task FrameNavigationStarting_AllowsOnlyBravoEmptyFramesAndVideoPlayer(string address, bool isCanceled) =>
-        UIThread.RunAsync(async () =>
-        {
-            using var window = CreateWindow();
-            var webView = await ShowPageAsync(window);
-            var frameAddress = new Uri(_fixture.Address, address).AbsoluteUri;
-            var decision = new TaskCompletionSource<bool>();
-            webView.FrameNavigationStarting += (_, e) =>
-            {
-                if (e.Uri == frameAddress)
-                {
-                    decision.TrySetResult(e.Cancel);
-                }
-
-                // The window has already decided. Canceling here too keeps the test off the internet.
-                e.Cancel = true;
-            };
-
-            await webView.ExecuteScriptAsync(
-                $"{{ const frame = document.createElement('iframe'); frame.src = {JsonSerializer.Serialize(address)}; "
-                    + "document.body.append(frame); }");
-
-            Assert.Equal(isCanceled, await decision.Task.WithTimeout());
-        });
-
     [Fact]
     public Task NewWindowRequested_OpensNoWindow() => UIThread.RunAsync(async () =>
     {

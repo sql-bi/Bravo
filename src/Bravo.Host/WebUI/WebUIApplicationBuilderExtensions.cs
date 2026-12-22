@@ -5,7 +5,8 @@ namespace Bravo.Host.WebUI;
 internal static class WebUIApplicationBuilderExtensions
 {
     // If markup gets into the page by mistake, the policy stops its script from running and keeps it from loading
-    // anything from another origin or sending anything to one.
+    // anything from another origin or sending anything to one. When the page needs something from another origin, such
+    // as a frame, add that origin to the matching directive below and to the header's test.
     private const string ContentSecurityPolicy =
         "default-src 'none'; " +
         "script-src 'self'; " +

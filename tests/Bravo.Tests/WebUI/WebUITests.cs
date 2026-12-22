@@ -19,6 +19,22 @@ public sealed class WebUITests(MainFormFixture fixture) : IClassFixture<MainForm
 {
     private readonly MainFormFixture _fixture = fixture;
 
+    [Theory]
+    [InlineData("https://example.com/")]
+    [InlineData("http://player.vimeo.com/video/763673584")]
+    [InlineData("mailto:someone@example.com")]
+    public Task ContentSecurityPolicy_BlocksFramesOfOtherSites(string address) => UIThread.RunAsync(async () =>
+    {
+        using var window = CreateWindow();
+        var webView = await ShowPageAsync(window);
+
+        await webView.ExecuteScriptAsync(
+            $"{{ const frame = document.createElement('iframe'); frame.src = {JsonSerializer.Serialize(address)}; "
+                + "document.body.append(frame); }");
+
+        await webView.WaitUntilAsync("policyViolations.includes('frame-src')");
+    });
+
     [Fact]
     public Task ContentSecurityPolicy_BlocksScriptInInjectedMarkup() => UIThread.RunAsync(async () =>
     {

@@ -15,9 +15,6 @@ namespace Bravo.Shell;
 
 internal sealed class MainForm : Form
 {
-    // The page plays its help videos in a frame that embeds Vimeo's player.
-    private static readonly Uri s_videoPlayerAddress = new("https://player.vimeo.com/");
-
     private readonly Uri _address;
     private readonly PictureBox _cover;
     private readonly IDialogService _dialogService;
@@ -60,7 +57,6 @@ internal sealed class MainForm : Form
         };
         _webView.CoreWebView2InitializationCompleted += OnCoreWebView2InitializationCompleted;
         _webView.DownloadStarting += OnDownloadStarting;
-        _webView.FrameNavigationStarting += OnFrameNavigationStarting;
         _webView.NavigationCompleted += OnNavigationCompleted;
         _webView.NavigationStarting += OnNavigationStarting;
         _webView.NewWindowRequested += OnNewWindowRequested;
@@ -124,14 +120,6 @@ internal sealed class MainForm : Form
     private void OnDownloadStarting(object? sender, CoreWebView2DownloadStartingEventArgs e)
     {
         e.Cancel = true;
-    }
-
-    private void OnFrameNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
-    {
-        // Besides frames from its own origin, the page uses empty frames (about:blank) and the help video player.
-        e.Cancel = !(IsSameOrigin(e.Uri, _address)
-            || IsSameOrigin(e.Uri, s_videoPlayerAddress)
-            || e.Uri.StartsWith("about:", StringComparison.Ordinal));
     }
 
     private void OnNavigationCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs e)
