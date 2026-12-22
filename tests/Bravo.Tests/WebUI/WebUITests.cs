@@ -9,7 +9,6 @@ using Bravo.Tests.Fakes;
 using Bravo.Tests.Shell;
 using Bravo.Tests.WebView;
 using Bravo.WebView;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Xunit;
 
@@ -120,12 +119,12 @@ public sealed class WebUITests(MainFormFixture fixture) : IClassFixture<MainForm
 
     private MainForm CreateWindow()
     {
-        var options = new MainFormOptions();
+        var options = new MainFormOptions
+        {
+            PageAddress = _fixture.PageAddress,
+        };
         options.CreationProperties.UserDataFolder = _fixture.CreateUserDataFolder();
 
-        return ActivatorUtilities.CreateInstance<MainForm>(
-            _fixture.Services,
-            Options.Create(options),
-            new FakeDialogService());
+        return new MainForm(Options.Create(options), new FakeDialogService());
     }
 }

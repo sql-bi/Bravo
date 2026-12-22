@@ -10,7 +10,6 @@ using Bravo.Shell;
 using Bravo.Tests.Fakes;
 using Bravo.Tests.WebView;
 using Bravo.WebView;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Options;
 using Microsoft.Web.WebView2.Core;
@@ -266,7 +265,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
         // Without the web UI's files, the host answers the page's request with 404.
         host.Environment.WebRootFileProvider = new NullFileProvider();
         await host.StartAsync(cancellationToken);
-        using var window = CreateWindow(host.Services);
+        using var window = CreateWindow(options => options.PageAddress = new Uri(host.Urls.Single()));
         var closed = WaitForCloseAsync(window);
 
         window.Show();
@@ -395,17 +394,13 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
 
     private MainForm CreateWindow(Action<MainFormOptions>? configure = null)
     {
-        return CreateWindow(_fixture.Services, configure);
-    }
-
-    private MainForm CreateWindow(IServiceProvider services, Action<MainFormOptions>? configure = null)
-    {
-        var options = new MainFormOptions();
+        var options = new MainFormOptions
+        {
+            PageAddress = _fixture.PageAddress,
+        };
         options.CreationProperties.UserDataFolder = _fixture.CreateUserDataFolder();
         configure?.Invoke(options);
 
-        // The window gets the host's address and API key from the services, and its options and dialog service from
-        // the test.
-        return ActivatorUtilities.CreateInstance<MainForm>(services, Options.Create(options), _dialogService);
+        return new MainForm(Options.Create(options), _dialogService);
     }
 }

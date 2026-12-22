@@ -1,4 +1,5 @@
-﻿using Microsoft.Web.WebView2.WinForms;
+﻿using System;
+using Microsoft.Web.WebView2.WinForms;
 
 namespace Bravo.Shell;
 
@@ -14,4 +15,9 @@ internal sealed class MainFormOptions
     /// The settings WebView2 reads before the browser starts, such as the folder where it keeps its data.
     /// </summary>
     public CoreWebView2CreationProperties CreationProperties { get; } = new();
+
+    /// <summary>
+    /// The address of the page that the window shows, with the API key in its fragment.
+    /// </summary>
+    public Uri PageAddress { get; set; } = null!;
 }

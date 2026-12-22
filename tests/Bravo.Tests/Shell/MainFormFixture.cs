@@ -2,8 +2,10 @@
 using System.Linq;
 using System.Threading.Tasks;
 using Bravo.Host;
+using Bravo.Host.WebUI;
 using Bravo.Shell;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Xunit;
@@ -17,9 +19,9 @@ public sealed class MainFormFixture : IAsyncLifetime
 
     public Uri Address { get; private set; } = null!;
 
-    public string ApiKey => Services.GetRequiredService<IOptions<BravoHostOptions>>().Value.ApiKey;
+    public string ApiKey => _host.Services.GetRequiredService<IOptions<BravoHostOptions>>().Value.ApiKey;
 
-    public IServiceProvider Services => _host.Services;
+    public Uri PageAddress => _host.Services.GetRequiredService<IServer>().GetWebUIAddress(ApiKey);
 
     public string CreateUserDataFolder()
     {

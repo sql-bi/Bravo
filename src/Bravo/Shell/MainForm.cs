@@ -1,13 +1,8 @@
 ﻿using System;
 using System.Drawing;
-using System.Linq;
 using System.Windows.Forms;
 using Bravo.Dialogs;
-using Bravo.Host;
 using Bravo.WebView;
-using Microsoft.AspNetCore.Hosting.Server;
-using Microsoft.AspNetCore.Hosting.Server.Features;
-using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.Options;
 using Microsoft.Web.WebView2.Core;
 
@@ -15,24 +10,15 @@ namespace Bravo.Shell;
 
 internal sealed class MainForm : Form
 {
-    private readonly Uri _address;
     private readonly PictureBox _cover;
     private readonly IDialogService _dialogService;
     private readonly MainFormOptions _options;
     private readonly WebViewControl _webView;
 
-    public MainForm(
-        IServer server,
-        IOptions<BravoHostOptions> hostOptions,
-        IOptions<MainFormOptions> options,
-        IDialogService dialogService)
+    public MainForm(IOptions<MainFormOptions> options, IDialogService dialogService)
     {
         _dialogService = dialogService;
         _options = options.Value;
-
-        var hostAddress = server.Features.GetRequiredFeature<IServerAddressesFeature>().Addresses.Single();
-        // The page reads the API key from the URL fragment, which browsers never send to the server.
-        _address = new Uri(new Uri(hostAddress), "/#key=" + hostOptions.Value.ApiKey);
 
         var assembly = typeof(MainForm).Assembly;
         Icon = new Icon(assembly.GetManifestResourceStream("bravo.ico")!);
@@ -76,18 +62,7 @@ internal sealed class MainForm : Form
         CenterToScreen();
         // Start the browser here rather than in the constructor: WebView2 can report a failed start right away, and
         // showing the error needs the window's handle.
-        _webView.Source = _address;
-    }
-
-    private static bool IsSameOrigin(string address, Uri origin)
-    {
-        return Uri.TryCreate(address, UriKind.Absolute, out var uri)
-            && Uri.Compare(
-                uri,
-                origin,
-                UriComponents.SchemeAndServer,
-                UriFormat.Unescaped,
-                StringComparison.OrdinalIgnoreCase) == 0;
+        _webView.Source = _options.PageAddress;
     }
 
     private void OnCoreWebView2InitializationCompleted(object? sender, CoreWebView2InitializationCompletedEventArgs e)
@@ -137,7 +112,7 @@ internal sealed class MainForm : Form
 
     private void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
-        e.Cancel = !IsSameOrigin(e.Uri, _address);
+        e.Cancel = !_options.PageAddress.IsBaseOf(e.Uri);
     }
 
     private void OnNewWindowRequested(object? sender, CoreWebView2NewWindowRequestedEventArgs e)
@@ -148,7 +123,8 @@ internal sealed class MainForm : Form
     private void OnPermissionRequested(object? sender, CoreWebView2PermissionRequestedEventArgs e)
     {
         // The page reads the clipboard before showing any of its context menus, and shows none if it can't.
-        var isAllowed = e.PermissionKind == CoreWebView2PermissionKind.ClipboardRead && IsSameOrigin(e.Uri, _address);
+        var isAllowed = e.PermissionKind == CoreWebView2PermissionKind.ClipboardRead
+            && _options.PageAddress.IsBaseOf(e.Uri);
         e.State = isAllowed ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
         // Don't let the browser remember the answer: it would save it for the page's origin, which changes every time
         // Bravo starts.
