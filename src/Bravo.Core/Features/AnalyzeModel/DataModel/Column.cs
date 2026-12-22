@@ -47,11 +47,12 @@ internal sealed class Column
 
     private static DataType ParseDataType(string? name)
     {
-        if (Enum.TryParse<DataType>(name, out var dataType) && Enum.IsDefined(dataType))
+        // Enum.TryParse alone would also accept a number or a list of names.
+        if (name is null || !Enum.IsDefined(typeof(DataType), name))
         {
-            return dataType;
+            return DataType.Unknown;
         }
 
-        return DataType.Unknown;
+        return Enum.Parse<DataType>(name);
     }
 }

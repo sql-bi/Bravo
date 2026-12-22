@@ -135,7 +135,8 @@ public sealed class ModelTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("Currency")]
-    [InlineData("123")]
+    [InlineData("6")]
+    [InlineData("String, Int64")]
     public void DataType_IsUnknownForNameThatIsNotDataType(string? name)
     {
         var daxModel = new Dax.Metadata.Model();
