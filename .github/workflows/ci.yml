@@ -56,3 +56,8 @@ jobs:
       # The solution doesn't include the script, so nothing above compiles it.
       - name: Build the script that runs Bravo in a browser
         run: dotnet build scripts/bravo-web.cs
+
+      # Nor does it include the installer, which only builds on Windows.
+      - name: Build the installer
+        if: runner.os == 'Windows'
+        run: dotnet build installer/Bravo.Installer.wixproj --configuration ${{ matrix.configuration }}
