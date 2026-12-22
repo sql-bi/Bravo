@@ -1,0 +1,56 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+
+  <!-- Bravo 1.x has the same upgrade code. With another one, this package would install a second Bravo next to it. -->
+  <Package Name="Bravo for Power BI"
+           Manufacturer="SQLBI"
+           Language="1033"
+           Version="!(bind.fileVersion.Bravo.exe)"
+           UpgradeCode="888BDB48-B16A-4D9A-8FE6-0206897B1162"
+           Scope="perMachine">
+
+    <!-- Windows Installer ignores the fourth number of a version, so all the betas of 1.1.0 look the same to it.
+         The installed version is removed inside the transaction, so it comes back if the upgrade fails. -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of Bravo is already installed."
+                  Schedule="afterInstallInitialize" />
+
+    <!-- Windows Installer skips a file if the installed one has a higher version, and it decides that before it removes
+         the installed version of Bravo. After the upgrade, a library that went back to a lower version would be missing,
+         without any error. This setting installs every file, whatever its version. -->
+    <SetProperty Id="REINSTALLMODE" Value="amus" Before="CostInitialize" Sequence="execute"
+                 Condition="NOT REINSTALLMODE" />
+
+    <!-- Several cabinets, because WiX compresses them in parallel. -->
+    <MediaTemplate EmbedCab="yes" MaximumUncompressedMediaSize="32" />
+
+    <Icon Id="Bravo.ico" SourceFile="../src/Bravo/Assets/bravo.ico" />
+    <Property Id="ARPPRODUCTICON" Value="Bravo.ico" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/sql-bi/bravo" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="SQLBI\Bravo" />
+    </StandardDirectory>
+
+    <ComponentGroupRef Id="InstallationChoices" />
+
+    <File Id="Bravo.exe" Source="!(bindpath.Bravo)\Bravo.exe" />
+    <Files Include="!(bindpath.Bravo)\**">
+      <Exclude Files="!(bindpath.Bravo)\Bravo.exe" />
+    </Files>
+
+    <!-- The package only passes validation if the key path of a shortcut's component is a value under HKCU. -->
+    <Component Directory="DesktopFolder" Condition="DESKTOPSHORTCUTENABLED = 1">
+      <Shortcut Name="Bravo for Power BI" Target="[INSTALLFOLDER]Bravo.exe" WorkingDirectory="INSTALLFOLDER" />
+      <RegistryValue Root="HKCU" Key="Software\SQLBI\Bravo" Name="desktopShortcutInstalled"
+                     Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+    <Component Directory="ProgramMenuFolder" Condition="PROGRAMMENUSHORTCUTENABLED = 1">
+      <Shortcut Name="Bravo for Power BI" Target="[INSTALLFOLDER]Bravo.exe" WorkingDirectory="INSTALLFOLDER" />
+      <RegistryValue Root="HKCU" Key="Software\SQLBI\Bravo" Name="programMenuShortcutInstalled"
+                     Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+  </Package>
+
+</Wix>

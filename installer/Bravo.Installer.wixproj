@@ -1,0 +1,24 @@
+<!-- From version 6, companies that earn revenue with WiX have to pay a maintenance fee. -->
+<Project Sdk="WixToolset.Sdk/5.0.2">
+
+  <PropertyGroup>
+    <OutputName>Bravo.x64</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <!-- ICE60 complains that the font of the web UI has no language, and ICE61 that a package can replace another build
+         of the same version, which betas need. -->
+    <SuppressIces>ICE60;ICE61</SuppressIces>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <BindPath Include="$(IntermediateOutputPath)publish" BindName="Bravo" />
+  </ItemGroup>
+
+  <!-- Every build starts from an empty folder. Otherwise the package would keep files that are no longer published, and
+       WiX wouldn't notice new ones. -->
+  <Target Name="PublishBravo" BeforeTargets="BeforeBuild">
+    <Error Condition="!Exists('../web/dist')" Text="Build the web UI before the installer." />
+    <RemoveDir Directories="$(IntermediateOutputPath)" />
+    <Exec Command="dotnet publish ../src/Bravo/Bravo.csproj --configuration $(Configuration) --runtime win-x64 --self-contained true --output $(IntermediateOutputPath)publish" />
+  </Target>
+
+</Project>

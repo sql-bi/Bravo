@@ -21,6 +21,10 @@ updates:
       include: "scope"
     assignees:
       - "albertospelta"
+    ignore:
+      # From version 6, companies that earn revenue with WiX have to pay a maintenance fee.
+      - dependency-name: "WixToolset.*"
+        versions: [">=6"]
 
   - package-ecosystem: "dotnet-sdk"
     directory: "/"

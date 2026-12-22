@@ -1,0 +1,61 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+
+  <!-- What the user chose: the folder, the shortcuts and the telemetry. The package writes the choices to the registry,
+       and the next version reads them there before it removes this one. Bravo 1.x uses the same registry values and the
+       same msiexec properties, where 1 means yes and anything else means no. -->
+  <Fragment>
+
+    <Property Id="INSTALLFOLDER" Secure="yes" />
+    <Property Id="DESKTOPSHORTCUTENABLED" Secure="yes" />
+    <Property Id="PROGRAMMENUSHORTCUTENABLED" Secure="yes" />
+    <Property Id="INSTALLERTELEMETRYENABLED" Secure="yes" />
+    <Property Id="APPLICATIONTELEMETRYENABLED" Secure="yes" />
+
+    <!-- A search overwrites a property given on the command line, so the searches use properties of their own. -->
+    <Property Id="INSTALLEDFOLDER">
+      <RegistrySearch Root="HKLM" Key="Software\SQLBI\Bravo" Name="installFolder" Type="raw" />
+    </Property>
+    <Property Id="INSTALLEDDESKTOPSHORTCUT">
+      <RegistrySearch Root="HKLM" Key="Software\SQLBI\Bravo" Name="desktopShortcutEnabled" Type="raw" />
+    </Property>
+    <Property Id="INSTALLEDPROGRAMMENUSHORTCUT">
+      <RegistrySearch Root="HKLM" Key="Software\SQLBI\Bravo" Name="programMenuShortcutEnabled" Type="raw" />
+    </Property>
+    <Property Id="INSTALLEDINSTALLERTELEMETRY">
+      <RegistrySearch Root="HKLM" Key="Software\SQLBI\Bravo" Name="installerTelemetryEnabled" Type="raw" />
+    </Property>
+    <Property Id="INSTALLEDAPPLICATIONTELEMETRY">
+      <RegistrySearch Root="HKLM" Key="Software\SQLBI\Bravo" Name="applicationTelemetryEnabled" Type="raw" />
+    </Property>
+
+    <!-- In a first installation, every choice is yes. In an upgrade, a choice is yes only if the registry says 1: Bravo
+         1.x writes an empty value for no, which Windows Installer can't tell from a missing one.
+         When Windows Installer shows a window, it runs two sequences and searches the registry only in the first. In
+         the second, an upgrade could look like a first installation and turn every no into a yes, so these actions only
+         run in the first. -->
+    <SetProperty Id="INSTALLFOLDER" Value="[INSTALLEDFOLDER]" After="AppSearch" Sequence="first"
+                 Condition="NOT INSTALLFOLDER AND INSTALLEDFOLDER" />
+    <SetProperty Id="DESKTOPSHORTCUTENABLED" Value="1" After="AppSearch" Sequence="first"
+                 Condition="NOT DESKTOPSHORTCUTENABLED AND (INSTALLEDDESKTOPSHORTCUT = 1 OR NOT INSTALLEDFOLDER)" />
+    <SetProperty Id="PROGRAMMENUSHORTCUTENABLED" Value="1" After="AppSearch" Sequence="first"
+                 Condition="NOT PROGRAMMENUSHORTCUTENABLED AND (INSTALLEDPROGRAMMENUSHORTCUT = 1 OR NOT INSTALLEDFOLDER)" />
+    <SetProperty Id="INSTALLERTELEMETRYENABLED" Value="1" After="AppSearch" Sequence="first"
+                 Condition="NOT INSTALLERTELEMETRYENABLED AND (INSTALLEDINSTALLERTELEMETRY = 1 OR NOT INSTALLEDFOLDER)" />
+    <SetProperty Id="APPLICATIONTELEMETRYENABLED" Value="1" After="AppSearch" Sequence="first"
+                 Condition="NOT APPLICATIONTELEMETRYENABLED AND (INSTALLEDAPPLICATIONTELEMETRY = 1 OR NOT INSTALLEDFOLDER)" />
+
+    <ComponentGroup Id="InstallationChoices">
+      <Component Directory="INSTALLFOLDER">
+        <RegistryKey Root="HKLM" Key="Software\SQLBI\Bravo">
+          <RegistryValue Name="installFolder" Value="[INSTALLFOLDER]" KeyPath="yes" />
+          <RegistryValue Name="desktopShortcutEnabled" Value="[DESKTOPSHORTCUTENABLED]" />
+          <RegistryValue Name="programMenuShortcutEnabled" Value="[PROGRAMMENUSHORTCUTENABLED]" />
+          <RegistryValue Name="installerTelemetryEnabled" Value="[INSTALLERTELEMETRYENABLED]" />
+          <RegistryValue Name="applicationTelemetryEnabled" Value="[APPLICATIONTELEMETRYENABLED]" />
+        </RegistryKey>
+      </Component>
+    </ComponentGroup>
+
+  </Fragment>
+
+</Wix>

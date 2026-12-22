@@ -181,6 +181,10 @@ dotnet_code_quality.api_surface = all # (*) added
 curly_bracket_next_line = true
 indent_brace_style = Allman
 
+# WiX files (*) added
+[*.{wixproj,wxs}]
+indent_size = 2
+
 # Xml project files
 [*.{csproj,vbproj,vcxproj,vcxproj.filters,proj,nativeproj,locproj}]
 indent_size = 2
