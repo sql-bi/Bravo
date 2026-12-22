@@ -1,11 +1,10 @@
 ﻿using System;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
-using Bravo.Core.Tests.Features.AnalyzeModel;
 using Bravo.Shell;
 using Bravo.Tests.Fakes;
+using Bravo.Tests.Shared;
 using Bravo.Tests.Shell;
 using Bravo.Tests.WebView;
 using Bravo.WebView;
@@ -54,39 +53,16 @@ public sealed class WebUITests(MainFormFixture fixture) : IClassFixture<MainForm
     {
         using var window = CreateWindow();
         var webView = await ShowPageAsync(window);
-        using var file = TemporaryVpaxFile.Create(CreateDaxModel());
 
-        await DropFileAsync(webView, file.Path, "Sales.vpax");
+        await DropFileAsync(webView, SampleVpaxFile.Create(), "Sales.vpax");
         await webView.WaitUntilAsync("document.querySelector('.analyze-model .tabulator-row') !== null");
 
         Assert.Equal("[]", await webView.EvaluateAsync("JSON.stringify(policyViolations)"));
     });
 
-    private static Dax.Metadata.Model CreateDaxModel()
+    private static Task DropFileAsync(WebViewControl webView, byte[] file, string fileName)
     {
-        var daxModel = new Dax.Metadata.Model();
-        var daxTable = new Dax.Metadata.Table(daxModel)
-        {
-            TableName = new Dax.Metadata.DaxName("Sales"),
-            RowsCount = 1000,
-        };
-        daxTable.Columns.Add(new Dax.Metadata.Column(daxTable)
-        {
-            ColumnName = new Dax.Metadata.DaxName("Amount"),
-            DataType = "Decimal",
-            ColumnCardinality = 500,
-            DictionarySize = 3000,
-            // An unreferenced column shows an icon next to its name.
-            IsReferenced = false,
-        });
-        daxModel.Tables.Add(daxTable);
-
-        return daxModel;
-    }
-
-    private static Task DropFileAsync(WebViewControl webView, string path, string fileName)
-    {
-        var content = JsonSerializer.Serialize(Convert.ToBase64String(File.ReadAllBytes(path)));
+        var content = JsonSerializer.Serialize(Convert.ToBase64String(file));
         var name = JsonSerializer.Serialize(fileName);
 
         // The page opens a file dropped anywhere on its window.

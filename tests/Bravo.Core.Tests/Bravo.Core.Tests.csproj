@@ -13,4 +13,8 @@
     <ProjectReference Include="..\..\src\Bravo.Core\Bravo.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\SampleVpaxFile.cs" Link="Shared\SampleVpaxFile.cs" />
+  </ItemGroup>
+
 </Project>

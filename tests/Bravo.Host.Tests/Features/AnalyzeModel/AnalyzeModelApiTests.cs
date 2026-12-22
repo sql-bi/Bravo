@@ -9,8 +9,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Bravo.Core.Features.AnalyzeModel;
-using Bravo.Core.Tests.Features.AnalyzeModel;
 using Bravo.Host.Features.AnalyzeModel;
+using Bravo.Tests.Shared;
 using Dax.Vpax.Tools;
 using Microsoft.AspNetCore.Mvc;
 using Xunit;
@@ -27,8 +27,7 @@ public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
     public async Task AnalyzeVpax_ReturnsModelInFile()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        using var file = TemporaryVpaxFile.Create(CreateDaxModel());
-        using var content = CreateContent(File.ReadAllBytes(file.Path));
+        using var content = CreateContent(SampleVpaxFile.Create());
 
         using var response = await _fixture.Client.PostAsync("/api/vpax/analyze", content, cancellationToken);
 
@@ -192,42 +191,13 @@ public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
     public async Task AnalyzeVpax_RefusesRequestWithoutApiKey()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        using var file = TemporaryVpaxFile.Create(CreateDaxModel());
-        using var content = CreateContent(File.ReadAllBytes(file.Path));
+        using var content = CreateContent(SampleVpaxFile.Create());
 
         using var response = await _fixture.AnonymousClient.PostAsync("/api/vpax/analyze", content, cancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.Equal("Bearer", response.Headers.WwwAuthenticate.ToString());
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
-    }
-
-    private static Dax.Metadata.Model CreateDaxModel()
-    {
-        var daxModel = new Dax.Metadata.Model();
-        var daxTable = new Dax.Metadata.Table(daxModel)
-        {
-            TableName = new Dax.Metadata.DaxName("Sales"),
-            RowsCount = 1000,
-        };
-        daxTable.Columns.Add(new Dax.Metadata.Column(daxTable)
-        {
-            ColumnName = new Dax.Metadata.DaxName("Amount"),
-            DataType = "Decimal",
-            ColumnCardinality = 500,
-            DictionarySize = 3000,
-            IsReferenced = true,
-        });
-        daxTable.Columns.Add(new Dax.Metadata.Column(daxTable)
-        {
-            ColumnName = new Dax.Metadata.DaxName("Order Date"),
-            DataType = "DateTime",
-            ColumnCardinality = 365,
-            DictionarySize = 1000,
-        });
-        daxModel.Tables.Add(daxTable);
-
-        return daxModel;
     }
 
     private static MultipartFormDataContent CreateContent(byte[] file)

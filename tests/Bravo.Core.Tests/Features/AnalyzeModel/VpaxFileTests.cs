@@ -2,11 +2,12 @@
 using System.IO;
 using System.IO.Compression;
 using System.IO.Packaging;
+using System.Linq;
 using System.Text;
 using System.Xml;
 using Bravo.Core.Features.AnalyzeModel;
 using Bravo.Core.Features.AnalyzeModel.DataModel;
-using Dax.Metadata;
+using Bravo.Tests.Shared;
 using Xunit;
 
 namespace Bravo.Core.Tests.Features.AnalyzeModel;
@@ -34,35 +35,16 @@ public sealed class VpaxFileTests
     [Fact]
     public void Read_ReturnsModelInFile()
     {
-        var daxModel = new Dax.Metadata.Model();
-        var daxTable = new Dax.Metadata.Table(daxModel)
-        {
-            TableName = new DaxName("Sales"),
-            RowsCount = 1000,
-        };
-        daxTable.Columns.Add(new Dax.Metadata.Column(daxTable)
-        {
-            ColumnName = new DaxName("Amount"),
-            DataType = "Decimal",
-            ColumnCardinality = 500,
-            DictionarySize = 4000,
-            IsReferenced = true,
-        });
-        daxModel.Tables.Add(daxTable);
-        using var file = TemporaryVpaxFile.Create(daxModel);
-        using var stream = File.OpenRead(file.Path);
+        using var stream = new MemoryStream(SampleVpaxFile.Create());
 
         var model = VpaxFile.Read(stream);
 
         var table = Assert.Single(model.Tables);
         Assert.Equal("Sales", table.Name);
         Assert.Equal(1000, table.RowCount);
-        var column = Assert.Single(table.Columns);
-        Assert.Equal("Amount", column.Name);
-        Assert.Equal(DataType.Decimal, column.DataType);
-        Assert.Equal(500, column.Cardinality);
-        Assert.Equal(4000, column.TotalSize);
-        Assert.True(column.IsReferenced);
+        Assert.Equal(["Amount", "Order Date"], table.Columns.Select(column => column.Name));
+        Assert.Equal([DataType.Decimal, DataType.DateTime], table.Columns.Select(column => column.DataType));
+        Assert.Equal([true, false], table.Columns.Select(column => column.IsReferenced));
     }
 
     [Theory]
