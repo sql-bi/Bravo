@@ -11,6 +11,7 @@
 | Run Bravo in its window | `dotnet run --project src/Bravo` | the repository root |
 | Run Bravo in a browser | `dotnet run --file scripts/bravo-web.cs` | the repository root |
 | Build the installer | `dotnet build installer/Bravo.Installer.wixproj -c Release` | the repository root |
+| Test the installer | `./scripts/test-installer.ps1` | the repository root |
 
 Build the web UI before the .NET code: the .NET build copies `web/wwwroot` and `web/dist` into its output,
 and the tests check that the host serves them.
