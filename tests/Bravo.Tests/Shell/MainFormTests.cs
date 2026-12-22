@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Bravo.Dialogs;
@@ -267,6 +268,34 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
         await AssertShowsErrorAndClosesAsync(
             window,
             () => webView.KillProcesses(kind),
+            MainFormErrors.BrowserTerminated);
+    });
+
+    [Fact]
+    public Task ProcessTerminated_ShowsNoSecondErrorWhileFirstIsOpen() => UIThread.RunAsync(async () =>
+    {
+        using var window = CreateWindow();
+        var webView = await window.ShowPageAsync();
+        _dialogService.WhileOpen = () =>
+        {
+            _dialogService.WhileOpen = null;
+            var hasBrowserEnded = false;
+            webView.ProcessTerminated += (_, _) => hasBrowserEnded = true;
+            webView.KillProcesses(CoreWebView2ProcessKind.Browser);
+            // An open dialog keeps handling the window's events.
+            SpinWait.SpinUntil(
+                () =>
+                {
+                    Application.DoEvents();
+                    return hasBrowserEnded;
+                },
+                Wait.Timeout);
+            Assert.True(hasBrowserEnded);
+        };
+
+        await AssertShowsErrorAndClosesAsync(
+            window,
+            () => webView.KillProcesses(CoreWebView2ProcessKind.Renderer),
             MainFormErrors.BrowserTerminated);
     });
 

@@ -14,6 +14,7 @@ internal sealed class MainForm : Form
     private readonly MainFormOptions _options;
     private readonly SplashScreen _splashScreen;
     private readonly WebViewControl _webView;
+    private bool _hasFatalError;
 
     public MainForm(IOptions<MainFormOptions> options, IDialogService dialogService)
     {
@@ -138,6 +139,14 @@ internal sealed class MainForm : Form
         {
             return;
         }
+
+        // The browser can fail again while the dialog is open, but the first error already closes Bravo.
+        if (_hasFatalError)
+        {
+            return;
+        }
+
+        _hasFatalError = true;
 
         // Hides whatever the browser now shows instead of the page, such as its own error page.
         _splashScreen.Show();
