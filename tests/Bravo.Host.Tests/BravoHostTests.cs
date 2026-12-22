@@ -84,7 +84,12 @@ public sealed class BravoHostTests(BravoHostFixture fixture)
         var endpoints = ((IEndpointRouteBuilder)host).DataSources.SelectMany(dataSource => dataSource.Endpoints);
 
         Assert.NotEmpty(endpoints);
-        Assert.All(endpoints, endpoint => Assert.NotNull(endpoint.Metadata.GetMetadata<IAuthorizeData>()));
+        Assert.All(endpoints, endpoint =>
+        {
+            Assert.NotNull(endpoint.Metadata.GetMetadata<IAuthorizeData>());
+            // AllowAnonymous on an endpoint overrides the authorization that its group requires.
+            Assert.Null(endpoint.Metadata.GetMetadata<IAllowAnonymous>());
+        });
     }
 
     [Fact]

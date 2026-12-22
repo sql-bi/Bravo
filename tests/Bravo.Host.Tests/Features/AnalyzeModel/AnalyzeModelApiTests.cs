@@ -126,7 +126,34 @@ public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
     }
 
     [Fact]
-    public async Task AnalyzeVpax_ReadsFileOfMaxSize()
+    public async Task AnalyzeVpax_ReturnsProblemForFormWithoutFile()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var content = new MultipartFormDataContent
+        {
+            { new StringContent("Model.vpax"), "name" },
+        };
+
+        using var response = await _fixture.Client.PostAsync("/api/vpax/analyze", content, cancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task AnalyzeVpax_ReturnsProblemForRequestThatIsNotForm()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var content = new StringContent("This isn't a form.");
+
+        using var response = await _fixture.Client.PostAsync("/api/vpax/analyze", content, cancellationToken);
+
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task AnalyzeVpax_LetsFileOfMaxSizeThrough()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         // The file is larger than Kestrel's default limit for a request (30,000,000 bytes), and the form adds to it.

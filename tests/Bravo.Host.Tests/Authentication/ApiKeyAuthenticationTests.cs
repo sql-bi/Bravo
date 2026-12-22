@@ -11,39 +11,16 @@ public sealed class ApiKeyAuthenticationTests(BravoHostFixture fixture)
 {
     private readonly BravoHostFixture _fixture = fixture;
 
-    [Fact]
-    public async Task GetApplication_RefusesRequestWithoutApiKey()
-    {
-        // A page of another site, a page that another program on this computer serves and another user's program
-        // can all send this request, but none of them knows the key.
-        using var response = await _fixture.AnonymousClient.GetAsync(
-            "/api/application",
-            TestContext.Current.CancellationToken);
-
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-        Assert.Equal("Bearer", response.Headers.WwwAuthenticate.ToString());
-    }
-
     [Theory]
-    [InlineData("Bearer {0}0")]
-    [InlineData("Basic {0}")]
-    [InlineData("{0}")]
-    public async Task GetApplication_RefusesWrongAuthorization(string authorization)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/application");
-        request.Headers.TryAddWithoutValidation("Authorization", string.Format(authorization, _fixture.ApiKey));
-
-        using var response = await _fixture.AnonymousClient.SendAsync(request, TestContext.Current.CancellationToken);
-
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-    }
-
-    [Theory]
+    // A page of another site, a page that another program on this computer serves and another user's program can all
+    // send a request without a key, but none of them knows the key.
     [InlineData(null)]
     // What the page sends when it has no key.
     [InlineData("Bearer null")]
     [InlineData("Bearer {0}0")]
-    public async Task GetApplication_ReturnsProblemWhenApiKeyIsMissingOrWrong(string? authorization)
+    [InlineData("Basic {0}")]
+    [InlineData("{0}")]
+    public async Task GetApplication_ReturnsProblemForMissingOrWrongApiKey(string? authorization)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/application");
