@@ -11,10 +11,9 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>
 
-  <!-- Named after the file alone, so that the name doesn't change when the code that loads it moves. -->
   <ItemGroup>
-    <EmbeddedResource Include="Assets\bravo.ico" LogicalName="bravo.ico" />
-    <EmbeddedResource Include="Assets\bravo.png" LogicalName="bravo.png" />
+    <EmbeddedResource Include="Assets\bravo.ico" />
+    <EmbeddedResource Include="Assets\bravo.png" />
   </ItemGroup>
 
   <ItemGroup>

@@ -10,9 +10,9 @@ namespace Bravo.Shell;
 
 internal sealed class MainForm : Form
 {
-    private readonly PictureBox _cover;
     private readonly IDialogService _dialogService;
     private readonly MainFormOptions _options;
+    private readonly SplashScreen _splashScreen;
     private readonly WebViewControl _webView;
 
     public MainForm(IOptions<MainFormOptions> options, IDialogService dialogService)
@@ -20,21 +20,9 @@ internal sealed class MainForm : Form
         _dialogService = dialogService;
         _options = options.Value;
 
-        var assembly = typeof(MainForm).Assembly;
-        Icon = new Icon(assembly.GetManifestResourceStream("bravo.ico")!);
-        StartPosition = FormStartPosition.WindowsDefaultBounds;
-        Text = "Bravo for Power BI";
-
-        _cover = new PictureBox
+        _splashScreen = new SplashScreen
         {
-            // The page's background color in the current theme, so the window doesn't change color when the page
-            // appears.
-            BackColor = Application.SystemColorMode == SystemColorMode.Dark
-                ? Color.FromArgb(0x20, 0x20, 0x20)
-                : Color.FromArgb(0xF3, 0xF3, 0xF3),
             Dock = DockStyle.Fill,
-            Image = new Bitmap(assembly.GetManifestResourceStream("bravo.png")!),
-            SizeMode = PictureBoxSizeMode.CenterImage,
         };
         _webView = new WebViewControl
         {
@@ -49,8 +37,11 @@ internal sealed class MainForm : Form
         _webView.PermissionRequested += OnPermissionRequested;
         _webView.ProcessTerminated += OnProcessTerminated;
 
-        // The first control added is on top, so the cover hides the web view until the page has loaded.
-        Controls.Add(_cover);
+        Icon = new Icon(typeof(Program), "Assets.bravo.ico");
+        StartPosition = FormStartPosition.WindowsDefaultBounds;
+        Text = Application.ProductName;
+        // The first control added is on top, so the splash screen hides the web view until the page has loaded.
+        Controls.Add(_splashScreen);
         Controls.Add(_webView);
     }
 
@@ -65,22 +56,26 @@ internal sealed class MainForm : Form
         _webView.Source = _options.PageAddress;
     }
 
+    private void ConfigureBrowser(CoreWebView2Settings settings)
+    {
+        settings.AreBrowserAcceleratorKeysEnabled = _options.AreDeveloperToolsEnabled;
+        settings.AreDefaultContextMenusEnabled = _options.AreDeveloperToolsEnabled;
+        settings.AreDefaultScriptDialogsEnabled = _options.AreDeveloperToolsEnabled;
+        settings.AreDevToolsEnabled = _options.AreDeveloperToolsEnabled;
+        settings.AreHostObjectsAllowed = false;
+        settings.IsGeneralAutofillEnabled = false;
+        settings.IsPasswordAutosaveEnabled = false;
+        settings.IsPinchZoomEnabled = false;
+        settings.IsStatusBarEnabled = false;
+        settings.IsSwipeNavigationEnabled = false;
+        settings.IsWebMessageEnabled = false;
+    }
+
     private void OnCoreWebView2InitializationCompleted(object? sender, CoreWebView2InitializationCompletedEventArgs e)
     {
         if (e.IsSuccess)
         {
-            var settings = _webView.CoreWebView2.Settings;
-            settings.AreBrowserAcceleratorKeysEnabled = _options.AreDeveloperToolsEnabled;
-            settings.AreDefaultContextMenusEnabled = _options.AreDeveloperToolsEnabled;
-            settings.AreDefaultScriptDialogsEnabled = _options.AreDeveloperToolsEnabled;
-            settings.AreDevToolsEnabled = _options.AreDeveloperToolsEnabled;
-            settings.AreHostObjectsAllowed = false;
-            settings.IsGeneralAutofillEnabled = false;
-            settings.IsPasswordAutosaveEnabled = false;
-            settings.IsPinchZoomEnabled = false;
-            settings.IsStatusBarEnabled = false;
-            settings.IsSwipeNavigationEnabled = false;
-            settings.IsWebMessageEnabled = false;
+            ConfigureBrowser(_webView.CoreWebView2.Settings);
         }
         else if (e.InitializationException is WebView2RuntimeNotFoundException)
         {
@@ -101,7 +96,7 @@ internal sealed class MainForm : Form
     {
         if (e.IsSuccess)
         {
-            _cover.Hide();
+            _splashScreen.Hide();
         }
         // Navigations that OnNavigationStarting cancels also end up here. The current page is unaffected.
         else if (e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled)
@@ -144,8 +139,8 @@ internal sealed class MainForm : Form
             return;
         }
 
-        // The cover hides whatever the browser now shows instead of the page, such as its own error page.
-        _cover.Show();
+        // Hides whatever the browser now shows instead of the page, such as its own error page.
+        _splashScreen.Show();
         // WebView2 raises its events from inside a callback, where it doesn't allow modal dialogs. Show the error once
         // the event handler has returned.
         BeginInvoke(() =>

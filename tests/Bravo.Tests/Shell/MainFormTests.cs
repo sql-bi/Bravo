@@ -36,21 +36,22 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
     });
 
     [Fact]
-    public Task Show_CoversPageUntilItHasLoaded() => UIThread.RunAsync(async () =>
+    public Task Show_KeepsSplashScreenUntilPageHasLoaded() => UIThread.RunAsync(async () =>
     {
         using var window = CreateWindow();
-        var cover = window.Controls.OfType<PictureBox>().Single();
+        var splashScreen = window.Controls.OfType<SplashScreen>().Single();
         var webView = GetWebView(window);
-        var isCovered = false;
+        var isOnTop = false;
 
         await webView.NavigateAsync(() =>
         {
             window.Show();
-            isCovered = cover.Visible && window.Controls.GetChildIndex(cover) < window.Controls.GetChildIndex(webView);
+            isOnTop = splashScreen.Visible
+                && window.Controls.GetChildIndex(splashScreen) < window.Controls.GetChildIndex(webView);
         });
 
-        Assert.True(isCovered);
-        Assert.False(cover.Visible);
+        Assert.True(isOnTop);
+        Assert.False(splashScreen.Visible);
     });
 
     [Fact]
@@ -61,7 +62,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
         window.Show();
 
         var screen = Screen.FromControl(window).WorkingArea;
-        Assert.Equal("Bravo for Power BI", window.Text);
+        Assert.Equal(Application.ProductName, window.Text);
         Assert.InRange(window.Left + (window.Width / 2) - (screen.Left + (screen.Width / 2)), -1, 1);
         Assert.InRange(window.Top + (window.Height / 2) - (screen.Top + (screen.Height / 2)), -1, 1);
 
