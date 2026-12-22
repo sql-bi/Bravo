@@ -49,6 +49,11 @@ UI and to test it by hand:
   build also logs the page's error for it. Treat any other error in the console as a bug, including a
   violation of the page's content security policy.
 
+Never install, upgrade or uninstall Bravo on the computer you work on: uninstalling Bravo 1.x deletes the
+user's settings and sign-in. `scripts/test-installer.ps1` tests the installer in Windows Sandbox instead, and
+takes about six minutes. CI builds the installer but doesn't test it, so run the script after every change to
+`installer/`.
+
 ## Architecture
 
 Bravo runs only on Windows, but the code is organized so that WinForms can be swapped for another UI
