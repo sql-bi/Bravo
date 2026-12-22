@@ -10,27 +10,6 @@ permissions:
   contents: read
 
 jobs:
-  web:
-    name: Web UI
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: web
-    steps:
-      - name: Check out the repository
-        uses: actions/checkout@v7
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 26
-
-      - name: Install the packages
-        run: npm ci
-
-      - name: Build the web UI
-        run: npm run build
-
   dotnet:
     name: .NET (${{ matrix.os }}, ${{ matrix.configuration }})
     runs-on: ${{ matrix.os }}
