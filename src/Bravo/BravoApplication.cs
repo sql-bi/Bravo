@@ -20,7 +20,7 @@ internal sealed class BravoApplication : IDisposable
 
     public static BravoApplication Create()
     {
-        var builder = BravoHost.CreateBuilder();
+        var builder = new BravoHostBuilder();
         builder.Services.AddDialogs();
         builder.Services.AddShell();
 

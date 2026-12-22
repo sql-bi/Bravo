@@ -18,7 +18,7 @@ public sealed class BravoHostFixture : IAsyncLifetime
     public BravoHostFixture()
     {
         var options = new BravoHostOptions();
-        _host = BravoHost.Create(options);
+        _host = new BravoHostBuilder(options).Build();
         ApiKey = options.ApiKey;
         Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ApiKey);
     }

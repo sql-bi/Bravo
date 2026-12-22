@@ -260,7 +260,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
     public Task NavigationCompleted_ShowsErrorAndClosesWhenPageDoesNotLoad() => UIThread.RunAsync(async () =>
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        await using var host = BravoHost.Create();
+        await using var host = new BravoHostBuilder().Build();
         // Without the web UI's files, the host answers the page's request with 404.
         host.Environment.WebRootFileProvider = new NullFileProvider();
         await host.StartAsync(cancellationToken);

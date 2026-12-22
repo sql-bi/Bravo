@@ -16,7 +16,7 @@ namespace Bravo.Tests.Shell;
 
 public sealed class MainFormFixture : IAsyncLifetime
 {
-    private readonly WebApplication _host = BravoHost.Create();
+    private readonly WebApplication _host = new BravoHostBuilder().Build();
     private readonly UserDataFolders _userDataFolders = new();
 
     public Uri Address { get; private set; } = null!;

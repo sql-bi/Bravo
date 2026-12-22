@@ -47,7 +47,7 @@ public sealed class JsonOptionsTests
 
     private static JsonSerializerOptions GetSerializerOptions()
     {
-        using var host = BravoHost.Create();
+        using var host = new BravoHostBuilder().Build();
         return host.Services.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions;
     }
 

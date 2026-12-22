@@ -15,7 +15,7 @@ using Xunit;
 
 namespace Bravo.Host.Tests;
 
-public sealed class BravoHostTests(BravoHostFixture fixture)
+public sealed class BravoHostBuilderTests(BravoHostFixture fixture)
 {
     private readonly BravoHostFixture _fixture = fixture;
 
@@ -77,9 +77,9 @@ public sealed class BravoHostTests(BravoHostFixture fixture)
     }
 
     [Fact]
-    public void Create_RequiresApiKeyOnEveryEndpoint()
+    public void Build_RequiresApiKeyOnEveryEndpoint()
     {
-        using var host = BravoHost.Create();
+        using var host = new BravoHostBuilder().Build();
 
         var endpoints = ((IEndpointRouteBuilder)host).DataSources.SelectMany(dataSource => dataSource.Endpoints);
 
@@ -93,9 +93,9 @@ public sealed class BravoHostTests(BravoHostFixture fixture)
     }
 
     [Fact]
-    public void CreateBuilder_AddsServicesOfCallerToHost()
+    public void Build_AddsServicesOfCallerToHost()
     {
-        var builder = BravoHost.CreateBuilder();
+        var builder = new BravoHostBuilder();
         var service = new object();
         builder.Services.AddSingleton(service);
 
@@ -105,11 +105,11 @@ public sealed class BravoHostTests(BravoHostFixture fixture)
     }
 
     [Fact]
-    public void CreateBuilder_GivesHostItsOptions()
+    public void Build_GivesHostItsOptions()
     {
         var options = new BravoHostOptions();
 
-        using var host = BravoHost.CreateBuilder(options).Build();
+        using var host = new BravoHostBuilder(options).Build();
 
         Assert.Same(options, host.Services.GetRequiredService<IOptions<BravoHostOptions>>().Value);
     }
@@ -118,7 +118,7 @@ public sealed class BravoHostTests(BravoHostFixture fixture)
     public async Task StartAsync_ListensOnLoopbackAtPortChosenBySystem()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        await using var host = BravoHost.Create();
+        await using var host = new BravoHostBuilder().Build();
 
         await host.StartAsync(cancellationToken);
 
@@ -134,10 +134,11 @@ public sealed class BravoHostTests(BravoHostFixture fixture)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var port = GetFreePort();
-        await using var host = BravoHost.Create(new BravoHostOptions
+        var options = new BravoHostOptions
         {
             Port = port,
-        });
+        };
+        await using var host = new BravoHostBuilder(options).Build();
 
         await host.StartAsync(cancellationToken);
 
@@ -150,7 +151,7 @@ public sealed class BravoHostTests(BravoHostFixture fixture)
     public async Task StopAsync_ReleasesPort()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        await using var host = BravoHost.Create();
+        await using var host = new BravoHostBuilder().Build();
         await host.StartAsync(cancellationToken);
         var port = new Uri(host.Urls.Single()).Port;
 
@@ -164,7 +165,7 @@ public sealed class BravoHostTests(BravoHostFixture fixture)
     public async Task StopAsync_DoesNotWaitForIdleConnections()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        await using var host = BravoHost.Create();
+        await using var host = new BravoHostBuilder().Build();
         await host.StartAsync(cancellationToken);
         using var client = new HttpClient
         {

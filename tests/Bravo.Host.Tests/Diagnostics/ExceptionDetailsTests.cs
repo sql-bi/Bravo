@@ -21,7 +21,7 @@ public sealed class ExceptionDetailsTests
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var options = new BravoHostOptions();
-        await using var host = BravoHost.Create(options);
+        await using var host = new BravoHostBuilder(options).Build();
         host.MapGet("/api/throw", ThrowException).RequireAuthorization();
         await host.StartAsync(cancellationToken);
         using var client = new HttpClient
@@ -49,7 +49,7 @@ public sealed class ExceptionDetailsTests
     public async Task Get_ReturnsProblemWithoutExceptionToCallerWithoutApiKey()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        await using var host = BravoHost.Create();
+        await using var host = new BravoHostBuilder().Build();
         // Only a fault outside the API, such as one in the web UI's files, can throw without the key.
         host.MapGet("/throw", ThrowException);
         await host.StartAsync(cancellationToken);

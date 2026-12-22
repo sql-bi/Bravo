@@ -28,7 +28,7 @@ internal static class Program
         {
             Port = port,
         };
-        var builder = BravoHost.CreateBuilder(options);
+        var builder = new BravoHostBuilder(options);
         // Shows what goes wrong, such as the exception behind a 500 response, without a line for every request.
         builder.Services.AddLogging(logging =>
         {

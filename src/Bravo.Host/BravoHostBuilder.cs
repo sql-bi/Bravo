@@ -18,7 +18,12 @@ internal sealed class BravoHostBuilder
 {
     private readonly WebApplicationBuilder _builder;
 
-    internal BravoHostBuilder(BravoHostOptions options)
+    public BravoHostBuilder()
+        : this(new BravoHostOptions())
+    {
+    }
+
+    public BravoHostBuilder(BravoHostOptions options)
     {
         // The empty builder avoids implicit configuration sources so the host is configured explicitly and behaves
         // consistently across machines.

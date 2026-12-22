@@ -51,7 +51,7 @@ public sealed class ShellServiceCollectionExtensionsTests
 
     private static async Task<WebApplication> StartHostAsync()
     {
-        var builder = BravoHost.CreateBuilder();
+        var builder = new BravoHostBuilder();
         builder.Services.AddShell();
         var host = builder.Build();
         await host.StartAsync(TestContext.Current.CancellationToken);
