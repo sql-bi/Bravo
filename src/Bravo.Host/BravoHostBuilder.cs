@@ -1,10 +1,11 @@
 ﻿using System;
 using System.Net;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Bravo.Host.Application;
 using Bravo.Host.Authentication;
 using Bravo.Host.Diagnostics;
 using Bravo.Host.Features.AnalyzeModel;
-using Bravo.Host.Json;
 using Bravo.Host.WebUI;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -27,22 +28,13 @@ internal sealed class BravoHostBuilder
             ContentRootPath = AppContext.BaseDirectory,
         });
 
-        _builder.WebHost.UseKestrelCore();
-        _builder.WebHost.ConfigureKestrel(serverOptions =>
-        {
-            // Bind explicitly to the loopback interface. ListenLocalhost does not support port 0.
-            serverOptions.Listen(IPAddress.Loopback, options.Port);
-        });
-        Services.AddHostFiltering(hostFilteringOptions =>
-        {
-            // Restrict accepted host names to prevent DNS rebinding attacks against the localhost API.
-            hostFilteringOptions.AllowedHosts = ["127.0.0.1", "localhost"];
-        });
+        ConfigureKestrel(options.Port);
+        ConfigureHostFiltering();
         Services.AddBravoProblemDetails();
         Services.AddBravoAuthentication(options.ApiKey);
         Services.AddAuthorization();
         Services.AddRoutingCore();
-        Services.ConfigureBravoHttpJsonOptions();
+        ConfigureHttpJsonOptions();
         // Expose the API key to the component responsible for launching the web UI.
         Services.AddSingleton(Options.Create(options));
         Services.AddAnalyzeModel();
@@ -70,5 +62,49 @@ internal sealed class BravoHostBuilder
         api.MapAnalyzeModelApi();
 
         return app;
+    }
+
+    private void ConfigureKestrel(int port)
+    {
+        _builder.WebHost.UseKestrelCore();
+        _builder.WebHost.ConfigureKestrel(options =>
+        {
+            // Bind explicitly to the loopback interface. ListenLocalhost does not support port 0.
+            options.Listen(IPAddress.Loopback, port);
+        });
+    }
+
+    private void ConfigureHostFiltering()
+    {
+        // Host filtering answers a request for a host name that it doesn't accept with a 400 and an HTML page of its
+        // own, the only error of the host that isn't problem details. Bravo's page never gets it, because the browser
+        // always reaches the host by an accepted name.
+        Services.AddHostFiltering(options =>
+        {
+            // Restrict accepted host names to prevent DNS rebinding attacks against the localhost API.
+            options.AllowedHosts = ["127.0.0.1", "localhost"];
+        });
+    }
+
+    private void ConfigureHttpJsonOptions()
+    {
+        Services.ConfigureHttpJsonOptions(options =>
+        {
+            var serializerOptions = options.SerializerOptions;
+
+            serializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
+            var enumConverter = new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false);
+            serializerOptions.Converters.Add(enumConverter);
+
+            // ASP.NET Core creates these options from the web defaults and doesn't let them be replaced, so this sets
+            // every property where JsonSerializerOptions.Strict differs from those defaults, except the camelCase
+            // names.
+            serializerOptions.PropertyNameCaseInsensitive = false;
+            serializerOptions.NumberHandling = JsonNumberHandling.Strict;
+            serializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
+            serializerOptions.AllowDuplicateProperties = false;
+            serializerOptions.RespectNullableAnnotations = true;
+            serializerOptions.RespectRequiredConstructorParameters = true;
+        });
     }
 }

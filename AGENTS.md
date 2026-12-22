@@ -126,9 +126,8 @@ change.
   project: it holds the test doubles, each named after what it replaces with a `Fake` prefix, such
   as `FakeDialogService`.
 - Name an extension that sets up a framework feature with Bravo's settings after the framework's
-  own method, with Bravo in it: `AddBravoProblemDetails` for `AddProblemDetails`,
-  `ConfigureBravoHttpJsonOptions` for `ConfigureHttpJsonOptions`. An extension for one of Bravo's
-  own components keeps the component's name, such as `UseWebUI`.
+  own method, with Bravo in it: `AddBravoProblemDetails` for `AddProblemDetails`. An extension for
+  one of Bravo's own components keeps the component's name, such as `UseWebUI`.
 - The API reports every error as problem details (RFC 9457). The host's own errors (401, 404, 405,
   413, 500) carry only their status, and the page tells them apart by it. A problem caused by an
   exception, either an unhandled one behind a 500 or a feature's expected error, also carries the

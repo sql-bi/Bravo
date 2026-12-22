@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Xunit;
 
-namespace Bravo.Host.Tests.Json;
+namespace Bravo.Host.Tests;
 
 public sealed class JsonOptionsTests
 {
