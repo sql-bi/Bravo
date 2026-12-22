@@ -1,21 +1,15 @@
-﻿using System;
-using System.Windows.Forms;
+﻿using System.Windows.Forms;
 
 namespace Bravo.Dialogs;
 
 /// <summary>
-/// Shows Bravo's native dialogs. A native dialog waits for someone to close it, so this is an interface: tests
-/// replace it with one that returns at once.
+/// Shows Bravo's native dialogs. This is an interface because a native dialog doesn't return until a person answers
+/// it, which no test can wait for.
 /// </summary>
 internal interface IDialogService
 {
     /// <summary>
-    /// Shows an error and waits until the user closes it.
+    /// Shows an error that closes Bravo, and waits until the user has read it. Closing Bravo is up to the caller.
     /// </summary>
-    void ShowError(IWin32Window owner, string heading, string text);
-
-    /// <summary>
-    /// Shows an error with a link and waits until the user closes it. Opens the link if the user clicks it.
-    /// </summary>
-    void ShowError(IWin32Window owner, string heading, string text, string linkText, Uri linkAddress);
+    void ShowFatalError(IWin32Window owner, FatalError error);
 }

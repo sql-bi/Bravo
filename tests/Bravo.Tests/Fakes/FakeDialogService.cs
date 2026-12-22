@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Windows.Forms;
 using Bravo.Dialogs;
 
@@ -10,17 +9,10 @@ namespace Bravo.Tests.Fakes;
 /// </summary>
 internal sealed class FakeDialogService : IDialogService
 {
-    public List<Error> Errors { get; } = [];
+    public List<(IWin32Window Owner, FatalError Error)> FatalErrors { get; } = [];
 
-    public void ShowError(IWin32Window owner, string heading, string text)
+    public void ShowFatalError(IWin32Window owner, FatalError error)
     {
-        Errors.Add(new Error(owner, heading, text, LinkText: null, LinkAddress: null));
+        FatalErrors.Add((owner, error));
     }
-
-    public void ShowError(IWin32Window owner, string heading, string text, string linkText, Uri linkAddress)
-    {
-        Errors.Add(new Error(owner, heading, text, linkText, linkAddress));
-    }
-
-    public sealed record Error(IWin32Window Owner, string Heading, string Text, string? LinkText, Uri? LinkAddress);
 }

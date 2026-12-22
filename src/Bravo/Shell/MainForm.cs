@@ -15,9 +15,6 @@ namespace Bravo.Shell;
 
 internal sealed class MainForm : Form
 {
-    // The Evergreen Bootstrapper, which downloads and installs the right WebView2 Runtime for the computer.
-    private static readonly Uri s_runtimeAddress = new("https://go.microsoft.com/fwlink/p/?LinkId=2124703");
-
     // The page plays its help videos in a frame that embeds Vimeo's player.
     private static readonly Uri s_videoPlayerAddress = new("https://player.vimeo.com/");
 
@@ -116,20 +113,11 @@ internal sealed class MainForm : Form
         }
         else if (e.InitializationException is WebView2RuntimeNotFoundException)
         {
-            ShowFailure(() => _dialogService.ShowError(
-                this,
-                "Bravo needs the WebView2 Runtime",
-                "The Microsoft Edge WebView2 Runtime isn't installed on this computer. To use Bravo, install the "
-                    + "runtime, then start Bravo again.",
-                "Download the WebView2 Runtime",
-                s_runtimeAddress));
+            ShowFatalError(MainFormErrors.RuntimeNotFound);
         }
         else
         {
-            ShowFailure(
-                "Bravo can't start",
-                "Microsoft Edge WebView2, which Bravo uses to display its window, didn't start. To try again, restart "
-                    + "Bravo.");
+            ShowFatalError(MainFormErrors.BrowserStartFailed);
         }
     }
 
@@ -155,9 +143,7 @@ internal sealed class MainForm : Form
         // Navigations that OnNavigationStarting cancels also end up here. The current page is unaffected.
         else if (e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled)
         {
-            ShowFailure(
-                "Bravo can't start",
-                "The contents of Bravo's window didn't load. To try again, restart Bravo.");
+            ShowFatalError(MainFormErrors.PageNotLoaded);
         }
     }
 
@@ -183,21 +169,10 @@ internal sealed class MainForm : Form
 
     private void OnProcessTerminated(object? sender, CoreWebView2ProcessFailedEventArgs e)
     {
-        ShowFailure(
-            "Bravo needs to close",
-            "Microsoft Edge WebView2, which Bravo uses to display its window, stopped unexpectedly. To keep working, "
-                + "restart Bravo.");
+        ShowFatalError(MainFormErrors.BrowserTerminated);
     }
 
-    private void ShowFailure(string heading, string text)
-    {
-        ShowFailure(() => _dialogService.ShowError(this, heading, text));
-    }
-
-    /// <summary>
-    /// Tells the user that Bravo can't show its page, then closes the window.
-    /// </summary>
-    private void ShowFailure(Action showError)
+    private void ShowFatalError(FatalError error)
     {
         // Closing the window while the browser is starting makes the start fail. That isn't an error to report.
         if (Disposing || IsDisposed)
@@ -211,7 +186,7 @@ internal sealed class MainForm : Form
         // the event handler has returned.
         BeginInvoke(() =>
         {
-            showError();
+            _dialogService.ShowFatalError(this, error);
             Close();
         });
     }

@@ -21,7 +21,7 @@ internal sealed class BravoApplication : IDisposable
     public static BravoApplication Create()
     {
         var builder = BravoHost.CreateBuilder();
-        builder.Services.AddSingleton<IDialogService, TaskDialogService>();
+        builder.Services.AddDialogs();
         builder.Services.AddShell();
 
         return new BravoApplication(builder.Build());

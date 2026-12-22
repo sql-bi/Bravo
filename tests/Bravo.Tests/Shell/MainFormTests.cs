@@ -107,7 +107,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
 
         Assert.True(isCanceled);
         // A canceled navigation doesn't count as a page that failed to load.
-        Assert.Empty(_dialogService.Errors);
+        Assert.Empty(_dialogService.FatalErrors);
     });
 
     [Theory]
@@ -260,10 +260,9 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
             window.Show();
             await closed;
 
-            var error = Assert.Single(_dialogService.Errors);
-            Assert.Same(window, error.Owner);
-            Assert.Equal("Bravo needs the WebView2 Runtime", error.Heading);
-            Assert.Equal(new Uri("https://go.microsoft.com/fwlink/p/?LinkId=2124703"), error.LinkAddress);
+            var (owner, error) = Assert.Single(_dialogService.FatalErrors);
+            Assert.Same(window, owner);
+            Assert.Same(MainFormErrors.RuntimeNotFound, error);
         });
 
     [Fact]
@@ -286,9 +285,9 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
             window.Show();
             await closed;
 
-            var error = Assert.Single(_dialogService.Errors);
-            Assert.Same(window, error.Owner);
-            Assert.Equal("Bravo can't start", error.Heading);
+            var (owner, error) = Assert.Single(_dialogService.FatalErrors);
+            Assert.Same(window, owner);
+            Assert.Same(MainFormErrors.BrowserStartFailed, error);
         });
 
     [Fact]
@@ -305,9 +304,9 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
         window.Show();
         await closed;
 
-        var error = Assert.Single(_dialogService.Errors);
-        Assert.Same(window, error.Owner);
-        Assert.Equal("Bravo can't start", error.Heading);
+        var (owner, error) = Assert.Single(_dialogService.FatalErrors);
+        Assert.Same(window, owner);
+        Assert.Same(MainFormErrors.PageNotLoaded, error);
         await host.StopAsync(cancellationToken);
     });
 
@@ -323,9 +322,9 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
         webView.KillProcesses(kind);
         await closed;
 
-        var error = Assert.Single(_dialogService.Errors);
-        Assert.Same(window, error.Owner);
-        Assert.Equal("Bravo needs to close", error.Heading);
+        var (owner, error) = Assert.Single(_dialogService.FatalErrors);
+        Assert.Same(window, owner);
+        Assert.Same(MainFormErrors.BrowserTerminated, error);
     });
 
     [Fact]
@@ -346,7 +345,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
         await Task.Yield();
 
         Assert.Equal(CoreWebView2ProcessFailedKind.UtilityProcessExited, failure.ProcessFailedKind);
-        Assert.Empty(_dialogService.Errors);
+        Assert.Empty(_dialogService.FatalErrors);
         Assert.False(isClosed);
     });
 
@@ -363,7 +362,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
         await Task.Delay(TimeSpan.FromMilliseconds(200), TestContext.Current.CancellationToken);
 
         Assert.True(hasFailedToStart);
-        Assert.Empty(_dialogService.Errors);
+        Assert.Empty(_dialogService.FatalErrors);
     });
 
     [Fact]
