@@ -50,7 +50,8 @@ public sealed class SettingsPageTests(MainFormFixture fixture) : IClassFixture<M
     [Fact]
     public Task Show_UsesSavedLanguage() => UIThread.RunAsync(async () =>
     {
-        WriteSettings("""{ "customOptions": { "locale": "it" } }""");
+        // Bravo 1.x saves the Windows culture if the user never chooses a language.
+        WriteSettings("""{ "customOptions": { "locale": "it-IT" } }""");
         using var window = _fixture.CreateWindow();
 
         var webView = await ShowHomePageAsync(window);

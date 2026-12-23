@@ -9,6 +9,7 @@ import { Dic, Utils } from '../helpers/utils';
 import { applicationInfo, host } from '../main';
 import { DateTemplate } from '../model/dates';
 import { AppError, settingsReadFailedProblem } from '../model/exceptions';
+import { I18n } from '../model/i18n';
 import { DaxLineBreakStyle } from '../model/tabular';
 import { MultiViewPaneMode } from '../view/multiview-pane';
 import { SettingsResponse } from './host';
@@ -230,6 +231,10 @@ export class OptionsController extends OptionsStore<Options> {
 
         // If the settings file couldn't be opened, its content may be valid. Don't overwrite it with defaults.
         this.canSave = (problem?.type !== settingsReadFailedProblem);
+
+        // Bravo 1.x saves the Windows culture, such as "it-IT", if the user never chooses a language.
+        const customOptions = this.options.customOptions;
+        customOptions.locale = I18n.GetLanguage(customOptions.locale);
     }
 
     /**

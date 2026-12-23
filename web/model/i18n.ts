@@ -49,8 +49,8 @@ export class I18n {
     language: string;
 
     //Singleton
-    private constructor(language: string) { 
-        this.language = language;
+    private constructor(culture: string) {
+        this.language = I18n.GetLanguage(culture);
     }
     private static _instance: I18n;
     public static get instance(): I18n {
@@ -58,24 +58,18 @@ export class I18n {
     }
 
     get locale(): Locale {
-        let key = this.language;
-        if (!(key in locales)) {
-            key = "en";
+        return locales[this.language];
+    }
 
-            let country = key.split(/-|_/)[0];
-            if (country in locales) {
-                key = country;
-            } else {
-                for (let _key in locales) {
-                    let _country = _key.split(/-|_/)[0];
-                    if (_country == country) {
-                        key = _key;
-                        break;
-                    }
-                }
-            }
-        }
-        return locales[key];
+    // Get the UI language for a culture, such as "it" for "it-IT". Fall back to English.
+    static GetLanguage(culture: string): string {
+        let language = String(culture).split(/-|_/)[0].toLowerCase();
+
+        // The UI uses "cz" for Czech instead of the standard "cs", and so do the settings files of Bravo 1.x.
+        if (language == "cs")
+            language = "cz";
+
+        return (language in locales ? language : "en");
     }
 
     static get Locales() {
