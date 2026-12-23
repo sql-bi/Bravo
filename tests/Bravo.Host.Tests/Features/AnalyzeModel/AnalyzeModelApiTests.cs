@@ -143,7 +143,7 @@ public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         // The file is larger than Kestrel's default limit for a request (30,000,000 bytes), and the form adds to it.
-        using var content = CreateContent(new byte[AnalyzeModelEndpointRouteBuilderExtensions.MaxVpaxFileSize]);
+        using var content = CreateContent(new byte[AnalyzeModelEndpoints.MaxVpaxFileSize]);
 
         using var response = await _fixture.Client.PostAsync("/api/vpax/analyze", content, cancellationToken);
 
@@ -156,7 +156,7 @@ public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/vpax/analyze")
         {
-            Content = CreateContent(new byte[AnalyzeModelEndpointRouteBuilderExtensions.MaxRequestSize + 1]),
+            Content = CreateContent(new byte[AnalyzeModelEndpoints.MaxRequestSize + 1]),
         };
         // The host refuses the request as soon as it reads its length, so the client never sends the body.
         request.Headers.ExpectContinue = true;

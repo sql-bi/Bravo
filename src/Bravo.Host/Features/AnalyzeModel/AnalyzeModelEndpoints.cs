@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Routing;
 
 namespace Bravo.Host.Features.AnalyzeModel;
 
-internal static class AnalyzeModelEndpointRouteBuilderExtensions
+internal static class AnalyzeModelEndpoints
 {
     /// <summary>
     /// The largest VPAX file the API reads, which File Explorer shows as 100 MB. The page checks this size before it
@@ -23,7 +23,7 @@ internal static class AnalyzeModelEndpointRouteBuilderExtensions
     /// </summary>
     public const long MaxRequestSize = MaxVpaxFileSize + 64 * 1024;
 
-    public static IEndpointConventionBuilder MapAnalyzeModelApi(this IEndpointRouteBuilder endpoints)
+    public static IEndpointConventionBuilder MapAnalyzeModelEndpoints(this IEndpointRouteBuilder endpoints)
     {
         return endpoints.MapPost("/vpax/analyze", AnalyzeVpax)
             // Antiforgery protects requests that a browser authenticates with its cookies. The API accepts only the key

@@ -63,8 +63,8 @@ internal sealed class BravoHostBuilder
         // Require authentication for all API endpoints. Only Bravo's UI receives the API key.
         // Keep CORS disabled: allowing cross-origin requests would let other websites access the local API.
         var api = app.MapGroup("/api").RequireAuthorization();
-        api.MapApplicationApi();
-        api.MapAnalyzeModelApi();
+        api.MapApplicationEndpoints();
+        api.MapAnalyzeModelEndpoints();
 
         return app;
     }

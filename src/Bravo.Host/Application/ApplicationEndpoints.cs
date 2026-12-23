@@ -6,9 +6,9 @@ using Microsoft.AspNetCore.Routing;
 
 namespace Bravo.Host.Application;
 
-internal static class ApplicationEndpointRouteBuilderExtensions
+internal static class ApplicationEndpoints
 {
-    public static IEndpointConventionBuilder MapApplicationApi(this IEndpointRouteBuilder endpoints)
+    public static IEndpointConventionBuilder MapApplicationEndpoints(this IEndpointRouteBuilder endpoints)
     {
         return endpoints.MapGet("/application", GetApplication);
     }
