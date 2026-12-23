@@ -8,11 +8,19 @@ namespace Bravo.Core.Features.AnalyzeModel;
 
 internal static class VpaxFile
 {
-    public static Model Read(Stream stream)
+    public static Result<Model, AnalyzeModelException> Read(Stream stream)
     {
-        var daxModel = ReadDaxModel(stream);
+        // The types of the data model throw this exception, so that no level has to pass an error on to the next.
+        try
+        {
+            var daxModel = ReadDaxModel(stream);
 
-        return new Model(daxModel);
+            return new Model(daxModel);
+        }
+        catch (AnalyzeModelException exception)
+        {
+            return exception;
+        }
     }
 
     /// <summary>
@@ -25,9 +33,8 @@ internal static class VpaxFile
         {
             var content = VpaxTools.ImportVpax(stream, importDatabase: false);
 
-            return content.DaxModel ?? throw new AnalyzeModelException(
-                AnalyzeModelError.InvalidVpaxFile,
-                "The file doesn't contain a VertiPaq Analyzer model.");
+            return content.DaxModel
+                ?? throw AnalyzeModelException.InvalidVpaxFile("The file doesn't contain a VertiPaq Analyzer model.");
         }
         // Dax.Vpax throws these when the package, its list of parts, its compressed data or the model in it is damaged.
         // ArgumentException is for a part with an invalid name, and for a file shorter than 22 bytes, the smallest that
@@ -39,10 +46,7 @@ internal static class VpaxFile
             or Newtonsoft.Json.JsonException
             or XmlException)
         {
-            throw new AnalyzeModelException(
-                AnalyzeModelError.InvalidVpaxFile,
-                "The file isn't a valid VPAX file.",
-                exception);
+            throw AnalyzeModelException.InvalidVpaxFile("The file isn't a valid VPAX file.", exception);
         }
     }
 }

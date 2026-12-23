@@ -37,9 +37,10 @@ public sealed class VpaxFileTests
     {
         using var stream = new MemoryStream(SampleVpaxFile.Create());
 
-        var model = VpaxFile.Read(stream);
+        var result = VpaxFile.Read(stream);
 
-        var table = Assert.Single(model.Tables);
+        Assert.True(result.IsSuccess);
+        var table = Assert.Single(result.Value.Tables);
         Assert.Equal("Sales", table.Name);
         Assert.Equal(1000, table.RowCount);
         Assert.Equal(["Amount", "Order Date"], table.Columns.Select(column => column.Name));
@@ -49,25 +50,25 @@ public sealed class VpaxFileTests
 
     [Theory]
     [MemberData(nameof(InvalidFiles))]
-    public void Read_ThrowsForInvalidFile(byte[] content, Type innerExceptionType)
+    public void Read_ReturnsErrorForInvalidFile(byte[] content, Type innerExceptionType)
     {
         using var stream = new MemoryStream(content);
 
-        var exception = Assert.Throws<AnalyzeModelException>(() => VpaxFile.Read(stream));
+        var result = VpaxFile.Read(stream);
 
-        Assert.Equal(AnalyzeModelError.InvalidVpaxFile, exception.Error);
-        Assert.IsAssignableFrom(innerExceptionType, exception.InnerException);
+        Assert.Equal(AnalyzeModelError.InvalidVpaxFile, result.Error?.Error);
+        Assert.IsAssignableFrom(innerExceptionType, result.Error?.InnerException);
     }
 
     [Fact]
-    public void Read_ThrowsForPackageWithoutModel()
+    public void Read_ReturnsErrorForPackageWithoutModel()
     {
         using var stream = new MemoryStream(CreatePackage("/Readme.txt", "No model here."));
 
-        var exception = Assert.Throws<AnalyzeModelException>(() => VpaxFile.Read(stream));
+        var result = VpaxFile.Read(stream);
 
-        Assert.Equal(AnalyzeModelError.InvalidVpaxFile, exception.Error);
-        Assert.Null(exception.InnerException);
+        Assert.Equal(AnalyzeModelError.InvalidVpaxFile, result.Error?.Error);
+        Assert.Null(result.Error?.InnerException);
     }
 
     private static byte[] CreateDamagedPackage()

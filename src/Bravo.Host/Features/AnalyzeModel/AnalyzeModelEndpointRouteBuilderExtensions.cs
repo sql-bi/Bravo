@@ -1,4 +1,5 @@
 ﻿using Bravo.Core.Features.AnalyzeModel;
+using Bravo.Host.Diagnostics;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -31,11 +32,13 @@ internal static class AnalyzeModelEndpointRouteBuilderExtensions
             .WithMetadata(new RequestSizeLimitAttribute(MaxRequestSize));
     }
 
-    private static Ok<ModelInfo> AnalyzeVpax(IFormFile file)
+    private static Results<Ok<ModelInfo>, ProblemHttpResult> AnalyzeVpax(IFormFile file)
     {
         using var stream = file.OpenReadStream();
-        var model = VpaxFile.Read(stream);
+        var result = VpaxFile.Read(stream);
 
-        return TypedResults.Ok(new ModelInfo(model));
+        return result.IsSuccess
+            ? TypedResults.Ok(new ModelInfo(result.Value))
+            : AnalyzeModelProblem.Create(result.Error).ToBadRequest();
     }
 }

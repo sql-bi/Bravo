@@ -142,12 +142,10 @@ change.
     error, carries the exception and its stack trace in an `exception` member, but only to a caller
     with the API key. The page shows it in the diagnostics pane and in the text that "Copy Error"
     copies, never in its HTML.
-  - A feature reports an expected error by throwing a `<Feature>Exception` from `Bravo.Core`, with a
-    `<Feature>Error` value and the exception that caused it, if any, as its inner exception. The
-    feature's `<Feature>ExceptionHandler` in `Bravo.Host` answers 400 with the `type` and the fixed
-    English `title` of that value, and in `detail` the message of the inner exception, or of the
-    feature's exception when there's none. The page maps each `type` to a localized message in
-    `web/model/exceptions.ts` and shows the `detail` under it, as text.
+  - `Bravo.Core` returns an expected error to the endpoint in a `Result`, instead of throwing it, and
+    keeps the cause as the inner exception. The endpoint answers with
+    `<Feature>Problem.Create(error).ToBadRequest()`.
+  - Give every new problem `type` a localized message in `web/model/exceptions.ts`.
 - The host sends a content security policy with every file of the web UI. The page runs script only
   from its own files and never through `eval`, so don't add inline script, event handler attributes
   or an `eval` source map. The 1.x page still puts data into its markup in many places, which the

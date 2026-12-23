@@ -43,7 +43,6 @@ internal sealed class BravoHostBuilder
         ConfigureHttpJsonOptions();
         // Expose the API key to the component responsible for launching the web UI.
         Services.AddSingleton(Options.Create(options));
-        Services.AddAnalyzeModel();
     }
 
     public IServiceCollection Services => _builder.Services;

@@ -9,7 +9,7 @@ internal sealed class Table
     {
         Model = model;
         Name = daxTable.TableName?.Name
-            ?? throw new AnalyzeModelException(AnalyzeModelError.InvalidVpaxFile, "A table in the file has no name.");
+            ?? throw AnalyzeModelException.InvalidVpaxFile("A table in the file has no name.");
         RowCount = daxTable.RowsCount;
         Columns = [.. daxTable.Columns.Where(IsAnalyzed).Select(CreateColumn)];
     }
