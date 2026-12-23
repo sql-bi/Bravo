@@ -142,12 +142,14 @@ export class OptionsDialogDev {
     
         this.userTemplates = [];
         for (let i = 0; i < optionsController.options.customOptions.templates.length; i++) {
+            let template = optionsController.options.customOptions.templates[i];
             try {
-                let template = await host.verifyDateTemplate(optionsController.options.customOptions.templates[i]);
-                this.userTemplates.push(template);
+                template = await host.verifyDateTemplate(template);
             } catch(error) {
+                // Keep the template as it is: updateData saves the list, and would delete it from the user's options.
                 try { logger.logError(error); } catch(ignore) {}
             }
+            this.userTemplates.push(template);
         }
     
         this.updateData();
