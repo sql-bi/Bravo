@@ -18,24 +18,30 @@
         If the status is set to Enabled, the application telemetry is forcibly enabled.
       
         If the status is set to Disabled, the application telemetry is forcibly disabled.
+
+        If the policy is set for both the computer and the user, the computer's setting takes precedence.
       </string>
 
       <string id="UseSystemBrowserForAuthentication">Configure how the application handles the interactive authentication, using an embedded web browser or the system default browser</string>
       <string id="UseSystemBrowserForAuthentication_explanation">
         If the status is set to Not Configured, this setting is configured according to user preferences.
       
-        If the status is set to Enabled, the application uses the system default browser for for interactive authentication.
+        If the status is set to Enabled, the application uses the system default browser for interactive authentication.
       
-        If the status is set to Disabled, the application uses an embedded web browser for for interactive authentication.
+        If the status is set to Disabled, the application uses an embedded web browser for interactive authentication.
+
+        If the policy is set for both the computer and the user, the computer's setting takes precedence.
       </string>
       
       <string id="UpdateCheckEnabled">Configure update checking and update notifications</string>
       <string id="UpdateCheckEnabled_explanation">
         If the status is set to Not Configured, this setting is configured according to user preferences.
 
-        If the status is set to Enabled, update checking and update notifications forcibly enabled.
+        If the status is set to Enabled, update checking and update notifications are forcibly enabled.
 
         If the status is set to Disabled, update checking and update notifications are forcibly disabled.
+
+        If the policy is set for both the computer and the user, the computer's setting takes precedence.
       </string>
       
       <string id="CustomTemplatesEnabled">Configure the custom templates status</string>
@@ -45,6 +51,8 @@
         If the status is set to Enabled, custom templates usage is forcibly enabled.
 
         If the status is set to Disabled, custom templates usage is forcibly disabled.
+
+        If the policy is set for both the computer and the user, the computer's setting takes precedence.
       </string>
       
     </stringTable>
