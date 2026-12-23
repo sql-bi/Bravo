@@ -46,13 +46,12 @@ UI and to test it by hand:
   header of `curl -si -H "Sec-Fetch-Site: none" http://127.0.0.1:<port>/` and send it as
   `Authorization: Bearer <key>`.
 - At startup the page still calls a route of the 1.x API that doesn't exist yet, `GET api/GetCurrentVersion`,
-  and changing the theme calls another, `GET api/ChangeTheme`. The connect dialog calls
-  `GET api/ListReports` when it opens and every 10 seconds while it stays open. With diagnostics turned on
-  in Options, the page calls `GET api/GetDiagnostics` every 5 seconds. Until those routes come back, the
-  browser logs a 404 for each call, and a development build also logs the page's own error for
-  `GetCurrentVersion` and `ChangeTheme`. A file that isn't a valid VPAX file adds a 400, and a development
-  build also logs the page's error for it. Treat any other error in the console as a bug, including a
-  violation of the page's content security policy.
+  and changing the theme calls another, `GET api/ChangeTheme`. With diagnostics turned on in Options, the
+  page calls `GET api/GetDiagnostics` every 5 seconds. Until those routes come back, the browser logs a 404
+  for each call, and a development build also logs the page's own error for `GetCurrentVersion` and
+  `ChangeTheme`. A file that isn't a valid VPAX file adds a 400, and a development build also logs the page's
+  error for it. Treat any other error in the console as a bug, including a violation of the page's content
+  security policy.
 
 Never install, upgrade or uninstall Bravo on the computer you work on: uninstalling Bravo 1.x deletes the
 user's settings and sign-in. `scripts/test-installer.ps1` tests the installer in Windows Sandbox instead, and
