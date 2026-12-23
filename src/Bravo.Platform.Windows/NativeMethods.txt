@@ -1,0 +1,6 @@
+CreateToolhelp32Snapshot
+GetExtendedTcpTable
+MIB_TCPROW_OWNER_PID
+Process32FirstW
+Process32NextW
+WIN32_ERROR

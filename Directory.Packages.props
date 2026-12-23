@@ -12,6 +12,7 @@
     <PackageVersion Include="Dax.Vpax" Version="1.13.0" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+    <PackageVersion Include="Microsoft.Windows.CsWin32" Version="0.3.382" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
 
