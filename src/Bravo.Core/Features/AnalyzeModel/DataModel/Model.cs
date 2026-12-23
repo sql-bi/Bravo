@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+﻿using System.Collections.Generic;
 using System.Linq;
 
 namespace Bravo.Core.Features.AnalyzeModel.DataModel;
@@ -7,14 +7,14 @@ internal sealed class Model
 {
     internal Model(Dax.Metadata.Model daxModel)
     {
-        Tables = new ReadOnlyCollection<Table>([.. daxModel.Tables.Where(IsAnalyzed).Select(CreateTable)]);
+        Tables = [.. daxModel.Tables.Where(IsAnalyzed).Select(CreateTable)];
         var columns = Tables.SelectMany(table => table.Columns).ToList();
         TotalSize = columns.Sum(column => column.TotalSize);
         ColumnCount = columns.Count;
         UnreferencedColumnCount = columns.Count(column => !column.IsReferenced);
     }
 
-    public ReadOnlyCollection<Table> Tables { get; }
+    public IReadOnlyList<Table> Tables { get; }
 
     public long TotalSize { get; }
 

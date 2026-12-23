@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+﻿using System.Collections.Generic;
 using System.Linq;
 
 namespace Bravo.Core.Features.AnalyzeModel.DataModel;
@@ -11,7 +11,7 @@ internal sealed class Table
         Name = daxTable.TableName?.Name
             ?? throw new AnalyzeModelException(AnalyzeModelError.InvalidVpaxFile, "A table in the file has no name.");
         RowCount = daxTable.RowsCount;
-        Columns = new ReadOnlyCollection<Column>([.. daxTable.Columns.Where(IsAnalyzed).Select(CreateColumn)]);
+        Columns = [.. daxTable.Columns.Where(IsAnalyzed).Select(CreateColumn)];
     }
 
     public Model Model { get; }
@@ -20,7 +20,7 @@ internal sealed class Table
 
     public long RowCount { get; }
 
-    public ReadOnlyCollection<Column> Columns { get; }
+    public IReadOnlyList<Column> Columns { get; }
 
     /// <summary>
     /// Leaves out the row-number column that the engine adds to every table, which the user never sees.
