@@ -3,32 +3,28 @@ using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Bravo.Host.Authentication;
 
-internal sealed class ApiKeyAuthenticationHandler(IOptions<BravoHostOptions> options) : IAuthenticationHandler
+internal sealed class ApiKeyAuthenticationHandler(
+    IOptionsMonitor<AuthenticationSchemeOptions> options,
+    ILoggerFactory loggerFactory,
+    UrlEncoder encoder,
+    IOptions<BravoHostOptions> hostOptions)
+    : AuthenticationHandler<AuthenticationSchemeOptions>(options, loggerFactory, encoder)
 {
     private const string Bearer = "Bearer";
 
-    private readonly string _apiKey = options.Value.ApiKey;
-    private AuthenticationScheme _scheme = null!;
-    private HttpContext _context = null!;
+    private readonly string _apiKey = hostOptions.Value.ApiKey;
 
-    public Task InitializeAsync(AuthenticationScheme scheme, HttpContext context)
+    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        _scheme = scheme;
-        _context = context;
-
-        return Task.CompletedTask;
-    }
-
-    public Task<AuthenticateResult> AuthenticateAsync()
-    {
-        var header = _context.Request.Headers.Authorization.ToString();
+        var header = Request.Headers.Authorization.ToString();
         if (!AuthenticationHeaderValue.TryParse(header, out var authorization)
             || !Bearer.Equals(authorization.Scheme, StringComparison.OrdinalIgnoreCase))
         {
@@ -43,24 +39,16 @@ internal sealed class ApiKeyAuthenticationHandler(IOptions<BravoHostOptions> opt
             return Task.FromResult(AuthenticateResult.Fail("Invalid API key."));
         }
 
-        var identity = new ClaimsIdentity(_scheme.Name);
-        var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), _scheme.Name);
+        var identity = new ClaimsIdentity(Scheme.Name);
+        var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name);
 
         return Task.FromResult(AuthenticateResult.Success(ticket));
     }
 
-    public Task ChallengeAsync(AuthenticationProperties? properties)
+    protected override Task HandleChallengeAsync(AuthenticationProperties properties)
     {
-        _context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-        _context.Response.Headers.WWWAuthenticate = Bearer;
+        Response.Headers.WWWAuthenticate = Bearer;
 
-        return Task.CompletedTask;
-    }
-
-    public Task ForbidAsync(AuthenticationProperties? properties)
-    {
-        _context.Response.StatusCode = StatusCodes.Status403Forbidden;
-
-        return Task.CompletedTask;
+        return base.HandleChallengeAsync(properties);
     }
 }
