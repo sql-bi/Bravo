@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Bravo.Host\Bravo.Host.csproj" />
+    <ProjectReference Include="..\Bravo.Platform.Windows\Bravo.Platform.Windows.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -2,6 +2,7 @@
 using System.Windows.Forms;
 using Bravo.Dialogs;
 using Bravo.Host;
+using Bravo.Platform.Windows;
 using Bravo.Shell;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,6 +24,7 @@ internal sealed class BravoApplication : IDisposable
         var builder = new BravoHostBuilder();
         builder.Services.AddDialogs();
         builder.Services.AddShell();
+        builder.Services.AddWindowsPlatform();
 
         return new BravoApplication(builder.Build());
     }

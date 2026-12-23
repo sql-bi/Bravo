@@ -16,10 +16,10 @@
 Build the web UI before the .NET code: the .NET build copies `web/wwwroot` and `web/dist` into its output,
 and the tests check that the host serves them.
 
-`src/Bravo` and `tests/Bravo.Tests` target Windows. They build on Linux too, but `dotnet test` only runs
-their tests on Windows. Those tests use the real WebView2, so the computer needs the WebView2 Runtime,
-which comes with Windows 11. They run one at a time and open Bravo's window, which takes the focus, and
-one test starts `Bravo.exe` and closes it.
+`src/Bravo`, `src/Bravo.Platform.Windows` and their test projects target Windows. They build on Linux too,
+but `dotnet test` only runs their tests on Windows. The tests in `tests/Bravo.Tests` use the real WebView2,
+so the computer needs the WebView2 Runtime, which comes with Windows 11. They run one at a time and open
+Bravo's window, which takes the focus, and one test starts `Bravo.exe` and closes it.
 
 Bravo's window shows the copy of the web UI in the build output, so build the web UI first and run
 `dotnet run --project src/Bravo` again after every change to it. In a Debug build, the browser's developer
@@ -71,8 +71,7 @@ toolkit and Bravo can be ported to other operating systems.
 | `src/Bravo.Core` | What Bravo does: the features, access to Power BI Desktop and the Power BI service, the settings | none of the rows above applies |
 
 Use the first row that applies. Project references point toward `Bravo.Core`, which doesn't reference any
-other Bravo project, ASP.NET Core or WinForms. Don't create a project until there's code to put in it:
-`Bravo.Platform.Windows` doesn't exist yet.
+other Bravo project, ASP.NET Core or WinForms. Don't create a project until there's code to put in it.
 
 `src/Bravo.Core/Features/ManageDates/Assets/` holds the 1.x templates and schemas of Manage Dates. No code
 uses them yet: they're kept for when the feature is ported.

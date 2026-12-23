@@ -15,7 +15,7 @@ internal sealed record UserSettings
     public static UserSettings Default { get; } = new();
 
     /// <summary>
-    /// <see langword="null"/> if the user hasn't made a choice.
+    /// <see langword="null"/> if the user hasn't made a choice. <see cref="Telemetry.TelemetryConsent"/> then decides.
     /// </summary>
     public bool? TelemetryEnabled { get; init; }
 

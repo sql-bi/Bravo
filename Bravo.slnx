@@ -3,10 +3,12 @@
     <Project Path="src/Bravo/Bravo.csproj" />
     <Project Path="src/Bravo.Core/Bravo.Core.csproj" />
     <Project Path="src/Bravo.Host/Bravo.Host.csproj" />
+    <Project Path="src/Bravo.Platform.Windows/Bravo.Platform.Windows.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Bravo.Core.Tests/Bravo.Core.Tests.csproj" />
     <Project Path="tests/Bravo.Host.Tests/Bravo.Host.Tests.csproj" />
+    <Project Path="tests/Bravo.Platform.Windows.Tests/Bravo.Platform.Windows.Tests.csproj" />
     <Project Path="tests/Bravo.Tests/Bravo.Tests.csproj" />
   </Folder>
 </Solution>
