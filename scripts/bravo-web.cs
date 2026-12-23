@@ -10,6 +10,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Bravo.Core;
 using Bravo.Core.Settings;
+using Bravo.Core.Telemetry;
 using Bravo.Host;
 using Bravo.Host.WebUI;
 using Microsoft.AspNetCore.Builder;
@@ -33,6 +34,8 @@ internal static class Program
             Port = port,
         };
         var builder = new BravoHostBuilder(options);
+        // Even on Windows, the script ignores what the user chose in the installer.
+        builder.Services.AddSingleton<IInstallationSettings, NullInstallationSettings>();
         // Shows what goes wrong, such as the exception behind a 500 response, without a line for every request.
         builder.Services.AddLogging(logging =>
         {

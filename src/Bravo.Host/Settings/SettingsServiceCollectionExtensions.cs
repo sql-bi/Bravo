@@ -6,6 +6,10 @@ namespace Bravo.Host.Settings;
 
 internal static class SettingsServiceCollectionExtensions
 {
+    /// <summary>
+    /// Adds the user's settings and <see cref="TelemetryConsent"/>. The program that runs the host must add an
+    /// <see cref="IInstallationSettings"/>.
+    /// </summary>
     public static IServiceCollection AddSettings(this IServiceCollection services)
     {
         services.AddSingleton<UserSettingsFile>();

@@ -5,9 +5,11 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Threading.Tasks;
 using Bravo.Core;
+using Bravo.Core.Telemetry;
 using Bravo.Host.Tests;
 using Bravo.Tests.Shared;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 [assembly: AssemblyFixture(typeof(BravoHostFixture))]
@@ -25,7 +27,9 @@ public sealed class BravoHostFixture : IAsyncLifetime
         {
             DataFolder = new DataFolder(_dataFolder.Path),
         };
-        _host = new BravoHostBuilder(options).Build();
+        var builder = new BravoHostBuilder(options);
+        builder.Services.AddSingleton<IInstallationSettings, NullInstallationSettings>();
+        _host = builder.Build();
         ApiKey = options.ApiKey;
         Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ApiKey);
     }

@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Bravo.Core;
+using Bravo.Core.Telemetry;
 using Bravo.Dialogs;
 using Bravo.Host;
 using Bravo.Shell;
@@ -28,6 +29,7 @@ public sealed class MainFormFixture : IAsyncLifetime
             DataFolder = new DataFolder(_dataFolder),
         });
         builder.Services.AddShell();
+        builder.Services.AddSingleton<IInstallationSettings, NullInstallationSettings>();
         _host = builder.Build();
     }
 

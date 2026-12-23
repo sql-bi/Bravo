@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Nodes;
+using Bravo.Core.Policies;
 
 namespace Bravo.Core.Settings;
 
@@ -15,12 +16,16 @@ internal sealed record UserSettings
     public static UserSettings Default { get; } = new();
 
     /// <summary>
-    /// <see langword="null"/> if the user hasn't made a choice. <see cref="Telemetry.TelemetryConsent"/> then decides.
+    /// The user's choice, or <see langword="null"/> if they haven't made one. <see cref="Telemetry.TelemetryConsent"/>
+    /// decides whether Bravo can send telemetry.
     /// </summary>
     public bool? TelemetryEnabled { get; init; }
 
     public DiagnosticLevel DiagnosticLevel { get; init; }
 
+    /// <summary>
+    /// The user's choice. <see cref="ApplicationPolicies.UpdateCheckEnabled"/> can override it.
+    /// </summary>
     public bool UpdateCheckEnabled { get; init; } = true;
 
     public Theme Theme { get; init; }
@@ -30,8 +35,14 @@ internal sealed record UserSettings
     [AllowNull]
     public ProxySettings Proxy { get; init => field = value ?? new(); } = new();
 
+    /// <summary>
+    /// The user's choice. <see cref="ApplicationPolicies.UseSystemBrowserForAuthentication"/> can override it.
+    /// </summary>
     public bool UseSystemBrowserForAuthentication { get; init; }
 
+    /// <summary>
+    /// The user's choice. <see cref="ApplicationPolicies.CustomTemplatesEnabled"/> can override it.
+    /// </summary>
     public bool CustomTemplatesEnabled { get; init; } = true;
 
     /// <summary>

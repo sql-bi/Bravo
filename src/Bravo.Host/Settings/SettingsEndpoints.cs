@@ -22,7 +22,7 @@ internal static class SettingsEndpoints
     private static Ok<SettingsResponse> GetSettings(UserSettingsFile settingsFile, TelemetryConsent telemetryConsent)
     {
         var result = settingsFile.Read();
-        var telemetryEnabled = telemetryConsent.IsGranted(result.Settings);
+        var telemetryEnabled = telemetryConsent.GetUserChoice(result.Settings);
 
         return TypedResults.Ok(new SettingsResponse(result, telemetryEnabled));
     }
