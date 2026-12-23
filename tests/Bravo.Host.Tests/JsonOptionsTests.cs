@@ -1,4 +1,5 @@
 ﻿using System.Text.Json;
+using Bravo.Tests.Shared;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -47,7 +48,7 @@ public sealed class JsonOptionsTests
 
     private static JsonSerializerOptions GetSerializerOptions()
     {
-        using var host = new BravoHostBuilder().Build();
+        using var host = new BravoHostBuilder(TestHostOptions.Create()).Build();
         return host.Services.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions;
     }
 

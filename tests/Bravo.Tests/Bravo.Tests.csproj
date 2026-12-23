@@ -21,6 +21,9 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\SampleVpaxFile.cs" Link="Shared\SampleVpaxFile.cs" />
+    <Compile Include="..\Shared\TemporaryFolder.cs" Link="Shared\TemporaryFolder.cs" />
+    <Compile Include="..\Shared\TestDataFolder.cs" Link="Shared\TestDataFolder.cs" />
+    <Compile Include="..\Shared\TestHostOptions.cs" Link="Shared\TestHostOptions.cs" />
   </ItemGroup>
 
 </Project>

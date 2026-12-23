@@ -24,7 +24,11 @@ one test starts `Bravo.exe` and closes it.
 Bravo's window shows the copy of the web UI in the build output, so build the web UI first and run
 `dotnet run --project src/Bravo` again after every change to it. In a Debug build, the browser's developer
 tools (F12), default context menu and keyboard shortcuts are on. A Release build (`-c Release`) turns them
-off, as Bravo ships. The browser keeps its data in `%LOCALAPPDATA%\Bravo\WebView2`.
+off, as Bravo ships.
+
+A Debug build keeps the user's settings and the browser's data in `%LOCALAPPDATA%\Bravo.Development`. A
+Release build keeps them in `%LOCALAPPDATA%\Bravo`, the folder of the Bravo that may be installed on the
+computer, so set the `BRAVO_DATA_FOLDER` environment variable to another folder before you run one.
 
 `scripts/bravo-web.cs` starts Bravo without its window, on Windows or Linux, and prints the address to
 open in a browser. Claude's browser pane starts it from `.claude/launch.json`. Use it to work on the web

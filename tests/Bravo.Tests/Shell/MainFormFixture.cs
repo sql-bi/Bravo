@@ -6,6 +6,7 @@ using Bravo.Host;
 using Bravo.Host.WebUI;
 using Bravo.Shell;
 using Bravo.Tests.Fakes;
+using Bravo.Tests.Shared;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,7 +17,7 @@ namespace Bravo.Tests.Shell;
 
 public sealed class MainFormFixture : IAsyncLifetime
 {
-    private readonly WebApplication _host = new BravoHostBuilder().Build();
+    private readonly WebApplication _host = new BravoHostBuilder(TestHostOptions.Create()).Build();
     private readonly UserDataFolders _userDataFolders = new();
 
     public Uri Address { get; private set; } = null!;

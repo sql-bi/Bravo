@@ -1,10 +1,13 @@
 ﻿using System;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
 using System.Threading.Tasks;
+using Bravo.Core;
+using Bravo.Tests.Shared;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -46,7 +49,9 @@ public sealed class BravoHostBuilderTests(BravoHostFixture fixture)
     public async Task Get_ReturnsProblemForUnknownRoute()
     {
         // The page still calls this route of the 1.x API at startup.
-        using var response = await _fixture.Client.GetAsync("/api/GetOptions", TestContext.Current.CancellationToken);
+        using var response = await _fixture.Client.GetAsync(
+            "/api/GetCurrentVersion",
+            TestContext.Current.CancellationToken);
 
         await response.ReadProblemAsync(HttpStatusCode.NotFound);
     }
@@ -65,7 +70,7 @@ public sealed class BravoHostBuilderTests(BravoHostFixture fixture)
     [Fact]
     public void Build_RequiresApiKeyOnEveryEndpoint()
     {
-        using var host = new BravoHostBuilder().Build();
+        using var host = new BravoHostBuilder(TestHostOptions.Create()).Build();
 
         var endpoints = ((IEndpointRouteBuilder)host).DataSources.SelectMany(dataSource => dataSource.Endpoints);
 
@@ -81,7 +86,7 @@ public sealed class BravoHostBuilderTests(BravoHostFixture fixture)
     [Fact]
     public void Build_AddsServicesOfCallerToHost()
     {
-        var builder = new BravoHostBuilder();
+        var builder = new BravoHostBuilder(TestHostOptions.Create());
         var service = new object();
         builder.Services.AddSingleton(service);
 
@@ -91,9 +96,19 @@ public sealed class BravoHostBuilderTests(BravoHostFixture fixture)
     }
 
     [Fact]
+    public void Build_UsesDefaultDataFolderWithoutOptions()
+    {
+        using var host = new BravoHostBuilder().Build();
+
+        var dataFolder = host.Services.GetRequiredService<DataFolder>();
+        // In the tests, the default is a temporary folder.
+        Assert.StartsWith(Path.GetTempPath(), dataFolder.GetPath("usersettings.json"));
+    }
+
+    [Fact]
     public void Build_GivesHostItsOptions()
     {
-        var options = new BravoHostOptions();
+        var options = TestHostOptions.Create();
 
         using var host = new BravoHostBuilder(options).Build();
 
@@ -104,7 +119,7 @@ public sealed class BravoHostBuilderTests(BravoHostFixture fixture)
     public async Task StartAsync_ListensOnLoopbackAtPortChosenBySystem()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        await using var host = new BravoHostBuilder().Build();
+        await using var host = new BravoHostBuilder(TestHostOptions.Create()).Build();
 
         await host.StartAsync(cancellationToken);
 
@@ -120,10 +135,7 @@ public sealed class BravoHostBuilderTests(BravoHostFixture fixture)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var port = GetFreePort();
-        var options = new BravoHostOptions
-        {
-            Port = port,
-        };
+        var options = TestHostOptions.Create(port);
         await using var host = new BravoHostBuilder(options).Build();
 
         await host.StartAsync(cancellationToken);
@@ -137,7 +149,7 @@ public sealed class BravoHostBuilderTests(BravoHostFixture fixture)
     public async Task StopAsync_ReleasesPort()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        await using var host = new BravoHostBuilder().Build();
+        await using var host = new BravoHostBuilder(TestHostOptions.Create()).Build();
         await host.StartAsync(cancellationToken);
         var port = new Uri(host.Urls.Single()).Port;
 
@@ -151,7 +163,7 @@ public sealed class BravoHostBuilderTests(BravoHostFixture fixture)
     public async Task StopAsync_DoesNotWaitForIdleConnections()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        await using var host = new BravoHostBuilder().Build();
+        await using var host = new BravoHostBuilder(TestHostOptions.Create()).Build();
         await host.StartAsync(cancellationToken);
         using var client = new HttpClient
         {

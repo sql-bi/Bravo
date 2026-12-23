@@ -3,7 +3,9 @@ using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Threading.Tasks;
+using Bravo.Core;
 using Bravo.Host.Tests;
+using Bravo.Tests.Shared;
 using Microsoft.AspNetCore.Builder;
 using Xunit;
 
@@ -13,11 +15,15 @@ namespace Bravo.Host.Tests;
 
 public sealed class BravoHostFixture : IAsyncLifetime
 {
+    private readonly TemporaryFolder _dataFolder = new();
     private readonly WebApplication _host;
 
     public BravoHostFixture()
     {
-        var options = new BravoHostOptions();
+        var options = new BravoHostOptions
+        {
+            DataFolder = new DataFolder(_dataFolder.Path),
+        };
         _host = new BravoHostBuilder(options).Build();
         ApiKey = options.ApiKey;
         Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ApiKey);
@@ -42,5 +48,6 @@ public sealed class BravoHostFixture : IAsyncLifetime
         AnonymousClient.Dispose();
         await _host.StopAsync(TestContext.Current.CancellationToken);
         await _host.DisposeAsync();
+        _dataFolder.Dispose();
     }
 }

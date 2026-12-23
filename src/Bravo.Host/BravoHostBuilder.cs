@@ -18,13 +18,10 @@ internal sealed class BravoHostBuilder
 {
     private readonly WebApplicationBuilder _builder;
 
-    public BravoHostBuilder()
-        : this(new BravoHostOptions())
+    public BravoHostBuilder(BravoHostOptions? options = null)
     {
-    }
+        options ??= new BravoHostOptions();
 
-    public BravoHostBuilder(BravoHostOptions options)
-    {
         // The empty builder avoids implicit configuration sources so the host is configured explicitly and behaves
         // consistently across machines.
         _builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions
@@ -43,6 +40,7 @@ internal sealed class BravoHostBuilder
         ConfigureHttpJsonOptions();
         // Expose the API key to the component responsible for launching the web UI.
         Services.AddSingleton(Options.Create(options));
+        Services.AddSingleton(options.DataFolder);
     }
 
     public IServiceCollection Services => _builder.Services;

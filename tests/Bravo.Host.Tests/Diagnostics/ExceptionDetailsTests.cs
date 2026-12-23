@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Bravo.Tests.Shared;
 using Microsoft.AspNetCore.Builder;
 using Xunit;
 
@@ -18,7 +19,7 @@ public sealed class ExceptionDetailsTests
     public async Task Get_ReturnsProblemWithExceptionToCallerWithApiKey()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var options = new BravoHostOptions();
+        var options = TestHostOptions.Create();
         await using var host = new BravoHostBuilder(options).Build();
         host.MapGet("/api/throw", ThrowException).RequireAuthorization();
         await host.StartAsync(cancellationToken);
@@ -42,7 +43,7 @@ public sealed class ExceptionDetailsTests
     public async Task Get_ReturnsProblemWithoutExceptionToCallerWithoutApiKey()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        await using var host = new BravoHostBuilder().Build();
+        await using var host = new BravoHostBuilder(TestHostOptions.Create()).Build();
         // Only a fault outside the API, such as one in the web UI's files, can throw without the key.
         host.MapGet("/throw", ThrowException);
         await host.StartAsync(cancellationToken);

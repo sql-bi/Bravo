@@ -10,6 +10,7 @@ using Bravo.Dialogs;
 using Bravo.Host;
 using Bravo.Shell;
 using Bravo.Tests.Fakes;
+using Bravo.Tests.Shared;
 using Bravo.Tests.WebView;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Web.WebView2.Core;
@@ -247,7 +248,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
     public Task NavigationCompleted_ShowsErrorAndClosesWhenPageDoesNotLoad() => UIThread.RunAsync(async () =>
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        await using var host = new BravoHostBuilder().Build();
+        await using var host = new BravoHostBuilder(TestHostOptions.Create()).Build();
         // Without the web UI's files, the host answers the page's request with 404.
         host.Environment.WebRootFileProvider = new NullFileProvider();
         await host.StartAsync(cancellationToken);

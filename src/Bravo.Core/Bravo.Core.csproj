@@ -12,9 +12,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Bravo" />
     <InternalsVisibleTo Include="Bravo.Core.Tests" />
     <InternalsVisibleTo Include="Bravo.Host" />
     <InternalsVisibleTo Include="Bravo.Host.Tests" />
+    <InternalsVisibleTo Include="Bravo.Tests" />
   </ItemGroup>
 
 </Project>

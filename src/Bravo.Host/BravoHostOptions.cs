@@ -1,9 +1,15 @@
 ﻿using System.Security.Cryptography;
+using Bravo.Core;
 
 namespace Bravo.Host;
 
 internal sealed class BravoHostOptions
 {
+    /// <summary>
+    /// The folder for the user's data.
+    /// </summary>
+    public DataFolder DataFolder { get; init; } = DataFolder.Default;
+
     /// <summary>
     /// The port the host listens on. The default, 0, lets the operating system choose a free port.
     /// </summary>

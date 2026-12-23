@@ -1,6 +1,7 @@
 ﻿using System.Net;
 using System.Net.Http;
 using System.Threading.Tasks;
+using Bravo.Tests.Shared;
 using Xunit;
 
 namespace Bravo.Host.Tests.Authentication;
@@ -36,7 +37,7 @@ public sealed class ApiKeyAuthenticationTests(BravoHostFixture fixture)
     public async Task GetApplication_RefusesApiKeyOfAnotherHost()
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/application");
-        request.Headers.TryAddWithoutValidation("Authorization", $"Bearer {new BravoHostOptions().ApiKey}");
+        request.Headers.TryAddWithoutValidation("Authorization", $"Bearer {TestHostOptions.Create().ApiKey}");
 
         using var response = await _fixture.AnonymousClient.SendAsync(request, TestContext.Current.CancellationToken);
 
