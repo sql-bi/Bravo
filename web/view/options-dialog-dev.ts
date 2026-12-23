@@ -146,7 +146,7 @@ export class OptionsDialogDev {
             try {
                 template = await host.verifyDateTemplate(template);
             } catch(error) {
-                // Keep the template as it is: updateData saves the list, and would delete it from the user's options.
+                // Keep the template. updateData saves this list, so skipping it would delete it from the user's options.
                 try { logger.logError(error); } catch(ignore) {}
             }
             this.userTemplates.push(template);

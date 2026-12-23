@@ -19,6 +19,8 @@
     <InternalsVisibleTo Include="Bravo.Platform.Windows" />
     <InternalsVisibleTo Include="Bravo.Platform.Windows.Tests" />
     <InternalsVisibleTo Include="Bravo.Tests" />
+    <!-- scripts/bravo-web.cs, which runs Bravo in a browser. -->
+    <InternalsVisibleTo Include="bravo-web" />
   </ItemGroup>
 
 </Project>

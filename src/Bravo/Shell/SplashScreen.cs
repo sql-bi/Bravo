@@ -1,5 +1,6 @@
 ﻿using System.Drawing;
 using System.Windows.Forms;
+using Bravo.Core.Settings;
 
 namespace Bravo.Shell;
 
@@ -12,10 +13,20 @@ internal sealed class SplashScreen : PictureBox
     private static readonly Color s_darkBackColor = Color.FromArgb(0x20, 0x20, 0x20);
     private static readonly Color s_lightBackColor = Color.FromArgb(0xF3, 0xF3, 0xF3);
 
-    public SplashScreen()
+    public SplashScreen(Theme theme)
     {
-        BackColor = Application.SystemColorMode == SystemColorMode.Dark ? s_darkBackColor : s_lightBackColor;
+        BackColor = IsDark(theme) ? s_darkBackColor : s_lightBackColor;
         Image = new Bitmap(typeof(Program), "Assets.bravo.png");
         SizeMode = PictureBoxSizeMode.CenterImage;
+    }
+
+    private static bool IsDark(Theme theme)
+    {
+        return theme switch
+        {
+            Theme.Dark => true,
+            Theme.Light => false,
+            _ => Application.SystemColorMode == SystemColorMode.Dark,
+        };
     }
 }

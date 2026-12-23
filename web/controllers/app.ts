@@ -265,6 +265,11 @@ export class App {
         optionsController.on("diagnosticLevel.change", () => {
             this.updatePanels();
         });
+
+        optionsController.on("saveError", (error: AppError) => {
+            new ErrorAlert(error).show();
+            logger.logError(error);
+        });
     }
 
     addSheet(id: string, doc: Doc) {

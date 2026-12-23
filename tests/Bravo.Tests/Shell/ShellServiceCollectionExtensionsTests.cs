@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
 using Bravo.Core;
+using Bravo.Core.Settings;
 using Bravo.Host;
 using Bravo.Shell;
 using Bravo.Tests.Shared;
@@ -45,14 +46,20 @@ public sealed class ShellServiceCollectionExtensionsTests : IDisposable
     }
 
     [Fact]
-    public async Task AddShell_OpensPageOfHostWithApiKey()
+    public async Task AddShell_OpensPageOfHostWithApiKeyAndTheme()
     {
         await using var host = await StartHostAsync();
+        var settingsFile = host.Services.GetRequiredService<UserSettingsFile>();
+        settingsFile.Save(new UserSettings
+        {
+            Theme = Theme.Dark,
+        });
 
         var options = host.Services.GetRequiredService<IOptions<MainFormOptions>>().Value;
 
         var apiKey = host.Services.GetRequiredService<IOptions<BravoHostOptions>>().Value.ApiKey;
-        Assert.Equal($"{host.Urls.Single()}/#key={apiKey}", options.PageAddress.AbsoluteUri);
+        Assert.Equal($"{host.Urls.Single()}/#key={apiKey}&theme=dark", options.PageAddress.AbsoluteUri);
+        Assert.Equal(Theme.Dark, options.Theme);
     }
 
     private async Task<WebApplication> StartHostAsync()

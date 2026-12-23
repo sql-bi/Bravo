@@ -6,11 +6,12 @@
 
 import { Dispatchable } from '../helpers/dispatchable';
 import { Dic, Utils } from '../helpers/utils';
-import { applicationInfo, host, logger } from '../main';
+import { applicationInfo, host } from '../main';
 import { DateTemplate } from '../model/dates';
-import { AppError } from '../model/exceptions';
+import { AppError, settingsReadFailedProblem } from '../model/exceptions';
 import { DaxLineBreakStyle } from '../model/tabular';
 import { MultiViewPaneMode } from '../view/multiview-pane';
+import { SettingsResponse } from './host';
 import { ThemeType } from './theme';
 
 export interface Options {
@@ -42,9 +43,9 @@ export interface ProxyOptions {
 }
 
 export enum ProxyType {
-    None = 0,
-    System = 1,
-    Custom = 2
+    None = "none",
+    System = "system",
+    Custom = "custom"
 }
 
 export interface ClientOptions {
@@ -97,9 +98,9 @@ export enum DaxFormatterSpacingStyle {
 }
 
 export enum DiagnosticLevelType {
-    None = 0,
-    Basic = 1,
-    Verbose = 2,
+    None = "none",
+    Basic = "basic",
+    Verbose = "verbose",
 }
 
 export class OptionsStore<T> extends Dispatchable {
@@ -181,21 +182,17 @@ export class OptionsStore<T> extends Dispatchable {
 }
 export class OptionsController extends OptionsStore<Options> {
 
-    defaultOptions: Options = {
-        theme: ThemeType.Auto,
-        telemetryEnabled: true,
-        customTemplatesEnabled: true,
-        diagnosticLevel: DiagnosticLevelType.None,
-        updateCheckEnabled: true,
-        useSystemBrowserForAuthentication: false,
+    canSave: boolean;
+    lastSave = Promise.resolve();
+    lastSaveFailed = false;
+
+    // Only for what the host leaves out: it sends every setting that has a value.
+    defaultOptions = {
         proxy: {
-            type: ProxyType.System,
-            useDefaultCredentials: true,
             address: "",
-            bypassOnLocal: true,
             bypassList: ""
         },
-        customOptions: {
+        customOptions: <ClientOptions>{
             sidebarCollapsed: false,
             locale: applicationInfo.culture,
             formatting: {
@@ -226,39 +223,35 @@ export class OptionsController extends OptionsStore<Options> {
         }
     };
 
-    constructor(options?: Options, public policies: Policies = {}) {
-        super(options);
+    constructor({ settings, problem }: SettingsResponse, public policies: Policies = {}) {
+        super(settings);
 
-        if (options) {
-            this.options = Utils.Obj.merge(this.defaultOptions, options);
-        } else {
-            this.options = this.defaultOptions;
-            this.load();
-        }
+        this.options = Utils.Obj.merge<any>(this.defaultOptions, settings);
+
+        // If the settings file couldn't be opened, its content may be valid. Don't overwrite it with defaults.
+        this.canSave = (problem?.type !== settingsReadFailedProblem);
     }
 
-    // Load data
-    load() {
-        host.getOptions()
-            .then(options => {
-                if (options) {
+    /**
+     * Save all the options. Always resolves to true, because a failed save doesn't make an option invalid. The
+     * "saveError" event reports the first failure, and then nothing until a save succeeds.
+     */
+    save() {
+        if (!this.canSave) return Promise.resolve(true);
 
-                    if (options.customOptions && typeof options.customOptions === "string")
-                        options.customOptions = JSON.parse(options.customOptions);
-
-                    this.options = Utils.Obj.merge(this.defaultOptions, options);
-
-                    this.trigger("change", Utils.Obj.diff(this.defaultOptions, this.options));
-                }
+        // Run one save at a time, so that the latest options win.
+        this.lastSave = this.lastSave
+            .then(() => host.saveSettings(this.options))
+            .then(() => {
+                this.lastSaveFailed = false;
             })
             .catch((error: AppError) => {
-                try { logger.logError(error); } catch(ignore) {}
+                if (!this.lastSaveFailed)
+                    this.trigger("saveError", error);
+                this.lastSaveFailed = true;
             });
-    }
 
-    // Save data
-    save() {
-        return host.updateOptions(this.options);
+        return this.lastSave.then(() => true);
     }
 
     /**

@@ -201,6 +201,11 @@ export interface ApplicationInfo {
     culture: string
 }
 
+export interface SettingsResponse {
+    settings: Options
+    problem?: ProblemDetails // Set if Bravo used defaults for settings that it couldn't read
+}
+
 export interface ModelInfo {
     totalSize: number
     columnCount: number
@@ -667,14 +672,12 @@ export class Host extends Dispatchable {
         return this.apiCall("api/ChangeTheme", { theme: theme });
     }
 
-    getOptions() {
-        return <Promise<Options>>this.apiCall("api/GetOptions");
+    getSettings() {
+        return <Promise<SettingsResponse>>this.apiCall("api/settings", {}, {}, false);
     }
 
-    updateOptions(options: Options) {
-        return this.apiCall("api/UpdateOptions", options, { method: "POST" })
-            .then(() => true)
-            .catch(ignore => false);
+    saveSettings(settings: Options) {
+        return this.apiCall("api/settings", settings, { method: "PUT" }, false);
     }
 
     navigateTo(url: string) {

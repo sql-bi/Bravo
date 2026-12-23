@@ -1,4 +1,5 @@
 ﻿using System;
+using Bravo.Core.Settings;
 using Microsoft.Web.WebView2.WinForms;
 
 namespace Bravo.Shell;
@@ -17,7 +18,12 @@ internal sealed class MainFormOptions
     public CoreWebView2CreationProperties CreationProperties { get; } = new();
 
     /// <summary>
-    /// The address of the page that the window shows, with the API key in its fragment.
+    /// The address of the page that the window shows, with the API key and the theme in its fragment.
     /// </summary>
     public Uri PageAddress { get; set; } = null!;
+
+    /// <summary>
+    /// The theme of the splash screen.
+    /// </summary>
+    public Theme Theme { get; set; }
 }

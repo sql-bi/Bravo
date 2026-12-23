@@ -8,9 +8,9 @@ import { Dispatchable } from '../helpers/dispatchable';
 import { host, optionsController, telemetry } from '../main';
 
 export enum ThemeType {
-    Auto = 0,
-    Light = 1,
-    Dark = 2,
+    Auto = "auto",
+    Light = "light",
+    Dark = "dark",
 }
 
 export interface ThemeChangeArg {
@@ -28,6 +28,18 @@ export class ThemeController extends Dispatchable {
         } else {
             return this.theme;
         }
+    }
+
+    /**
+     * Apply the theme stored for this tab: the one in the page's address or, after a reload, the last one applied. The
+     * page needs it before the options arrive.
+     */
+    static ApplyStoredTheme() {
+        const theme = sessionStorage.getItem("bravo-theme");
+        const isDark = (theme == ThemeType.Dark
+            || (theme != ThemeType.Light && window.matchMedia("(prefers-color-scheme: dark)").matches));
+
+        document.body.classList.toggle("dark", isDark);
     }
 
     get isDark() {
@@ -78,6 +90,8 @@ export class ThemeController extends Dispatchable {
 
         if (theme !== undefined)
             this.theme = theme;
+
+        sessionStorage.setItem("bravo-theme", this.theme);
 
         this.trigger("change", <ThemeChangeArg>{ theme: this.theme, appliedTheme: this.appliedTheme });
 

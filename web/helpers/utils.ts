@@ -51,7 +51,7 @@ export module Utils {
             let mergedOptions = {...defaultOptions, ...options};
 
             if (data && !Utils.Obj.isEmpty(data)) {
-                if (mergedOptions.method == "POST") {
+                if (mergedOptions.method == "POST" || mergedOptions.method == "PUT") {
                     if ((<any>mergedOptions.headers)["Content-Type"] == "application/json") {
                         mergedOptions.body = JSON.stringify(data);
                     } else {
@@ -514,12 +514,6 @@ export module Utils {
         export function isArray(x: any): boolean {
             return Utils.Obj.is(x, "Array");
         }
-        export function isFunction(x: any): boolean {
-            return Utils.Obj.is(x, "Function");
-        }
-        export function isDate(x: any): boolean {
-            return Utils.Obj.is(x, "Date");
-        }
         export function isString(x: any): boolean {
             return Utils.Obj.is(x, "String");
         }
@@ -548,34 +542,6 @@ export module Utils {
                 }
             }
             
-            return result;
-        }
-
-        // Find diff properties
-        export function diff<T>(source: T, target: T): T {
-            let result = <T>{};
-            for (let prop in target) {
-                if (Utils.Obj.isFunction(target[prop])) {
-                    continue;
-                } else if (/*!(prop in source)*/!source.hasOwnProperty(prop)) {
-                    result[prop] = target[prop]; //New branch
-                } else {
-                    if (Utils.Obj.isObject(target[prop]) || Utils.Obj.isArray(target[prop])) {
-                        let _result = Utils.Obj.diff(source[prop], target[prop]);
-                        if (!Utils.Obj.isEmpty(_result)) {
-                            result[prop] = _result;
-                        }
-                    } else if (Utils.Obj.isDate(target[prop])) {
-                        if ((<any>target[prop]).getTime() !== (<any>source[prop]).getTime()) {
-                            result[prop] = target[prop];
-                        }
-                    } else {
-                        if (source[prop] !== target[prop]) {
-                            result[prop] = target[prop];
-                        }
-                    }
-                }
-            }
             return result;
         }
 

@@ -8,8 +8,12 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Bravo.Core;
+using Bravo.Core.Settings;
 using Bravo.Host;
+using Bravo.Host.WebUI;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
@@ -47,7 +51,7 @@ internal static class Program
         // The window opens the page with the API key in the fragment of its address. A browser opens the address
         // printed below, so the root sends it on to the page with the key. The page then sets its address back to
         // the root, so a reload comes through here again and gets the key of this run.
-        app.MapGet("/", (HttpRequest request) =>
+        app.MapGet("/", (HttpRequest request, IServer server, UserSettingsFile settingsFile) =>
         {
             // A browser sets Sec-Fetch-Site and a page can't change it. "none" means that the user, or Claude's
             // browser pane, opened the address, and "same-origin" means that Bravo's own page reloaded. A page of
@@ -55,9 +59,14 @@ internal static class Program
             // on this computer can send the header itself and get the key, so this route belongs in this script
             // and never in Bravo.
             var site = request.Headers["Sec-Fetch-Site"].ToString();
-            var page = site is "none" or "same-origin" ? $"/index.html#key={options.ApiKey}" : "/index.html";
+            if (site is not ("none" or "same-origin"))
+            {
+                return Results.Redirect("/index.html");
+            }
 
-            return Results.Redirect(page);
+            var theme = settingsFile.Read().Settings.Theme;
+
+            return Results.Redirect("/index.html" + server.GetWebUIAddress(options.ApiKey, theme).Fragment);
         });
 
         await app.StartAsync();

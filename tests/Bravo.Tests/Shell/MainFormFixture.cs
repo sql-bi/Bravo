@@ -1,14 +1,13 @@
 ﻿using System;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Bravo.Core;
 using Bravo.Dialogs;
 using Bravo.Host;
-using Bravo.Host.WebUI;
 using Bravo.Shell;
 using Bravo.Tests.Fakes;
-using Bravo.Tests.Shared;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Xunit;
@@ -17,12 +16,29 @@ namespace Bravo.Tests.Shell;
 
 public sealed class MainFormFixture : IAsyncLifetime
 {
-    private readonly WebApplication _host = new BravoHostBuilder(TestHostOptions.Create()).Build();
+    private readonly string _dataFolder;
+    private readonly WebApplication _host;
     private readonly UserDataFolders _userDataFolders = new();
+
+    public MainFormFixture()
+    {
+        _dataFolder = _userDataFolders.Create();
+        var builder = new BravoHostBuilder(new BravoHostOptions
+        {
+            DataFolder = new DataFolder(_dataFolder),
+        });
+        builder.Services.AddShell();
+        _host = builder.Build();
+    }
 
     public Uri Address { get; private set; } = null!;
 
     public string ApiKey => _host.Services.GetRequiredService<IOptions<BravoHostOptions>>().Value.ApiKey;
+
+    /// <summary>
+    /// The host's settings file. Write it before creating a window, which reads it.
+    /// </summary>
+    public string SettingsPath => Path.Combine(_dataFolder, "usersettings.json");
 
     public string CreateUserDataFolder()
     {
@@ -34,10 +50,11 @@ public sealed class MainFormFixture : IAsyncLifetime
     /// </summary>
     internal MainForm CreateWindow(IDialogService? dialogService = null, Action<MainFormOptions>? configure = null)
     {
-        var options = new MainFormOptions
-        {
-            PageAddress = _host.Services.GetRequiredService<IServer>().GetWebUIAddress(ApiKey),
-        };
+        // Unlike IOptions, the factory reads the settings file again for every window.
+        var optionsFactory = _host.Services.GetRequiredService<IOptionsFactory<MainFormOptions>>();
+        var options = optionsFactory.Create(Options.DefaultName);
+        // A Debug build turns these on.
+        options.AreDeveloperToolsEnabled = false;
         options.CreationProperties.UserDataFolder = CreateUserDataFolder();
         configure?.Invoke(options);
 

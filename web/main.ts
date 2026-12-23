@@ -15,6 +15,8 @@ import { Logger } from './controllers/logger';
 import { Debug } from './controllers/debug';
 import { _ } from './helpers/utils';
 import { AppError } from './model/exceptions';
+import { I18n } from './model/i18n';
+import { ErrorAlert } from './view/error-alert';
 import { ErrorScene } from './view/scene-error';
 
 // Load Tabulator modules
@@ -34,26 +36,32 @@ let pbiDesktop: PBIDesktop;
 let notificationCenter: NotifyCenter;
 let app: App;
 
-// Whoever opens the page puts the API key in the fragment of its address, which a browser never sends to a server.
-// Keep the key for this tab, so that the page still has it after a reload, and take it out of the address.
-function takeApiKey() {
-    const apiKey = new URLSearchParams(location.hash.slice(1)).get("key");
-    if (apiKey) {
-        sessionStorage.setItem("bravo-api-key", apiKey);
+// The fragment of the page's address holds the API key and the theme. Browsers never send it to a server. Store both for
+// this tab, so that they survive a reload, and remove them from the address.
+function takeFragment() {
+    const parameters = new URLSearchParams(location.hash.slice(1));
+    if (parameters.has("key")) {
+        sessionStorage.setItem("bravo-api-key", parameters.get("key"));
+        sessionStorage.setItem("bravo-theme", parameters.get("theme"));
         history.replaceState(null, "", "/");
     }
-
-    return sessionStorage.getItem("bravo-api-key");
 }
 
 async function start() {
+    takeFragment();
+    // Do this before the first request, because the browser draws the page while it waits for the response.
+    ThemeController.ApplyStoredTheme();
+
     debug = new Debug(process.env.NODE_ENV === "development");
-    host = new Host(location.origin, takeApiKey());
-    applicationInfo = await host.getApplication();
+    host = new Host(location.origin, sessionStorage.getItem("bravo-api-key"));
+    const [application, settingsResponse] = await Promise.all([host.getApplication(), host.getSettings()]);
+    applicationInfo = application;
 
     // Build the controllers below without awaiting anything in between: they use each other as soon as a response
     // or an event arrives.
-    optionsController = new OptionsController();
+    optionsController = new OptionsController(settingsResponse);
+    // Until now, the page has used the browser's language, for example for a startup error.
+    I18n.instance.language = optionsController.options.customOptions.locale;
     themeController = new ThemeController();
     logger = new Logger(optionsController.options.diagnosticLevel !== DiagnosticLevelType.None);
     telemetry = new Telemetry();
@@ -64,6 +72,9 @@ async function start() {
     app = new App(new AppVersion({
         version: applicationInfo.version
     }));
+
+    if (settingsResponse.problem)
+        new ErrorAlert(AppError.InitFromProblem(settingsResponse.problem)).show();
 }
 
 start().catch(error => {

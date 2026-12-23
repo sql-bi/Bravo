@@ -18,9 +18,15 @@ export enum AppProblem {
     ExportDataFileError = 700
 }
 
+export const settingsReadFailedProblem = "https://docs.sqlbi.com/bravo/problems/settings/read-failed";
+
 // The localized message for each type of problem that the API reports.
 const problemMessages: Dic<strings> = {
-    "https://docs.sqlbi.com/bravo/problems/analyze-model/invalid-vpax-file": strings.errorVpaxFileImportError
+    "https://docs.sqlbi.com/bravo/problems/analyze-model/invalid-vpax-file": strings.errorVpaxFileImportError,
+    "https://docs.sqlbi.com/bravo/problems/settings/invalid-file": strings.errorSettingsInvalidFile,
+    "https://docs.sqlbi.com/bravo/problems/settings/invalid-values": strings.errorSettingsInvalidValues,
+    "https://docs.sqlbi.com/bravo/problems/settings/save-failed": strings.errorUserSettingsSaveError,
+    [settingsReadFailedProblem]: strings.errorSettingsReadFailed
 };
 
 export enum AppErrorType {

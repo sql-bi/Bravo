@@ -21,7 +21,7 @@ internal sealed class MainForm : Form
         _dialogService = dialogService;
         _options = options.Value;
 
-        _splashScreen = new SplashScreen
+        _splashScreen = new SplashScreen(_options.Theme)
         {
             Dock = DockStyle.Fill,
         };
