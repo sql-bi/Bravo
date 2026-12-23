@@ -149,6 +149,7 @@ const locale: Locale = {
         [_.errorOperationFailedDetails]: "An error occurred. See the diagnostics pane for details.",
         [_.errorPageNotConnected]: "Bravo can't connect to its local service. To try again, restart Bravo.",
         [_.errorPathNotFound]: "Path not found or you don't have the rights to open it.",
+        [_.errorPoliciesReadFailed]: "Bravo can't start because it can't read your organization's group policies. Copy this error and send it to your administrator.",
         [_.errorReportConnectionUnknown]: "Invalid connection.",
         [_.errorReportConnectionUnsupportedAnalysisServicesCompatibilityMode]: "Power BI Desktop Analysis Services instance compatibility mode is not PowerBI.",
         [_.errorReportConnectionUnsupportedAnalysisServicesConnectionNotFound]: "Power BI Desktop Analysis Services TCP connection not found.",

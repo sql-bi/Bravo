@@ -14,6 +14,17 @@ internal static class MainFormExtensions
         return window.Controls.OfType<WebViewControl>().Single();
     }
 
+    /// <summary>
+    /// Shows the window and waits until the page has started and drawn its home page.
+    /// </summary>
+    public static async Task<WebViewControl> ShowHomePageAsync(this MainForm window)
+    {
+        var webView = await window.ShowPageAsync();
+        await webView.WaitUntilAsync("document.querySelector('.welcome') !== null");
+
+        return webView;
+    }
+
     public static async Task<WebViewControl> ShowPageAsync(this MainForm window)
     {
         var webView = window.GetWebView();

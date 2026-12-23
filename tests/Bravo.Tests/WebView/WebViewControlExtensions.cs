@@ -11,6 +11,11 @@ namespace Bravo.Tests.WebView;
 
 internal static class WebViewControlExtensions
 {
+    public static Task ClickAsync(this WebViewControl webView, string selector)
+    {
+        return webView.ExecuteScriptAsync($"document.querySelector('{selector}').click()");
+    }
+
     public static async Task<string?> EvaluateAsync(this WebViewControl webView, string script)
     {
         var json = await webView.ExecuteScriptAsync(script);

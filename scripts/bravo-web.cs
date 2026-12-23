@@ -9,6 +9,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Bravo.Core;
+using Bravo.Core.Policies;
 using Bravo.Core.Settings;
 using Bravo.Core.Telemetry;
 using Bravo.Host;
@@ -34,8 +35,9 @@ internal static class Program
             Port = port,
         };
         var builder = new BravoHostBuilder(options);
-        // Even on Windows, the script ignores what the user chose in the installer.
+        // Even on Windows, the script ignores the computer's group policies and what the user chose in the installer.
         builder.Services.AddSingleton<IInstallationSettings, NullInstallationSettings>();
+        builder.Services.AddSingleton<IPolicyReader, NullPolicyReader>();
         // Shows what goes wrong, such as the exception behind a 500 response, without a line for every request.
         builder.Services.AddLogging(logging =>
         {

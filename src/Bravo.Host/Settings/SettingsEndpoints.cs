@@ -1,6 +1,9 @@
-﻿using Bravo.Core.Settings;
+﻿using Bravo.Core;
+using Bravo.Core.Policies;
+using Bravo.Core.Settings;
 using Bravo.Core.Telemetry;
 using Bravo.Host.Diagnostics;
+using Bravo.Host.Policies;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -19,12 +22,20 @@ internal static class SettingsEndpoints
         return settings;
     }
 
-    private static Ok<SettingsResponse> GetSettings(UserSettingsFile settingsFile, TelemetryConsent telemetryConsent)
+    private static Results<Ok<SettingsResponse>, ProblemHttpResult> GetSettings(
+        Result<ApplicationPolicies, PolicyException> policies,
+        UserSettingsFile settingsFile,
+        TelemetryConsent telemetryConsent)
     {
+        if (!policies.IsSuccess)
+        {
+            return PolicyProblem.Create(policies.Error).ToBadRequest();
+        }
+
         var result = settingsFile.Read();
         var telemetryEnabled = telemetryConsent.GetUserChoice(result.Settings);
 
-        return TypedResults.Ok(new SettingsResponse(result, telemetryEnabled));
+        return TypedResults.Ok(new SettingsResponse(result, telemetryEnabled, policies.Value));
     }
 
     private static Results<NoContent, ProblemHttpResult> SaveSettings(

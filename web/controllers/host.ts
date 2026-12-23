@@ -13,7 +13,7 @@ import { /*TokenUpdateWebMessage,*/ WebMessage, WebMessageType } from '../model/
 import { PBICloudDataset, PBICloudDatasetConnectionMode } from '../model/pbi-dataset';
 import { FormattedMeasure, TabularDatabase, TabularDatabaseServer, TabularMeasure, TabularTable } from '../model/tabular';
 import { Account, SignInRequest } from './auth';
-import { DiagnosticLevelType, FormatDaxOptions, Options } from './options';
+import { DiagnosticLevelType, FormatDaxOptions, Options, Policies } from './options';
 import { PBIDesktopReport, PBIDesktopReportConnectionMode } from '../model/pbi-report';
 import { ThemeType } from './theme';
 import { i18n } from '../model/i18n';
@@ -203,6 +203,7 @@ export interface ApplicationInfo {
 
 export interface SettingsResponse {
     settings: Options
+    policies: Policies // Only the ones that are set
     problem?: ProblemDetails // Set if Bravo used defaults for settings that it couldn't read
 }
 

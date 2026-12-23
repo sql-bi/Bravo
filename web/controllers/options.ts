@@ -184,6 +184,7 @@ export class OptionsStore<T> extends Dispatchable {
 export class OptionsController extends OptionsStore<Options> {
 
     canSave: boolean;
+    policies: Policies;
     lastSave = Promise.resolve();
     lastSaveFailed = false;
 
@@ -224,9 +225,11 @@ export class OptionsController extends OptionsStore<Options> {
         }
     };
 
-    constructor({ settings, problem }: SettingsResponse, public policies: Policies = {}) {
+    constructor({ settings, policies, problem }: SettingsResponse) {
         super(settings);
 
+        // Keep the policies out of the options: saving writes every option to the user's settings file.
+        this.policies = policies;
         this.options = Utils.Obj.merge<any>(this.defaultOptions, settings);
 
         // If the settings file couldn't be opened, its content may be valid. Don't overwrite it with defaults.

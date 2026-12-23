@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using Bravo.Shell;
 using Bravo.Tests.Shell;
 using Bravo.Tests.WebView;
-using Bravo.WebView;
 using Xunit;
 
 namespace Bravo.Tests.Settings;
@@ -54,7 +53,7 @@ public sealed class SettingsPageTests(MainFormFixture fixture) : IClassFixture<M
         WriteSettings("""{ "customOptions": { "locale": "it-IT" } }""");
         using var window = _fixture.CreateWindow();
 
-        var webView = await ShowHomePageAsync(window);
+        var webView = await window.ShowHomePageAsync();
 
         Assert.Equal("Opzioni", await webView.EvaluateAsync("document.querySelector('#ctrl-options').title"));
     });
@@ -64,7 +63,7 @@ public sealed class SettingsPageTests(MainFormFixture fixture) : IClassFixture<M
     {
         using var window = _fixture.CreateWindow();
 
-        await ShowHomePageAsync(window);
+        await window.ShowHomePageAsync();
         await GiveTimeToSaveAsync();
 
         Assert.False(File.Exists(_fixture.SettingsPath));
@@ -78,7 +77,7 @@ public sealed class SettingsPageTests(MainFormFixture fixture) : IClassFixture<M
         WriteSettings(content);
         using var window = _fixture.CreateWindow();
 
-        var webView = await ShowHomePageAsync(window);
+        var webView = await window.ShowHomePageAsync();
 
         await webView.WaitUntilAsync(HasErrorDialog);
         var text = await webView.EvaluateAsync("document.querySelector('#dialog-error').innerText");
@@ -93,11 +92,11 @@ public sealed class SettingsPageTests(MainFormFixture fixture) : IClassFixture<M
         WriteSettings(Settings);
         using var window = _fixture.CreateWindow();
         var stream = File.Open(_fixture.SettingsPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-        var webView = await ShowHomePageAsync(window);
+        var webView = await window.ShowHomePageAsync();
         await webView.WaitUntilAsync(HasErrorDialog);
         await stream.DisposeAsync();
 
-        await ClickAsync(webView, "#ctrl-theme");
+        await webView.ClickAsync("#ctrl-theme");
         await GiveTimeToSaveAsync();
 
         Assert.Equal(Settings, File.ReadAllText(_fixture.SettingsPath));
@@ -108,11 +107,11 @@ public sealed class SettingsPageTests(MainFormFixture fixture) : IClassFixture<M
     {
         WriteSettings("""{ "updateCheckEnabled": false, "theme": 2, "customOptions": { "locale": "it" } }""");
         using var window = _fixture.CreateWindow();
-        var webView = await ShowHomePageAsync(window);
+        var webView = await window.ShowHomePageAsync();
 
         // Switches from the dark theme to the Windows theme.
-        await ClickAsync(webView, "#ctrl-theme");
-        await WaitForSaveAsync(webView);
+        await webView.ClickAsync("#ctrl-theme");
+        await webView.WaitForSaveAsync();
 
         var settings = JsonNode.Parse(File.ReadAllText(_fixture.SettingsPath))!;
         Assert.Equal(0, (int?)settings["theme"]);
@@ -126,11 +125,11 @@ public sealed class SettingsPageTests(MainFormFixture fixture) : IClassFixture<M
         WriteSettings("{}");
         File.SetAttributes(_fixture.SettingsPath, FileAttributes.ReadOnly);
         using var window = _fixture.CreateWindow();
-        var webView = await ShowHomePageAsync(window);
+        var webView = await window.ShowHomePageAsync();
 
-        await ClickAsync(webView, "#ctrl-theme");
+        await webView.ClickAsync("#ctrl-theme");
         await webView.WaitUntilAsync(HasErrorDialog);
-        await ClickAsync(webView, "#ctrl-theme");
+        await webView.ClickAsync("#ctrl-theme");
         await GiveTimeToSaveAsync();
 
         Assert.Equal("1", await webView.ExecuteScriptAsync("document.querySelectorAll('#dialog-error').length"));
@@ -144,30 +143,17 @@ public sealed class SettingsPageTests(MainFormFixture fixture) : IClassFixture<M
     {
         WriteSettings("""{ "customOptions": { "templates": [{ "name": "Fiscal calendar", "type": 0 }] } }""");
         using var window = _fixture.CreateWindow();
-        var webView = await ShowHomePageAsync(window);
+        var webView = await window.ShowHomePageAsync();
 
-        await ClickAsync(webView, "#ctrl-options");
-        await ClickAsync(webView, "#item-dev");
+        await webView.ClickAsync("#ctrl-options");
+        await webView.ClickAsync("#item-dev");
         await webView.WaitUntilAsync("document.querySelector('.templates-table .tabulator-row') !== null");
-        await WaitForSaveAsync(webView);
+        await webView.WaitForSaveAsync();
 
         var settings = JsonNode.Parse(File.ReadAllText(_fixture.SettingsPath))!;
         var templates = settings["customOptions"]!["templates"]!.AsArray();
         Assert.Equal("Fiscal calendar", (string?)Assert.Single(templates)?["name"]);
     });
-
-    private static Task ClickAsync(WebViewControl webView, string selector)
-    {
-        return webView.ExecuteScriptAsync($"document.querySelector('{selector}').click()");
-    }
-
-    private static async Task<WebViewControl> ShowHomePageAsync(MainForm window)
-    {
-        var webView = await window.ShowPageAsync();
-        await webView.WaitUntilAsync("document.querySelector('.welcome') !== null");
-
-        return webView;
-    }
 
     /// <summary>
     /// Gives the page time for a save that shouldn't happen, or that should fail.
@@ -175,13 +161,6 @@ public sealed class SettingsPageTests(MainFormFixture fixture) : IClassFixture<M
     private static Task GiveTimeToSaveAsync()
     {
         return Task.Delay(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken);
-    }
-
-    private static Task WaitForSaveAsync(WebViewControl webView)
-    {
-        // The page reads the settings once, so the second completed request is the save.
-        return webView.WaitUntilAsync(
-            "performance.getEntriesByType('resource').filter(e => e.name.endsWith('/api/settings')).length > 1");
     }
 
     private void WriteSettings(string content)

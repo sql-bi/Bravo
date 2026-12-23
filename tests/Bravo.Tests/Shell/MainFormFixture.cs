@@ -3,6 +3,8 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Bravo.Core;
+using Bravo.Core.Policies;
+using Bravo.Core.Settings;
 using Bravo.Core.Telemetry;
 using Bravo.Dialogs;
 using Bravo.Host;
@@ -22,6 +24,11 @@ public sealed class MainFormFixture : IAsyncLifetime
     private readonly UserDataFolders _userDataFolders = new();
 
     public MainFormFixture()
+        : this(new NullPolicyReader())
+    {
+    }
+
+    private MainFormFixture(IPolicyReader policyReader)
     {
         _dataFolder = _userDataFolders.Create();
         var builder = new BravoHostBuilder(new BravoHostOptions
@@ -30,6 +37,7 @@ public sealed class MainFormFixture : IAsyncLifetime
         });
         builder.Services.AddShell();
         builder.Services.AddSingleton<IInstallationSettings, NullInstallationSettings>();
+        builder.Services.AddSingleton(policyReader);
         _host = builder.Build();
     }
 
@@ -41,6 +49,23 @@ public sealed class MainFormFixture : IAsyncLifetime
     /// The host's settings file. Write it before creating a window, which reads it.
     /// </summary>
     public string SettingsPath => Path.Combine(_dataFolder, "usersettings.json");
+
+    /// <summary>
+    /// The host's own access to its settings file. A test that reads the file through it never meets a save that is
+    /// still in progress.
+    /// </summary>
+    internal UserSettingsFile SettingsFile => _host.Services.GetRequiredService<UserSettingsFile>();
+
+    /// <summary>
+    /// Starts a host of its own for a test that needs policies.
+    /// </summary>
+    internal static async Task<MainFormFixture> StartAsync(IPolicyReader policyReader)
+    {
+        var fixture = new MainFormFixture(policyReader);
+        await fixture.InitializeAsync();
+
+        return fixture;
+    }
 
     public string CreateUserDataFolder()
     {

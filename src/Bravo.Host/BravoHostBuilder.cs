@@ -6,6 +6,7 @@ using Bravo.Host.Application;
 using Bravo.Host.Authentication;
 using Bravo.Host.Diagnostics;
 using Bravo.Host.Features.AnalyzeModel;
+using Bravo.Host.Policies;
 using Bravo.Host.Settings;
 using Bravo.Host.WebUI;
 using Microsoft.AspNetCore.Builder;
@@ -42,6 +43,7 @@ internal sealed class BravoHostBuilder
         // Expose the API key to the component responsible for launching the web UI.
         Services.AddSingleton(Options.Create(options));
         Services.AddSingleton(options.DataFolder);
+        Services.AddPolicies();
         Services.AddSettings();
     }
 

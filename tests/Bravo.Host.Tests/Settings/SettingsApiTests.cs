@@ -67,6 +67,7 @@ public sealed class SettingsApiTests : IAsyncLifetime
         var response = await GetSettingsAsync();
 
         AssertJson(DefaultSettings, response["settings"]);
+        AssertJson("{}", response["policies"]);
         Assert.DoesNotContain("problem", response);
         Assert.False(File.Exists(_fixture.SettingsPath));
     }
@@ -132,6 +133,7 @@ public sealed class SettingsApiTests : IAsyncLifetime
     [InlineData("theme", "\"blue\"")]
     [InlineData("theme", "2")]
     [InlineData("customOptions", "\"it\"")]
+    [InlineData("policies", "{}")]
     [InlineData("updateChannel", "2")]
     public async Task SaveSettings_RefusesValueThatIsNotValid(string name, string value)
     {
