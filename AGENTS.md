@@ -85,7 +85,9 @@ design choices already in the code: stay consistent with them unless the maintai
 change.
 
 1. Make the logic easy to read. Each type represents one concept, and each method reads like the
-   list of steps it performs, all at the same level of detail.
+   list of steps it performs, all at the same level of detail. Keep logic with the data it uses: a
+   private method that only works on another type's data belongs in that type, unless that would
+   cross a project boundary.
 2. Draw boundaries where things change independently: the UI toolkit, the operating system, the
    API that the web UI calls, and the features. Code that changes together stays together.
 3. Let project references enforce the direction of dependencies. Feature code knows nothing about
