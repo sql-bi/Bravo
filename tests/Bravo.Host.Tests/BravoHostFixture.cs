@@ -1,4 +1,5 @@
 ﻿using System;
+using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -34,6 +35,8 @@ public sealed class BravoHostFixture : IAsyncLifetime
     public HttpClient Client { get; } = new();
 
     public HttpClient AnonymousClient { get; } = new();
+
+    public string SettingsPath => Path.Combine(_dataFolder.Path, "usersettings.json");
 
     public async ValueTask InitializeAsync()
     {

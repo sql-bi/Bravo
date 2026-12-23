@@ -6,6 +6,7 @@ using Bravo.Host.Application;
 using Bravo.Host.Authentication;
 using Bravo.Host.Diagnostics;
 using Bravo.Host.Features.AnalyzeModel;
+using Bravo.Host.Settings;
 using Bravo.Host.WebUI;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -41,6 +42,7 @@ internal sealed class BravoHostBuilder
         // Expose the API key to the component responsible for launching the web UI.
         Services.AddSingleton(Options.Create(options));
         Services.AddSingleton(options.DataFolder);
+        Services.AddSettings();
     }
 
     public IServiceCollection Services => _builder.Services;
@@ -62,6 +64,7 @@ internal sealed class BravoHostBuilder
         // Keep CORS disabled: allowing cross-origin requests would let other websites access the local API.
         var api = app.MapGroup("/api").RequireAuthorization();
         api.MapApplicationEndpoints();
+        api.MapSettingsEndpoints();
         api.MapAnalyzeModelEndpoints();
 
         return app;
