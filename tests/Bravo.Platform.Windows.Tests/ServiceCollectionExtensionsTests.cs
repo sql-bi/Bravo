@@ -1,5 +1,7 @@
-﻿using Bravo.Core.Telemetry;
+﻿using Bravo.Core.Policies;
+using Bravo.Core.Telemetry;
 using Bravo.Platform.Windows.Installation;
+using Bravo.Platform.Windows.Policies;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -14,8 +16,18 @@ public sealed class ServiceCollectionExtensionsTests
 
         services.AddWindowsPlatform();
 
-        // Without them, Bravo would send telemetry even if the user refused it in the installer.
         var service = Assert.Single(services, service => service.ServiceType == typeof(IInstallationSettings));
         Assert.Equal(typeof(RegistryInstallationSettings), service.ImplementationType);
+    }
+
+    [Fact]
+    public void AddWindowsPlatform_AddsPolicyReader()
+    {
+        var services = new ServiceCollection();
+
+        services.AddWindowsPlatform();
+
+        var service = Assert.Single(services, service => service.ServiceType == typeof(IPolicyReader));
+        Assert.Equal(typeof(RegistryPolicyReader), service.ImplementationType);
     }
 }

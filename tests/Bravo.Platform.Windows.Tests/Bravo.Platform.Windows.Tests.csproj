@@ -18,4 +18,8 @@
     <ProjectReference Include="..\..\src\Bravo.Platform.Windows\Bravo.Platform.Windows.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="..\..\policies\bravo.admx" Link="bravo.admx" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
