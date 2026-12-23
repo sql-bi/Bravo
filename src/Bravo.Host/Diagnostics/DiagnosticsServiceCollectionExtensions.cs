@@ -9,7 +9,7 @@ internal static class DiagnosticsServiceCollectionExtensions
     {
         services.Configure<ProblemDetailsOptions>(options =>
         {
-            options.CustomizeProblemDetails = AddException;
+            options.CustomizeProblemDetails = AddUnhandledException;
         });
 
         return services;
@@ -20,13 +20,12 @@ internal static class DiagnosticsServiceCollectionExtensions
     /// diagnostics. Microsoft advises against this for an app on the internet, but only a caller with the API key gets
     /// it: Bravo's own page, which runs on the same computer.
     /// </summary>
-    private static void AddException(ProblemDetailsContext context)
+    private static void AddUnhandledException(ProblemDetailsContext context)
     {
-        if (context.Exception is not { } exception || context.HttpContext.User.Identity?.IsAuthenticated != true)
+        var hasApiKey = context.HttpContext.User.Identity?.IsAuthenticated is true;
+        if (context.Exception is not null && hasApiKey)
         {
-            return;
+            context.ProblemDetails.AddException(context.Exception);
         }
-
-        context.ProblemDetails.Extensions["exception"] = new ExceptionDetails(exception);
     }
 }

@@ -157,17 +157,7 @@ public sealed class UserSettingsSerializerTests
 
         Assert.Equal(UserSettingsError.InvalidValues, result.Error?.Error);
         Assert.Equal($"These settings aren't valid: {name}.", result.Error?.Message);
-        // JsonObject doesn't support value equality, so compare the custom options separately.
-        Assert.Equal(
-            expected with
-            {
-                CustomOptions = null,
-            },
-            result.Settings with
-            {
-                CustomOptions = null,
-            });
-        Assert.True(JsonNode.DeepEquals(expected.CustomOptions, result.Settings.CustomOptions));
+        AssertEqual(expected, result.Settings);
     }
 
     [Theory]
@@ -193,17 +183,7 @@ public sealed class UserSettingsSerializerTests
         var result = UserSettingsSerializer.Deserialize(UserSettingsSerializer.Serialize(settings));
 
         Assert.Null(result.Error);
-        Assert.True(JsonNode.DeepEquals(settings.CustomOptions, result.Settings.CustomOptions));
-        // JsonObject doesn't support value equality, so the custom options are compared above.
-        Assert.Equal(
-            settings with
-            {
-                CustomOptions = null,
-            },
-            result.Settings with
-            {
-                CustomOptions = null,
-            });
+        AssertEqual(settings, result.Settings);
     }
 
     [Fact]
@@ -212,5 +192,19 @@ public sealed class UserSettingsSerializerTests
         var json = UserSettingsSerializer.Serialize(UserSettings.Default);
 
         Assert.Equal(new UserSettingsReadResult(UserSettings.Default), UserSettingsSerializer.Deserialize(json));
+    }
+
+    /// <summary>
+    /// Compares the custom options on their own, because <see cref="JsonObject"/> doesn't support value equality.
+    /// </summary>
+    private static void AssertEqual(UserSettings expected, UserSettings actual)
+    {
+        Assert.True(JsonNode.DeepEquals(expected.CustomOptions, actual.CustomOptions));
+
+        var expectedWithSameOptions = expected with
+        {
+            CustomOptions = actual.CustomOptions,
+        };
+        Assert.Equal(expectedWithSameOptions, actual);
     }
 }

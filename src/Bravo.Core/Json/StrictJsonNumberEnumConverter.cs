@@ -14,6 +14,7 @@ internal sealed class StrictJsonNumberEnumConverter<TEnum> : JsonConverter<TEnum
     {
         var value = (TEnum)Enum.ToObject(typeof(TEnum), reader.GetInt32());
 
+        // Don't add a message: without one, the serializer writes its own, which includes the path of the value.
         return Enum.IsDefined(value) ? value : throw new JsonException();
     }
 

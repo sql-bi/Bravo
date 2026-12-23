@@ -43,6 +43,8 @@ internal sealed class UserSettingsFile
                 var result = UserSettingsSerializer.Deserialize(File.ReadAllText(_path));
                 if (result.HasError)
                 {
+                    // If the copy fails, the catch block below reports that the file can't be read. The page then
+                    // never saves, so it can't overwrite the only copy of the user's settings.
                     File.Copy(_path, _backupPath, overwrite: true);
                 }
 
@@ -61,26 +63,30 @@ internal sealed class UserSettingsFile
 
         lock (_lock)
         {
-            for (var attempt = 1; ; attempt++)
+            var result = Write(json);
+            for (var attempt = 2; attempt <= MaxSaveAttempts && !result.IsSuccess; attempt++)
             {
-                try
-                {
-                    _dataFolder.Create();
-                    File.WriteAllText(_path, json);
-
-                    return Result.Success;
-                }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-                {
-                    if (attempt == MaxSaveAttempts)
-                    {
-                        return UserSettingsException.SaveFailed(exception);
-                    }
-
-                    // Another program, such as antivirus software, can briefly have the file open.
-                    Thread.Sleep(s_retryDelay);
-                }
+                // Another program, such as antivirus software, can briefly have the file open.
+                Thread.Sleep(s_retryDelay);
+                result = Write(json);
             }
+
+            return result;
+        }
+    }
+
+    private Result<UserSettingsException> Write(string json)
+    {
+        try
+        {
+            _dataFolder.Create();
+            File.WriteAllText(_path, json);
+
+            return Result.Success;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return UserSettingsException.SaveFailed(exception);
         }
     }
 }

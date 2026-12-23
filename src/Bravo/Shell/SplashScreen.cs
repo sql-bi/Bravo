@@ -9,7 +9,8 @@ namespace Bravo.Shell;
 /// </summary>
 internal sealed class SplashScreen : PictureBox
 {
-    // The page's own background colors, so that the window doesn't change color when the page appears.
+    // The page's own background colors, so that the window doesn't change color when the page appears. They're
+    // @window-back-color-dark and @window-back-color in web/css/colors.less: change them together.
     private static readonly Color s_darkBackColor = Color.FromArgb(0x20, 0x20, 0x20);
     private static readonly Color s_lightBackColor = Color.FromArgb(0xF3, 0xF3, 0xF3);
 

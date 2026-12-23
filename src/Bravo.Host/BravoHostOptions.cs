@@ -5,6 +5,9 @@ namespace Bravo.Host;
 
 internal sealed class BravoHostOptions
 {
+    // In hexadecimal digits. Each one holds 4 random bits, so the key has 128.
+    private const int ApiKeyLength = 32;
+
     /// <summary>
     /// The folder for the user's data.
     /// </summary>
@@ -20,5 +23,5 @@ internal sealed class BravoHostOptions
     /// the fragment of the page's address, which a browser never sends to a server. Don't put it in a query string, on
     /// a command line or in a log.
     /// </summary>
-    public string ApiKey { get; } = RandomNumberGenerator.GetHexString(32, lowercase: true);
+    public string ApiKey { get; } = RandomNumberGenerator.GetHexString(ApiKeyLength, lowercase: true);
 }

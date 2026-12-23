@@ -18,16 +18,27 @@ using Bravo.Host.WebUI;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Bravo;
 
 internal static class Program
 {
     private static async Task Main()
+    {
+        await using var app = BuildApplication();
+
+        await app.StartAsync();
+        Console.WriteLine($"Bravo is running at {app.Urls.Single()}. Press Ctrl+C to stop.");
+        await app.WaitForShutdownAsync();
+    }
+
+    private static WebApplication BuildApplication()
     {
         // Claude's browser pane passes the port in the PORT environment variable.
         var port = int.Parse(Environment.GetEnvironmentVariable("PORT") ?? "0", CultureInfo.InvariantCulture);
@@ -47,38 +58,52 @@ internal static class Program
             logging.SetMinimumLevel(LogLevel.Warning);
             logging.AddConsole();
         });
-        await using var app = builder.Build();
 
-        // Serve the web UI from its source folders, so that a new build shows up as soon as the page is reloaded.
+        var app = builder.Build();
         // The host reads its web root when it starts, so the web root can still be replaced here.
-        var web = Path.Combine((string)AppContext.GetData("EntryPointFileDirectoryPath")!, "..", "web");
-        app.Environment.WebRootFileProvider = new CompositeFileProvider(
-            new PhysicalFileProvider(Path.Combine(web, "wwwroot")),
-            new PhysicalFileProvider(Path.Combine(web, "dist")));
+        app.Environment.WebRootFileProvider = CreateWebUIFileProvider();
+        app.MapGet("/", OpenPage);
 
-        // The window opens the page with the API key in the fragment of its address. A browser opens the address
-        // printed below, so the root sends it on to the page with the key. The page then sets its address back to
-        // the root, so a reload comes through here again and gets the key of this run.
-        app.MapGet("/", (HttpRequest request, IServer server, UserSettingsFile settingsFile) =>
+        return app;
+    }
+
+    /// <summary>
+    /// Serves the web UI from its source folders, so that a new build shows up as soon as the page is reloaded.
+    /// </summary>
+    private static CompositeFileProvider CreateWebUIFileProvider()
+    {
+        var scriptFolder = (string)AppContext.GetData("EntryPointFileDirectoryPath")!;
+        var webFolder = Path.Combine(scriptFolder, "..", "web");
+
+        return new CompositeFileProvider(
+            new PhysicalFileProvider(Path.Combine(webFolder, "wwwroot")),
+            new PhysicalFileProvider(Path.Combine(webFolder, "dist")));
+    }
+
+    /// <summary>
+    /// Sends the browser on to the page, with the API key in the fragment of the address, where Bravo's window puts it
+    /// too. The page then sets its address back to the root, so a reload comes through here again and gets the key of
+    /// this run.
+    /// </summary>
+    private static RedirectHttpResult OpenPage(
+        HttpRequest request,
+        IServer server,
+        IOptions<BravoHostOptions> options,
+        UserSettingsFile settingsFile)
+    {
+        // A browser sets Sec-Fetch-Site and a page can't change it. "none" means that the user, or Claude's browser
+        // pane, opened the address, and "same-origin" means that Bravo's own page reloaded. A page of another site that
+        // links to Bravo or shows it in a frame gets the page without the key. Any program on this computer can send
+        // the header itself and get the key, so this route belongs in this script and never in Bravo.
+        var site = request.Headers["Sec-Fetch-Site"].ToString();
+        if (site is not ("none" or "same-origin"))
         {
-            // A browser sets Sec-Fetch-Site and a page can't change it. "none" means that the user, or Claude's
-            // browser pane, opened the address, and "same-origin" means that Bravo's own page reloaded. A page of
-            // another site that links to Bravo or shows it in a frame gets the page without the key. Any program
-            // on this computer can send the header itself and get the key, so this route belongs in this script
-            // and never in Bravo.
-            var site = request.Headers["Sec-Fetch-Site"].ToString();
-            if (site is not ("none" or "same-origin"))
-            {
-                return Results.Redirect("/index.html");
-            }
+            return TypedResults.Redirect("/index.html");
+        }
 
-            var theme = settingsFile.Read().Settings.Theme;
+        var theme = settingsFile.Read().Settings.Theme;
+        var pageAddress = server.GetWebUIAddress(options.Value.ApiKey, theme);
 
-            return Results.Redirect("/index.html" + server.GetWebUIAddress(options.ApiKey, theme).Fragment);
-        });
-
-        await app.StartAsync();
-        Console.WriteLine($"Bravo is running at {app.Urls.Single()}. Press Ctrl+C to stop.");
-        await app.WaitForShutdownAsync();
+        return TypedResults.Redirect("/index.html" + pageAddress.Fragment);
     }
 }

@@ -18,8 +18,8 @@ internal static class AnalyzeModelEndpoints
     public const long MaxVpaxFileSize = 100 * 1024 * 1024;
 
     /// <summary>
-    /// Leaves room for what the form adds around the file, such as its boundaries and the file's name, so that a file
-    /// the page lets through never makes the request too large.
+    /// The largest request the API reads. It leaves room for what the form adds around the file, such as its boundaries
+    /// and the file's name, so that a file the page lets through never makes the request too large.
     /// </summary>
     public const long MaxRequestSize = MaxVpaxFileSize + 64 * 1024;
 

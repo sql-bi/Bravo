@@ -94,6 +94,19 @@ public sealed class UserSettingsFileTests : IDisposable
     }
 
     [Fact]
+    public void Read_ReportsReadFailedWithoutBackupOfInvalidFile()
+    {
+        File.WriteAllText(_path, "This isn't JSON.");
+        // A folder with the same name as the backup makes the copy fail on any operating system.
+        Directory.CreateDirectory(_backupPath);
+
+        var (settings, error) = _settingsFile.Read();
+
+        Assert.Equal(UserSettings.Default, settings);
+        Assert.Equal(UserSettingsError.ReadFailed, error?.Error);
+    }
+
+    [Fact]
     public void Read_ReportsFileThatCannotBeOpened()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Linux doesn't lock an open file.");

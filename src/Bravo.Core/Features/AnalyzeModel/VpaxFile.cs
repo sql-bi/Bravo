@@ -10,7 +10,7 @@ internal static class VpaxFile
 {
     public static Result<Model, AnalyzeModelException> Read(Stream stream)
     {
-        // The types of the data model throw this exception, so that no level has to pass an error on to the next.
+        // A constructor can't return a result, so the constructors of the data model throw this exception instead.
         try
         {
             var daxModel = ReadDaxModel(stream);

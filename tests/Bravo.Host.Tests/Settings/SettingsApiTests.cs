@@ -27,7 +27,7 @@ public sealed class SettingsApiTests : IAsyncLifetime
             "useDefaultCredentials": false,
             "bypassOnLocal": false,
             "address": "http://proxy.contoso.com:8080",
-            "bypassList": "192.168.*"
+            "bypassList": "192\\.168\\..*"
           },
           "useSystemBrowserForAuthentication": true,
           "customTemplatesEnabled": false,

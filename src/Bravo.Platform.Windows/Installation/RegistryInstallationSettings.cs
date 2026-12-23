@@ -11,14 +11,24 @@ internal sealed class RegistryInstallationSettings : IInstallationSettings
 {
     public bool? GetTelemetryEnabled()
     {
-        var perMachine = GetTelemetryEnabled(Registry.LocalMachine);
-        var perUser = GetTelemetryEnabled(Registry.CurrentUser);
-
-        // If Bravo was installed both ways, one refusal is enough.
-        return perMachine is false ? false : perUser ?? perMachine;
+        return GetTelemetryEnabled(Registry.LocalMachine, Registry.CurrentUser);
     }
 
-    internal static bool? GetTelemetryEnabled(RegistryKey root)
+    internal static bool? GetTelemetryEnabled(RegistryKey localMachine, RegistryKey currentUser)
+    {
+        var perMachineChoice = ReadTelemetryChoice(localMachine);
+        var perUserChoice = ReadTelemetryChoice(currentUser);
+
+        // If Bravo was installed both ways, one refusal is enough.
+        if (perMachineChoice is false || perUserChoice is false)
+        {
+            return false;
+        }
+
+        return perMachineChoice ?? perUserChoice;
+    }
+
+    private static bool? ReadTelemetryChoice(RegistryKey root)
     {
         using var key = root.OpenSubKey(@"Software\SQLBI\Bravo");
         if (key?.GetValue("applicationTelemetryEnabled") is not string choice)

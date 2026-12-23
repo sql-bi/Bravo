@@ -34,14 +34,16 @@ internal sealed record AnalysisServicesInstance(
         foreach (var process in processes.Values.Where(process => process.ProcessName == processName))
         {
             // An instance that has just started doesn't accept connections yet.
-            if (process.GetListeningPort() is { } port)
+            if (process.GetListeningPort() is not { } port)
             {
-                var parent = process.GetParentId() is { } parentId ? processes.GetValueOrDefault(parentId) : null;
-                var type = GetInstanceType(parent?.ProcessName);
-                var windowTitle = parent?.MainWindowTitle ?? "";
-
-                instances.Add(new AnalysisServicesInstance(type, process.SessionId, port, windowTitle));
+                continue;
             }
+
+            var parent = FindParent(process, processes);
+            var type = GetInstanceType(parent?.ProcessName);
+            var windowTitle = parent?.MainWindowTitle ?? "";
+
+            instances.Add(new AnalysisServicesInstance(type, process.SessionId, port, windowTitle));
         }
 
         return instances;
@@ -57,5 +59,15 @@ internal sealed record AnalysisServicesInstance(
             "devenv" => AnalysisServicesInstanceType.VisualStudio,
             _ => AnalysisServicesInstanceType.Unknown,
         };
+    }
+
+    /// <summary>
+    /// Returns the program that started an instance, or <see langword="null"/> if it has exited. Windows can give the id
+    /// of a program that has exited to a new process. This method doesn't check for that, because Power BI Desktop and
+    /// its instance exit together.
+    /// </summary>
+    private static Process? FindParent(Process process, Dictionary<int, Process> processes)
+    {
+        return process.GetParentId() is { } parentId ? processes.GetValueOrDefault(parentId) : null;
     }
 }

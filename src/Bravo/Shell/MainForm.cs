@@ -57,6 +57,10 @@ internal sealed class MainForm : Form
         _webView.Source = _options.PageAddress;
     }
 
+    /// <summary>
+    /// Turns off the browser features that the page doesn't use. The shortcuts for editing text, such as Ctrl+C, aren't
+    /// browser accelerator keys, so they always work.
+    /// </summary>
     private void ConfigureBrowser(CoreWebView2Settings settings)
     {
         settings.AreBrowserAcceleratorKeysEnabled = _options.AreDeveloperToolsEnabled;
@@ -70,6 +74,14 @@ internal sealed class MainForm : Form
         settings.IsStatusBarEnabled = false;
         settings.IsSwipeNavigationEnabled = false;
         settings.IsWebMessageEnabled = false;
+    }
+
+    /// <summary>
+    /// Determines whether an address has the same scheme, host and port as Bravo's page.
+    /// </summary>
+    private bool IsFromPageOrigin(string address)
+    {
+        return _options.PageAddress.IsBaseOf(address);
     }
 
     private void OnCoreWebView2InitializationCompleted(object? sender, CoreWebView2InitializationCompletedEventArgs e)
@@ -108,7 +120,7 @@ internal sealed class MainForm : Form
 
     private void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
-        e.Cancel = !_options.PageAddress.IsBaseOf(e.Uri);
+        e.Cancel = !IsFromPageOrigin(e.Uri);
     }
 
     private void OnNewWindowRequested(object? sender, CoreWebView2NewWindowRequestedEventArgs e)
@@ -119,8 +131,7 @@ internal sealed class MainForm : Form
     private void OnPermissionRequested(object? sender, CoreWebView2PermissionRequestedEventArgs e)
     {
         // The page reads the clipboard before showing any of its context menus, and shows none if it can't.
-        var isAllowed = e.PermissionKind == CoreWebView2PermissionKind.ClipboardRead
-            && _options.PageAddress.IsBaseOf(e.Uri);
+        var isAllowed = e.PermissionKind == CoreWebView2PermissionKind.ClipboardRead && IsFromPageOrigin(e.Uri);
         e.State = isAllowed ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
         // Don't let the browser remember the answer: it would save it for the page's origin, which changes every time
         // Bravo starts.

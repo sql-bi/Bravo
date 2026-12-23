@@ -11,16 +11,15 @@ internal static class ExceptionExtensions
     /// </summary>
     public static ProblemDetails ToProblemDetails(this Exception exception, string type, string title)
     {
-        return new ProblemDetails
+        var problemDetails = new ProblemDetails
         {
             Type = type,
             Title = title,
             Detail = GetDetail(exception),
-            Extensions =
-            {
-                ["exception"] = new ExceptionDetails(exception),
-            },
         };
+        problemDetails.AddException(exception);
+
+        return problemDetails;
     }
 
     /// <summary>
