@@ -7,7 +7,7 @@
 import { Dispatchable } from '../helpers/dispatchable';
 import { Dic, Utils } from '../helpers/utils';
 import { app, host, optionsController } from '../main';
-import { AppError, AppErrorType } from '../model/exceptions';
+import { AppError } from '../model/exceptions';
 import { i18n } from '../model/i18n';
 import { pii } from '../model/pii';
 import { strings } from '../model/strings';
@@ -162,14 +162,14 @@ export class Logger extends Dispatchable {
     logError(error: AppError) {
         console.error(error);
 
-        const errorCode = `${error.type != AppErrorType.Managed ? "HTTP/" : "" }${ error.code }`;
+        const errorCode = error.codeText;
         
         let errorDetails = error.details;
         try {
             errorDetails = JSON.parse(error.details);
         } catch(ignore){}
 
-        const name = `${ i18n(strings.error) } ${ errorCode }: ${ error.message }`;
+        const name = `${ i18n(strings.error) }${ errorCode ? ` ${ errorCode }` : "" }: ${ error.message }`;
 
         // The pane writes every field name in the same style, including the exception's, which the API sends in
         // camelCase.

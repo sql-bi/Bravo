@@ -8,7 +8,7 @@ import { host, pbiDesktop } from '../main';
 import { Utils, _, __ } from '../helpers/utils';
 import { Doc, DocType } from '../model/doc';
 import { strings } from '../model/strings';
-import { PBIDesktopReport, PBIDesktopReportConnectionMode } from '../model/pbi-report';
+import { PBIDesktopReport } from '../model/pbi-report';
 import { Tabulator } from 'tabulator-tables';
 import { ConnectMenuItem } from './connect-item';
 import { i18n } from '../model/i18n';
@@ -95,8 +95,11 @@ export class ConnectLocal extends ConnectMenuItem {
                     { 
                         field: "reportName", 
                         formatter: (cell) => {
-                            let report = <PBIDesktopReport>cell.getData();
-                            return `<span class="icon-pbix">${report.reportName}</span>`;
+                            // The name comes from the window title of another program, so don't put it into the markup.
+                            const name = document.createElement("span");
+                            name.classList.add("icon-pbix");
+                            name.textContent = (<PBIDesktopReport>cell.getData()).reportName;
+                            return name;
                         }
                     }
                 ],

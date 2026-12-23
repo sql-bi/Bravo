@@ -4,7 +4,7 @@
  * https://www.sqlbi.com
 */
 
-import { AppError, AppErrorType } from '../model/exceptions';
+import { AppError } from '../model/exceptions';
 import { Utils, _ } from '../helpers/utils';
 import { i18n } from '../model/i18n'; 
 import { strings } from '../model/strings';
@@ -41,7 +41,7 @@ export class ErrorScene extends BackableScene {
             <div class="error">
                 <div class="icon icon-alert"></div>
 
-                <h1>${i18n(strings.errorTitle)}${this.error.code ? ` (${this.error.type != AppErrorType.Managed ? "HTTP/" : ""}${this.error.code})` : "" }</h1>
+                <h1>${i18n(strings.errorTitle)}${this.error.codeText ? ` (${this.error.codeText})` : "" }</h1>
 
                 <p class="message">
                     ${this.error.message}

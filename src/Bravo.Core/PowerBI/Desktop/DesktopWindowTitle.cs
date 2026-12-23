@@ -16,14 +16,8 @@ internal sealed partial record DesktopWindowTitle(string ReportName, bool MayBeL
     // the language, and a new version can change them:
     // https://github.com/sql-bi/Bravo/issues/476
     // https://github.com/sql-bi/Bravo/issues/510
-
-    // English and most languages.
     private const string HyphenMinus = "\u002D";
-
-    // German and others. Estonian and Lithuanian have no spaces around it.
     private const string EnDash = "\u2013";
-
-    // Polish, Russian and Latvian. Latvian has a no-break space (U+00A0) before it, which "\s" also matches.
     private const string EmDash = "\u2014";
 
     // The part in parentheses is the release that Power BI Desktop for Report Server adds to its name, as in

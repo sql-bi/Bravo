@@ -7,7 +7,7 @@
 import { deepEqual } from 'fast-equals';
 import { Dispatchable } from '../helpers/dispatchable';
 import { host } from '../main';
-import { PBIDesktopReport, PBIDesktopReportConnectionMode } from '../model/pbi-report';
+import { PBIDesktopReport } from '../model/pbi-report';
 
 export class PBIDesktop extends Dispatchable {
 
@@ -35,7 +35,7 @@ export class PBIDesktop extends Dispatchable {
         const processReponse = (reports: PBIDesktopReport[]) => {
 
             // Sort reports - order is casually changed
-            reports.sort((a, b) => a.id.toString().localeCompare(b.id.toString()));
+            reports.sort((a, b) => a.serverName.localeCompare(b.serverName));
             const changed = (!deepEqual(reports, this.reports));
 
             this.reports = reports;
@@ -43,9 +43,7 @@ export class PBIDesktop extends Dispatchable {
         };
 
         return host.listReports()
-            .then((reports: PBIDesktopReport[]) => {
-                processReponse(reports.filter(report => report.connectionMode != PBIDesktopReportConnectionMode.UnsupportedProcessNotReady));
-            })
+            .then(processReponse)
             .catch(ignore => {
                 processReponse([]);
             });

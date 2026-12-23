@@ -24,6 +24,8 @@ export const settingsReadFailedProblem = "https://docs.sqlbi.com/bravo/problems/
 const problemMessages: Dic<strings> = {
     "https://docs.sqlbi.com/bravo/problems/analyze-model/invalid-vpax-file": strings.errorVpaxFileImportError,
     "https://docs.sqlbi.com/bravo/problems/policies/read-failed": strings.errorPoliciesReadFailed,
+    "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/connection-failed": strings.errorReportConnectionUnsupportedConnectionException,
+    "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/live-connection": strings.errorReportConnectionUnsupportedDatabaseCollectionEmpty,
     "https://docs.sqlbi.com/bravo/problems/settings/invalid-file": strings.errorSettingsInvalidFile,
     "https://docs.sqlbi.com/bravo/problems/settings/invalid-values": strings.errorSettingsInvalidValues,
     "https://docs.sqlbi.com/bravo/problems/settings/save-failed": strings.errorUserSettingsSaveError,
@@ -65,12 +67,17 @@ export class AppError {
         this.exception = exception;
     }
 
+    // Undefined for a problem that comes inside a successful response, which has no code.
+    get codeText(): string | undefined {
+        return this.code ? `${this.type != AppErrorType.Managed ? "HTTP/" : ""}${this.code}` : undefined;
+    }
+
     // Callers that put the text into HTML leave out the exception: its stack trace has characters such as < and >.
     toString(anonymize = false, includeTraceId = true, includeVersion = true, includeException = false) {
 
         const text = (value: string) => (anonymize ? Utils.Obj.anonymize(value, pii) : value);
 
-        let lines = [`${ i18n(strings.error) }${ this.code ? ` ${this.type != AppErrorType.Managed ? "HTTP/" : "" }${ this.code }` : "" }: ${ text(this.message) }`];
+        let lines = [`${ i18n(strings.error) }${ this.codeText ? ` ${this.codeText}` : "" }: ${ text(this.message) }`];
         if (this.details)
             lines.push(text(this.details));
         if (includeTraceId && this.traceId)

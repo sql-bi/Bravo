@@ -14,7 +14,7 @@ import { PBICloudDataset, PBICloudDatasetConnectionMode } from '../model/pbi-dat
 import { FormattedMeasure, TabularDatabase, TabularDatabaseServer, TabularMeasure, TabularTable } from '../model/tabular';
 import { Account, SignInRequest } from './auth';
 import { DiagnosticLevelType, FormatDaxOptions, Options, Policies } from './options';
-import { PBIDesktopReport, PBIDesktopReportConnectionMode } from '../model/pbi-report';
+import { PBIDesktopReport } from '../model/pbi-report';
 import { ThemeType } from './theme';
 import { i18n } from '../model/i18n';
 import { strings } from '../model/strings';
@@ -522,19 +522,12 @@ export class Host extends Dispatchable {
     validateReportConnection(report: PBIDesktopReport): Promise<PBIDesktopReport> {
         const logSettings: ApiLogSettings = {};
 
-        const connectionError = (connectionMode: PBIDesktopReportConnectionMode) => {
-            let errorKey = `errorReportConnection${PBIDesktopReportConnectionMode[connectionMode]}`;
-            let message = i18n(errorKey in strings ? (<any>strings)[errorKey] : strings.errorConnectionUnsupported);
-
-            return AppError.InitFromProblemCode(AppProblem.ConnectionUnsupported, message);
-        };
-
         return new Promise((resolve, reject) => {
-            if (report.connectionMode == PBIDesktopReportConnectionMode.Supported) {
-                resolve(report);
-            } else {
+            if (report.problem) {
                 this.apiLog("api/GetModelFromReport", report, logSettings);
-                reject(connectionError(report.connectionMode));
+                reject(AppError.InitFromProblem(report.problem));
+            } else {
+                resolve(report);
             }
         });
     }
@@ -584,8 +577,7 @@ export class Host extends Dispatchable {
     }
 
     listReports() {
-        return (<Promise<PBIDesktopReport[]>>this.apiCall("api/ListReports"))
-            .then(response => response ?? []);
+        return <Promise<PBIDesktopReport[]>>this.apiCall("api/power-bi/desktop/reports", {}, {}, false);
     }
 
     listDatasets() {
