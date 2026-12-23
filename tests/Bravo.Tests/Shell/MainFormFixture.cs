@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Bravo.Core;
 using Bravo.Core.Policies;
+using Bravo.Core.PowerBI.Desktop;
 using Bravo.Core.Settings;
 using Bravo.Core.Telemetry;
 using Bravo.Dialogs;
@@ -24,11 +25,11 @@ public sealed class MainFormFixture : IAsyncLifetime
     private readonly UserDataFolders _userDataFolders = new();
 
     public MainFormFixture()
-        : this(new NullPolicyReader())
+        : this(policyReader: null, instanceDiscovery: null)
     {
     }
 
-    private MainFormFixture(IPolicyReader policyReader)
+    private MainFormFixture(IPolicyReader? policyReader, IDesktopInstanceDiscovery? instanceDiscovery)
     {
         _dataFolder = _userDataFolders.Create();
         var builder = new BravoHostBuilder(new BravoHostOptions
@@ -37,7 +38,8 @@ public sealed class MainFormFixture : IAsyncLifetime
         });
         builder.Services.AddShell();
         builder.Services.AddSingleton<IInstallationSettings, NullInstallationSettings>();
-        builder.Services.AddSingleton(policyReader);
+        builder.Services.AddSingleton(policyReader ?? new NullPolicyReader());
+        builder.Services.AddSingleton(instanceDiscovery ?? new NullDesktopInstanceDiscovery());
         _host = builder.Build();
     }
 
@@ -57,11 +59,13 @@ public sealed class MainFormFixture : IAsyncLifetime
     internal UserSettingsFile SettingsFile => _host.Services.GetRequiredService<UserSettingsFile>();
 
     /// <summary>
-    /// Starts a host of its own for a test that needs policies.
+    /// Starts a host of its own for a test that needs policies or instances of Power BI Desktop.
     /// </summary>
-    internal static async Task<MainFormFixture> StartAsync(IPolicyReader policyReader)
+    internal static async Task<MainFormFixture> StartAsync(
+        IPolicyReader? policyReader = null,
+        IDesktopInstanceDiscovery? instanceDiscovery = null)
     {
-        var fixture = new MainFormFixture(policyReader);
+        var fixture = new MainFormFixture(policyReader, instanceDiscovery);
         await fixture.InitializeAsync();
 
         return fixture;

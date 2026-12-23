@@ -1,7 +1,9 @@
 ﻿using Bravo.Core.Policies;
+using Bravo.Core.PowerBI.Desktop;
 using Bravo.Core.Telemetry;
 using Bravo.Platform.Windows.Installation;
 using Bravo.Platform.Windows.Policies;
+using Bravo.Platform.Windows.PowerBI.Desktop;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Bravo.Platform.Windows;
@@ -10,6 +12,7 @@ internal static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddWindowsPlatform(this IServiceCollection services)
     {
+        services.AddSingleton<IDesktopInstanceDiscovery, DesktopInstanceDiscovery>();
         services.AddSingleton<IInstallationSettings, RegistryInstallationSettings>();
         services.AddSingleton<IPolicyReader, RegistryPolicyReader>();
 

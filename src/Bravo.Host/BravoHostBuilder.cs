@@ -7,6 +7,7 @@ using Bravo.Host.Authentication;
 using Bravo.Host.Diagnostics;
 using Bravo.Host.Features.AnalyzeModel;
 using Bravo.Host.Policies;
+using Bravo.Host.PowerBI.Desktop;
 using Bravo.Host.Settings;
 using Bravo.Host.WebUI;
 using Microsoft.AspNetCore.Builder;
@@ -44,6 +45,7 @@ internal sealed class BravoHostBuilder
         Services.AddSingleton(Options.Create(options));
         Services.AddSingleton(options.DataFolder);
         Services.AddPolicies();
+        Services.AddPowerBIDesktop();
         Services.AddSettings();
     }
 
@@ -67,6 +69,7 @@ internal sealed class BravoHostBuilder
         var api = app.MapGroup("/api").RequireAuthorization();
         api.MapApplicationEndpoints();
         api.MapSettingsEndpoints();
+        api.MapDesktopReportEndpoints();
         api.MapAnalyzeModelEndpoints();
 
         return app;
