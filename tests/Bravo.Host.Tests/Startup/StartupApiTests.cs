@@ -13,12 +13,13 @@ public sealed class StartupApiTests
 {
     private const string ProblemTypes = "https://docs.sqlbi.com/bravo/problems/";
 
-    private static readonly Error s_error = StartupErrors.InvalidArguments(["The first mistake.", "The second one."]);
+    private static readonly Error s_argumentsError =
+        StartupErrors.InvalidArguments(["The first mistake.", "The second one."]);
 
     [Fact]
     public async Task GetStartup_ReturnsNothingWithoutArguments()
     {
-        var startup = await GetStartupAsync(StartupArguments.None);
+        var startup = await GetStartupAsync(CommandLineArguments.None);
 
         Assert.Empty(startup);
     }
@@ -26,7 +27,7 @@ public sealed class StartupApiTests
     [Fact]
     public async Task GetStartup_ReturnsReport()
     {
-        var startup = await GetStartupAsync(new StartupArguments("localhost:50000", "Sales", Error: null));
+        var startup = await GetStartupAsync(new CommandLineArguments("localhost:50000", "Sales"));
 
         var expected = JsonNode.Parse(
             """{ "report": { "id": "1000-50000", "name": "Sales", "isLoading": false } }""");
@@ -38,7 +39,7 @@ public sealed class StartupApiTests
     [InlineData("powerbi://api.powerbi.com", "power-bi/desktop/live-connection")]
     public async Task GetStartup_ReturnsProblemOfReport(string server, string code)
     {
-        var startup = await GetStartupAsync(new StartupArguments(server, "Sales", s_error));
+        var startup = await GetStartupAsync(new CommandLineArguments(server, "Sales", s_argumentsError));
 
         Assert.False(startup.ContainsKey("report"));
         Assert.Equal(ProblemTypes + code, (string?)startup["problem"]?["type"]);
@@ -52,7 +53,7 @@ public sealed class StartupApiTests
     [InlineData(null, null)]
     public async Task GetStartup_ReturnsProblemOfArguments(string? server, string? database)
     {
-        var startup = await GetStartupAsync(new StartupArguments(server, database, s_error));
+        var startup = await GetStartupAsync(new CommandLineArguments(server, database, s_argumentsError));
 
         Assert.False(startup.ContainsKey("report"));
         Assert.Equal(ProblemTypes + "startup/invalid-arguments", (string?)startup["problem"]?["type"]);
@@ -62,18 +63,18 @@ public sealed class StartupApiTests
     [Fact]
     public async Task GetStartup_ReturnsReportAndProblemOfArguments()
     {
-        var startup = await GetStartupAsync(new StartupArguments("localhost:50000", "Sales", s_error));
+        var startup = await GetStartupAsync(new CommandLineArguments("localhost:50000", "Sales", s_argumentsError));
 
         Assert.Equal("1000-50000", (string?)startup["report"]?["id"]);
         Assert.Equal(ProblemTypes + "startup/invalid-arguments", (string?)startup["problem"]?["type"]);
     }
 
-    private static async Task<JsonObject> GetStartupAsync(StartupArguments arguments)
+    private static async Task<JsonObject> GetStartupAsync(CommandLineArguments arguments)
     {
         var instanceDiscovery = new FakeDesktopInstanceDiscovery(new DesktopInstance(1000, 50000, "Sales"));
         await using var fixture = await BravoHostFixture.StartAsync(
             instanceDiscovery: instanceDiscovery,
-            startupArguments: arguments);
+            arguments: arguments);
 
         var startup = await fixture.Client.GetFromJsonAsync<JsonObject>(
             "/api/startup",

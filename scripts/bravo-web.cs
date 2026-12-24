@@ -49,12 +49,12 @@ internal static class Program
         };
         var builder = new BravoHostBuilder(options);
         // The script also runs on Linux, so even on Windows it ignores the open reports, the computer's group policies
-        // and what the user chose in the installer. It has no startup arguments.
+        // and what the user chose in the installer. It takes no command-line arguments.
         builder.Services.AddSingleton<IDesktopEngineClient, NullDesktopEngineClient>();
         builder.Services.AddSingleton<IDesktopInstanceDiscovery, NullDesktopInstanceDiscovery>();
         builder.Services.AddSingleton<IInstallationSettings, NullInstallationSettings>();
         builder.Services.AddSingleton<IPolicyReader, NullPolicyReader>();
-        builder.Services.AddSingleton(StartupArguments.None);
+        builder.Services.AddSingleton(CommandLineArguments.None);
         // Shows what goes wrong, such as the exception behind a 500 response, without a line for every request.
         builder.Services.AddLogging(logging =>
         {

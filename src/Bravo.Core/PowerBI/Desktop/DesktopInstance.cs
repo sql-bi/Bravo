@@ -21,7 +21,7 @@ internal sealed record DesktopInstance(int EngineProcessId, int EnginePort, stri
     public DesktopWindowTitle Title => DesktopWindowTitle.Parse(WindowTitle);
 
     /// <summary>
-    /// Determines whether the specified server is a Power BI Desktop engine, which might no longer be running.
+    /// Determines whether the specified server is a Power BI Desktop engine, even one that is no longer running.
     /// </summary>
     public static bool IsEngineAddress(string server)
     {

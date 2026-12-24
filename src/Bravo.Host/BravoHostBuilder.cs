@@ -32,6 +32,8 @@ internal sealed class BravoHostBuilder
         {
             // Use the application directory rather than the working directory, which depends on the launching process.
             ContentRootPath = AppContext.BaseDirectory,
+            // Never set Args: even the empty builder reads it as configuration, so a command line with --urls and
+            // --preferHostingUrls could expose the API to the network.
         });
 
         ConfigureKestrel(options.Port);

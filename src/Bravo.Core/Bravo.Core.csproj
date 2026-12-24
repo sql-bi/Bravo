@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <PackageReference Include="Dax.Vpax" />
+    <PackageReference Include="System.CommandLine" />
   </ItemGroup>
 
   <ItemGroup>

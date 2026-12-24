@@ -3,13 +3,14 @@ using System.Threading.Tasks;
 using Bravo.Core;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Core.Startup;
+using Bravo.Tests.PowerBI.Desktop;
 using Bravo.Tests.Shared;
 using Bravo.Tests.Shell;
 using Bravo.Tests.WebView;
 using Bravo.WebView;
 using Xunit;
 
-namespace Bravo.Tests.PowerBI.Desktop;
+namespace Bravo.Tests.Startup;
 
 public sealed class StartupReportTests
 {
@@ -118,7 +119,7 @@ public sealed class StartupReportTests
         return MainFormFixture.StartAsync(
             instanceDiscovery: _instanceDiscovery,
             engineClient: _engineClient,
-            startupArguments: new StartupArguments(server, "Sales", error));
+            arguments: new CommandLineArguments(server, "Sales", error));
     }
 
     private static Task WaitForModelAsync(WebViewControl webView)

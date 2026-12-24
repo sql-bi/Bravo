@@ -1,7 +1,7 @@
 ﻿using Bravo.Core.Startup;
 using Xunit;
 
-namespace Bravo.Tests;
+namespace Bravo.Core.Tests.Startup;
 
 /// <summary>
 /// Verifies that the options support the same syntax as in Bravo 1.x.
@@ -11,7 +11,7 @@ public sealed class CommandLineArgumentsTests
     [Fact]
     public void Parse_ReturnsNoneWithoutArguments()
     {
-        Assert.Same(StartupArguments.None, CommandLineArguments.Parse([]));
+        Assert.Same(CommandLineArguments.None, CommandLineArguments.Parse([]));
     }
 
     [Theory]
@@ -25,7 +25,7 @@ public sealed class CommandLineArgumentsTests
     [InlineData("--database=Sales", "--server=localhost:50000")]
     public void Parse_ReturnsServerAndDatabase(params string[] args)
     {
-        Assert.Equal(new StartupArguments("localhost:50000", "Sales", Error: null), CommandLineArguments.Parse(args));
+        Assert.Equal(new CommandLineArguments("localhost:50000", "Sales"), CommandLineArguments.Parse(args));
     }
 
     [Fact]

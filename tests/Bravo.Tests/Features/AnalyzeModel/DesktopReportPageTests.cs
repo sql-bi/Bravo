@@ -126,7 +126,7 @@ public sealed class DesktopReportPageTests : IAsyncLifetime
         await using var fixture = await MainFormFixture.StartAsync(
             instanceDiscovery: _instanceDiscovery,
             engineClient: _engineClient,
-            startupArguments: new StartupArguments(s_sales.Server, "Sales", Error: null));
+            arguments: new CommandLineArguments(s_sales.Server, "Sales"));
         using var window = fixture.CreateWindow();
         // Unlike a report opened from the connect dialog, a startup report opens before the page requests the list.
         var webView = await window.ShowHomePageAsync();

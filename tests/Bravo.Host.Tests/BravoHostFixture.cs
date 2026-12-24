@@ -25,7 +25,7 @@ public sealed class BravoHostFixture : IAsyncLifetime
     private readonly WebApplication _host;
 
     public BravoHostFixture()
-        : this(policyReader: null, instanceDiscovery: null, engineClient: null, startupArguments: null)
+        : this(policyReader: null, instanceDiscovery: null, engineClient: null, arguments: null)
     {
     }
 
@@ -33,7 +33,7 @@ public sealed class BravoHostFixture : IAsyncLifetime
         IPolicyReader? policyReader,
         IDesktopInstanceDiscovery? instanceDiscovery,
         IDesktopEngineClient? engineClient,
-        StartupArguments? startupArguments)
+        CommandLineArguments? arguments)
     {
         var options = new BravoHostOptions
         {
@@ -44,7 +44,7 @@ public sealed class BravoHostFixture : IAsyncLifetime
         builder.Services.AddSingleton<IInstallationSettings, NullInstallationSettings>();
         builder.Services.AddSingleton(policyReader ?? new NullPolicyReader());
         builder.Services.AddSingleton(instanceDiscovery ?? new NullDesktopInstanceDiscovery());
-        builder.Services.AddSingleton(startupArguments ?? StartupArguments.None);
+        builder.Services.AddSingleton(arguments ?? CommandLineArguments.None);
         _host = builder.Build();
         ApiKey = options.ApiKey;
         Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ApiKey);
@@ -59,15 +59,15 @@ public sealed class BravoHostFixture : IAsyncLifetime
     public string SettingsPath => Path.Combine(_dataFolder.Path, "usersettings.json");
 
     /// <summary>
-    /// Starts a dedicated host for a test that needs policies, Power BI Desktop instances or startup arguments.
+    /// Starts a dedicated host for a test that needs policies, Power BI Desktop instances or command-line arguments.
     /// </summary>
     internal static async Task<BravoHostFixture> StartAsync(
         IPolicyReader? policyReader = null,
         IDesktopInstanceDiscovery? instanceDiscovery = null,
         IDesktopEngineClient? engineClient = null,
-        StartupArguments? startupArguments = null)
+        CommandLineArguments? arguments = null)
     {
-        var fixture = new BravoHostFixture(policyReader, instanceDiscovery, engineClient, startupArguments);
+        var fixture = new BravoHostFixture(policyReader, instanceDiscovery, engineClient, arguments);
         await fixture.InitializeAsync();
 
         return fixture;

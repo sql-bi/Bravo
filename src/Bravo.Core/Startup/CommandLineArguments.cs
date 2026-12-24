@@ -1,0 +1,57 @@
+﻿using System.CommandLine;
+using System.Linq;
+
+namespace Bravo.Core.Startup;
+
+/// <summary>
+/// Bravo's command-line arguments. When the user clicks Bravo on the External Tools ribbon, Power BI Desktop passes the
+/// location of the report's model.
+/// </summary>
+/// <param name="Server">
+/// The server that hosts the model: a Power BI Desktop engine or, if the report uses a live connection, a remote server.
+/// This is untrusted input, so never connect to it without validating it first.
+/// </param>
+/// <param name="Database">The database that contains the model.</param>
+/// <param name="Error">
+/// An error that describes the invalid arguments, if any. The valid ones still have their values.
+/// </param>
+internal sealed record CommandLineArguments(string? Server, string? Database, Error? Error = null)
+{
+    // These options must support the same syntax as in Bravo 1.x.
+    private static readonly Option<string> s_serverOption = new("--server", "-s") { Required = true };
+    private static readonly Option<string> s_databaseOption = new("--database", "-d") { Required = true };
+    // A RootCommand would add options such as --help, but Bravo has no console to print to.
+    private static readonly Command s_command = new("Bravo") { s_serverOption, s_databaseOption };
+
+    public static CommandLineArguments None { get; } = new(Server: null, Database: null);
+
+    public static CommandLineArguments Parse(string[] args)
+    {
+        // If there are no arguments, the user started Bravo directly, so the missing options aren't an error.
+        if (args.Length == 0)
+        {
+            return None;
+        }
+
+        var result = s_command.Parse(args);
+        var error = result.Errors.Count > 0
+            ? StartupErrors.InvalidArguments(result.Errors.Select(error => error.Message))
+            : null;
+
+        return new CommandLineArguments(
+            GetValidValue(result, s_serverOption),
+            GetValidValue(result, s_databaseOption),
+            error);
+    }
+
+    /// <summary>
+    /// Returns the value of an option, or <see langword="null"/> if the option is missing or invalid.
+    /// </summary>
+    private static string? GetValidValue(ParseResult result, Option<string> option)
+    {
+        // GetValue throws an exception if the option is invalid.
+        var isInvalid = result.GetResult(option)?.Errors.Any() is true;
+
+        return isInvalid ? null : result.GetValue(option);
+    }
+}

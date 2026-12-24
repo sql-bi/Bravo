@@ -20,16 +20,19 @@ internal sealed class DesktopReportProvider(
     /// </summary>
     public async Task<Result<DesktopReport>> FindReportAsync(string server, CancellationToken cancellationToken)
     {
-        var instance = _instanceDiscovery.GetInstances().FirstOrDefault(instance => instance.Server == server);
-        if (instance is not null)
+        // If the model isn't in a Power BI Desktop engine, the report uses a live connection.
+        if (!DesktopInstance.IsEngineAddress(server))
         {
-            return await GetReportAsync(instance, cancellationToken);
+            return DesktopReportErrors.LiveConnection;
         }
 
-        // If a report uses a live connection, Power BI Desktop passes the remote server that hosts its model.
-        return DesktopInstance.IsEngineAddress(server)
-            ? DesktopReportErrors.ReportClosed
-            : DesktopReportErrors.LiveConnection;
+        var instance = _instanceDiscovery.GetInstances().SingleOrDefault(instance => instance.Server == server);
+        if (instance is null)
+        {
+            return DesktopReportErrors.ReportClosed;
+        }
+
+        return await GetReportAsync(instance, cancellationToken);
     }
 
     public async Task<Result<Dax.Metadata.Model>> GetDaxModelAsync(string reportId, CancellationToken cancellationToken)

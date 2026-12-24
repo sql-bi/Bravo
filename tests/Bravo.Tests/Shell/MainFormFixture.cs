@@ -26,7 +26,7 @@ public sealed class MainFormFixture : IAsyncLifetime
     private readonly UserDataFolders _userDataFolders = new();
 
     public MainFormFixture()
-        : this(policyReader: null, instanceDiscovery: null, engineClient: null, startupArguments: null)
+        : this(policyReader: null, instanceDiscovery: null, engineClient: null, arguments: null)
     {
     }
 
@@ -34,7 +34,7 @@ public sealed class MainFormFixture : IAsyncLifetime
         IPolicyReader? policyReader,
         IDesktopInstanceDiscovery? instanceDiscovery,
         IDesktopEngineClient? engineClient,
-        StartupArguments? startupArguments)
+        CommandLineArguments? arguments)
     {
         _dataFolder = _userDataFolders.Create();
         var builder = new BravoHostBuilder(new BravoHostOptions
@@ -46,7 +46,7 @@ public sealed class MainFormFixture : IAsyncLifetime
         builder.Services.AddSingleton<IInstallationSettings, NullInstallationSettings>();
         builder.Services.AddSingleton(policyReader ?? new NullPolicyReader());
         builder.Services.AddSingleton(instanceDiscovery ?? new NullDesktopInstanceDiscovery());
-        builder.Services.AddSingleton(startupArguments ?? StartupArguments.None);
+        builder.Services.AddSingleton(arguments ?? CommandLineArguments.None);
         _host = builder.Build();
     }
 
@@ -66,15 +66,15 @@ public sealed class MainFormFixture : IAsyncLifetime
     internal UserSettingsFile SettingsFile => _host.Services.GetRequiredService<UserSettingsFile>();
 
     /// <summary>
-    /// Starts a dedicated host for a test that needs policies, Power BI Desktop instances or startup arguments.
+    /// Starts a dedicated host for a test that needs policies, Power BI Desktop instances or command-line arguments.
     /// </summary>
     internal static async Task<MainFormFixture> StartAsync(
         IPolicyReader? policyReader = null,
         IDesktopInstanceDiscovery? instanceDiscovery = null,
         IDesktopEngineClient? engineClient = null,
-        StartupArguments? startupArguments = null)
+        CommandLineArguments? arguments = null)
     {
-        var fixture = new MainFormFixture(policyReader, instanceDiscovery, engineClient, startupArguments);
+        var fixture = new MainFormFixture(policyReader, instanceDiscovery, engineClient, arguments);
         await fixture.InitializeAsync();
 
         return fixture;

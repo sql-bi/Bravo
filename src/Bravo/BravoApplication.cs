@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Windows.Forms;
+using Bravo.Core.Startup;
 using Bravo.Dialogs;
 using Bravo.Host;
 using Bravo.Platform.Windows;
@@ -22,7 +23,6 @@ internal sealed class BravoApplication : IDisposable
     public static BravoApplication Create(string[] args)
     {
         var builder = new BravoHostBuilder();
-        // Never pass args to the host: with --urls, ASP.NET Core could expose the API to the network.
         builder.Services.AddSingleton(CommandLineArguments.Parse(args));
         builder.Services.AddDialogs();
         builder.Services.AddShell();
