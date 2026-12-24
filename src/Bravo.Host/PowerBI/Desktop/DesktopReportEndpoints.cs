@@ -11,9 +11,9 @@ namespace Bravo.Host.PowerBI.Desktop;
 
 internal static class DesktopReportEndpoints
 {
-    public static IEndpointConventionBuilder MapDesktopReportEndpoints(this IEndpointRouteBuilder endpoints)
+    public static void MapDesktopReportEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        return endpoints.MapGet("/power-bi/desktop/reports", GetReportsAsync);
+        endpoints.MapGet("/power-bi/desktop/reports", GetReportsAsync);
     }
 
     private static async Task<Ok<DesktopReportInfo[]>> GetReportsAsync(

@@ -33,7 +33,7 @@ public sealed class PoliciesServiceCollectionExtensionsTests
     [Fact]
     public void AddPolicies_ThrowsIfPoliciesCannotBeRead()
     {
-        var error = PolicyException.ReadFailed("the registry", new SecurityException());
+        var error = PolicyErrors.ReadFailed(new SecurityException());
         var builder = new BravoHostBuilder(TestHostOptions.Create());
         builder.Services.AddSingleton<IPolicyReader>(new FakePolicyReader(error));
         using var host = builder.Build();
@@ -41,6 +41,6 @@ public sealed class PoliciesServiceCollectionExtensionsTests
         var exception = Assert.Throws<InvalidOperationException>(
             () => host.Services.GetRequiredService<ApplicationPolicies>());
 
-        Assert.Same(error, exception.InnerException);
+        Assert.Same(error.Exception, exception.InnerException);
     }
 }

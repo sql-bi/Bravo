@@ -47,7 +47,7 @@ public sealed class PoliciesApiTests
     [Fact]
     public async Task GetSettings_ReturnsProblemIfPoliciesCannotBeRead()
     {
-        var error = PolicyException.ReadFailed("the registry", new SecurityException("Access is denied."));
+        var error = PolicyErrors.ReadFailed(new SecurityException("Access is denied."));
         var policyReader = new FakePolicyReader(error);
         await using var fixture = await BravoHostFixture.StartAsync(policyReader);
 
@@ -63,7 +63,7 @@ public sealed class PoliciesApiTests
             Assert.Equal("The group policies can't be read.", problem.Title);
             Assert.Equal("Access is denied.", problem.Detail);
             var exception = Assert.IsType<JsonElement>(problem.Extensions["exception"]);
-            Assert.Contains("the registry", exception.GetProperty("message").GetString());
+            Assert.Equal(typeof(SecurityException).ToString(), exception.GetProperty("type").GetString());
         }
 
         Assert.Equal(1, policyReader.ReadCount);

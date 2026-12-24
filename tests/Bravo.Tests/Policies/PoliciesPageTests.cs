@@ -83,7 +83,7 @@ public sealed class PoliciesPageTests
     [Fact]
     public Task Show_TellsUserThatPoliciesCannotBeRead() => UIThread.RunAsync(async () =>
     {
-        var error = PolicyException.ReadFailed("the registry", new SecurityException("Access is denied."));
+        var error = PolicyErrors.ReadFailed(new SecurityException("Access is denied."));
         await using var fixture = await MainFormFixture.StartAsync(new FakePolicyReader(error));
         using var window = fixture.CreateWindow();
 

@@ -81,8 +81,8 @@ public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
         Assert.Equal("The file isn't a valid VPAX file.", problem.Title);
         Assert.Equal(GetLibraryMessage(bytes), problem.Detail);
         var exception = Assert.IsType<JsonElement>(problem.Extensions["exception"]);
-        Assert.Equal(typeof(AnalyzeModelException).ToString(), exception.GetProperty("type").GetString());
-        Assert.Contains(typeof(FileFormatException).ToString(), exception.GetProperty("stackTrace").GetString());
+        Assert.Equal(typeof(FileFormatException).ToString(), exception.GetProperty("type").GetString());
+        Assert.Contains(nameof(VpaxTools.ImportVpax), exception.GetProperty("stackTrace").GetString());
     }
 
     [Fact]
@@ -109,7 +109,7 @@ public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
 
         var problem = await response.ReadProblemAsync(HttpStatusCode.BadRequest);
         Assert.Equal(InvalidVpaxFileType, problem.Type);
-        // No library exception is behind this problem, so the detail is the message of the feature's own exception.
+        // No library exception is behind this problem, so the detail is Bravo's own message.
         Assert.Equal("The file doesn't contain a VertiPaq Analyzer model.", problem.Detail);
     }
 

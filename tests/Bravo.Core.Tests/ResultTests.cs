@@ -5,56 +5,53 @@ namespace Bravo.Core.Tests;
 
 public sealed class ResultTests
 {
-    [Fact]
-    public void Success_ConvertsToResultWithoutError()
-    {
-        Result<FormatException> result = Result.Success;
+    private static readonly Error s_error = new("test/failed", "The test failed.", new FormatException());
 
-        Assert.True(result.IsSuccess);
-        Assert.Throws<InvalidOperationException>(() => result.Error);
+    [Fact]
+    public void Success_HasNoError()
+    {
+        Assert.True(Result.Success.IsSuccess);
+        Assert.Null(Result.Success.Error);
     }
 
     [Fact]
     public void Error_ConvertsToFailure()
     {
-        var error = new FormatException();
-
-        Result<FormatException> result = error;
+        Result result = s_error;
 
         Assert.False(result.IsSuccess);
-        Assert.Same(error, result.Error);
+        Assert.Same(s_error, result.Error);
     }
 
     [Fact]
     public void Value_ConvertsToSuccessWithoutError()
     {
         // The default value of a type is still a value.
-        Result<int, FormatException> result = 0;
+        Result<int> result = 0;
 
         Assert.True(result.IsSuccess);
         Assert.Equal(0, result.Value);
-        Assert.Throws<InvalidOperationException>(() => result.Error);
+        Assert.Null(result.Error);
     }
 
     [Fact]
     public void Error_ConvertsToFailureWithoutValue()
     {
-        var error = new FormatException();
-
-        Result<int, FormatException> result = error;
+        Result<int> result = s_error;
 
         Assert.False(result.IsSuccess);
-        Assert.Same(error, result.Error);
+        Assert.Same(s_error, result.Error);
         var exception = Assert.Throws<InvalidOperationException>(() => result.Value);
-        Assert.Same(error, exception.InnerException);
+        Assert.Contains(s_error.Message, exception.Message);
+        Assert.Same(s_error.Exception, exception.InnerException);
     }
 
     [Fact]
     public void NullError_IsNotSuccess()
     {
-        FormatException error = null!;
+        Error error = null!;
 
-        Assert.Throws<ArgumentNullException>(() => (Result<FormatException>)error);
-        Assert.Throws<ArgumentNullException>(() => (Result<int, FormatException>)error);
+        Assert.Throws<ArgumentNullException>(() => (Result)error);
+        Assert.Throws<ArgumentNullException>(() => (Result<int>)error);
     }
 }

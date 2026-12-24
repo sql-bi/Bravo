@@ -38,13 +38,13 @@ internal static class UserSettingsSerializer
             var members = JsonNode.Parse(json, documentOptions: s_documentOptions) as JsonObject
                 ?? throw new JsonException("The file doesn't contain a JSON object.");
             var (settings, errors) = LenientJsonDeserializer.Deserialize<UserSettings>(members, s_serializerOptions);
-            var error = errors.Count > 0 ? UserSettingsException.InvalidValues(errors) : null;
+            var error = errors.Count > 0 ? UserSettingsErrors.InvalidValues(errors) : null;
 
             return new UserSettingsReadResult(settings, error);
         }
         catch (JsonException exception)
         {
-            return new UserSettingsReadResult(UserSettings.Default, UserSettingsException.InvalidFile(exception));
+            return new UserSettingsReadResult(UserSettings.Default, UserSettingsErrors.InvalidFile(exception));
         }
     }
 

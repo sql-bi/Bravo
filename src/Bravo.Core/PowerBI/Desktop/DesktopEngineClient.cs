@@ -18,7 +18,7 @@ internal sealed class DesktopEngineClient
     // such an engine never blocks more than one thread.
     private readonly WorkDispatcher<string, string[]> _requests = new();
 
-    public async Task<Result<string[], DesktopReportException>> GetDatabaseNamesAsync(
+    public async Task<Result<string[]>> GetDatabaseNamesAsync(
         string server,
         CancellationToken cancellationToken)
     {
@@ -34,7 +34,7 @@ internal sealed class DesktopEngineClient
         // The library doesn't document the exceptions that it throws.
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            return DesktopReportException.ConnectionFailed(server, exception);
+            return DesktopReportErrors.ConnectionFailed(exception);
         }
     }
 

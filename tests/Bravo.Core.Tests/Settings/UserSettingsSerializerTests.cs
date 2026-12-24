@@ -1,5 +1,4 @@
-﻿using System.Text.Json;
-using System.Text.Json.Nodes;
+﻿using System.Text.Json.Nodes;
 using Bravo.Core.Settings;
 using Xunit;
 
@@ -155,8 +154,8 @@ public sealed class UserSettingsSerializerTests
 
         var result = UserSettingsSerializer.Deserialize(members.ToJsonString());
 
-        Assert.Equal(UserSettingsError.InvalidValues, result.Error?.Error);
-        Assert.Equal($"These settings aren't valid: {name}.", result.Error?.Message);
+        Assert.Equal("settings/invalid-values", result.Error?.Code);
+        Assert.Equal($"These settings aren't valid: {name}.", result.Error?.Exception?.Message);
         AssertEqual(expected, result.Settings);
     }
 
@@ -171,7 +170,7 @@ public sealed class UserSettingsSerializerTests
     {
         var result = UserSettingsSerializer.Deserialize(json);
 
-        Assert.Equal(UserSettingsError.InvalidFile, result.Error?.Error);
+        Assert.Equal("settings/invalid-file", result.Error?.Code);
         Assert.Equal(UserSettings.Default, result.Settings);
     }
 

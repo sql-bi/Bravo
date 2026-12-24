@@ -8,35 +8,20 @@ namespace Bravo.Core.Features.AnalyzeModel;
 
 internal static class VpaxFile
 {
-    public static Result<Model, AnalyzeModelException> Read(Stream stream)
+    public static Result<Model> Read(Stream stream)
     {
-        // A constructor can't return a result, so the constructors of the data model throw this exception instead.
         try
         {
-            var daxModel = ReadDaxModel(stream);
+            // Read only the VertiPaq Analyzer model. The file also holds the model's Tabular database, which Analyze
+            // Model doesn't need and which would load more of the Analysis Services libraries.
+            var content = VpaxTools.ImportVpax(stream, importDatabase: false);
+            var daxModel = content.DaxModel
+                ?? throw new InvalidDataException("The file doesn't contain a VertiPaq Analyzer model.");
 
             return new Model(daxModel);
         }
-        catch (AnalyzeModelException exception)
-        {
-            return exception;
-        }
-    }
-
-    /// <summary>
-    /// Reads only the VertiPaq Analyzer model. The file also holds the model's Tabular database, which Analyze Model
-    /// doesn't need and which would load more of the Analysis Services libraries.
-    /// </summary>
-    private static Dax.Metadata.Model ReadDaxModel(Stream stream)
-    {
-        try
-        {
-            var content = VpaxTools.ImportVpax(stream, importDatabase: false);
-
-            return content.DaxModel
-                ?? throw AnalyzeModelException.InvalidVpaxFile("The file doesn't contain a VertiPaq Analyzer model.");
-        }
-        // Dax.Vpax throws these when the package, its list of parts, its compressed data or the model in it is damaged.
+        // Dax.Vpax throws these when the package, its list of parts, its compressed data or the model in it is damaged,
+        // and Model throws InvalidDataException when a table or a column has no name.
         // ArgumentException is for a part with an invalid name, and for a file shorter than 22 bytes, the smallest that
         // a ZIP file can be: the ZIP reader then seeks to a negative position, which the stream of an uploaded file
         // refuses.
@@ -46,7 +31,7 @@ internal static class VpaxFile
             or Newtonsoft.Json.JsonException
             or XmlException)
         {
-            throw AnalyzeModelException.InvalidVpaxFile("The file isn't a valid VPAX file.", exception);
+            return AnalyzeModelErrors.InvalidVpaxFile(exception);
         }
     }
 }

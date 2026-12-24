@@ -5,5 +5,5 @@
 /// </summary>
 internal interface IPolicyReader
 {
-    Result<ApplicationPolicies, PolicyException> Read();
+    Result<ApplicationPolicies> Read();
 }

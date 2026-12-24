@@ -8,9 +8,9 @@ namespace Bravo.Host.Application;
 
 internal static class ApplicationEndpoints
 {
-    public static IEndpointConventionBuilder MapApplicationEndpoints(this IEndpointRouteBuilder endpoints)
+    public static void MapApplicationEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        return endpoints.MapGet("/application", GetApplication);
+        endpoints.MapGet("/application", GetApplication);
     }
 
     private static Ok<ApplicationInfo> GetApplication()

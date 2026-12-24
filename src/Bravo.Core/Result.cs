@@ -5,92 +5,63 @@ namespace Bravo.Core;
 
 // When Bravo moves to .NET 11, replace these types with unions.
 /// <summary>
-/// A success with no value. It converts to a <see cref="Result{TError}"/> with any type of error.
+/// The outcome of an operation: success, or the error that explains the failure.
 /// </summary>
-internal readonly struct Result
+internal class Result
 {
-    public static Result Success => default;
-}
-
-/// <summary>
-/// The outcome of an operation that has no value to return: success, or the exception that explains the failure.
-/// </summary>
-internal sealed class Result<TError>
-    where TError : Exception
-{
-    private readonly TError? _error;
-
-    private Result()
+    private protected Result(Error? error)
     {
+        Error = error;
     }
 
-    private Result(TError error)
+    public static Result Success { get; } = new(error: null);
+
+    /// <summary>
+    /// The error, or <see langword="null"/> if the operation succeeded.
+    /// </summary>
+    public Error? Error { get; }
+
+    [MemberNotNullWhen(false, nameof(Error))]
+    public bool IsSuccess => Error is null;
+
+    public static implicit operator Result(Error error)
     {
         ArgumentNullException.ThrowIfNull(error);
 
-        _error = error;
-    }
-
-    [MemberNotNullWhen(false, nameof(Error))]
-    public bool IsSuccess => _error is null;
-
-    /// <exception cref="InvalidOperationException">The operation succeeded.</exception>
-    public TError? Error => _error ?? throw new InvalidOperationException("A successful result has no error.");
-
-    public static implicit operator Result<TError>(Result success)
-    {
-        return new Result<TError>();
-    }
-
-    public static implicit operator Result<TError>(TError error)
-    {
-        return new Result<TError>(error);
+        return new Result(error);
     }
 }
 
 /// <summary>
-/// The outcome of an operation that returns a value: the value, or the exception that explains the failure.
+/// The outcome of an operation that returns a value.
 /// </summary>
-internal sealed class Result<TValue, TError>
-    where TValue : notnull
-    where TError : Exception
+internal sealed class Result<T> : Result
+    where T : notnull
 {
-    private readonly TError? _error;
-    private readonly TValue? _value;
+    private readonly T? _value;
 
-    private Result(TValue value)
+    private Result(T? value, Error? error)
+        : base(error)
     {
-        ArgumentNullException.ThrowIfNull(value);
-
         _value = value;
     }
 
-    private Result(TError error)
+    /// <exception cref="InvalidOperationException">The operation failed.</exception>
+    public T Value => IsSuccess
+        ? _value!
+        : throw new InvalidOperationException($"A failed result has no value. {Error.Message}", Error.Exception);
+
+    public static implicit operator Result<T>(T value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+
+        return new Result<T>(value, error: null);
+    }
+
+    public static implicit operator Result<T>(Error error)
     {
         ArgumentNullException.ThrowIfNull(error);
 
-        _error = error;
-    }
-
-    [MemberNotNullWhen(true, nameof(Value))]
-    [MemberNotNullWhen(false, nameof(Error))]
-    public bool IsSuccess => _error is null;
-
-    /// <exception cref="InvalidOperationException">The operation failed.</exception>
-    public TValue? Value => IsSuccess
-        ? _value
-        : throw new InvalidOperationException("A failed result has no value.", _error);
-
-    /// <exception cref="InvalidOperationException">The operation succeeded.</exception>
-    public TError? Error => _error ?? throw new InvalidOperationException("A successful result has no error.");
-
-    public static implicit operator Result<TValue, TError>(TValue value)
-    {
-        return new Result<TValue, TError>(value);
-    }
-
-    public static implicit operator Result<TValue, TError>(TError error)
-    {
-        return new Result<TValue, TError>(error);
+        return new Result<T>(value: default, error);
     }
 }

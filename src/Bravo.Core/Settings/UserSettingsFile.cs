@@ -41,7 +41,7 @@ internal sealed class UserSettingsFile
             try
             {
                 var result = UserSettingsSerializer.Deserialize(File.ReadAllText(_path));
-                if (result.HasError)
+                if (result.Error is not null)
                 {
                     // If the copy fails, the catch block below reports that the file can't be read. The page then
                     // never saves, so it can't overwrite the only copy of the user's settings.
@@ -52,12 +52,12 @@ internal sealed class UserSettingsFile
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                return new UserSettingsReadResult(UserSettings.Default, UserSettingsException.ReadFailed(exception));
+                return new UserSettingsReadResult(UserSettings.Default, UserSettingsErrors.ReadFailed(exception));
             }
         }
     }
 
-    public Result<UserSettingsException> Save(UserSettings settings)
+    public Result Save(UserSettings settings)
     {
         var json = UserSettingsSerializer.Serialize(settings);
 
@@ -75,7 +75,7 @@ internal sealed class UserSettingsFile
         }
     }
 
-    private Result<UserSettingsException> Write(string json)
+    private Result Write(string json)
     {
         try
         {
@@ -86,7 +86,7 @@ internal sealed class UserSettingsFile
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return UserSettingsException.SaveFailed(exception);
+            return UserSettingsErrors.SaveFailed(exception);
         }
     }
 }

@@ -6,7 +6,7 @@
 /// </summary>
 internal sealed class NullPolicyReader : IPolicyReader
 {
-    public Result<ApplicationPolicies, PolicyException> Read()
+    public Result<ApplicationPolicies> Read()
     {
         return ApplicationPolicies.None;
     }

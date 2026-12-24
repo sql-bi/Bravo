@@ -1,4 +1,4 @@
-﻿using Bravo.Core.Features.AnalyzeModel;
+﻿using System.IO;
 using Bravo.Core.Features.AnalyzeModel.DataModel;
 using Xunit;
 
@@ -154,9 +154,7 @@ public sealed class ModelTests
         var daxModel = new Dax.Metadata.Model();
         AddTable(daxModel, "Sales").TableName = null;
 
-        var exception = Assert.Throws<AnalyzeModelException>(() => new Model(daxModel));
-
-        Assert.Equal(AnalyzeModelError.InvalidVpaxFile, exception.Error);
+        Assert.Throws<InvalidDataException>(() => new Model(daxModel));
     }
 
     [Fact]
@@ -165,9 +163,7 @@ public sealed class ModelTests
         var daxModel = new Dax.Metadata.Model();
         AddColumn(AddTable(daxModel, "Sales"), "Amount").ColumnName = null;
 
-        var exception = Assert.Throws<AnalyzeModelException>(() => new Model(daxModel));
-
-        Assert.Equal(AnalyzeModelError.InvalidVpaxFile, exception.Error);
+        Assert.Throws<InvalidDataException>(() => new Model(daxModel));
     }
 
     private static Dax.Metadata.Table AddTable(Dax.Metadata.Model daxModel, string name, long rowCount = 0)

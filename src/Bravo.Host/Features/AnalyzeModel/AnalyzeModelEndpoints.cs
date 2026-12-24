@@ -23,9 +23,9 @@ internal static class AnalyzeModelEndpoints
     /// </summary>
     public const long MaxRequestSize = MaxVpaxFileSize + 64 * 1024;
 
-    public static IEndpointConventionBuilder MapAnalyzeModelEndpoints(this IEndpointRouteBuilder endpoints)
+    public static void MapAnalyzeModelEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        return endpoints.MapPost("/vpax/analyze", AnalyzeVpax)
+        endpoints.MapPost("/vpax/analyze", AnalyzeVpax)
             // Antiforgery protects requests that a browser authenticates with its cookies. The API accepts only the key
             // in the Authorization header, which a page of another site can't send.
             .DisableAntiforgery()
@@ -35,10 +35,7 @@ internal static class AnalyzeModelEndpoints
     private static Results<Ok<ModelInfo>, ProblemHttpResult> AnalyzeVpax(IFormFile file)
     {
         using var stream = file.OpenReadStream();
-        var result = VpaxFile.Read(stream);
 
-        return result.IsSuccess
-            ? TypedResults.Ok(new ModelInfo(result.Value))
-            : AnalyzeModelProblem.Create(result.Error).ToBadRequest();
+        return VpaxFile.Read(stream).ToHttpResult(model => new ModelInfo(model));
     }
 }

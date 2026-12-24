@@ -15,12 +15,12 @@ internal sealed class RegistryPolicyReader : IPolicyReader
 {
     private const string KeyPath = @"Software\Policies\SQLBI\Bravo\OptionSettings";
 
-    public Result<ApplicationPolicies, PolicyException> Read()
+    public Result<ApplicationPolicies> Read()
     {
         return Read(Registry.LocalMachine, Registry.CurrentUser);
     }
 
-    internal static Result<ApplicationPolicies, PolicyException> Read(RegistryKey localMachine, RegistryKey currentUser)
+    internal static Result<ApplicationPolicies> Read(RegistryKey localMachine, RegistryKey currentUser)
     {
         try
         {
@@ -38,7 +38,7 @@ internal sealed class RegistryPolicyReader : IPolicyReader
         }
         catch (Exception exception) when (exception is IOException or SecurityException or UnauthorizedAccessException)
         {
-            return PolicyException.ReadFailed(KeyPath, exception);
+            return PolicyErrors.ReadFailed(exception);
         }
     }
 

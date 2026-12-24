@@ -1,4 +1,5 @@
 ﻿using Bravo.Core.PowerBI.Desktop;
+using Bravo.Host.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Bravo.Host.PowerBI.Desktop;
@@ -17,7 +18,7 @@ internal sealed record DesktopReportInfo(
             report.Name,
             report.Server,
             report.Database.IsSuccess ? report.Database.Value : null,
-            report.Database.IsSuccess ? null : DesktopReportProblem.Create(report.Database.Error))
+            report.Database.Error?.ToProblemDetails())
     {
     }
 }

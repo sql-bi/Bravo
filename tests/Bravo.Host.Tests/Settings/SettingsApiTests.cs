@@ -6,7 +6,6 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
-using Bravo.Core.Settings;
 using Xunit;
 
 namespace Bravo.Host.Tests.Settings;
@@ -126,7 +125,7 @@ public sealed class SettingsApiTests : IAsyncLifetime
         Assert.Equal(ProblemTypes + "save-failed", problem.Type);
         Assert.Equal("The settings file can't be saved.", problem.Title);
         var exception = Assert.IsType<JsonElement>(problem.Extensions["exception"]);
-        Assert.Equal(typeof(UserSettingsException).ToString(), exception.GetProperty("type").GetString());
+        Assert.Equal(typeof(UnauthorizedAccessException).ToString(), exception.GetProperty("type").GetString());
     }
 
     [Theory]

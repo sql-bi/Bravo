@@ -3,7 +3,6 @@ using Bravo.Core.Policies;
 using Bravo.Core.Settings;
 using Bravo.Core.Telemetry;
 using Bravo.Host.Diagnostics;
-using Bravo.Host.Policies;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -13,23 +12,20 @@ namespace Bravo.Host.Settings;
 
 internal static class SettingsEndpoints
 {
-    public static IEndpointConventionBuilder MapSettingsEndpoints(this IEndpointRouteBuilder endpoints)
+    public static void MapSettingsEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var settings = endpoints.MapGroup("/settings");
-        settings.MapGet("", GetSettings);
-        settings.MapPut("", SaveSettings);
-
-        return settings;
+        endpoints.MapGet("/settings", GetSettings);
+        endpoints.MapPut("/settings", SaveSettings);
     }
 
     private static Results<Ok<SettingsResponse>, ProblemHttpResult> GetSettings(
-        Result<ApplicationPolicies, PolicyException> policies,
+        Result<ApplicationPolicies> policies,
         UserSettingsFile settingsFile,
         TelemetryConsent telemetryConsent)
     {
         if (!policies.IsSuccess)
         {
-            return PolicyProblem.Create(policies.Error).ToBadRequest();
+            return policies.Error.ToBadRequest();
         }
 
         var result = settingsFile.Read();
@@ -46,6 +42,6 @@ internal static class SettingsEndpoints
 
         return result.IsSuccess
             ? TypedResults.NoContent()
-            : UserSettingsProblem.Create(result.Error).ToBadRequest();
+            : result.Error.ToBadRequest();
     }
 }

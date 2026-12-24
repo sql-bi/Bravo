@@ -53,7 +53,7 @@ public sealed class DesktopReportApiTests(BravoHostFixture fixture)
             "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/connection-failed",
             (string?)problem["type"]);
         Assert.Equal("Bravo can't connect to the report's model.", (string?)problem["title"]);
-        Assert.Equal(typeof(DesktopReportException).ToString(), (string?)problem["exception"]!["type"]);
+        Assert.NotNull(problem["exception"]);
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public sealed class DesktopReportApiTests(BravoHostFixture fixture)
     [Fact]
     public void DesktopReportInfo_HasProblemOfReportWithLiveConnection()
     {
-        var error = DesktopReportException.LiveConnection("localhost:50000");
+        var error = DesktopReportErrors.LiveConnection;
         var report = new DesktopReport("Sales", "localhost:50000", error);
 
         var info = Serialize(new DesktopReportInfo(report))!.AsObject();

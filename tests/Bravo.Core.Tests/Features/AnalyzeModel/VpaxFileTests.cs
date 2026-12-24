@@ -30,6 +30,7 @@ public sealed class VpaxFileTests
         { CreateZipFile("[Content_Types].xml", InvalidPartName), typeof(ArgumentException) },
         { CreateDamagedPackage(), typeof(InvalidDataException) },
         { CreatePackage("/DaxModel.json", "{ \"Tables\": ["), typeof(Newtonsoft.Json.JsonException) },
+        { CreatePackage("/DaxModel.json", "{ \"Tables\": [{}] }"), typeof(InvalidDataException) },
     };
 
     [Fact]
@@ -56,8 +57,8 @@ public sealed class VpaxFileTests
 
         var result = VpaxFile.Read(stream);
 
-        Assert.Equal(AnalyzeModelError.InvalidVpaxFile, result.Error?.Error);
-        Assert.IsAssignableFrom(innerExceptionType, result.Error?.InnerException);
+        Assert.Equal("analyze-model/invalid-vpax-file", result.Error?.Code);
+        Assert.IsAssignableFrom(innerExceptionType, result.Error?.Exception);
     }
 
     [Fact]
@@ -67,8 +68,8 @@ public sealed class VpaxFileTests
 
         var result = VpaxFile.Read(stream);
 
-        Assert.Equal(AnalyzeModelError.InvalidVpaxFile, result.Error?.Error);
-        Assert.Null(result.Error?.InnerException);
+        Assert.Equal("analyze-model/invalid-vpax-file", result.Error?.Code);
+        Assert.IsType<InvalidDataException>(result.Error?.Exception);
     }
 
     private static byte[] CreateDamagedPackage()

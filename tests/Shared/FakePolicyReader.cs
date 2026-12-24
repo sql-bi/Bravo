@@ -3,9 +3,9 @@ using Bravo.Core.Policies;
 
 namespace Bravo.Tests.Shared;
 
-internal sealed class FakePolicyReader(Result<ApplicationPolicies, PolicyException> result) : IPolicyReader
+internal sealed class FakePolicyReader(Result<ApplicationPolicies> result) : IPolicyReader
 {
-    private readonly Result<ApplicationPolicies, PolicyException> _result = result;
+    private readonly Result<ApplicationPolicies> _result = result;
 
     public int ReadCount { get; private set; }
 
@@ -23,7 +23,7 @@ internal sealed class FakePolicyReader(Result<ApplicationPolicies, PolicyExcepti
         });
     }
 
-    public Result<ApplicationPolicies, PolicyException> Read()
+    public Result<ApplicationPolicies> Read()
     {
         ReadCount++;
 

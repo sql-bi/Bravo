@@ -75,11 +75,11 @@ public sealed class DesktopEngineClientTests
         return $"localhost:{((IPEndPoint)listener.LocalEndpoint).Port}";
     }
 
-    private static void AssertConnectionFailed(Result<string[], DesktopReportException> databases)
+    private static void AssertConnectionFailed(Result<string[]> databases)
     {
         Assert.False(databases.IsSuccess);
-        Assert.Equal(DesktopReportError.ConnectionFailed, databases.Error.Error);
+        Assert.Equal("power-bi/desktop/connection-failed", databases.Error.Code);
         // The cause depends on the operating system: on Linux, the client library doesn't support these connections.
-        Assert.NotNull(databases.Error.InnerException);
+        Assert.NotNull(databases.Error.Exception);
     }
 }

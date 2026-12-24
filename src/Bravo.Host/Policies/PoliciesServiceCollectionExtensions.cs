@@ -1,5 +1,4 @@
-﻿using System;
-using Bravo.Core;
+﻿using Bravo.Core;
 using Bravo.Core.Policies;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -15,15 +14,8 @@ internal static class PoliciesServiceCollectionExtensions
     {
         // The container keeps the result, even an error, so Bravo reads the policies only once.
         services.AddSingleton(provider => provider.GetRequiredService<IPolicyReader>().Read());
-        services.AddSingleton(provider =>
-        {
-            var policies = provider.GetRequiredService<Result<ApplicationPolicies, PolicyException>>();
-
-            // Don't let any code go on as if no policy were set.
-            return policies.IsSuccess
-                ? policies.Value
-                : throw new InvalidOperationException("The group policies couldn't be read.", policies.Error);
-        });
+        // Reading the value of a failed result throws, so no code can go on as if no policy were set.
+        services.AddSingleton(provider => provider.GetRequiredService<Result<ApplicationPolicies>>().Value);
 
         return services;
     }

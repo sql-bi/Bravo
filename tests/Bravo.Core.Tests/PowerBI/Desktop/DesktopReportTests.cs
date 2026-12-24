@@ -30,13 +30,13 @@ public sealed class DesktopReportTests
 
         Assert.NotNull(report);
         Assert.Equal("Sales", report.Name);
-        Assert.Equal(DesktopReportError.LiveConnection, report.Database.Error?.Error);
+        Assert.Same(DesktopReportErrors.LiveConnection, report.Database.Error);
     }
 
     [Fact]
     public void Create_ReturnsFailedConnection()
     {
-        var error = DesktopReportException.ConnectionFailed(Server, new TimeoutException());
+        var error = DesktopReportErrors.ConnectionFailed(new TimeoutException());
 
         var report = DesktopReport.Create(new DesktopInstance(Port, "Sales"), error);
 
@@ -50,7 +50,7 @@ public sealed class DesktopReportTests
     public void Create_ReturnsNullWhileReportIsLoading(string title)
     {
         var instance = new DesktopInstance(Port, title);
-        var error = DesktopReportException.ConnectionFailed(Server, new TimeoutException());
+        var error = DesktopReportErrors.ConnectionFailed(new TimeoutException());
 
         Assert.Null(DesktopReport.Create(instance, Array.Empty<string>()));
         Assert.Null(DesktopReport.Create(instance, error));

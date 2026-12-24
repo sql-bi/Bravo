@@ -1,4 +1,5 @@
 ﻿using System;
+using System.IO;
 
 namespace Bravo.Core.Features.AnalyzeModel.DataModel;
 
@@ -7,8 +8,7 @@ internal sealed class Column
     internal Column(Table table, Dax.Metadata.Column daxColumn)
     {
         Table = table;
-        Name = daxColumn.ColumnName?.Name
-            ?? throw AnalyzeModelException.InvalidVpaxFile("A column in the file has no name.");
+        Name = daxColumn.ColumnName?.Name ?? throw new InvalidDataException("A column of the model has no name.");
         DataType = ParseDataType(daxColumn.DataType);
         Cardinality = daxColumn.ColumnCardinality;
         TotalSize = daxColumn.TotalSize;

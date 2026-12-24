@@ -1,5 +1,6 @@
 ﻿using Bravo.Core.Policies;
 using Bravo.Core.Settings;
+using Bravo.Host.Diagnostics;
 using Bravo.Host.Policies;
 using Microsoft.AspNetCore.Mvc;
 
@@ -16,7 +17,7 @@ internal sealed record SettingsResponse(SettingsInfo Settings, PoliciesInfo Poli
         : this(
             new SettingsInfo(result.Settings, telemetryEnabled),
             new PoliciesInfo(policies),
-            result.HasError ? UserSettingsProblem.Create(result.Error) : null)
+            result.Error?.ToProblemDetails())
     {
     }
 }

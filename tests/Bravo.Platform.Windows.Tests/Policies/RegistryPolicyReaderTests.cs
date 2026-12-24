@@ -94,9 +94,8 @@ public sealed class RegistryPolicyReaderTests : IDisposable
         var result = RegistryPolicyReader.Read(_localMachine.Key, _currentUser.Key);
 
         Assert.False(result.IsSuccess);
-        Assert.Equal(PolicyError.ReadFailed, result.Error.Error);
-        Assert.Contains(KeyPath, result.Error.Message);
-        Assert.IsType<SecurityException>(result.Error.InnerException);
+        Assert.Equal("policies/read-failed", result.Error.Code);
+        Assert.IsType<SecurityException>(result.Error.Exception);
     }
 
     [Fact]

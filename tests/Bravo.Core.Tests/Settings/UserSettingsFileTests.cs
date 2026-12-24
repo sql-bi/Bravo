@@ -60,8 +60,8 @@ public sealed class UserSettingsFileTests : IDisposable
 
         Assert.False(settings.UpdateCheckEnabled);
         Assert.Equal(Theme.Auto, settings.Theme);
-        Assert.Equal(UserSettingsError.InvalidValues, error?.Error);
-        Assert.Equal("These settings aren't valid: theme, proxy.", error?.Message);
+        Assert.Equal("settings/invalid-values", error?.Code);
+        Assert.Equal("These settings aren't valid: theme, proxy.", error?.Exception?.Message);
     }
 
     [Fact]
@@ -72,8 +72,8 @@ public sealed class UserSettingsFileTests : IDisposable
         var (settings, error) = _settingsFile.Read();
 
         Assert.Equal(UserSettings.Default, settings);
-        Assert.Equal(UserSettingsError.InvalidFile, error?.Error);
-        Assert.IsAssignableFrom<JsonException>(error?.InnerException);
+        Assert.Equal("settings/invalid-file", error?.Code);
+        Assert.IsAssignableFrom<JsonException>(error?.Exception);
     }
 
     [Theory]
@@ -103,7 +103,7 @@ public sealed class UserSettingsFileTests : IDisposable
         var (settings, error) = _settingsFile.Read();
 
         Assert.Equal(UserSettings.Default, settings);
-        Assert.Equal(UserSettingsError.ReadFailed, error?.Error);
+        Assert.Equal("settings/read-failed", error?.Code);
     }
 
     [Fact]
@@ -116,8 +116,8 @@ public sealed class UserSettingsFileTests : IDisposable
         var (settings, error) = _settingsFile.Read();
 
         Assert.Equal(UserSettings.Default, settings);
-        Assert.Equal(UserSettingsError.ReadFailed, error?.Error);
-        Assert.IsAssignableFrom<IOException>(error?.InnerException);
+        Assert.Equal("settings/read-failed", error?.Code);
+        Assert.IsAssignableFrom<IOException>(error?.Exception);
     }
 
     [Fact]
@@ -150,8 +150,8 @@ public sealed class UserSettingsFileTests : IDisposable
         var result = _settingsFile.Save(s_darkTheme);
 
         File.SetAttributes(_path, FileAttributes.Normal);
-        Assert.Equal(UserSettingsError.SaveFailed, result.Error?.Error);
-        Assert.IsType<UnauthorizedAccessException>(result.Error?.InnerException);
+        Assert.Equal("settings/save-failed", result.Error?.Code);
+        Assert.IsType<UnauthorizedAccessException>(result.Error?.Exception);
         Assert.Equal(Content, File.ReadAllText(_path));
     }
 
@@ -167,6 +167,6 @@ public sealed class UserSettingsFileTests : IDisposable
     {
         var result = settingsFile.Save(settings);
 
-        Assert.True(result.IsSuccess, result.IsSuccess ? null : result.Error.ToString());
+        Assert.True(result.IsSuccess, result.Error?.ToString());
     }
 }

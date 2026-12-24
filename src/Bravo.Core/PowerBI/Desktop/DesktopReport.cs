@@ -9,13 +9,13 @@
 /// report is open.
 /// </param>
 /// <param name="Database">The database of the model, or the reason why Bravo can't use the report.</param>
-internal sealed record DesktopReport(string Name, string Server, Result<string, DesktopReportException> Database)
+internal sealed record DesktopReport(string Name, string Server, Result<string> Database)
 {
     /// <summary>
     /// Returns the report of an instance whose engine has these databases, or <see langword="null"/> if it's still
     /// loading.
     /// </summary>
-    public static DesktopReport? Create(DesktopInstance instance, Result<string[], DesktopReportException> databases)
+    public static DesktopReport? Create(DesktopInstance instance, Result<string[]> databases)
     {
         var server = instance.Server;
         var title = DesktopWindowTitle.Parse(instance.WindowTitle);
@@ -39,7 +39,7 @@ internal sealed record DesktopReport(string Name, string Server, Result<string, 
 
         // For a moment, the engine can hold two databases: the model that is open and the one that replaces it.
         return databases.Value.Length == 0
-            ? new DesktopReport(name, server, DesktopReportException.LiveConnection(server))
+            ? new DesktopReport(name, server, DesktopReportErrors.LiveConnection)
             : null;
     }
 }
