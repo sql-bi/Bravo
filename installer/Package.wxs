@@ -33,6 +33,7 @@
     </StandardDirectory>
 
     <ComponentGroupRef Id="InstallationChoices" />
+    <ComponentGroupRef Id="ExternalTool" />
 
     <File Id="Bravo.exe" Source="!(bindpath.Bravo)\Bravo.exe" />
     <Files Include="!(bindpath.Bravo)\**">

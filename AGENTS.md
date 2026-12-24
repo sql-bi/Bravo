@@ -59,8 +59,9 @@ UI and to test it by hand:
 
 Never install, upgrade or uninstall Bravo on the computer you work on: uninstalling Bravo 1.x deletes the
 user's settings and sign-in. `scripts/test-installer.ps1` tests the installer in Windows Sandbox instead, and
-takes about six minutes. CI builds the installer but doesn't test it, so run the script after every change to
-`installer/`.
+takes about eight minutes. CI builds the installer but doesn't test it, so run the script after every change
+to `installer/`. The installer's custom action, `installer/Bravo.Installer.Actions`, isn't part of the
+solution. It's built together with the installer.
 
 ## Architecture
 

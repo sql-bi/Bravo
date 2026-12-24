@@ -1,0 +1,38 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+
+  <!-- Registers Bravo as an external tool in Power BI Desktop:
+       https://learn.microsoft.com/power-bi/transform-model/desktop-external-tools-register -->
+  <Fragment>
+
+    <!-- Power BI Desktop loads external tools from the 32-bit Common Files folder, which requires a 32-bit component. -->
+    <StandardDirectory Id="CommonFilesFolder">
+      <Directory Id="ExternalToolsFolder" Name="Microsoft Shared\Power BI Desktop\External Tools" />
+    </StandardDirectory>
+
+    <ComponentGroup Id="ExternalTool">
+      <Component Id="ExternalToolRegistration" Directory="ExternalToolsFolder" Bitness="always32">
+        <File Id="bravo.pbitool.json" Source="bravo.pbitool.json" />
+      </Component>
+    </ComponentGroup>
+
+    <!-- Windows Installer can't escape the path of Bravo.exe for JSON, so a custom action writes it to the file. If the
+         action fails, the installation is rolled back. The action doesn't need a rollback action of its own, because
+         Windows Installer removes the file, or restores the previous version, even if its contents have changed. -->
+    <Binary Id="InstallerActions"
+            SourceFile="$(Bravo.Installer.Actions.TargetDir)Bravo.Installer.Actions.CA.dll" />
+    <CustomAction Id="WriteBravoPath" BinaryRef="InstallerActions" DllEntry="WriteBravoPath"
+                  Execute="deferred" Impersonate="no" />
+
+    <!-- The value of this property becomes the action's CustomActionData, the only data that a deferred action can read.
+         The separator is a vertical bar because a Windows path can't contain one. -->
+    <SetProperty Id="WriteBravoPath" Value="[#bravo.pbitool.json]|[#Bravo.exe]"
+                 Before="WriteBravoPath" Sequence="execute" />
+
+    <InstallExecuteSequence>
+      <!-- 3 is INSTALLSTATE_LOCAL. The condition is true when the component is installed or repaired. -->
+      <Custom Action="WriteBravoPath" After="InstallFiles" Condition="$ExternalToolRegistration = 3" />
+    </InstallExecuteSequence>
+
+  </Fragment>
+
+</Wix>

@@ -10,6 +10,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="Bravo.Installer.Actions/Bravo.Installer.Actions.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <BindPath Include="$(IntermediateOutputPath)publish" BindName="Bravo" />
   </ItemGroup>
 

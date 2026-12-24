@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- A custom action can't rely on .NET being installed, so this project targets .NET Framework, which is included
+         with Windows. Version 4.6.2 shipped with Windows 10, version 1607, the oldest client version of Windows that
+         .NET 10 supports. -->
+    <TargetFramework>net462</TargetFramework>
+    <!-- C# 7.3, the default language version for .NET Framework, doesn't support nullable reference types. -->
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+
+  <!-- Packages the assembly as Bravo.Installer.Actions.CA.dll, a native DLL that Windows Installer can load. -->
+  <ItemGroup>
+    <PackageReference Include="WixToolset.Dtf.CustomAction" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="CustomAction.config" />
+  </ItemGroup>
+
+</Project>

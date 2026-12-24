@@ -14,6 +14,7 @@ Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 $package = 'C:\packages\Bravo.x64.msi'
 $package1014 = 'C:\packages\Bravo.1.0.14.x64.msi'
 $defaultFolder = 'C:\Program Files\SQLBI\Bravo'
+$registrationFile = 'C:\Program Files (x86)\Common Files\Microsoft Shared\Power BI Desktop\External Tools\bravo.pbitool.json'
 $version = [version] (Get-Item 'C:\published\Bravo.exe').VersionInfo.FileVersion
 $userData = "$env:LOCALAPPDATA\Bravo"
 $installer = New-Object -ComObject WindowsInstaller.Installer
@@ -161,6 +162,15 @@ function Assert-Installed([string] $Folder = $defaultFolder) {
     $differences = Compare-Object (Get-FileList 'C:\published') (Get-FileList $Folder) |
         ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" }
     Assert-Equal '' $differences 'Files missing (<=) and files not expected (=>)'
+    Assert-Registered $Folder
+}
+
+function Assert-Registered([string] $Folder = $defaultFolder) {
+    # The file is UTF-8, but Get-Content uses the system code page by default.
+    $registration = [IO.File]::ReadAllText($registrationFile) | ConvertFrom-Json
+    Assert-Equal 'Bravo' $registration.name 'Name of the external tool'
+    Assert-Equal "$Folder\Bravo.exe" $registration.path 'Path of the external tool'
+    Assert-Equal '--server="%server%" --database="%database%"' $registration.arguments 'Arguments of the external tool'
 }
 
 function Assert-Choices {
@@ -206,6 +216,7 @@ function Assert-Uninstalled {
     Assert-Equal $false (Test-Path 'HKCU:\Software\SQLBI\Bravo') 'Registry key of the user'
     Assert-Shortcut 'CommonDesktopDirectory' '' $defaultFolder
     Assert-Shortcut 'CommonPrograms' '' $defaultFolder
+    Assert-Equal $false (Test-Path $registrationFile) 'Registration of the external tool'
 }
 
 # --- Tests -----------------------------------------------------------------------------------------------------------
@@ -242,6 +253,31 @@ Test-Installer 'First installation' {
     Assert-Installed
     Assert-Choices
     Close-Bravo (Start-Bravo)
+}
+
+Test-Installer 'First installation in another folder' {
+    # The path contains a space and a non-ASCII character.
+    $folder = 'C:\Tools\Bravo ' + [char] 0xE9
+    Invoke-Msiexec "/i $package /qn INSTALLFOLDER=`"$folder`""
+
+    Assert-Installed $folder
+    Assert-Choices -Folder $folder
+}
+
+Test-Installer 'First installation that fails' {
+    Invoke-Msiexec "/i $(New-FailingPackage) /qn" -ExitCode 1603
+
+    Assert-Uninstalled
+    Assert-UserDataKept
+}
+
+Test-Installer 'Repair after the external tool was deleted' {
+    Invoke-Msiexec "/i $package /qn"
+    Remove-Item $registrationFile
+
+    Invoke-Msiexec "/f $package /qn"
+
+    Assert-Installed
 }
 
 Test-Installer 'Uninstall while Bravo runs' {
@@ -285,11 +321,13 @@ Test-Installer 'Upgrade from 1.0.14 with the choices of the user' {
 Test-Installer 'Upgrade from 1.0.14 that fails' {
     Invoke-Msiexec "/i $package1014 /qn DESKTOPSHORTCUTENABLED=0"
     $files = Get-FileList $defaultFolder
+    $registration = Get-FileHash $registrationFile
 
     Invoke-Msiexec "/i $(New-FailingPackage) /qn" -ExitCode 1603
 
     Assert-Equal '1.0.9805.22885' (Get-InstalledVersion) 'Installed version'
     Assert-Equal $files (Get-FileList $defaultFolder) 'Files of 1.0.14'
+    Assert-Equal $registration.Hash (Get-FileHash $registrationFile).Hash 'Registration of 1.0.14'
     Assert-Choices -DesktopShortcut ''
     Assert-UserDataKept
     Close-Bravo (Start-Bravo)
