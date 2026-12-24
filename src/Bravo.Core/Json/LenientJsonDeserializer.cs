@@ -1,5 +1,4 @@
 ﻿using System.Collections.Generic;
-using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -15,12 +14,20 @@ internal static class LenientJsonDeserializer
     /// </summary>
     public static LenientJsonResult<T> Deserialize<T>(JsonObject members, JsonSerializerOptions options)
     {
-        JsonMemberError[] errors = [.. members.Select(member => Validate<T>(member, options)).OfType<JsonMemberError>()];
+        var validMembers = new JsonObject();
+        var errors = new List<JsonMemberError>();
 
-        var validMembers = members.DeepClone().AsObject();
-        foreach (var error in errors)
+        foreach (var member in members)
         {
-            validMembers.Remove(error.Name);
+            var error = Validate<T>(member, options);
+            if (error is null)
+            {
+                validMembers.Add(member.Key, member.Value?.DeepClone());
+            }
+            else
+            {
+                errors.Add(error);
+            }
         }
 
         return new LenientJsonResult<T>(validMembers.Deserialize<T>(options)!, errors);

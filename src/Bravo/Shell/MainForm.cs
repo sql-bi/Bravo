@@ -89,15 +89,14 @@ internal sealed class MainForm : Form
         if (e.IsSuccess)
         {
             ConfigureBrowser(_webView.CoreWebView2.Settings);
+
+            return;
         }
-        else if (e.InitializationException is WebView2RuntimeNotFoundException)
-        {
-            ShowFatalError(MainFormErrors.RuntimeNotFound);
-        }
-        else
-        {
-            ShowFatalError(MainFormErrors.BrowserStartFailed);
-        }
+
+        var error = e.InitializationException is WebView2RuntimeNotFoundException
+            ? MainFormErrors.RuntimeNotFound
+            : MainFormErrors.BrowserStartFailed;
+        ShowFatalError(error);
     }
 
     private void OnDownloadStarting(object? sender, CoreWebView2DownloadStartingEventArgs e)

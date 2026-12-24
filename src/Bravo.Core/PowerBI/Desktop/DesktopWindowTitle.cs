@@ -28,9 +28,9 @@ internal sealed partial record DesktopWindowTitle(string ReportName, bool MayBeL
     public static DesktopWindowTitle Parse(string title)
     {
         var applicationName = ApplicationName.Match(title);
+        var reportName = applicationName.Success ? title[..applicationName.Index] : title;
+        var mayBeLoading = applicationName.Success || title.Length == 0;
 
-        return applicationName.Success
-            ? new DesktopWindowTitle(title[..applicationName.Index], MayBeLoading: true)
-            : new DesktopWindowTitle(title, MayBeLoading: title.Length == 0);
+        return new DesktopWindowTitle(reportName, mayBeLoading);
     }
 }

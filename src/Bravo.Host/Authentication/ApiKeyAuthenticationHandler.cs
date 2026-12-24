@@ -24,25 +24,7 @@ internal sealed class ApiKeyAuthenticationHandler(
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        var header = Request.Headers.Authorization.ToString();
-        if (!AuthenticationHeaderValue.TryParse(header, out var authorization)
-            || !Bearer.Equals(authorization.Scheme, StringComparison.OrdinalIgnoreCase))
-        {
-            return Task.FromResult(AuthenticateResult.NoResult());
-        }
-
-        var hasApiKey = CryptographicOperations.FixedTimeEquals(
-            Encoding.UTF8.GetBytes(authorization.Parameter ?? string.Empty),
-            Encoding.UTF8.GetBytes(_apiKey));
-        if (!hasApiKey)
-        {
-            return Task.FromResult(AuthenticateResult.Fail("Invalid API key."));
-        }
-
-        var identity = new ClaimsIdentity(Scheme.Name);
-        var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name);
-
-        return Task.FromResult(AuthenticateResult.Success(ticket));
+        return Task.FromResult(Authenticate());
     }
 
     protected override Task HandleChallengeAsync(AuthenticationProperties properties)
@@ -50,5 +32,28 @@ internal sealed class ApiKeyAuthenticationHandler(
         Response.Headers.WWWAuthenticate = Bearer;
 
         return base.HandleChallengeAsync(properties);
+    }
+
+    private AuthenticateResult Authenticate()
+    {
+        var header = Request.Headers.Authorization.ToString();
+        if (!AuthenticationHeaderValue.TryParse(header, out var authorization)
+            || !Bearer.Equals(authorization.Scheme, StringComparison.OrdinalIgnoreCase))
+        {
+            return AuthenticateResult.NoResult();
+        }
+
+        var hasApiKey = CryptographicOperations.FixedTimeEquals(
+            Encoding.UTF8.GetBytes(authorization.Parameter ?? string.Empty),
+            Encoding.UTF8.GetBytes(_apiKey));
+        if (!hasApiKey)
+        {
+            return AuthenticateResult.Fail("Invalid API key.");
+        }
+
+        var identity = new ClaimsIdentity(Scheme.Name);
+        var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name);
+
+        return AuthenticateResult.Success(ticket);
     }
 }

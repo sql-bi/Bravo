@@ -61,8 +61,9 @@ internal sealed class WebViewControl : WebView2
     {
         // WebView2 recovers on its own from the other failures it reports here, and a renderer that has stopped
         // responding may start responding again.
-        if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.BrowserProcessExited
-            or CoreWebView2ProcessFailedKind.RenderProcessExited)
+        var isPageGone = e.ProcessFailedKind is CoreWebView2ProcessFailedKind.BrowserProcessExited
+            or CoreWebView2ProcessFailedKind.RenderProcessExited;
+        if (isPageGone)
         {
             ProcessTerminated?.Invoke(this, e);
         }
