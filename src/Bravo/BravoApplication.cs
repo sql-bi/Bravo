@@ -19,9 +19,11 @@ internal sealed class BravoApplication : IDisposable
         _host = host;
     }
 
-    public static BravoApplication Create()
+    public static BravoApplication Create(string[] args)
     {
         var builder = new BravoHostBuilder();
+        // Never pass args to the host: with --urls, ASP.NET Core could expose the API to the network.
+        builder.Services.AddSingleton(CommandLineArguments.Parse(args));
         builder.Services.AddDialogs();
         builder.Services.AddShell();
         builder.Services.AddWindowsPlatform();

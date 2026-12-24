@@ -9,6 +9,7 @@ using Bravo.Host.Features.AnalyzeModel;
 using Bravo.Host.Policies;
 using Bravo.Host.PowerBI.Desktop;
 using Bravo.Host.Settings;
+using Bravo.Host.Startup;
 using Bravo.Host.WebUI;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -69,6 +70,7 @@ internal sealed class BravoHostBuilder
         var api = app.MapGroup("/api").RequireAuthorization();
         api.MapApplicationEndpoints();
         api.MapSettingsEndpoints();
+        api.MapStartupEndpoints();
         api.MapDesktopReportEndpoints();
         api.MapAnalyzeModelEndpoints();
 

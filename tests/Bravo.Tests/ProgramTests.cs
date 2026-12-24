@@ -8,13 +8,16 @@ namespace Bravo.Tests;
 
 public sealed class ProgramTests
 {
-    [Fact]
-    public async Task Main_EndsWhenWindowCloses()
+    [Theory]
+    [InlineData]
+    [InlineData("--server=localhost:1", "--database=name")]
+    [InlineData("--server", "-x=1", "--urls=http://0.0.0.0:0", "@file")]
+    public async Task Main_EndsWhenWindowCloses(params string[] args)
     {
         var userDataFolders = new UserDataFolders();
         var dataFolder = userDataFolders.Create();
         // The build copies Bravo.exe and its files next to the tests.
-        var startInfo = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "Bravo.exe"));
+        var startInfo = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "Bravo.exe"), args);
         startInfo.Environment["BRAVO_DATA_FOLDER"] = dataFolder;
 
         using var bravo = Process.Start(startInfo)!;

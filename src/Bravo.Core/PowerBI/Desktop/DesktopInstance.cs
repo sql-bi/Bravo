@@ -1,4 +1,6 @@
-﻿namespace Bravo.Core.PowerBI.Desktop;
+﻿using System;
+
+namespace Bravo.Core.PowerBI.Desktop;
 
 /// <summary>
 /// A running instance of Power BI Desktop. Each one starts its own Analysis Services engine, which holds the model of
@@ -6,15 +8,25 @@
 /// </summary>
 internal sealed record DesktopInstance(int EngineProcessId, int EnginePort, string WindowTitle)
 {
+    private const string ServerPrefix = "localhost:";
+
     /// <summary>
     /// Identifies the instance for as long as it runs. Windows reuses process ids and ports, but a new instance is very
     /// unlikely to get both from the same old one.
     /// </summary>
     public string Id => $"{EngineProcessId}-{EnginePort}";
 
-    public string Server => $"localhost:{EnginePort}";
+    public string Server => $"{ServerPrefix}{EnginePort}";
 
     public DesktopWindowTitle Title => DesktopWindowTitle.Parse(WindowTitle);
+
+    /// <summary>
+    /// Determines whether the specified server is a Power BI Desktop engine, which might no longer be running.
+    /// </summary>
+    public static bool IsEngineAddress(string server)
+    {
+        return server.StartsWith(ServerPrefix, StringComparison.Ordinal);
+    }
 
     /// <summary>
     /// Explains why the engine doesn't have exactly one database, the model of the open report.

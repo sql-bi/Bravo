@@ -26,6 +26,10 @@ Bravo's window shows the copy of the web UI in the build output, so build the we
 tools (F12), default context menu and keyboard shortcuts are on. A Release build (`-c Release`) turns them
 off, as Bravo ships.
 
+To open a report at startup, as Power BI Desktop does when the user clicks Bravo on the External Tools
+ribbon, run `dotnet run --project src/Bravo -- --server=localhost:<port> --database=<name>`. The port is the
+one that the report's `msmdsrv.exe` process listens on, and the name can be any text.
+
 A Debug build keeps the user's settings and the browser's data in `%LOCALAPPDATA%\Bravo.Development`. A
 Release build keeps them in `%LOCALAPPDATA%\Bravo`, the folder of the Bravo that may be installed on the
 computer, so set the `BRAVO_DATA_FOLDER` environment variable to another folder before you run one.

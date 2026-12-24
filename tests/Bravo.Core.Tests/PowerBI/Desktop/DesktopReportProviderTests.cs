@@ -20,6 +20,53 @@ public sealed class DesktopReportProviderTests
     }
 
     [Fact]
+    public async Task FindReportAsync_ReturnsReportOfServer()
+    {
+        _instanceDiscovery.Instances =
+        [
+            new DesktopInstance(1000, 50000, "Sales"),
+            new DesktopInstance(1001, 50001, "Budget"),
+        ];
+
+        var report = await _provider.FindReportAsync("localhost:50001", TestContext.Current.CancellationToken);
+
+        Assert.Equal(new DesktopReport("1001-50001", "Budget", IsLoading: false), report.Value);
+    }
+
+    [Fact]
+    public async Task FindReportAsync_ReturnsReportThatIsLoading()
+    {
+        _engineClient.HasModel = false;
+        _instanceDiscovery.Instances = [new DesktopInstance(1000, 50000, "Untitled - Power BI Desktop")];
+
+        var report = await _provider.FindReportAsync("localhost:50000", TestContext.Current.CancellationToken);
+
+        Assert.Equal(new DesktopReport("1000-50000", "Untitled", IsLoading: true), report.Value);
+    }
+
+    [Theory]
+    [InlineData("localhost:50001")]
+    [InlineData("localhost:50000;Timeout=1")]
+    public async Task FindReportAsync_ReturnsReportClosedForUnknownEngine(string server)
+    {
+        var report = await _provider.FindReportAsync(server, TestContext.Current.CancellationToken);
+
+        Assert.Same(DesktopReportErrors.ReportClosed, report.Error);
+    }
+
+    [Theory]
+    [InlineData("pbiazure://api.powerbi.com")]
+    [InlineData("powerbi://api.powerbi.com/v1.0/myorg/Sales")]
+    [InlineData(@"SERVER\TABULAR")]
+    [InlineData("localhost")]
+    public async Task FindReportAsync_ReturnsLiveConnectionForOtherServer(string server)
+    {
+        var report = await _provider.FindReportAsync(server, TestContext.Current.CancellationToken);
+
+        Assert.Same(DesktopReportErrors.LiveConnection, report.Error);
+    }
+
+    [Fact]
     public async Task GetDaxModelAsync_ReturnsModelOfReport()
     {
         var daxModel = await _provider.GetDaxModelAsync("1000-50000", TestContext.Current.CancellationToken);

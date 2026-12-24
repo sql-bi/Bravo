@@ -15,6 +15,23 @@ internal sealed class DesktopReportProvider(
     private readonly IDesktopEngineClient _engineClient = engineClient;
     private readonly IDesktopInstanceDiscovery _instanceDiscovery = instanceDiscovery;
 
+    /// <summary>
+    /// Finds the open report whose model is on the specified server.
+    /// </summary>
+    public async Task<Result<DesktopReport>> FindReportAsync(string server, CancellationToken cancellationToken)
+    {
+        var instance = _instanceDiscovery.GetInstances().FirstOrDefault(instance => instance.Server == server);
+        if (instance is not null)
+        {
+            return await GetReportAsync(instance, cancellationToken);
+        }
+
+        // If a report uses a live connection, Power BI Desktop passes the remote server that hosts its model.
+        return DesktopInstance.IsEngineAddress(server)
+            ? DesktopReportErrors.ReportClosed
+            : DesktopReportErrors.LiveConnection;
+    }
+
     public async Task<Result<Dax.Metadata.Model>> GetDaxModelAsync(string reportId, CancellationToken cancellationToken)
     {
         var instance = _instanceDiscovery.GetInstances().SingleOrDefault(instance => instance.Id == reportId);
