@@ -11,19 +11,21 @@ public sealed class AnalysisServicesInstanceTests
     [Fact]
     public void GetInstances_ReturnsOnlyProcessesThatAcceptConnections()
     {
-        // The test's own process stands in for Analysis Services.
+        // The test's own process stands in for Analysis Services. Another copy of these tests can run at the same time,
+        // in a process with the same name, so only the port tells the two apart.
         using var process = Process.GetCurrentProcess();
-        var instancesBefore = AnalysisServicesInstance.GetInstances(process.ProcessName);
-        using var listener = new TcpListener(IPAddress.Loopback, port: 0);
-        listener.Start();
+        using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        socket.Bind(new IPEndPoint(IPAddress.Loopback, port: 0));
+        var port = ((IPEndPoint)socket.LocalEndPoint!).Port;
 
+        var instancesBefore = AnalysisServicesInstance.GetInstances(process.ProcessName);
+        socket.Listen();
         var instances = AnalysisServicesInstance.GetInstances(process.ProcessName);
 
-        Assert.Empty(instancesBefore);
-        var instance = Assert.Single(instances);
+        Assert.DoesNotContain(instancesBefore, instance => instance.Port == port);
+        var instance = Assert.Single(instances, instance => instance.Port == port);
         Assert.Equal(AnalysisServicesInstanceType.Unknown, instance.Type);
         Assert.Equal(process.SessionId, instance.SessionId);
-        Assert.Equal(((IPEndPoint)listener.LocalEndpoint).Port, instance.Port);
     }
 
     [Theory]
