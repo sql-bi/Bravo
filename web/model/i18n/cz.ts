@@ -445,7 +445,6 @@ const locale: Locale = {
         [_.themeCtrlTitle]: "Změnit téma",
         [_.toggleTree]: "Přepnout strom",
         [_.traceId]: "ID stopy",
-        [_.unknownMessage]: "Byla přijata neplatná zpráva",
         [_.updateMessage]: "K dispozici je nová verze Bravo: {version}",
         [_.validating]: "Ověřování...",
         [_.version]: "Verze",

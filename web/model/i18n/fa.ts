@@ -449,7 +449,6 @@ const locale: Locale = {
         [_.themeCtrlTitle]: "تغییر تم",
         [_.toggleTree]: "مشاهده در نمای درختی",
         [_.traceId]: "شناسه ردیابی",
-        [_.unknownMessage]: "خطای نامعتبر دریافت شد",
         [_.updateMessage]: "نسخه جدید در دسترس می باشد: {version}",
         [_.validating]: "اعتبارسنجی...",
         [_.version]: "نسخه",

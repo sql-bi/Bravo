@@ -4,12 +4,10 @@
  * https://www.sqlbi.com
 */
 
-import { Dispatchable } from '../helpers/dispatchable';
 import { Dic, Utils } from '../helpers/utils';
 import { auth, debug, logger } from '../main';
 import { DocType } from '../model/doc';
 import { AppError, AppErrorType, AppProblem } from '../model/exceptions';
-import { /*TokenUpdateWebMessage,*/ WebMessage, WebMessageType } from '../model/message';
 import { PBICloudDataset, PBICloudDatasetConnectionMode } from '../model/pbi-dataset';
 import { FormattedMeasure, TabularDatabase, TabularDatabaseServer, TabularMeasure, TabularTable } from '../model/tabular';
 import { Account, SignInRequest } from './auth';
@@ -24,14 +22,6 @@ import { ModelChanges } from '../model/model-changes';
 import { CloudEnvironment } from '../model/pbi-cloud';
 import { PowerBISignin } from '../view/powerbi-signin';
 import { DialogResponse } from '../view/dialog';
-
-declare global {
-    
-    interface External {
-        receiveMessage(callback: { (message: any): void }): void
-        sendMessage(message: any): void
-    }
-}
 
 interface ApiRequest {
     action: string
@@ -241,7 +231,7 @@ export interface ApiLogSettings {
     dataLevel?: DiagnosticLevelType // Minimum diagnostic level required to log the obj data
 }
 
-export class Host extends Dispatchable {
+export class Host {
 
     static DEFAULT_TIMEOUT = 0;
 
@@ -254,37 +244,9 @@ export class Host extends Dispatchable {
     requests: Dic<ApiRequest>;
 
     constructor(address: string, apiKey: string | null) {
-        super();
-        this.listen();
         this.requests = {};
         this.address = address;
         this.apiKey = apiKey;
-    }
-
-    // Listen for events
-    listen() {
-        try {
-            window.external.receiveMessage(message => {
-
-                const webMessage = <WebMessage>JSON.parse(message);
-                if (!webMessage || !("type" in webMessage)) return;
-
-                try { logger.log("Message", { content: webMessage }); } catch (ignore) {}
-
-                this.trigger(WebMessageType[webMessage.type], webMessage);
-            });
-        } catch (ignore) {
-            // Ignore error
-        }
-    }
-
-    // Send message to host
-    send(message: any) {
-        try {
-            window.external.sendMessage(message);
-        } catch (e) {
-            // Ignore error
-        }
     }
 
     // Functions

@@ -445,7 +445,6 @@ const locale: Locale = {
         [_.themeCtrlTitle]: "Zmień motyw",
         [_.toggleTree]: "Przełącz widok drzewa",
         [_.traceId]: "Trace Id",
-        [_.unknownMessage]: "Odebrano nieprawidłowy komunikat",
         [_.updateMessage]: "Dostępna jest nowa wersja Bravo: {version}",
         [_.validating]: "Walidacja...",
         [_.version]: "Wersja",

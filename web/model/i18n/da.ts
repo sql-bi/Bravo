@@ -445,7 +445,6 @@ const locale: Locale = {
         [_.themeCtrlTitle]: "Skift tema",
         [_.toggleTree]: "Skift træ",
         [_.traceId]: "Sproings-id",
-        [_.unknownMessage]: "Ugyldig besked modtagetd",
         [_.updateMessage]: "En ny version af Bravo er tilgængelig: {version}",
         [_.validating]: "Validerer...",
         [_.version]: "Version",

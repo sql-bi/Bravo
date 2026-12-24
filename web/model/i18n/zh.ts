@@ -445,7 +445,6 @@ const locale: Locale = {
         [_.themeCtrlTitle]: "主题变更",
         [_.toggleTree]: "切换树形图",
         [_.traceId]: "跟踪ID",
-        [_.unknownMessage]: "收到的信息无效",
         [_.updateMessage]: "Bravo有可用的新版本: {version}",
         [_.validating]: "正在验证...",
         [_.version]: "版本",

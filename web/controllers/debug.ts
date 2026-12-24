@@ -4,9 +4,8 @@
  * https://www.sqlbi.com
 */
 import { Utils } from '../helpers/utils';
-import { host, notificationCenter } from '../main';
+import { notificationCenter } from '../main';
 import { AppError } from '../model/exceptions';
-import { WebMessage, WebMessageType } from '../model/message';
 import { Notify } from './notifications';
 
 export class Debug { 
@@ -34,19 +33,10 @@ export class Debug {
         if (!this.enabled) return;
 
         //window.setTimeout(()=> { this.sendTestNotification("This is a test notification"); }, 3000);
-        //window.setTimeout(()=> { this.sendUnknownWebMessage("Invalid"); }, 5000);
     }
 
     sendTestNotification(message: string) {
         notificationCenter.add(new Notify(message));
-    }
-
-    sendUnknownWebMessage(message: string) {
-        host.trigger(WebMessageType[WebMessageType.Unknown], <WebMessage>{
-            type: WebMessageType.Unknown,
-            exception: message,
-            message: "Additional details"
-        });
     }
 
     catchApiCall(action: string, data = {}): Promise<any> {

@@ -445,7 +445,6 @@ const locale: Locale = {
         [_.themeCtrlTitle]: "Αλλαγή θέματος",
         [_.toggleTree]: "Εναλλαγή σε δέντρο",
         [_.traceId]: "Αριθμός ίχνους",
-        [_.unknownMessage]: "Ένα μη έγκυρο μήνυμα λήφθηκε",
         [_.updateMessage]: "Μια νέα έκδοση του Bravo είναι διαθέσιμη: {version}",
         [_.validating]: "Έλεγχος εγκυρότητας...",
         [_.version]: "Έκδοση",

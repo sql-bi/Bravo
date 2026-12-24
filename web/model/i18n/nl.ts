@@ -445,7 +445,6 @@ const locale: Locale = {
         [_.themeCtrlTitle]: "Wijzig thema",
         [_.toggleTree]: "Schakelboom",
         [_.traceId]: "Traceer Id",
-        [_.unknownMessage]: "Ongeldig bericht ontvangen",
         [_.updateMessage]: "Een nieuwere versie van Bravo is beschikbaar: {version}",
         [_.validating]: "Valideren...",
         [_.version]: "Versie",

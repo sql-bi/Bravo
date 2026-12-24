@@ -444,7 +444,6 @@ const locale: Locale = {
         [_.themeCtrlTitle]: "Alterar Tema",
         [_.toggleTree]: "Alternar Árvore",
         [_.traceId]: "Id de Rastreio",
-        [_.unknownMessage]: "Recebida Mensagem Inválida",
         [_.updateMessage]: "Está disponível uma nova versão do Bravo: {version}",
         [_.validating]: "A validar...",
         [_.version]: "Versão",

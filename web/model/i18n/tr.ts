@@ -447,7 +447,6 @@ const locale: Locale = {
         [_.themeCtrlTitle]: "Temayı Değiştir",
         [_.toggleTree]: "Kırılımı Aç/Kapat",
         [_.traceId]: "İzleme Kimliği",
-        [_.unknownMessage]: "Geçersiz Mesaj Alındı",
         [_.updateMessage]: "Bravo'nun yeni bir sürümü mevcut: {version}",
         [_.validating]: "Doğrulanıyor...",
         [_.version]: "Sürüm",

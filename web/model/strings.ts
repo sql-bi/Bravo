@@ -450,7 +450,6 @@ export enum strings {
     themeCtrlTitle,
     toggleTree,
     traceId,
-    unknownMessage,
     updateMessage,
     validating,
     version,

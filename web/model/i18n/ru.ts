@@ -445,7 +445,6 @@ const locale: Locale = {
         [_.themeCtrlTitle]: "Сменить тему",
         [_.toggleTree]: "Переключить древо",
         [_.traceId]: "Id трассировки",
-        [_.unknownMessage]: "Получено недопустимое сообщение",
         [_.updateMessage]: "Доступна новая версия Bravo: {version}",
         [_.validating]: "Проверка...",
         [_.version]: "Версия",
