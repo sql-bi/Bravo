@@ -146,7 +146,6 @@ const locale: Locale = {
         [_.errorOperationFailedDetails]: "Παρουσιάστηκε σφάλμα. Δείτε τον πίνακα διαγνωστικών για λεπτομέρειες.",
         [_.errorPathNotFound]: "Το μονοπάτι δεν βρέθηκε ή δεν έχετε τα δικαιώματα να το ανοίξετε.",
         [_.errorReportConnectionUnsupportedConnectionException]: "Δημιουργήθηκε σφάλμα σύνδεσης με το Power BI Desktop Analysis Services instance.",
-        [_.errorReportConnectionUnsupportedDatabaseCollectionEmpty]: "Το Power BI Desktop Analysis Services instance δεν περιέχει κάποια βάση δεδομένων. Προσπάθησε να συνδεθείς σε μια αναφορά χρησιμοποιώντας το εικονίδιο του Bravo στα εξωτερικά εργαλεία του Power BI Desktop.",
         [_.errorReportConnectionUnsupportedProcessNotReady]: "Το Power BI Desktop προσπαθεί να ανοίξει ή το Analysis Services instance ακόμα δεν είναι σε κατάσταση λειτουργίας.", 
         [_.errorReportsEmptyListing]: "Δεν υπάρχουν διαθέσιμες ανοικτές αναφορές.",
         [_.errorRetry]: "Εκ νέου προσπάθεια",

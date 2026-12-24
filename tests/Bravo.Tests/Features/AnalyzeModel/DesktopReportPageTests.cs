@@ -2,6 +2,7 @@
 using System.Threading.Tasks;
 using Bravo.Core;
 using Bravo.Core.PowerBI.Desktop;
+using Bravo.Core.Startup;
 using Bravo.Shell;
 using Bravo.Tests.PowerBI.Desktop;
 using Bravo.Tests.Shared;
@@ -117,6 +118,27 @@ public sealed class DesktopReportPageTests : IAsyncLifetime
 
         await WaitForClosedReportAsync(webView);
         await WaitForColumnCountAsync(webView, 2);
+    });
+
+    [Fact]
+    public Task Poll_KeepsReportOpenAfterFailure() => UIThread.RunAsync(async () =>
+    {
+        await using var fixture = await MainFormFixture.StartAsync(
+            instanceDiscovery: _instanceDiscovery,
+            engineClient: _engineClient,
+            startupArguments: new StartupArguments(s_sales.Server, "Sales", Error: null));
+        using var window = fixture.CreateWindow();
+        // Unlike a report opened from the connect dialog, a startup report opens before the page requests the list.
+        var webView = await window.ShowHomePageAsync();
+        await WaitForColumnCountAsync(webView, 2);
+
+        await webView.ExecuteScriptAsync(
+            "window.fetch = () => { window.hasFailed = true; return Promise.reject(new Error()); }");
+        await PollAsync(webView);
+        await webView.WaitUntilAsync("window.hasFailed === true");
+
+        Assert.True(await webView.HasStateAsync(BadgeOfClosedReport, "hidden"));
+        Assert.False(await webView.HasStateAsync(SyncButton, "hidden"));
     });
 
     [Theory]

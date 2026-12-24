@@ -148,7 +148,6 @@ const locale: Locale = {
         [_.errorOperationFailedDetails]: "Bir hata oluştu. Ayrıntılar için tanılama paneline bakın.",
         [_.errorPathNotFound]: "Yol bulunamadı veya açma haklarınız yok.",
         [_.errorReportConnectionUnsupportedConnectionException]: "Power BI Desktop Analysis Services'e bağlanırken bir istisna oluştu.",
-        [_.errorReportConnectionUnsupportedDatabaseCollectionEmpty]: "Power BI Desktop Analysis Services herhangi bir veritabanı içermiyor. Power BI Desktop'un Yardımcı Araçları'ndaki Bravo simgesini kullanarak rapora bağlanmayı deneyin.",
         [_.errorReportConnectionUnsupportedProcessNotReady]: "Power BI Desktop açılıyor veya Analysis Services henüz hazır değil.",
         [_.errorReportsEmptyListing]: "Açılmamış rapor yok.",
         [_.errorRetry]: "Yeniden Dene",

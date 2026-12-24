@@ -146,7 +146,6 @@ const locale: Locale = {
         [_.errorOperationFailedDetails]: "Wystąpił błąd. Szczegóły znajdziesz w panelu diagnostyka.",
         [_.errorPathNotFound]: "Ścieżka nie znaleziono lub nie masz praw do jej otwarcia.",
         [_.errorReportConnectionUnsupportedConnectionException]: "Połączenie z instancją Power BI Desktop Analysis Services uruchomiło wyjątek.",
-        [_.errorReportConnectionUnsupportedDatabaseCollectionEmpty]: "Instancja Power BI Desktop Analysis Services nie zawiera żadnych baz danych. Spróbuj połączyć się z raportem używając ikony Bravo w zakładce narzędzia zewnętrzne Power BI Desktop.",
         [_.errorReportConnectionUnsupportedProcessNotReady]: "Power BI Desktop uruchamia się lub instancja Analysis Services nie jest jeszcze gotowa.", 
         [_.errorReportsEmptyListing]: "Brak dostępnych, nieotwartych raportów.",
         [_.errorRetry]: "Spróbuj ponownie",

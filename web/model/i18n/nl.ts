@@ -146,7 +146,6 @@ const locale: Locale = {
         [_.errorOperationFailedDetails]: "Er is een fout opgetreden. Zie het diagnostiekpaneel voor details.",
         [_.errorPathNotFound]: "Pad niet gevonden of u hebt niet de rechten om het te openen.",
         [_.errorReportConnectionUnsupportedConnectionException]: "Er is een fout opgetreden bij het verbinden naar de Power BI Desktop Analysis Services instance.",
-        [_.errorReportConnectionUnsupportedDatabaseCollectionEmpty]: "De Power BI Desktop Analysis Services instance bevat geen databases. Probeer verbinding te maken met het rapport met behulp van het Bravo-pictogram in de externe hulpprogramma's van Power BI Desktop.",
         [_.errorReportConnectionUnsupportedProcessNotReady]: "Power BI Desktop proces opent of de Analysis Services instance is nog niet gereed.", 
         [_.errorReportsEmptyListing]: "Geen ongeopende rapporten beschikbaar.",
         [_.errorRetry]: "Opnieuw proberen",

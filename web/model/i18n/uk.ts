@@ -147,7 +147,6 @@ const locale: Locale = {
         [_.errorOperationFailedDetails]: "Сталася помилка. Подробиці дивіться в панелі діагностика.",
         [_.errorPathNotFound]: "Шлях не знайдено або у вас немає прав на його відкриття.",
         [_.errorReportConnectionUnsupportedConnectionException]: "Виникло виключення при підключенні до екземпляру Power BI Desktop Analysis Services.",
-        [_.errorReportConnectionUnsupportedDatabaseCollectionEmpty]: "Екземпляр Power BI Desktop Analysis Services не містить жодних баз даних. Спробуйте підключитися до звіту за допомогою іконки Bravo в розділі Зовнішні інструменти Power BI Desktop.",
         [_.errorReportConnectionUnsupportedProcessNotReady]: "Запускається процес Power BI Desktop або екземпляр Analysis Services ще не готовий.", 
         [_.errorReportsEmptyListing]: "Невідкритих звітів немає.",
         [_.errorRetry]: "Спробувати повторно",

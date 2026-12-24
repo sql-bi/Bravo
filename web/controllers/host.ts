@@ -219,6 +219,12 @@ export interface ColumnInfo {
     isReferenced: boolean
 }
 
+// The report to open at startup and the problem to display, if any.
+export interface StartupInfo {
+    report?: PBIDesktopReport
+    problem?: ProblemDetails
+}
+
 export interface BravoUpdate {
     version?: string
     downloadUrl?: string
@@ -611,6 +617,10 @@ export class Host {
 
     changeTheme(theme: ThemeType) {
         return this.apiCall("api/ChangeTheme", { theme: theme });
+    }
+
+    getStartup() {
+        return <Promise<StartupInfo>>this.apiCall("api/startup", {}, {}, false);
     }
 
     getSettings() {

@@ -148,7 +148,6 @@ const locale: Locale = {
         [_.errorOperationFailedDetails]: "Une erreur s'est produite. Consultez le panneau diagnostics pour plus de détails.",
         [_.errorPathNotFound]: "Chemin non trouvé ou vous n'avez pas les droits de l'ouvrir.",
         [_.errorReportConnectionUnsupportedConnectionException]: "Une exception a été levée lors de la connexion à l'instance Analysis Services de Power BI Desktop.",
-        [_.errorReportConnectionUnsupportedDatabaseCollectionEmpty]: "L'instance Analysis Services de Power BI Desktop ne contient aucune base de données. Essayez de vous connecter au rapport via l'icône Bravo des outils externes de Power BI Desktop.",
         [_.errorReportConnectionUnsupportedProcessNotReady]: "Power BI Desktop est en train de démarrer ou l'instance Analysis Services n'est pas encore prête.", 
         [_.errorReportsEmptyListing]: "Aucun rapport disponible.",
         [_.errorRetry]: "Réessayer",

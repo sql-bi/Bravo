@@ -150,7 +150,6 @@ const locale: Locale = {
         [_.errorOperationFailedDetails]: "خطایی رخ داده است. برای جزئیات بیشتر پنل تشخیص را ببینید.",
         [_.errorPathNotFound]: "مسیر پیدا نشد یا دسترسی باز کردن آن را ندارید.",
         [_.errorReportConnectionUnsupportedConnectionException]: "در هنگام اتصال به Power BI Desktop Analysis Services instance خطایی رخ داده است.",
-        [_.errorReportConnectionUnsupportedDatabaseCollectionEmpty]: "سرویس Power BI Desktop Analysis Services instance شامل هیچ دیتابیسی نمی باشد. از طریق آیکون Bravo، منوی ابزارهای خارجی، به Power BI Desktop متصل شوید.",
         [_.errorReportConnectionUnsupportedProcessNotReady]: "فرآیند Power BI Desktop در حال اجرا بوده و یا Analysis Services instance هنوز آماده سرویس دهی نیست.", 
         [_.errorReportsEmptyListing]: "هیچ گزارش باز نشده ای موجود نیست.",
         [_.errorRetry]: "تلاش مجدد",

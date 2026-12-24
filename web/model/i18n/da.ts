@@ -146,7 +146,6 @@ const locale: Locale = {
         [_.errorOperationFailedDetails]: "Der opstod en fejl. Se panelet diagnostik for detaljer.",
         [_.errorPathNotFound]: "Sti ikke findes, eller du har ikke rettighederne til at åbne den.",
         [_.errorReportConnectionUnsupportedConnectionException]: "Der opstod en fejl under forbindelse til Power BI Desktop Analysis Services instansen.",
-        [_.errorReportConnectionUnsupportedDatabaseCollectionEmpty]: "Power BI Desktop Analysis Services instansen indeholder ingen databaser. Prøv at forbinde til rapporten ved at anvende Bravo-ikonet på båndet med Eksterne Værktøjer i Power BI Desktop.",
         [_.errorReportConnectionUnsupportedProcessNotReady]: "Power BI Desktop processen er ved at starte op eller Analysis Services instansen er endnu ikke klar.", 
         [_.errorReportsEmptyListing]: "Ingen uåbnede rapporter tilgængelige.",
         [_.errorRetry]: "Forsøg igen",

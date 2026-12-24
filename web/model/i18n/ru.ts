@@ -146,7 +146,6 @@ const locale: Locale = {
         [_.errorOperationFailedDetails]: "Произошла ошибка. Подробности смотрите в панели диагностика.",
         [_.errorPathNotFound]: "Путь не найден, или у вас нет права открыть его.",
         [_.errorReportConnectionUnsupportedConnectionException]: "При подключении к экземпляру Power BI Desktop Analysis Services возникла ошибка.",
-        [_.errorReportConnectionUnsupportedDatabaseCollectionEmpty]: "Power BI Desktop Analysis Services не содержит баз данных. Попробуйте подключиться к отчету с помощью значка Bravo во внешних инструментах Power BI Desktop.",
         [_.errorReportConnectionUnsupportedProcessNotReady]: "Процесс Power BI Desktop открывается или Analysis Services еще не готов.", 
         [_.errorReportsEmptyListing]: "No unopened reports available.",
         [_.errorRetry]: "Повторить",

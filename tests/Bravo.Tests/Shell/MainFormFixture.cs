@@ -6,6 +6,7 @@ using Bravo.Core;
 using Bravo.Core.Policies;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Core.Settings;
+using Bravo.Core.Startup;
 using Bravo.Core.Telemetry;
 using Bravo.Dialogs;
 using Bravo.Host;
@@ -25,14 +26,15 @@ public sealed class MainFormFixture : IAsyncLifetime
     private readonly UserDataFolders _userDataFolders = new();
 
     public MainFormFixture()
-        : this(policyReader: null, instanceDiscovery: null, engineClient: null)
+        : this(policyReader: null, instanceDiscovery: null, engineClient: null, startupArguments: null)
     {
     }
 
     private MainFormFixture(
         IPolicyReader? policyReader,
         IDesktopInstanceDiscovery? instanceDiscovery,
-        IDesktopEngineClient? engineClient)
+        IDesktopEngineClient? engineClient,
+        StartupArguments? startupArguments)
     {
         _dataFolder = _userDataFolders.Create();
         var builder = new BravoHostBuilder(new BravoHostOptions
@@ -44,6 +46,7 @@ public sealed class MainFormFixture : IAsyncLifetime
         builder.Services.AddSingleton<IInstallationSettings, NullInstallationSettings>();
         builder.Services.AddSingleton(policyReader ?? new NullPolicyReader());
         builder.Services.AddSingleton(instanceDiscovery ?? new NullDesktopInstanceDiscovery());
+        builder.Services.AddSingleton(startupArguments ?? StartupArguments.None);
         _host = builder.Build();
     }
 
@@ -63,14 +66,15 @@ public sealed class MainFormFixture : IAsyncLifetime
     internal UserSettingsFile SettingsFile => _host.Services.GetRequiredService<UserSettingsFile>();
 
     /// <summary>
-    /// Starts a host of its own for a test that needs policies or instances of Power BI Desktop.
+    /// Starts a dedicated host for a test that needs policies, Power BI Desktop instances or startup arguments.
     /// </summary>
     internal static async Task<MainFormFixture> StartAsync(
         IPolicyReader? policyReader = null,
         IDesktopInstanceDiscovery? instanceDiscovery = null,
-        IDesktopEngineClient? engineClient = null)
+        IDesktopEngineClient? engineClient = null,
+        StartupArguments? startupArguments = null)
     {
-        var fixture = new MainFormFixture(policyReader, instanceDiscovery, engineClient);
+        var fixture = new MainFormFixture(policyReader, instanceDiscovery, engineClient, startupArguments);
         await fixture.InitializeAsync();
 
         return fixture;

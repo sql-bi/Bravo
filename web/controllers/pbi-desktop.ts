@@ -35,11 +35,11 @@ export class PBIDesktop extends Dispatchable {
             .then(reports => {
                 // Sort reports - order is casually changed
                 this.reports = reports.sort((a, b) => a.id.localeCompare(b.id));
-            })
-            .catch(ignore => {
-                // Keep the last list: a call that fails says nothing about the reports.
-            })
-            .then(() => this.trigger("poll"));
+                this.trigger("poll");
+            }, ignore => {
+                // Keep the last known list and don't trigger the event. A failed request doesn't mean that the
+                // reports were closed.
+            });
     }
 
     // Returns the current entry of a report, or undefined if the report was closed.

@@ -378,6 +378,20 @@ export class App {
         this.openDoc(new Doc(report.name, DocType.pbix, report));
     }
 
+    openStartupReport() {
+        host.getStartup()
+            .then(startup => {
+                if (startup.report)
+                    this.openReport(startup.report);
+                if (startup.problem)
+                    throw AppError.InitFromProblem(startup.problem);
+            })
+            .catch((error: AppError) => {
+                new ErrorAlert(error).show();
+                logger.logError(error);
+            });
+    }
+
     openDoc(doc: Doc) {
         if (!this.switchToDoc(doc.id)) {
             let id = Utils.DOM.uniqueId();

@@ -148,7 +148,6 @@ const locale: Locale = {
         [_.errorOperationFailedDetails]: "Ein Fehler ist aufgetreten. Details finden Sie im Diagnosebereich.",
         [_.errorPathNotFound]: "Path nicht gefunden oder Sie haben nicht das Recht, es zu öffnen.",
         [_.errorReportConnectionUnsupportedConnectionException]: "Bei der Verbindung mit der Power BI Desktop Analysis Services-Instanz wurde eine Ausnahme ausgelöst.",
-        [_.errorReportConnectionUnsupportedDatabaseCollectionEmpty]: "Die Power BI Desktop Analysis Services-Instanz enthält keine Datenbanken. Versuchen Sie, über das Bravo-Symbol in den externen Tools von Power BI Desktop eine Verbindung zum Bericht herzustellen.",
         [_.errorReportConnectionUnsupportedProcessNotReady]: "Power BI Desktop-Prozess wird geöffnet oder die Analysis Services-Instanz ist noch nicht bereit.",
         [_.errorReportsEmptyListing]: "Keine ungeöffneten Berichte verfügbar.",
         [_.errorRetry]: "Wiederholen",

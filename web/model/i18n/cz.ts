@@ -146,7 +146,6 @@ const locale: Locale = {
         [_.errorOperationFailedDetails]: "Došlo k chybě. Podrobnosti najdete v panelu diagnostika.",
         [_.errorPathNotFound]: "Cesta nebyla nalezena nebo nemáte práva na její otevření.",
         [_.errorReportConnectionUnsupportedConnectionException]: "Při připojování k instanci Power BI Desktop Analysis Services byla vyvolána výjimka.",
-        [_.errorReportConnectionUnsupportedDatabaseCollectionEmpty]: "Instance Power BI Desktop Analysis Services neobsahuje žádné databáze. Zkuste se k sestavě připojit pomocí ikony Bravo v Externích nástrojích Power BI Desktopu.",
         [_.errorReportConnectionUnsupportedProcessNotReady]: "Otevírá se proces Power BI Desktopu nebo instance služby Analysis Services ještě není připravena.", 
         [_.errorReportsEmptyListing]: "Nejsou k dispozici žádné neotevřené chyby.",
         [_.errorRetry]: "Opakovat",

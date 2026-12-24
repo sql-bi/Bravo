@@ -25,7 +25,7 @@ const problemMessages: Dic<strings> = {
     "https://docs.sqlbi.com/bravo/problems/analyze-model/invalid-vpax-file": strings.errorVpaxFileImportError,
     "https://docs.sqlbi.com/bravo/problems/policies/read-failed": strings.errorPoliciesReadFailed,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/connection-failed": strings.errorReportConnectionUnsupportedConnectionException,
-    "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/live-connection": strings.errorReportConnectionUnsupportedDatabaseCollectionEmpty,
+    "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/live-connection": strings.errorReportLiveConnection,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/not-ready": strings.errorReportConnectionUnsupportedProcessNotReady,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/not-responding": strings.errorReportNotResponding,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/read-failed": strings.errorReportReadFailed,
@@ -33,6 +33,7 @@ const problemMessages: Dic<strings> = {
     "https://docs.sqlbi.com/bravo/problems/settings/invalid-file": strings.errorSettingsInvalidFile,
     "https://docs.sqlbi.com/bravo/problems/settings/invalid-values": strings.errorSettingsInvalidValues,
     "https://docs.sqlbi.com/bravo/problems/settings/save-failed": strings.errorUserSettingsSaveError,
+    "https://docs.sqlbi.com/bravo/problems/startup/invalid-arguments": strings.errorStartupInvalidArguments,
     [settingsReadFailedProblem]: strings.errorSettingsReadFailed
 };
 
