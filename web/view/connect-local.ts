@@ -40,7 +40,7 @@ export class ConnectLocal extends ConnectMenuItem {
             host.openPBIX()
                 .then(report => {
                     if (report) {
-                        this.dialog.data.doc = new Doc(report.reportName, DocType.pbix, report);
+                        this.dialog.data.doc = new Doc(report.name, DocType.pbix, report);
                         window.setTimeout(()=>{
                             this.dialog.trigger("action", "ok");
                         }, 3000); // The timeout is needed to avoid the 'Power BI Desktop process is opening...' error
@@ -69,7 +69,7 @@ export class ConnectLocal extends ConnectMenuItem {
 
     updateTable() {
 
-        let unopenedReports = pbiDesktop.reports.filter(report => (this.dialog.openDocIds.indexOf(Doc.getId(DocType.pbix, report)) == -1));
+        let unopenedReports = pbiDesktop.reports.filter(report => !report.isLoading && (this.dialog.openDocIds.indexOf(Doc.getId(DocType.pbix, report)) == -1));
 
         if (this.table) {
 
@@ -89,16 +89,16 @@ export class ConnectLocal extends ConnectMenuItem {
                 layout: "fitColumns",
                 placeholder: i18n(strings.errorReportsEmptyListing),
                 initialSort:[
-                    {column: "reportName", dir: "asc"}, 
+                    {column: "name", dir: "asc"}, 
                 ],
                 columns: [
                     { 
-                        field: "reportName", 
+                        field: "name", 
                         formatter: (cell) => {
                             // The name comes from the window title of another program, so don't put it into the markup.
                             const name = document.createElement("span");
                             name.classList.add("icon-pbix");
-                            name.textContent = (<PBIDesktopReport>cell.getData()).reportName;
+                            name.textContent = (<PBIDesktopReport>cell.getData()).name;
                             return name;
                         }
                     }
@@ -110,7 +110,7 @@ export class ConnectLocal extends ConnectMenuItem {
                 this.deselectRows();
 
                 let report = <PBIDesktopReport>row.getData();
-                this.dialog.data.doc = new Doc(report.reportName, DocType.pbix, report);
+                this.dialog.data.doc = new Doc(report.name, DocType.pbix, report);
                 
                 let rowElement = row.getElement();
                 rowElement.classList.add("row-active");

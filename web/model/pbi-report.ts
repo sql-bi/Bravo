@@ -4,15 +4,11 @@
  * https://www.sqlbi.com
 */
 
-import { ProblemDetails } from '../controllers/host';
 import { ASCompatibilityMode } from './tabular'
 
 export interface PBIDesktopReport {
-    reportName: string
-    serverName: string
-    databaseName?: string
+    id: string
+    name: string
+    isLoading: boolean
     compatibilityMode?: ASCompatibilityMode
-
-    // Why Bravo can't use the report, which then has no database.
-    problem?: ProblemDetails
 }

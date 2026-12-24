@@ -9,6 +9,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageVersion Include="Dax.Model.Extractor" Version="1.13.0" />
     <PackageVersion Include="Dax.Vpax" Version="1.13.0" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />

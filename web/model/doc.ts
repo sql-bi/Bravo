@@ -73,9 +73,7 @@ export class Doc {
                     //return `${type}_${dataset.databaseName}`;
 
                 case DocType.pbix:
-                    let report = (<PBIDesktopReport>sourceData);
-                    return `${type}_${report.serverName}_${report.databaseName}`;
-                    //return `${type}_${report.id}_${report.reportName}`;
+                    return `${type}_${(<PBIDesktopReport>sourceData).id}`;
             }
         }
         return Utils.Text.uuid();
@@ -132,7 +130,7 @@ export class Doc {
                         // Update report compatibility mode with the one in the response
                         this.sourceData.compatibilityMode = response[0].model.compatibilityMode;
 
-                        this.name = sanitizeHtml(this.sourceData.reportName, { allowedTags: [], allowedAttributes: {} });
+                        this.name = sanitizeHtml(this.sourceData.name, { allowedTags: [], allowedAttributes: {} });
 
                         return processResponse(response[0])
                     });

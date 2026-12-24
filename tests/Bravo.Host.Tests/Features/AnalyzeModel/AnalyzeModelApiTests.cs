@@ -6,8 +6,9 @@ using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Threading;
 using System.Threading.Tasks;
-using Bravo.Core.Features.AnalyzeModel;
+using Bravo.Core.PowerBI.Desktop;
 using Bravo.Host.Features.AnalyzeModel;
 using Bravo.Tests.Shared;
 using Dax.Vpax.Tools;
@@ -18,8 +19,96 @@ namespace Bravo.Host.Tests.Features.AnalyzeModel;
 public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
 {
     private const string InvalidVpaxFileType = "https://docs.sqlbi.com/bravo/problems/analyze-model/invalid-vpax-file";
+    private const string ReportId = "1000-50000";
 
     private readonly BravoHostFixture _fixture = fixture;
+
+    [Fact]
+    public async Task AnalyzeDesktopReport_ReturnsModelOfReport()
+    {
+        await using var fixture = await StartHostWithReportAsync(new FakeDesktopEngineClient());
+
+        using var response = await AnalyzeReportAsync(fixture);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await AssertSampleModelAsync(response);
+    }
+
+    [Fact]
+    public async Task AnalyzeDesktopReport_ReturnsProblemWithItsCause()
+    {
+        var engineClient = new FakeDesktopEngineClient
+        {
+            DaxModel = DesktopReportErrors.ReadFailed(new InvalidOperationException("The cause of the failure.")),
+        };
+        await using var fixture = await StartHostWithReportAsync(engineClient);
+
+        using var response = await AnalyzeReportAsync(fixture);
+
+        var problem = await response.ReadProblemAsync(HttpStatusCode.BadRequest);
+        Assert.Equal("https://docs.sqlbi.com/bravo/problems/power-bi/desktop/read-failed", problem.Type);
+        Assert.Equal("The cause of the failure.", problem.Detail);
+        Assert.Contains("exception", problem.Extensions);
+    }
+
+    [Fact]
+    public async Task AnalyzeDesktopReport_ReturnsProblemWithoutCause()
+    {
+        var engineClient = new FakeDesktopEngineClient
+        {
+            DaxModel = DesktopReportErrors.LiveConnection,
+        };
+        await using var fixture = await StartHostWithReportAsync(engineClient);
+
+        using var response = await AnalyzeReportAsync(fixture);
+
+        var problem = await response.ReadProblemAsync(HttpStatusCode.BadRequest);
+        Assert.Equal("https://docs.sqlbi.com/bravo/problems/power-bi/desktop/live-connection", problem.Type);
+        Assert.Null(problem.Detail);
+        Assert.DoesNotContain("exception", problem.Extensions);
+    }
+
+    [Fact]
+    public async Task AnalyzeDesktopReport_ReturnsProblemForClosedReport()
+    {
+        var engineClient = new FakeDesktopEngineClient();
+        await using var fixture = await StartHostWithReportAsync(engineClient);
+
+        using var response = await AnalyzeReportAsync(fixture, reportId: "1000-50001");
+
+        var problem = await response.ReadProblemAsync(HttpStatusCode.BadRequest);
+        Assert.Equal("https://docs.sqlbi.com/bravo/problems/power-bi/desktop/report-closed", problem.Type);
+        Assert.False(engineClient.ExtractionStarted.IsCompleted);
+    }
+
+    [Fact]
+    public async Task AnalyzeDesktopReport_StopsWhenRequestIsAborted()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var engineClient = new FakeDesktopEngineClient
+        {
+            IsFrozen = true,
+        };
+        await using var fixture = await StartHostWithReportAsync(engineClient);
+        using var requestCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var response = AnalyzeReportAsync(fixture, cancellationToken: requestCancellation.Token);
+        await engineClient.ExtractionStarted.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
+
+        await requestCancellation.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => response);
+        await engineClient.ExtractionCanceled.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
+    }
+
+    [Fact]
+    public async Task AnalyzeDesktopReport_RefusesRequestWithoutApiKey()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        using var response = await _fixture.AnonymousClient.PostAsync(GetAnalyzePath(ReportId), null, cancellationToken);
+
+        await response.ReadProblemAsync(HttpStatusCode.Unauthorized);
+    }
 
     [Fact]
     public async Task AnalyzeVpax_ReturnsModelInFile()
@@ -32,39 +121,7 @@ public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         // The web UI reads a response as JSON only when its content type starts with "application/json;".
         Assert.Equal("application/json; charset=utf-8", response.Content.Headers.ContentType?.ToString());
-        var model = JsonNode.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
-        var expected = JsonNode.Parse("""
-            {
-              "totalSize": 4000,
-              "columnCount": 2,
-              "unreferencedColumnCount": 1,
-              "tables": [
-                {
-                  "name": "Sales",
-                  "rowCount": 1000,
-                  "columns": [
-                    {
-                      "name": "Amount",
-                      "dataType": "decimal",
-                      "cardinality": 500,
-                      "totalSize": 3000,
-                      "weight": 0.75,
-                      "isReferenced": true
-                    },
-                    {
-                      "name": "Order Date",
-                      "dataType": "dateTime",
-                      "cardinality": 365,
-                      "totalSize": 1000,
-                      "weight": 0.25,
-                      "isReferenced": false
-                    }
-                  ]
-                }
-              ]
-            }
-            """);
-        Assert.True(JsonNode.DeepEquals(expected, model), model?.ToJsonString());
+        await AssertSampleModelAsync(response);
     }
 
     [Fact]
@@ -177,6 +234,70 @@ public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
 
         await response.ReadProblemAsync(HttpStatusCode.Unauthorized);
         Assert.Equal("Bearer", response.Headers.WwwAuthenticate.ToString());
+    }
+
+    private static Task<HttpResponseMessage> AnalyzeReportAsync(
+        BravoHostFixture fixture,
+        string reportId = ReportId,
+        CancellationToken? cancellationToken = null)
+    {
+        return fixture.Client.PostAsync(
+            GetAnalyzePath(reportId),
+            content: null,
+            cancellationToken ?? TestContext.Current.CancellationToken);
+    }
+
+    private static string GetAnalyzePath(string reportId)
+    {
+        return $"/api/power-bi/desktop/reports/{reportId}/analyze";
+    }
+
+    /// <summary>
+    /// Starts a host that finds one open report, whose id is <see cref="ReportId"/>.
+    /// </summary>
+    private static Task<BravoHostFixture> StartHostWithReportAsync(FakeDesktopEngineClient engineClient)
+    {
+        var instanceDiscovery = new FakeDesktopInstanceDiscovery(new DesktopInstance(1000, 50000, "Sales"));
+
+        return BravoHostFixture.StartAsync(instanceDiscovery: instanceDiscovery, engineClient: engineClient);
+    }
+
+    private static async Task AssertSampleModelAsync(HttpResponseMessage response)
+    {
+        var content = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        var model = JsonNode.Parse(content);
+        var expected = JsonNode.Parse("""
+            {
+              "totalSize": 4000,
+              "columnCount": 2,
+              "unreferencedColumnCount": 1,
+              "tables": [
+                {
+                  "name": "Sales",
+                  "rowCount": 1000,
+                  "columns": [
+                    {
+                      "name": "Amount",
+                      "dataType": "decimal",
+                      "cardinality": 500,
+                      "totalSize": 3000,
+                      "weight": 0.75,
+                      "isReferenced": true
+                    },
+                    {
+                      "name": "Order Date",
+                      "dataType": "dateTime",
+                      "cardinality": 365,
+                      "totalSize": 1000,
+                      "weight": 0.25,
+                      "isReferenced": false
+                    }
+                  ]
+                }
+              ]
+            }
+            """);
+        Assert.True(JsonNode.DeepEquals(expected, model), content);
     }
 
     private static MultipartFormDataContent CreateContent(byte[] file)

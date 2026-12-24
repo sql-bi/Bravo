@@ -7,7 +7,7 @@ internal static class DesktopServiceCollectionExtensions
 {
     /// <summary>
     /// Adds <see cref="DesktopReportProvider"/>. The program that runs the host must add an
-    /// <see cref="IDesktopInstanceDiscovery"/>.
+    /// <see cref="IDesktopEngineClient"/> and an <see cref="IDesktopInstanceDiscovery"/>.
     /// </summary>
     public static IServiceCollection AddPowerBIDesktop(this IServiceCollection services)
     {

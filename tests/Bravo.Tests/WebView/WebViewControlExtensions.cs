@@ -23,6 +23,14 @@ internal static class WebViewControlExtensions
         return JsonSerializer.Deserialize<string>(json);
     }
 
+    /// <summary>
+    /// Determines whether an element has a state, such as hidden, disabled or checked.
+    /// </summary>
+    public static async Task<bool> HasStateAsync(this WebViewControl webView, string selector, string state)
+    {
+        return await webView.ExecuteScriptAsync($"document.querySelector('{selector}').{state}") == "true";
+    }
+
     public static void KillProcesses(this WebViewControl webView, CoreWebView2ProcessKind kind)
     {
         var processes = webView.CoreWebView2.Environment.GetProcessInfos().Where(process => process.Kind == kind);
@@ -55,6 +63,16 @@ internal static class WebViewControlExtensions
         {
             completed.TrySetResult(e);
         }
+    }
+
+    /// <summary>
+    /// Waits for an element and returns its text.
+    /// </summary>
+    public static async Task<string?> ReadTextAsync(this WebViewControl webView, string selector)
+    {
+        await webView.WaitUntilAsync($"document.querySelector('{selector}') !== null");
+
+        return await webView.EvaluateAsync($"document.querySelector('{selector}').innerText");
     }
 
     /// <summary>

@@ -35,7 +35,7 @@ export class PBIDesktop extends Dispatchable {
         const processReponse = (reports: PBIDesktopReport[]) => {
 
             // Sort reports - order is casually changed
-            reports.sort((a, b) => a.serverName.localeCompare(b.serverName));
+            reports.sort((a, b) => a.id.localeCompare(b.id));
             const changed = (!deepEqual(reports, this.reports));
 
             this.reports = reports;

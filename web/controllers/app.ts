@@ -399,7 +399,7 @@ export class App {
     }
 
     openReport(report: PBIDesktopReport) {
-        this.openDoc(new Doc(report.reportName, DocType.pbix, report));
+        this.openDoc(new Doc(report.name, DocType.pbix, report));
     }
 
     openDataset(dataset: PBICloudDataset) {

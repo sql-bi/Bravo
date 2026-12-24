@@ -39,8 +39,8 @@ public sealed class PoliciesPageTests
 
         foreach (var (_, control) in s_options)
         {
-            Assert.Equal(policy, await HasStateAsync(webView, control, "checked"));
-            Assert.True(await HasStateAsync(webView, control, "disabled"), control);
+            Assert.Equal(policy, await webView.HasStateAsync(control, "checked"));
+            Assert.True(await webView.HasStateAsync(control, "disabled"), control);
         }
 
         Assert.Equal($"{s_options.Length}", await webView.ExecuteScriptAsync(NoticeCount));
@@ -59,7 +59,7 @@ public sealed class PoliciesPageTests
         Assert.Equal("0", await webView.ExecuteScriptAsync(NoticeCount));
         foreach (var (_, control) in s_options)
         {
-            Assert.True(await HasStateAsync(webView, control, "checked"), control);
+            Assert.True(await webView.HasStateAsync(control, "checked"), control);
             await webView.ClickAsync(control);
         }
 
@@ -89,17 +89,11 @@ public sealed class PoliciesPageTests
 
         var webView = await window.ShowPageAsync();
 
-        await webView.WaitUntilAsync("document.querySelector('.error-scene') !== null");
-        var text = await webView.EvaluateAsync("document.querySelector('.root').innerText");
+        var text = await webView.ReadTextAsync(".error-scene");
         Assert.Contains("Bravo can't start because it can't read your organization's group policies", text);
         Assert.Contains("Access is denied.", text);
         Assert.Equal("false", await webView.ExecuteScriptAsync("document.querySelector('.welcome') !== null"));
     });
-
-    private static async Task<bool> HasStateAsync(WebViewControl webView, string selector, string state)
-    {
-        return await webView.ExecuteScriptAsync($"document.querySelector('{selector}').{state}") == "true";
-    }
 
     private static bool?[] ReadChoices(MainFormFixture fixture)
     {

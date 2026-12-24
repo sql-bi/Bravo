@@ -1,24 +1,15 @@
 ﻿using Bravo.Core.PowerBI.Desktop;
-using Bravo.Host.Diagnostics;
-using Microsoft.AspNetCore.Mvc;
 
 namespace Bravo.Host.PowerBI.Desktop;
 
 /// <summary>
-/// A report that is open in Power BI Desktop, with its database or the problem that keeps Bravo from using it.
+/// A report that is open in Power BI Desktop. Bravo finds out whether it can use the report's model only when an
+/// operation reads it.
 /// </summary>
-internal sealed record DesktopReportInfo(
-    string ReportName,
-    string ServerName,
-    string? DatabaseName,
-    ProblemDetails? Problem)
+internal sealed record DesktopReportInfo(string Id, string Name, bool IsLoading)
 {
     public DesktopReportInfo(DesktopReport report)
-        : this(
-            report.Name,
-            report.Server,
-            report.Database.IsSuccess ? report.Database.Value : null,
-            report.Database.Error?.ToProblemDetails())
+        : this(report.Id, report.Name, report.IsLoading)
     {
     }
 }

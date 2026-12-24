@@ -25,11 +25,14 @@ public sealed class MainFormFixture : IAsyncLifetime
     private readonly UserDataFolders _userDataFolders = new();
 
     public MainFormFixture()
-        : this(policyReader: null, instanceDiscovery: null)
+        : this(policyReader: null, instanceDiscovery: null, engineClient: null)
     {
     }
 
-    private MainFormFixture(IPolicyReader? policyReader, IDesktopInstanceDiscovery? instanceDiscovery)
+    private MainFormFixture(
+        IPolicyReader? policyReader,
+        IDesktopInstanceDiscovery? instanceDiscovery,
+        IDesktopEngineClient? engineClient)
     {
         _dataFolder = _userDataFolders.Create();
         var builder = new BravoHostBuilder(new BravoHostOptions
@@ -37,6 +40,7 @@ public sealed class MainFormFixture : IAsyncLifetime
             DataFolder = new DataFolder(_dataFolder),
         });
         builder.Services.AddShell();
+        builder.Services.AddSingleton(engineClient ?? new NullDesktopEngineClient());
         builder.Services.AddSingleton<IInstallationSettings, NullInstallationSettings>();
         builder.Services.AddSingleton(policyReader ?? new NullPolicyReader());
         builder.Services.AddSingleton(instanceDiscovery ?? new NullDesktopInstanceDiscovery());
@@ -63,9 +67,10 @@ public sealed class MainFormFixture : IAsyncLifetime
     /// </summary>
     internal static async Task<MainFormFixture> StartAsync(
         IPolicyReader? policyReader = null,
-        IDesktopInstanceDiscovery? instanceDiscovery = null)
+        IDesktopInstanceDiscovery? instanceDiscovery = null,
+        IDesktopEngineClient? engineClient = null)
     {
-        var fixture = new MainFormFixture(policyReader, instanceDiscovery);
+        var fixture = new MainFormFixture(policyReader, instanceDiscovery, engineClient);
         await fixture.InitializeAsync();
 
         return fixture;

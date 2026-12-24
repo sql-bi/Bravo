@@ -12,14 +12,14 @@ public sealed class DesktopInstanceDiscoveryTests
     {
         var instances = new AnalysisServicesInstance[]
         {
-            new(AnalysisServicesInstanceType.PowerBIDesktop, SessionId: 1, Port: 50001, WindowTitle: "Sales"),
-            new(AnalysisServicesInstanceType.PowerBIDesktop, SessionId: 2, Port: 50002, WindowTitle: "Budget"),
-            new(AnalysisServicesInstanceType.VisualStudio, SessionId: 1, Port: 50003, WindowTitle: "Stock"),
-            new(AnalysisServicesInstanceType.WindowsService, SessionId: 0, Port: 2383, WindowTitle: ""),
+            new(AnalysisServicesInstanceType.PowerBIDesktop, ProcessId: 1001, SessionId: 1, Port: 50001, "Sales"),
+            new(AnalysisServicesInstanceType.PowerBIDesktop, ProcessId: 1002, SessionId: 2, Port: 50002, "Budget"),
+            new(AnalysisServicesInstanceType.VisualStudio, ProcessId: 1003, SessionId: 1, Port: 50003, "Stock"),
+            new(AnalysisServicesInstanceType.WindowsService, ProcessId: 1004, SessionId: 0, Port: 2383, ""),
         };
 
         var desktopInstances = DesktopInstanceDiscovery.SelectInstances(instances, sessionId: 1);
 
-        Assert.Equal([new DesktopInstance(50001, "Sales")], desktopInstances);
+        Assert.Equal([new DesktopInstance(1001, 50001, "Sales")], desktopInstances);
     }
 }

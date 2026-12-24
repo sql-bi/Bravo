@@ -1,10 +1,8 @@
 ﻿using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Bravo.Core.PowerBI.Desktop;
-using Bravo.Host.PowerBI.Desktop;
 using Bravo.Tests.Shared;
 using Xunit;
 
@@ -35,52 +33,15 @@ public sealed class DesktopReportApiTests(BravoHostFixture fixture)
     }
 
     [Fact]
-    public async Task GetReports_ReturnsProblemOfReportWithFailedConnection()
+    public async Task GetReports_ReturnsOpenReports()
     {
-        // Nothing can listen on port 0, so the connection fails at once.
-        var instance = new DesktopInstance(EnginePort: 0, "Sales");
-        var instanceDiscovery = new FakeDesktopInstanceDiscovery(instance);
+        var instanceDiscovery = new FakeDesktopInstanceDiscovery(new DesktopInstance(1000, 50000, "Sales"));
         await using var fixture = await BravoHostFixture.StartAsync(instanceDiscovery: instanceDiscovery);
 
         var reports = await GetReportsAsync(fixture);
 
-        var report = Assert.Single(reports)!.AsObject();
-        Assert.Equal("Sales", (string?)report["reportName"]);
-        Assert.Equal("localhost:0", (string?)report["serverName"]);
-        Assert.False(report.ContainsKey("databaseName"));
-        var problem = report["problem"]!;
-        Assert.Equal(
-            "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/connection-failed",
-            (string?)problem["type"]);
-        Assert.Equal("Bravo can't connect to the report's model.", (string?)problem["title"]);
-        Assert.NotNull(problem["exception"]);
-    }
-
-    [Fact]
-    public void DesktopReportInfo_HasDatabaseOfUsableReport()
-    {
-        var report = new DesktopReport("Sales", "localhost:50000", "Model");
-
-        var info = Serialize(new DesktopReportInfo(report));
-
-        var expected = JsonNode.Parse("""
-            { "reportName": "Sales", "serverName": "localhost:50000", "databaseName": "Model" }
-            """);
-        Assert.True(JsonNode.DeepEquals(expected, info), info?.ToJsonString());
-    }
-
-    [Fact]
-    public void DesktopReportInfo_HasProblemOfReportWithLiveConnection()
-    {
-        var error = DesktopReportErrors.LiveConnection;
-        var report = new DesktopReport("Sales", "localhost:50000", error);
-
-        var info = Serialize(new DesktopReportInfo(report))!.AsObject();
-
-        Assert.False(info.ContainsKey("databaseName"));
-        Assert.Equal(
-            "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/live-connection",
-            (string?)info["problem"]!["type"]);
+        var expected = JsonNode.Parse("""[{ "id": "1000-50000", "name": "Sales", "isLoading": false }]""");
+        Assert.True(JsonNode.DeepEquals(expected, reports), reports.ToJsonString());
     }
 
     private static async Task<JsonArray> GetReportsAsync(BravoHostFixture fixture)
@@ -90,10 +51,5 @@ public sealed class DesktopReportApiTests(BravoHostFixture fixture)
             TestContext.Current.CancellationToken);
 
         return reports!;
-    }
-
-    private JsonNode? Serialize(DesktopReportInfo info)
-    {
-        return JsonSerializer.SerializeToNode(info, _fixture.SerializerOptions);
     }
 }

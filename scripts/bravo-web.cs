@@ -49,6 +49,7 @@ internal static class Program
         var builder = new BravoHostBuilder(options);
         // The script also runs on Linux, so even on Windows it ignores the open reports, the computer's group policies
         // and what the user chose in the installer.
+        builder.Services.AddSingleton<IDesktopEngineClient, NullDesktopEngineClient>();
         builder.Services.AddSingleton<IDesktopInstanceDiscovery, NullDesktopInstanceDiscovery>();
         builder.Services.AddSingleton<IInstallationSettings, NullInstallationSettings>();
         builder.Services.AddSingleton<IPolicyReader, NullPolicyReader>();

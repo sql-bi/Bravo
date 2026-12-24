@@ -512,24 +512,8 @@ export class Host extends Dispatchable {
     getModelFromReport(report: PBIDesktopReport)  {
         const logSettings: ApiLogSettings = {};
 
-        return this.validateReportConnection(report)
-            .then(report => {
-                return this.apiCall("api/GetModelFromReport", report, { method: "POST" }, true, logSettings)
-                    .then(database => <[TabularDatabase, PBIDesktopReport]>[database, report]);
-            });
-    }
-
-    validateReportConnection(report: PBIDesktopReport): Promise<PBIDesktopReport> {
-        const logSettings: ApiLogSettings = {};
-
-        return new Promise((resolve, reject) => {
-            if (report.problem) {
-                this.apiLog("api/GetModelFromReport", report, logSettings);
-                reject(AppError.InitFromProblem(report.problem));
-            } else {
-                resolve(report);
-            }
-        });
+        return this.apiCall("api/GetModelFromReport", report, { method: "POST" }, true, logSettings)
+            .then(database => <[TabularDatabase, PBIDesktopReport]>[database, report]);
     }
 
     getModelFromDataset(dataset: PBICloudDataset) {

@@ -25,6 +25,7 @@ public sealed class AnalysisServicesInstanceTests
         Assert.DoesNotContain(instancesBefore, instance => instance.Port == port);
         var instance = Assert.Single(instances, instance => instance.Port == port);
         Assert.Equal(AnalysisServicesInstanceType.Unknown, instance.Type);
+        Assert.Equal(process.Id, instance.ProcessId);
         Assert.Equal(process.SessionId, instance.SessionId);
     }
 

@@ -1,4 +1,5 @@
-﻿using Bravo.Core.Policies;
+﻿using System;
+using Bravo.Core.Policies;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Core.Telemetry;
 using Bravo.Platform.Windows.Installation;
@@ -11,36 +12,18 @@ namespace Bravo.Platform.Windows.Tests;
 
 public sealed class ServiceCollectionExtensionsTests
 {
-    [Fact]
-    public void AddWindowsPlatform_AddsDesktopInstanceDiscovery()
+    [Theory]
+    [InlineData(typeof(IDesktopEngineClient), typeof(DesktopEngineClient))]
+    [InlineData(typeof(IDesktopInstanceDiscovery), typeof(DesktopInstanceDiscovery))]
+    [InlineData(typeof(IInstallationSettings), typeof(RegistryInstallationSettings))]
+    [InlineData(typeof(IPolicyReader), typeof(RegistryPolicyReader))]
+    public void AddWindowsPlatform_AddsService(Type serviceType, Type implementationType)
     {
         var services = new ServiceCollection();
 
         services.AddWindowsPlatform();
 
-        var service = Assert.Single(services, service => service.ServiceType == typeof(IDesktopInstanceDiscovery));
-        Assert.Equal(typeof(DesktopInstanceDiscovery), service.ImplementationType);
-    }
-
-    [Fact]
-    public void AddWindowsPlatform_AddsInstallationSettings()
-    {
-        var services = new ServiceCollection();
-
-        services.AddWindowsPlatform();
-
-        var service = Assert.Single(services, service => service.ServiceType == typeof(IInstallationSettings));
-        Assert.Equal(typeof(RegistryInstallationSettings), service.ImplementationType);
-    }
-
-    [Fact]
-    public void AddWindowsPlatform_AddsPolicyReader()
-    {
-        var services = new ServiceCollection();
-
-        services.AddWindowsPlatform();
-
-        var service = Assert.Single(services, service => service.ServiceType == typeof(IPolicyReader));
-        Assert.Equal(typeof(RegistryPolicyReader), service.ImplementationType);
+        var service = Assert.Single(services, service => service.ServiceType == serviceType);
+        Assert.Equal(implementationType, service.ImplementationType);
     }
 }

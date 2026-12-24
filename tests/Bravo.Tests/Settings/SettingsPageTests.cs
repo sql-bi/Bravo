@@ -79,8 +79,7 @@ public sealed class SettingsPageTests(MainFormFixture fixture) : IClassFixture<M
 
         var webView = await window.ShowHomePageAsync();
 
-        await webView.WaitUntilAsync(HasErrorDialog);
-        var text = await webView.EvaluateAsync("document.querySelector('#dialog-error').innerText");
+        var text = await webView.ReadTextAsync("#dialog-error");
         Assert.Contains("usersettings.backup.json", text);
         Assert.Contains(details, text);
     });
@@ -133,9 +132,7 @@ public sealed class SettingsPageTests(MainFormFixture fixture) : IClassFixture<M
         await GiveTimeToSaveAsync();
 
         Assert.Equal("1", await webView.ExecuteScriptAsync("document.querySelectorAll('#dialog-error').length"));
-        Assert.Contains(
-            "Unable to save the settings.",
-            await webView.EvaluateAsync("document.querySelector('#dialog-error').innerText"));
+        Assert.Contains("Unable to save the settings.", await webView.ReadTextAsync("#dialog-error"));
     });
 
     [Fact]

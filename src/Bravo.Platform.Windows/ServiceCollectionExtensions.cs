@@ -12,6 +12,7 @@ internal static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddWindowsPlatform(this IServiceCollection services)
     {
+        services.AddSingleton<IDesktopEngineClient, DesktopEngineClient>();
         services.AddSingleton<IDesktopInstanceDiscovery, DesktopInstanceDiscovery>();
         services.AddSingleton<IInstallationSettings, RegistryInstallationSettings>();
         services.AddSingleton<IPolicyReader, RegistryPolicyReader>();

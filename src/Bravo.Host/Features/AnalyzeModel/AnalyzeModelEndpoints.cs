@@ -1,4 +1,8 @@
-﻿using Bravo.Core.Features.AnalyzeModel;
+﻿using System.Threading;
+using System.Threading.Tasks;
+using Bravo.Core.Features.AnalyzeModel;
+using Bravo.Core.Features.AnalyzeModel.DataModel;
+using Bravo.Core.PowerBI.Desktop;
 using Bravo.Host.Diagnostics;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -25,11 +29,22 @@ internal static class AnalyzeModelEndpoints
 
     public static void MapAnalyzeModelEndpoints(this IEndpointRouteBuilder endpoints)
     {
+        endpoints.MapPost("/power-bi/desktop/reports/{reportId}/analyze", AnalyzeDesktopReportAsync);
         endpoints.MapPost("/vpax/analyze", AnalyzeVpax)
             // Antiforgery protects requests that a browser authenticates with its cookies. The API accepts only the key
             // in the Authorization header, which a page of another site can't send.
             .DisableAntiforgery()
             .WithMetadata(new RequestSizeLimitAttribute(MaxRequestSize));
+    }
+
+    private static async Task<Results<Ok<ModelInfo>, ProblemHttpResult>> AnalyzeDesktopReportAsync(
+        string reportId,
+        DesktopReportProvider reportProvider,
+        CancellationToken cancellationToken)
+    {
+        var result = await reportProvider.GetDaxModelAsync(reportId, cancellationToken);
+
+        return result.ToHttpResult(daxModel => new ModelInfo(new Model(daxModel)));
     }
 
     private static Results<Ok<ModelInfo>, ProblemHttpResult> AnalyzeVpax(IFormFile file)

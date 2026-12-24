@@ -9,6 +9,7 @@ namespace Bravo.Platform.Windows.AnalysisServices;
 /// An instance of Analysis Services that is running on this computer and accepts connections.
 /// </summary>
 /// <param name="Type">The type of instance, which depends on the program that started it.</param>
+/// <param name="ProcessId">The id of the instance's process.</param>
 /// <param name="SessionId">The Windows session of the instance. A Windows service runs in session 0.</param>
 /// <param name="Port">The TCP port on which the instance accepts connections.</param>
 /// <param name="WindowTitle">
@@ -16,6 +17,7 @@ namespace Bravo.Platform.Windows.AnalysisServices;
 /// </param>
 internal sealed record AnalysisServicesInstance(
     AnalysisServicesInstanceType Type,
+    int ProcessId,
     int SessionId,
     int Port,
     string WindowTitle)
@@ -43,7 +45,7 @@ internal sealed record AnalysisServicesInstance(
             var type = GetInstanceType(parent?.ProcessName);
             var windowTitle = parent?.MainWindowTitle ?? "";
 
-            instances.Add(new AnalysisServicesInstance(type, process.SessionId, port, windowTitle));
+            instances.Add(new AnalysisServicesInstance(type, process.Id, process.SessionId, port, windowTitle));
         }
 
         return instances;

@@ -6,28 +6,41 @@ using System.Threading.Tasks;
 namespace Bravo.Core.PowerBI.Desktop;
 
 /// <summary>
-/// Provides the reports that are open in Power BI Desktop, except those that are still loading.
+/// Provides the reports that are open in Power BI Desktop, and their models.
 /// </summary>
-internal sealed class DesktopReportProvider(IDesktopInstanceDiscovery instanceDiscovery)
+internal sealed class DesktopReportProvider(
+    IDesktopEngineClient engineClient,
+    IDesktopInstanceDiscovery instanceDiscovery)
 {
-    private readonly DesktopEngineClient _engineClient = new();
+    private readonly IDesktopEngineClient _engineClient = engineClient;
     private readonly IDesktopInstanceDiscovery _instanceDiscovery = instanceDiscovery;
+
+    public async Task<Result<Dax.Metadata.Model>> GetDaxModelAsync(string reportId, CancellationToken cancellationToken)
+    {
+        var instance = _instanceDiscovery.GetInstances().SingleOrDefault(instance => instance.Id == reportId);
+        if (instance is null)
+        {
+            return DesktopReportErrors.ReportClosed;
+        }
+
+        return await _engineClient.GetDaxModelAsync(instance, cancellationToken);
+    }
 
     public async Task<IReadOnlyList<DesktopReport>> GetReportsAsync(CancellationToken cancellationToken)
     {
         var instances = _instanceDiscovery.GetInstances();
-        // Ask all of them at once, so that a slow instance doesn't hold up the others.
-        var reports = await Task.WhenAll(instances.Select(instance => GetReportAsync(instance, cancellationToken)));
 
-        return [.. reports.OfType<DesktopReport>()];
+        // Ask all of them at once, so that a slow instance doesn't hold up the others.
+        return await Task.WhenAll(instances.Select(instance => GetReportAsync(instance, cancellationToken)));
     }
 
-    private async Task<DesktopReport?> GetReportAsync(
-        DesktopInstance instance,
-        CancellationToken cancellationToken)
+    private async Task<DesktopReport> GetReportAsync(DesktopInstance instance, CancellationToken cancellationToken)
     {
-        var databases = await _engineClient.GetDatabaseNamesAsync(instance.Server, cancellationToken);
+        var title = instance.Title;
+        var name = title.ReportName.Length > 0 ? title.ReportName : instance.Server;
+        // The title alone can't tell a report that is loading from one that was never saved.
+        var isLoading = title.MayBeLoading && !await _engineClient.HasModelAsync(instance, cancellationToken);
 
-        return DesktopReport.Create(instance, databases);
+        return new DesktopReport(instance.Id, name, isLoading);
     }
 }

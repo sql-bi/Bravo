@@ -23,6 +23,6 @@ internal sealed class DesktopInstanceDiscovery : IDesktopInstanceDiscovery
         return [.. instances
             .Where(instance => instance.Type == AnalysisServicesInstanceType.PowerBIDesktop)
             .Where(instance => instance.SessionId == sessionId)
-            .Select(instance => new DesktopInstance(instance.Port, instance.WindowTitle))];
+            .Select(instance => new DesktopInstance(instance.ProcessId, instance.Port, instance.WindowTitle))];
     }
 }
