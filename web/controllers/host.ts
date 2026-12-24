@@ -509,11 +509,13 @@ export class Host extends Dispatchable {
         return <Promise<TabularDatabase>>this.apiCall("api/GetModelFromVpax", {}, { method: "POST", body: formData, headers: { /* IMPORTANT: empty so browser sets multipart boundary */ } }, true, logSettings);
     }
 
-    getModelFromReport(report: PBIDesktopReport)  {
+    analyzeReport(report: PBIDesktopReport) {
         const logSettings: ApiLogSettings = {};
 
-        return this.apiCall("api/GetModelFromReport", report, { method: "POST" }, true, logSettings)
-            .then(database => <[TabularDatabase, PBIDesktopReport]>[database, report]);
+        return <Promise<ModelInfo>>this.apiCall(`api/power-bi/desktop/reports/${report.id}/analyze`, {}, { method: "POST" }, false, logSettings);
+    }
+    abortAnalyzeReport(report: PBIDesktopReport) {
+        this.apiAbortByAction(`api/power-bi/desktop/reports/${report.id}/analyze`);
     }
 
     getModelFromDataset(dataset: PBICloudDataset) {

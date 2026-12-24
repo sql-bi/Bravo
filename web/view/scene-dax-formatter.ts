@@ -550,7 +550,6 @@ export class DaxFormatterScene extends DocScene {
         formatOptions.autoLineBreakStyle = this.doc.model.autoLineBreakStyle;
 
         formatOptions.databaseName = this.doc.model.name;
-        //formatOptions.compatibilityMode = this.doc.model.compatibilityMode;
         formatOptions.compatibilityLevel = this.doc.model.compatibilityLevel;
         formatOptions.serverName = this.doc.model.serverName;
         formatOptions.serverVersion = this.doc.model.serverVersion;

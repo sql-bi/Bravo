@@ -37,7 +37,7 @@ export class AnalyzeModelScene extends DocScene {
 
     table: Tabulator;
     chart: Chart;
-    topSize = { tables: 0, columns: 0 };
+    topSize: { tables: number, columns: number };
     searchBox: HTMLInputElement;
     collapseAll: HTMLElement;
     expandAll: HTMLElement;
@@ -202,6 +202,7 @@ export class AnalyzeModelScene extends DocScene {
 
     updateData() {
 
+        this.topSize = { tables: 0, columns: 0 };
         this.fullData = this.doc.model.columns;
         this.aggregatedData = this.aggregateData(this.fullData);
         this.nestedData = this.nestData(this.fullData);

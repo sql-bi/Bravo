@@ -9,6 +9,7 @@ import { Utils, _, __ } from '../helpers/utils';
 import { Doc, DocType } from '../model/doc';
 import { strings } from '../model/strings';
 import { PBIDesktopReport } from '../model/pbi-report';
+import { deepEqual } from 'fast-equals';
 import { Tabulator } from 'tabulator-tables';
 import { ConnectMenuItem } from './connect-item';
 import { i18n } from '../model/i18n';
@@ -17,6 +18,7 @@ export class ConnectLocal extends ConnectMenuItem {
 
     table: Tabulator;
     tableId: string;
+    unopenedReports: PBIDesktopReport[];
     waitForReportOpenTimeout: number;
 
     render(element: HTMLElement) {
@@ -53,23 +55,21 @@ export class ConnectLocal extends ConnectMenuItem {
                 });
         });
 
-        let updateOnChange = false;
-        pbiDesktop.on("poll", (changed: boolean) => {
-            if (this.element.hidden) {
-                updateOnChange = false;
-            } else {
-                if (!updateOnChange || changed) {
-                    this.updateTable();
-                    updateOnChange = true;
-                }
-            }
+        pbiDesktop.on("poll", () => {
+            if (!this.element.hidden)
+                this.updateTable();
         }, this.dialog.id);
-        pbiDesktop.poll();
     }
 
     updateTable() {
 
-        let unopenedReports = pbiDesktop.reports.filter(report => !report.isLoading && (this.dialog.openDocIds.indexOf(Doc.getId(DocType.pbix, report)) == -1));
+        const unopenedReports = pbiDesktop.reports.filter(report =>
+            !report.isLoading &&
+            !this.dialog.openDocIds.includes(Doc.getId(DocType.pbix, report)));
+
+        // New rows would lose the one that the user selected.
+        if (this.table && deepEqual(unopenedReports, this.unopenedReports)) return;
+        this.unopenedReports = unopenedReports;
 
         if (this.table) {
 

@@ -12,8 +12,9 @@ import { LoaderScene } from '../view/scene-loader';
 import { View } from '../view/view';
 import { AppError, AppErrorType } from '../model/exceptions';
 import { Page, PageType } from './page';
-import { pbiDesktop, telemetry } from '../main';
-import { ASCompatibilityMode } from '../model/tabular';
+import { host, logger, pbiDesktop, telemetry } from '../main';
+import { PBIDesktopReport } from '../model/pbi-report';
+import { ErrorAlert } from '../view/error-alert';
 
 export class Sheet extends View { 
     
@@ -42,8 +43,10 @@ export class Sheet extends View {
     destroy() {
         this.pages = null;
     
-        if (this.doc.type == DocType.pbix)
+        if (this.doc.type == DocType.pbix) {
             pbiDesktop.off("poll", this.id);
+            host.abortAnalyzeReport(<PBIDesktopReport>this.doc.sourceData);
+        }
         this.doc = null;
 
         super.destroy();
@@ -62,18 +65,15 @@ export class Sheet extends View {
         }
 
         if (this.doc.type == DocType.pbix) {
-            pbiDesktop.on("poll", (changed: boolean)=>{
-                //if (!changed) return;
+            pbiDesktop.on("poll", ()=>{
+                // There's nothing to update before the model is loaded.
+                if (!this.doc.loaded) return;
 
-                // Don't do nothing since the model has not been yet populated
-                if (!this.doc.model || this.doc.model.compatibilityMode != ASCompatibilityMode.PowerBI) return;
+                const report = pbiDesktop.find(<PBIDesktopReport>this.doc.sourceData);
+                const orphan = !report;
+                if (report && this.doc.rename(report.name))
+                    this.trigger("sync");
 
-                let orphan = true;
-                pbiDesktop.reports.forEach(report => {
-                    if (this.doc.id == Doc.getId(DocType.pbix, report)) {
-                        orphan = false;
-                    }
-                });
                 if (orphan != this.doc.orphan) {
                     this.doc.orphan = orphan;
                     this.update();
@@ -129,7 +129,8 @@ export class Sheet extends View {
         
         this.doc.sync()
             .then(() => {
-                
+                if (this.destroyed) return;
+
                 this.update();
 
                 if (initial) {
@@ -139,20 +140,26 @@ export class Sheet extends View {
                 }
             })
             .catch((error: AppError) => {
+                if (this.destroyed) return;
 
-                const errorSceneId = `${this.id}_error-${error.type}`;
+                const isReport = (this.doc.type == DocType.pbix);
                 if (initial) {
+                    const canRetry = (isReport || error.type == AppErrorType.Abort);
 
                     this.showBlockingScene(
-                        new ErrorScene(errorSceneId, this.element, error, null, 
-                            error.type == AppErrorType.Abort ? ()=> { this.sync(true); } : null
+                        new ErrorScene(`${this.id}_error-${error.type}`, this.element, error, null, 
+                            canRetry ? ()=> { this.sync(true); } : null
                         )
                     );
 
-                } else {
-                    if (error.type != AppErrorType.Abort) {
-                        this.showBlockingScene(new ErrorScene(errorSceneId, this.element, error));
-                    }
+                } else if (error.type != AppErrorType.Abort) {
+                    // Keep the data of the last sync that worked.
+                    new ErrorAlert(error).show();
+                    logger.logError(error);
+
+                    // If the report was closed, show it at once.
+                    if (isReport)
+                        pbiDesktop.poll();
                 }
             })
             .finally(() => {

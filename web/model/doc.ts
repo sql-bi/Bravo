@@ -106,7 +106,7 @@ export class Doc {
         if (this.sourceData) {
             if (this.type == DocType.vpax) {
                 return host.analyzeVpax(<File>this.sourceData)
-                    .then(model => this.loadVpaxModel(model));
+                    .then(model => this.loadModel(model));
 
             } else if (this.type == DocType.dataset) {
                 return host.getModelFromDataset(<PBICloudDataset>this.sourceData)
@@ -114,26 +114,15 @@ export class Doc {
 
                         // Update the source dataset as it may have changed
                         this.sourceData = response[1]; 
-                        this.name = sanitizeHtml(this.sourceData.name, { allowedTags: [], allowedAttributes: {} });
+                        this.rename(this.sourceData.name);
 
                         return processResponse(response[0]);
                     });
 
             } else if (this.type == DocType.pbix) {
 
-                return host.getModelFromReport(<PBIDesktopReport>this.sourceData)
-                    .then(response => {
-
-                        // Update the source dataset as it may have changed
-                        this.sourceData = response[1]; 
-
-                        // Update report compatibility mode with the one in the response
-                        this.sourceData.compatibilityMode = response[0].model.compatibilityMode;
-
-                        this.name = sanitizeHtml(this.sourceData.name, { allowedTags: [], allowedAttributes: {} });
-
-                        return processResponse(response[0])
-                    });
+                return host.analyzeReport(<PBIDesktopReport>this.sourceData)
+                    .then(model => this.loadModel(model));
             }
         }
 
@@ -142,7 +131,15 @@ export class Doc {
         });
     }
 
-    private loadVpaxModel(model: ModelInfo) {
+    // Takes over the current name of the report, which changes after a "Save as". Returns whether it's a new one.
+    rename(name: string): boolean {
+        const oldName = this.name;
+        this.name = sanitizeHtml(name, { allowedTags: [], allowedAttributes: {} });
+
+        return this.name != oldName;
+    }
+
+    private loadModel(model: ModelInfo) {
         this.model = Doc.toTabularDatabaseInfo(model);
         this.measures = [];
         this.formattedMeasures = {};
@@ -150,7 +147,7 @@ export class Doc {
         this.lastSync = Date.now();
     }
 
-    // Turns what the API returns for a VPAX file into the model that the pages read.
+    // Turns what the API returns into the model that the pages read.
     private static toTabularDatabaseInfo(model: ModelInfo): TabularDatabaseInfo {
         return {
             size: model.totalSize,
@@ -215,7 +212,7 @@ export class Doc {
 
         if (!this.loaded) return [false, null];
 
-        if (this.type == DocType.vpax) return Doc.vpaxFeatureSupported(feature, pageType);
+        if (this.type == DocType.vpax || this.type == DocType.pbix) return this.modelFeatureSupported(feature, pageType);
 
         let pageFeaturesPrefixes = {
             [PageType.AnalyzeModel]: "AnalyzeModel",
@@ -269,16 +266,18 @@ export class Doc {
         return [supported, reasonMessage];
     }
 
-    // The API returns only what Analyze Model shows for a VPAX file. Manage Dates and Export Data need a live model.
-    private static vpaxFeatureSupported(feature: string, pageType?: PageType): [boolean, string] {
+    // The API returns only what Analyze Model shows, so the other pages don't support these documents yet.
+    private modelFeatureSupported(feature: string, pageType?: PageType): [boolean, string] {
+        const isReport = (this.type == DocType.pbix);
+
         switch (pageType) {
             case PageType.AnalyzeModel:
-                return [feature == "Page", ""];
+                return [feature == "Page" || (feature == "Synchronize" && isReport), ""];
             case PageType.ManageDates:
             case PageType.ExportData:
-                return [false, i18n(strings.sceneUnsupportedReasonMetadataOnly)];
+                // These pages need a live model. Without a reason they show their generic message.
+                return [false, isReport ? "" : i18n(strings.sceneUnsupportedReasonMetadataOnly)];
             default:
-                // Without a reason the page shows its generic message.
                 return [false, ""];
         }
     }

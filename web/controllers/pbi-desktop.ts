@@ -4,7 +4,6 @@
  * https://www.sqlbi.com
 */
 
-import { deepEqual } from 'fast-equals';
 import { Dispatchable } from '../helpers/dispatchable';
 import { host } from '../main';
 import { PBIDesktopReport } from '../model/pbi-report';
@@ -32,21 +31,20 @@ export class PBIDesktop extends Dispatchable {
             return;
         }
 
-        const processReponse = (reports: PBIDesktopReport[]) => {
-
-            // Sort reports - order is casually changed
-            reports.sort((a, b) => a.id.localeCompare(b.id));
-            const changed = (!deepEqual(reports, this.reports));
-
-            this.reports = reports;
-            this.trigger("poll", changed);
-        };
-
         return host.listReports()
-            .then(processReponse)
+            .then(reports => {
+                // Sort reports - order is casually changed
+                this.reports = reports.sort((a, b) => a.id.localeCompare(b.id));
+            })
             .catch(ignore => {
-                processReponse([]);
-            });
+                // Keep the last list: a call that fails says nothing about the reports.
+            })
+            .then(() => this.trigger("poll"));
+    }
+
+    // Returns the current entry of a report, or undefined if the report was closed.
+    find(report: PBIDesktopReport): PBIDesktopReport | undefined {
+        return this.reports.find(entry => entry.id == report.id);
     }
 
     destroy() {
