@@ -96,9 +96,11 @@ function New-PackageWithVersion([version] $OtherVersion) {
 }
 
 function New-FailingPackage {
-    # Action type 19 shows a message and ends the installation. Here it runs last, after everything has been installed.
+    # Custom action type 19 displays an error message and ends the installation. InstallExecute applies all pending
+    # changes first, so that Windows Installer has changes to roll back.
     Copy-Package 'failing' @(
         "INSERT INTO ``CustomAction`` (``Action``, ``Type``, ``Target``) VALUES ('Fail', 19, 'Failed on purpose.')"
+        "INSERT INTO ``InstallExecuteSequence`` (``Action``, ``Sequence``) VALUES ('InstallExecute', 6598)"
         "INSERT INTO ``InstallExecuteSequence`` (``Action``, ``Sequence``) VALUES ('Fail', 6599)")
 }
 
