@@ -21,7 +21,9 @@ internal sealed record DesktopInstance(int EngineProcessId, int EnginePort, stri
     /// </summary>
     public Error GetMissingModelError(int databaseCount)
     {
-        // For a moment, the engine can hold two databases: the model that is open and the one that replaces it.
+        // When Power BI Desktop starts without a file, it creates a database for a blank report. If the user opens a
+        // file instead of using that report, the engine briefly has two databases: the one loading from the file, and
+        // the empty one, which is deleted right after.
         var isModelBeingReplaced = databaseCount > 1;
 
         return isModelBeingReplaced || Title.MayBeLoading
