@@ -15,22 +15,24 @@
       </Component>
     </ComponentGroup>
 
-    <!-- Windows Installer can't escape the path of Bravo.exe for JSON, so a custom action writes it to the file. If the
-         action fails, the installation is rolled back. The action doesn't need a rollback action of its own, because
-         Windows Installer removes the file, or restores the previous version, even if its contents have changed. -->
+    <!-- The package installs a placeholder for the file, so that Windows Installer can also repair and remove it. A
+         custom action then writes its contents, because Windows Installer can't escape the path of Bravo.exe for JSON.
+         If the action fails, the installation is rolled back. The action doesn't need a rollback action of its own,
+         because Windows Installer removes the file, or restores the previous version, even if its contents have
+         changed. -->
     <Binary Id="InstallerActions"
             SourceFile="$(Bravo.Installer.Actions.TargetDir)Bravo.Installer.Actions.CA.dll" />
-    <CustomAction Id="WriteBravoPath" BinaryRef="InstallerActions" DllEntry="WriteBravoPath"
+    <CustomAction Id="RegisterExternalTool" BinaryRef="InstallerActions" DllEntry="RegisterExternalTool"
                   Execute="deferred" Impersonate="no" />
 
     <!-- The value of this property becomes the action's CustomActionData, the only data that a deferred action can read.
-         The separator is a vertical bar because a Windows path can't contain one. -->
-    <SetProperty Id="WriteBravoPath" Value="[#bravo.pbitool.json]|[#Bravo.exe]"
-                 Before="WriteBravoPath" Sequence="execute" />
+         Semicolons separate the values, so the path of Bravo's folder can't contain one. -->
+    <SetProperty Id="RegisterExternalTool" Value="BravoPath=[#Bravo.exe];RegistrationPath=[#bravo.pbitool.json]"
+                 Before="RegisterExternalTool" Sequence="execute" />
 
     <InstallExecuteSequence>
       <!-- 3 is INSTALLSTATE_LOCAL. The condition is true when the component is installed or repaired. -->
-      <Custom Action="WriteBravoPath" After="InstallFiles" Condition="$ExternalToolRegistration = 3" />
+      <Custom Action="RegisterExternalTool" After="InstallFiles" Condition="$ExternalToolRegistration = 3" />
     </InstallExecuteSequence>
 
   </Fragment>

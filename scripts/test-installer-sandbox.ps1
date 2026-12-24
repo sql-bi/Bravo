@@ -171,6 +171,8 @@ function Assert-Registered([string] $Folder = $defaultFolder) {
     Assert-Equal 'Bravo' $registration.name 'Name of the external tool'
     Assert-Equal "$Folder\Bravo.exe" $registration.path 'Path of the external tool'
     Assert-Equal '--server="%server%" --database="%database%"' $registration.arguments 'Arguments of the external tool'
+    # Every PNG file starts with the same bytes.
+    Assert-Equal 'image/png;base64,iVBORw0KGgo' $registration.iconData.Substring(0, 28) 'Icon of the external tool'
 }
 
 function Assert-Choices {

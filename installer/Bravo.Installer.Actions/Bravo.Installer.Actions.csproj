@@ -9,13 +9,19 @@
     <Nullable>disable</Nullable>
   </PropertyGroup>
 
-  <!-- Packages the assembly as Bravo.Installer.Actions.CA.dll, a native DLL that Windows Installer can load. -->
+  <!-- Packages the assembly and the content files into Bravo.Installer.Actions.CA.dll, a native DLL that Windows
+       Installer can load. -->
   <ItemGroup>
     <PackageReference Include="WixToolset.Dtf.CustomAction" />
   </ItemGroup>
 
   <ItemGroup>
+    <Reference Include="System.Web.Extensions" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Include="CustomAction.config" />
+    <Content Include="..\..\src\Bravo\Assets\bravo.png" Link="bravo.png" />
   </ItemGroup>
 
 </Project>
