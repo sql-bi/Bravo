@@ -153,7 +153,7 @@ const locale: Locale = {
         [_.errorReportClosed]: "The report was closed in Power BI Desktop.",
         [_.errorReportConnectionUnsupportedConnectionException]: "An exception was raised when connecting to the Power BI Desktop Analysis Services instance.",
         [_.errorReportConnectionUnsupportedProcessNotReady]: "Power BI Desktop process is opening or the Analysis Services instance is not yet ready.", 
-        [_.errorReportLiveConnection]: "This report uses a live connection, so its model isn't in Power BI Desktop. Bravo can't open these models yet.",
+        [_.errorReportLiveConnection]: "This report uses a live connection, so its model isn't in Power BI Desktop. Bravo can't open models like this yet.",
         [_.errorReportNotResponding]: "Power BI Desktop isn't responding. It may be busy: wait a moment, then try again.",
         [_.errorReportReadFailed]: "Bravo couldn't read the report's model. If the report is being changed or refreshed, wait until that finishes, then try again.",
         [_.errorReportsEmptyListing]: "No unopened reports available.",

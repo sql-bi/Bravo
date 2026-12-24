@@ -242,10 +242,7 @@ export class App {
             this.updatePanels();
         });
 
-        optionsController.on("saveError", (error: AppError) => {
-            new ErrorAlert(error).show();
-            logger.logError(error);
-        });
+        optionsController.on("saveError", (error: AppError) => this.showError(error));
     }
 
     addSheet(id: string, doc: Doc) {
@@ -384,12 +381,14 @@ export class App {
                 if (startup.report)
                     this.openReport(startup.report);
                 if (startup.problem)
-                    throw AppError.InitFromProblem(startup.problem);
+                    this.showError(AppError.InitFromProblem(startup.problem));
             })
-            .catch((error: AppError) => {
-                new ErrorAlert(error).show();
-                logger.logError(error);
-            });
+            .catch((error: AppError) => this.showError(error));
+    }
+
+    showError(error: AppError) {
+        new ErrorAlert(error).show();
+        logger.logError(error);
     }
 
     openDoc(doc: Doc) {
