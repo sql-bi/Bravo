@@ -66,7 +66,7 @@ toolkit and Bravo can be ported to other operating systems.
 | Project | Contents | Put a file here if |
 | --- | --- | --- |
 | `src/Bravo` | The executable: the window, WebView2, native dialogs, and the composition and lifetime of the application | it would change if another UI toolkit replaced WinForms |
-| `src/Bravo.Platform.Windows` | What only Windows can do: the registry, Power BI Desktop processes, Credential Manager | it can't run on another operating system |
+| `src/Bravo.Platform.Windows` | What only Windows can do: the registry, the processes and engines of Power BI Desktop, Credential Manager | it can't run on another operating system |
 | `src/Bravo.Host` | The API that the web UI calls and the server that runs it: the routes, their security and errors, and the web UI's files | it deals with HTTP |
 | `src/Bravo.Core` | What Bravo does: the features, access to Power BI Desktop and the Power BI service, the settings | none of the rows above applies |
 
@@ -147,10 +147,12 @@ change.
     error, carries the exception and its stack trace in an `exception` member, but only to a caller
     with the API key. The page shows it in the diagnostics pane and in the text that "Copy Error"
     copies, never in its HTML.
-  - `Bravo.Core` returns an expected error to the endpoint in a `Result`, instead of throwing it, and
-    keeps the cause as the inner exception. The endpoint answers with
-    `<Feature>Problem.Create(error).ToBadRequest()`.
-  - Give every new problem `type` a localized message in `web/model/exceptions.ts`.
+  - `Bravo.Core` returns an expected failure as an `Error` in a `Result`, instead of throwing an
+    exception. Each feature or component lists its errors in a class of its own, such as
+    `AnalyzeModelErrors`, and an error keeps the exception that caused it. The endpoint answers with
+    `result.ToHttpResult(...)` or `error.ToBadRequest()`, which turn the error's code into the
+    problem's `type`.
+  - Give every new error code a localized message in `web/model/exceptions.ts`.
 - The host sends a content security policy with every file of the web UI. The page runs script only
   from its own files and never through `eval`, so don't add inline script, event handler attributes
   or an `eval` source map. The 1.x page still puts data into its markup in many places, which the
