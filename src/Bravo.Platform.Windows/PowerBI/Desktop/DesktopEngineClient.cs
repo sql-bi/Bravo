@@ -77,9 +77,17 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
     }
 
     /// <summary>
-    /// Connects to the engine of an instance and runs an operation. The library has no asynchronous methods, and it
-    /// waits forever for an engine that stops answering after the sign-in.
+    /// Connects to the engine of an instance and runs an operation, with a single time limit for both.
     /// </summary>
+    /// <remarks>
+    /// The connection string has two timeouts, but over TCP neither can replace this limit:
+    /// <list type="bullet">
+    /// <item>Connect Timeout covers only the connection and the sign-in. After that, the library waits forever.</item>
+    /// <item>Timeout is enforced by the engine, although the documentation says that the library enforces it. A slow
+    /// engine stops in time, but a frozen one never does. It also applies to each request separately, and an extraction
+    /// makes many of them.</item>
+    /// </list>
+    /// </remarks>
     private static async Task<Result<T>> RunAsync<T>(
         DesktopInstance instance,
         Func<Server, Result<T>> operation,
@@ -87,10 +95,12 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
         CancellationToken cancellationToken)
         where T : notnull
     {
+        // Run disposes the server: disposing it here could wait for the engine beyond the time limit.
         var server = new Server();
 
         try
         {
+            // The library has no asynchronous methods, so WaitAsync stops the wait but not the call.
             return await Task.Run(Run, cancellationToken).WaitAsync(timeout, cancellationToken);
         }
         catch (TimeoutException exception)
@@ -108,7 +118,8 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
         }
         finally
         {
-            // If the operation is still running, this ends it. Unlike Dispose, it never waits for the engine.
+            // Close the connection to end a call that is still running. Ending the session as well would wait for the
+            // engine. If the connection is already closed, this does nothing.
             server.Disconnect(endSession: false);
         }
 
