@@ -11,4 +11,10 @@ namespace Bravo.Core;
 /// </param>
 /// <param name="Message">What went wrong, in English. It's always the same for a code.</param>
 /// <param name="Exception">The exception that caused the error, if any.</param>
-internal sealed record Error(string Code, string Message, Exception? Exception = null);
+internal sealed record Error(string Code, string Message, Exception? Exception = null)
+{
+    /// <summary>
+    /// An explanation specific to this occurrence of the error, if any. The default is the message of the exception.
+    /// </summary>
+    public string? Detail { get; init; } = Exception?.Message;
+}

@@ -59,10 +59,10 @@ public sealed class CommandLineArgumentsTests
     [Fact]
     public void Parse_ExplainsEveryMistake()
     {
-        var error = CommandLineArguments.Parse(["--other"]).Error;
+        var detail = CommandLineArguments.Parse(["--other"]).Error?.Detail;
 
-        Assert.Contains("--other", error?.Exception?.Message);
-        Assert.Contains("--server", error?.Exception?.Message);
-        Assert.Contains("--database", error?.Exception?.Message);
+        Assert.Contains("--other", detail);
+        Assert.Contains("--server", detail);
+        Assert.Contains("--database", detail);
     }
 }

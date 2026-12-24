@@ -30,10 +30,10 @@ internal static class ErrorExtensions
         {
             Type = TypeBaseAddress + error.Code,
             Title = error.Message,
+            Detail = error.Detail,
         };
         if (error.Exception is not null)
         {
-            problemDetails.Detail = error.Exception.Message;
             problemDetails.AddException(error.Exception);
         }
 
