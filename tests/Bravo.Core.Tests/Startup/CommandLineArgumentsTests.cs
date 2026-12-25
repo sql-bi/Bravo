@@ -1,4 +1,6 @@
-﻿using Bravo.Core.Startup;
+﻿using System.IO;
+using Bravo.Core.Startup;
+using Bravo.Tests.Shared;
 using Xunit;
 
 namespace Bravo.Core.Tests.Startup;
@@ -45,7 +47,6 @@ public sealed class CommandLineArgumentsTests
     [InlineData(null, "Sales", "--server", "--database=Sales")]
     [InlineData(null, "Sales", "--server=localhost:50000", "--server=localhost:50001", "--database=Sales")]
     [InlineData(null, null, @"C:\Reports\Sales.pbix")]
-    [InlineData(null, null, "@missing.rsp")]
     [InlineData(null, null, "--help")]
     public void Parse_ReturnsErrorForMissingValue(string? server, string? database, params string[] args)
     {
@@ -54,6 +55,20 @@ public sealed class CommandLineArgumentsTests
         Assert.Equal(server, arguments.Server);
         Assert.Equal(database, arguments.Database);
         Assert.Equal("startup/invalid-arguments", arguments.Error?.Code);
+    }
+
+    [Fact]
+    public void Parse_DoesNotReadArgumentsFromFile()
+    {
+        using var folder = new TemporaryFolder();
+        var path = Path.Combine(folder.Path, "arguments.rsp");
+        File.WriteAllText(path, "--server=localhost:50000 --database=Sales");
+
+        var arguments = CommandLineArguments.Parse([$"@{path}"]);
+
+        Assert.Null(arguments.Server);
+        Assert.Null(arguments.Database);
+        Assert.Contains($"@{path}", arguments.Error?.Detail);
     }
 
     [Fact]

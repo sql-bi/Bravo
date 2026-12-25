@@ -22,6 +22,11 @@ internal sealed record CommandLineArguments(string? Server, string? Database, Er
     private static readonly Option<string> s_databaseOption = new("--database", "-d") { Required = true };
     // A RootCommand would add options such as --help, but Bravo has no console to print to.
     private static readonly Command s_command = new("Bravo") { s_serverOption, s_databaseOption };
+    private static readonly ParserConfiguration s_parserConfiguration = new()
+    {
+        // By default, the parser replaces an argument such as @file with the contents of that file.
+        ResponseFileTokenReplacer = null,
+    };
 
     public static CommandLineArguments None { get; } = new(Server: null, Database: null);
 
@@ -33,7 +38,7 @@ internal sealed record CommandLineArguments(string? Server, string? Database, Er
             return None;
         }
 
-        var result = s_command.Parse(args);
+        var result = s_command.Parse(args, s_parserConfiguration);
         var error = result.Errors.Count > 0
             ? StartupErrors.InvalidArguments(result.Errors.Select(error => error.Message))
             : null;
