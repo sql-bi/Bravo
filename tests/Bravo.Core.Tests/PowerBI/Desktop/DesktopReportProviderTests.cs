@@ -90,6 +90,7 @@ public sealed class DesktopReportProviderTests
     [InlineData("Sales", false, "Sales", false)]
     [InlineData("Untitled - Power BI Desktop", true, "Untitled", false)]
     [InlineData("Untitled - Power BI Desktop", false, "Untitled", true)]
+    [InlineData("Sales [Read-Only] - Power BI Desktop", false, "Sales [Read-Only]", false)]
     [InlineData("", false, "localhost:50000", true)]
     public async Task GetReportsAsync_ReturnsOpenReport(string title, bool hasModel, string name, bool isLoading)
     {

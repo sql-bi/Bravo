@@ -42,6 +42,17 @@ public sealed class DesktopWindowTitleTests
         Assert.Equal(reportName, windowTitle.ReportName);
     }
 
+    [Theory]
+    [InlineData("Sales [Read-Only] - Power BI Desktop")] // English
+    [InlineData("Sales [\u53EA\u8BFB] - Power BI Desktop")] // Chinese
+    [InlineData("Sales [Read-Only] - Power BI Desktop (May 2026)")] // Report Server
+    public void Parse_RecognizesLoadedReadOnlyReport(string title)
+    {
+        var windowTitle = DesktopWindowTitle.Parse(title);
+
+        Assert.False(windowTitle.MayBeLoading);
+    }
+
     [Fact]
     public void Parse_AcceptsEmptyTitle()
     {

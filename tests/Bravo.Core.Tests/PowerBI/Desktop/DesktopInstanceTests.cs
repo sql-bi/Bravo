@@ -7,6 +7,7 @@ public sealed class DesktopInstanceTests
 {
     [Theory]
     [InlineData(0, "Sales", "power-bi/desktop/live-connection")]
+    [InlineData(0, "Sales [Read-Only] - Power BI Desktop", "power-bi/desktop/live-connection")]
     [InlineData(0, "", "power-bi/desktop/not-ready")]
     [InlineData(0, "Untitled - Power BI Desktop", "power-bi/desktop/not-ready")]
     [InlineData(2, "Sales", "power-bi/desktop/not-ready")]

@@ -8,7 +8,8 @@ namespace Bravo.Core.PowerBI.Desktop;
 /// <param name="ReportName">The title without the application name.</param>
 /// <param name="MayBeLoading">
 /// Indicates whether the report may still be loading. While it loads, the title is empty or includes the application
-/// name. A report that is read-only or was never saved also keeps that name, and older versions always show it.
+/// name. That name also stays in the title of a report that was never saved and, depending on the version and the
+/// options of Power BI Desktop, in the title of any report.
 /// </param>
 internal sealed partial record DesktopWindowTitle(string ReportName, bool MayBeLoading)
 {
@@ -25,11 +26,17 @@ internal sealed partial record DesktopWindowTitle(string ReportName, bool MayBeL
     [GeneratedRegex($@"\s*[{HyphenMinus}{EnDash}{EmDash}]\s*Power BI Desktop( \([^()]*\))?\z")]
     private static partial Regex ApplicationName { get; }
 
+    // Power BI Desktop adds this marker, translated, to the name of a read-only file, as in "Sales [Read-Only]".
+    [GeneratedRegex(@" \[[^\[\]]+\]\z")]
+    private static partial Regex ReadOnlyMarker { get; }
+
     public static DesktopWindowTitle Parse(string title)
     {
         var applicationName = ApplicationName.Match(title);
         var reportName = applicationName.Success ? title[..applicationName.Index] : title;
-        var mayBeLoading = applicationName.Success || title.Length == 0;
+        // The marker comes with the name of the file, which the title shows only after the report has loaded.
+        var isReadOnly = applicationName.Success && ReadOnlyMarker.IsMatch(reportName);
+        var mayBeLoading = (applicationName.Success && !isReadOnly) || title.Length == 0;
 
         return new DesktopWindowTitle(reportName, mayBeLoading);
     }
