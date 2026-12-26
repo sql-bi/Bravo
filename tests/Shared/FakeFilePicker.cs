@@ -17,6 +17,8 @@ internal sealed class FakeFilePicker : IFilePicker
 
     public FileType? FileType { get; private set; }
 
+    public string? SuggestedName { get; private set; }
+
     public Task Opened => _opened.Task;
 
     public Task<string?> PickFileAsync(FileType fileType, CancellationToken cancellationToken)
@@ -26,6 +28,16 @@ internal sealed class FakeFilePicker : IFilePicker
         _opened.TrySetResult();
 
         return _path.Task.WaitAsync(cancellationToken);
+    }
+
+    public Task<string?> PickSaveFileAsync(
+        FileType fileType,
+        string suggestedName,
+        CancellationToken cancellationToken)
+    {
+        SuggestedName = suggestedName;
+
+        return PickFileAsync(fileType, cancellationToken);
     }
 
     /// <summary>

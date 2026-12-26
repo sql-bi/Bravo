@@ -4,8 +4,8 @@ using System.Threading.Tasks;
 namespace Bravo.Core.Files;
 
 /// <summary>
-/// Lets the user pick a file. This is an interface because the dialog belongs to the UI toolkit and waits for a person
-/// to answer it.
+/// Lets the user choose a file to open, or where to save one. This is an interface because the dialogs belong to the UI
+/// toolkit and wait for a person to answer them.
 /// </summary>
 internal interface IFilePicker
 {
@@ -14,4 +14,11 @@ internal interface IFilePicker
     /// cancels. Canceling the call doesn't close a dialog that is already open.
     /// </summary>
     Task<string?> PickFileAsync(FileType fileType, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Asks the user where to save a file of the given type. Returns its path, which always has the extension of that
+    /// type, or <see langword="null"/> if the user cancels. If the file exists, the user has agreed to replace it.
+    /// Canceling the call doesn't close a dialog that is already open.
+    /// </summary>
+    Task<string?> PickSaveFileAsync(FileType fileType, string suggestedName, CancellationToken cancellationToken);
 }

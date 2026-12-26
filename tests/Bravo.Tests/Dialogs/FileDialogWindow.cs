@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Windows.Win32;
 using Windows.Win32.Foundation;
+using Windows.Win32.UI.Controls;
 using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace Bravo.Tests.Dialogs;
@@ -17,10 +18,10 @@ internal sealed class FileDialogWindow
 {
     private const string DialogClassName = "#32770";
     private const int CancelButtonId = 2;
-    private const int FileNameBoxId = 1148;
-    private const int FileTypeBoxId = 1136;
     private const int MessageTextId = 0xFFFF;
     private const int OpenButtonId = 1;
+    private const int OpenFileNameBoxId = 1148;
+    private const int SaveFileNameBoxId = 1001;
 
     private readonly HWND _dialog;
 
@@ -29,7 +30,10 @@ internal sealed class FileDialogWindow
         _dialog = dialog;
     }
 
-    public string FileTypes => FindChildren(_dialog, FileTypeBoxId, "ComboBox").Select(GetText).SingleOrDefault("");
+    public string FileName => GetText(FindFileNameBox());
+
+    // In the save dialog this box has no ID, so look for its text.
+    public string FileTypes => FindChildren(_dialog, "ComboBox").Select(GetText).SingleOrDefault(IsFileType, "");
 
     public nint Handle => _dialog;
 
@@ -51,14 +55,29 @@ internal sealed class FileDialogWindow
         return RepeatUntilHandledAsync(() => Click(CancelButtonId));
     }
 
-    public Task OpenAsync(string path)
+    /// <summary>
+    /// Types a path and clicks the button that opens or saves the file.
+    /// </summary>
+    public Task ConfirmAsync(string path)
     {
         return RepeatUntilHandledAsync(() =>
         {
-            // The combo box around the text box has the same ID.
-            TestPInvoke.SetWindowText(FindChildren(_dialog, FileNameBoxId, "Edit").Single(), path);
+            TestPInvoke.SetWindowText(FindFileNameBox(), path);
             Click(OpenButtonId);
         });
+    }
+
+    /// <summary>
+    /// Waits until the dialog asks whether to replace a file, and answers.
+    /// </summary>
+    public async Task AnswerAsync(bool replace)
+    {
+        var button = (nuint)(replace ? MESSAGEBOX_RESULT.IDYES : MESSAGEBOX_RESULT.IDNO);
+        var question = await WaitForDialogAsync(_dialog);
+        // Windows asks with a task dialog and Bravo with a message box. Each ignores the message meant for the other.
+        TestPInvoke.PostMessage(question, (uint)TASKDIALOG_MESSAGES.TDM_CLICK_BUTTON, button, lParam: 0);
+        TestPInvoke.PostMessage(question, TestPInvoke.WM_COMMAND, button, lParam: 0);
+        await Wait.UntilAsync(() => !TestPInvoke.IsWindow(question));
     }
 
     /// <summary>
@@ -105,7 +124,7 @@ internal sealed class FileDialogWindow
         }
     }
 
-    private static List<HWND> FindChildren(HWND dialog, int id, string className)
+    private static List<HWND> FindChildren(HWND dialog, string className)
     {
         var children = new List<HWND>();
         TestPInvoke.EnumChildWindows(dialog, AddChild, lParam: 0);
@@ -114,7 +133,7 @@ internal sealed class FileDialogWindow
 
         BOOL AddChild(HWND window, LPARAM parameter)
         {
-            if (TestPInvoke.GetDlgCtrlID(window) == id && GetClassName(window) == className)
+            if (GetClassName(window) == className)
             {
                 children.Add(window);
             }
@@ -143,6 +162,17 @@ internal sealed class FileDialogWindow
         await Wait.UntilAsync(() => (dialog = FindDialog(owner)) is not null);
 
         return dialog!.Value;
+    }
+
+    private static bool IsFileType(string text)
+    {
+        return text.Contains("(*.", StringComparison.Ordinal);
+    }
+
+    private HWND FindFileNameBox()
+    {
+        return FindChildren(_dialog, "Edit")
+            .Single(box => TestPInvoke.GetDlgCtrlID(box) is OpenFileNameBoxId or SaveFileNameBoxId);
     }
 
     private void Click(int buttonId)

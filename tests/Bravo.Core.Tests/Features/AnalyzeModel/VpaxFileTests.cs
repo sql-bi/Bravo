@@ -4,15 +4,17 @@ using System.IO.Compression;
 using System.IO.Packaging;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Xml;
 using Bravo.Core.Features.AnalyzeModel;
 using Bravo.Core.Features.AnalyzeModel.DataModel;
 using Bravo.Tests.Shared;
+using Dax.Vpax.Tools;
 using Xunit;
 
 namespace Bravo.Core.Tests.Features.AnalyzeModel;
 
-public sealed class VpaxFileTests
+public sealed class VpaxFileTests : IDisposable
 {
     // The name of a part must start with a slash.
     private const string InvalidPartName =
@@ -32,6 +34,19 @@ public sealed class VpaxFileTests
         { CreatePackage("/DaxModel.json", "{ \"Tables\": ["), typeof(Newtonsoft.Json.JsonException) },
         { CreatePackage("/DaxModel.json", "{ \"Tables\": [{}] }"), typeof(InvalidDataException) },
     };
+
+    private readonly TemporaryFolder _folder = new();
+    private readonly string _path;
+
+    public VpaxFileTests()
+    {
+        _path = Path.Combine(_folder.Path, "Sales.vpax");
+    }
+
+    public void Dispose()
+    {
+        _folder.Dispose();
+    }
 
     [Fact]
     public void Read_ReturnsModelInFile()
@@ -70,6 +85,103 @@ public sealed class VpaxFileTests
 
         Assert.Equal("analyze-model/invalid-vpax-file", result.Error?.Code);
         Assert.IsType<InvalidDataException>(result.Error?.Exception);
+    }
+
+    [Fact]
+    public void Save_WritesFileThatOtherToolsRead()
+    {
+        var result = VpaxFile.Save(_path, SampleVpaxFile.CreateContent(), TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess);
+        // DAX Studio, Tabular Editor and Bravo 1.x look for these names. The library misspells the last one.
+        string[] parts = ["DaxModel.json", "DaxVpaView.json", "Model.bim", "CompatabilityMode.txt"];
+        using (var archive = ZipFile.OpenRead(_path))
+        {
+            Assert.Equal(parts, archive.Entries.Select(entry => entry.FullName).Intersect(parts));
+        }
+
+        using var file = File.OpenRead(_path);
+        Assert.Equal("Sales", Assert.Single(VpaxFile.Read(file).Value.Tables).Name);
+    }
+
+    [Fact]
+    public void Save_KeepsTablesThatPageHides()
+    {
+        var content = SampleVpaxFile.CreateContent();
+        content.DaxModel.Tables.Add(new Dax.Metadata.Table(content.DaxModel)
+        {
+            TableName = new Dax.Metadata.DaxName("LocalDateTable_1"),
+            IsLocalDateTable = true,
+        });
+
+        VpaxFile.Save(_path, content, TestContext.Current.CancellationToken);
+
+        var savedContent = VpaxTools.ImportVpax(_path, importDatabase: false);
+        Assert.Equal(["Sales", "LocalDateTable_1"], savedContent.DaxModel.Tables.Select(table => table.TableName.Name));
+        Assert.Single(new Model(savedContent.DaxModel).Tables);
+    }
+
+    [Fact]
+    public void Save_ReplacesFile()
+    {
+        File.WriteAllBytes(_path, new byte[100_000]);
+
+        var result = VpaxFile.Save(_path, SampleVpaxFile.CreateContent(), TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess);
+        Assert.InRange(new FileInfo(_path).Length, 1, 50_000);
+        using var file = File.OpenRead(_path);
+        Assert.True(VpaxFile.Read(file).IsSuccess);
+    }
+
+    [Fact]
+    public void Save_KeepsOldFileWhenCanceled()
+    {
+        File.WriteAllText(_path, "The old file");
+
+        Assert.Throws<OperationCanceledException>(
+            () => VpaxFile.Save(_path, SampleVpaxFile.CreateContent(), new CancellationToken(canceled: true)));
+
+        Assert.Equal("The old file", File.ReadAllText(_path));
+    }
+
+    [Fact]
+    public void Save_ReturnsErrorForLockedFile()
+    {
+        File.WriteAllText(_path, "The old file");
+        using (File.Open(_path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            var result = VpaxFile.Save(_path, SampleVpaxFile.CreateContent(), TestContext.Current.CancellationToken);
+
+            Assert.Equal("analyze-model/save-failed", result.Error?.Code);
+            Assert.IsType<IOException>(result.Error?.Exception);
+        }
+
+        Assert.Equal("The old file", File.ReadAllText(_path));
+    }
+
+    [Fact]
+    public void Save_ReturnsErrorForReadOnlyFile()
+    {
+        File.WriteAllText(_path, "The old file");
+        File.SetAttributes(_path, FileAttributes.ReadOnly);
+
+        var result = VpaxFile.Save(_path, SampleVpaxFile.CreateContent(), TestContext.Current.CancellationToken);
+
+        // Otherwise the folder can't be deleted.
+        File.SetAttributes(_path, FileAttributes.Normal);
+        Assert.Equal("analyze-model/save-failed", result.Error?.Code);
+        Assert.Equal("The old file", File.ReadAllText(_path));
+    }
+
+    [Fact]
+    public void Save_ReturnsErrorForMissingFolder()
+    {
+        var path = Path.Combine(_folder.Path, "Missing", "Sales.vpax");
+
+        var result = VpaxFile.Save(path, SampleVpaxFile.CreateContent(), TestContext.Current.CancellationToken);
+
+        Assert.Equal("analyze-model/save-failed", result.Error?.Code);
     }
 
     private static byte[] CreateDamagedPackage()

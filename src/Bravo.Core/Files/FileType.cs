@@ -7,6 +7,17 @@ internal sealed record FileType(string Name, string Extension)
 {
     public static FileType Pbix { get; } = new("PBIX", ".pbix");
 
+    public static FileType Vpax { get; } = new("VPAX", ".vpax");
+
+    /// <summary>
+    /// Adds the extension to a path that doesn't have it. Any other extension stays, because it can be part of the
+    /// name, as in "Sales.2024".
+    /// </summary>
+    public string AddExtension(string path)
+    {
+        return Matches(path) ? path : path + Extension;
+    }
+
     public bool Matches(string path)
     {
         return string.Equals(Path.GetExtension(path), Extension, StringComparison.OrdinalIgnoreCase);

@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Tests.Shared;
+using Dax.Vpax.Tools;
 using Xunit;
 
 namespace Bravo.Core.Tests.PowerBI.Desktop;
@@ -88,6 +89,58 @@ public sealed class DesktopReportProviderTests
     }
 
     [Theory]
+    [InlineData("Sales", "Sales")]
+    [InlineData("Sales.2024", "Sales.2024")]
+    [InlineData("Sales - Power BI Desktop", "Sales")]
+    [InlineData("Sales [Read-Only] - Power BI Desktop", "Sales")]
+    [InlineData("Untitled - Power BI Desktop", "Untitled")]
+    [InlineData("", "")]
+    public void GetFileName_ReturnsNameInTitle(string title, string fileName)
+    {
+        _instanceDiscovery.Instances = [new DesktopInstance(100, 1000, 50000, title)];
+
+        Assert.Equal(fileName, _provider.GetFileName("1000-50000").Value);
+    }
+
+    [Fact]
+    public void GetFileName_ReturnsReportClosedForUnknownReport()
+    {
+        Assert.Same(DesktopReportErrors.ReportClosed, _provider.GetFileName("1000-50001").Error);
+    }
+
+    [Fact]
+    public async Task GetVpaxContentAsync_ReturnsContentOfReport()
+    {
+        var content = await _provider.GetVpaxContentAsync("1000-50000", TestContext.Current.CancellationToken);
+
+        Assert.Same(_engineClient.VpaxContent.Value.TomDatabase, content.Value.TomDatabase);
+    }
+
+    [Fact]
+    public async Task GetVpaxContentAsync_ReturnsErrorOfEngine()
+    {
+        var error = DesktopReportErrors.ReadFailed(new InvalidOperationException("A column has an error."));
+        _engineClient.VpaxContent = error;
+
+        var content = await _provider.GetVpaxContentAsync("1000-50000", TestContext.Current.CancellationToken);
+
+        Assert.Same(error, content.Error);
+    }
+
+    [Fact]
+    public async Task GetVpaxContentAsync_ReturnsReportClosedWhenReportClosesDuringRead()
+    {
+        _engineClient.IsReadingStatistics = true;
+        _engineClient.VpaxContent = DesktopReportErrors.ConnectionFailed(new InvalidOperationException("Lost"));
+        var reading = _provider.GetVpaxContentAsync("1000-50000", TestContext.Current.CancellationToken);
+
+        _instanceDiscovery.Instances = [];
+        _engineClient.IsReadingStatistics = false;
+
+        Assert.Same(DesktopReportErrors.ReportClosed, (await reading).Error);
+    }
+
+    [Theory]
     [InlineData("Sales", false, "Sales", false)]
     [InlineData("Untitled - Power BI Desktop", true, "Untitled", false)]
     [InlineData("Untitled - Power BI Desktop", false, "Untitled", true)]
@@ -133,6 +186,13 @@ public sealed class DesktopReportProviderTests
         private int _calls;
 
         public Task<Result<Dax.Metadata.Model>> GetDaxModelAsync(
+            DesktopInstance instance,
+            CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException();
+        }
+
+        public Task<Result<VpaxTools.VpaxContent>> GetVpaxContentAsync(
             DesktopInstance instance,
             CancellationToken cancellationToken)
         {

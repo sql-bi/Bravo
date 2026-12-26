@@ -5,6 +5,7 @@ using Bravo.Core;
 using Bravo.Core.PowerBI.Desktop;
 using Dax.Model.Extractor;
 using Dax.Model.Extractor.Data;
+using Dax.Vpax.Tools;
 using Microsoft.AnalysisServices;
 using Database = Microsoft.AnalysisServices.Tabular.Database;
 using Server = Microsoft.AnalysisServices.Tabular.Server;
@@ -16,6 +17,10 @@ namespace Bravo.Platform.Windows.PowerBI.Desktop;
 /// </summary>
 internal sealed class DesktopEngineClient : IDesktopEngineClient
 {
+    // A VPAX file records the application that extracted its model.
+    private const string ExtractorName = "Bravo";
+    private const string ExtractorVersion = ThisAssembly.NuGetPackageVersion;
+
     private static readonly TimeSpan s_queryTimeout = TimeSpan.FromSeconds(2);
 
     /// <summary>
@@ -27,53 +32,65 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
         DesktopInstance instance,
         CancellationToken cancellationToken)
     {
-        return RunAsync(instance, server => ExtractDaxModel(server, instance), ExtractionTimeout, cancellationToken);
+        return RunAsync(instance, ExtractDaxModel, ExtractionTimeout, cancellationToken);
+    }
+
+    public Task<Result<VpaxTools.VpaxContent>> GetVpaxContentAsync(
+        DesktopInstance instance,
+        CancellationToken cancellationToken)
+    {
+        // Bravo 1.x once had a time limit here, and large models exceeded it:
+        // https://github.com/sql-bi/Bravo/issues/517
+        return RunAsync(instance, ExtractVpaxContent, Timeout.InfiniteTimeSpan, cancellationToken);
     }
 
     public async Task<bool> HasModelAsync(DesktopInstance instance, CancellationToken cancellationToken)
     {
-        var database = await RunAsync(
-            instance,
-            server => GetDatabase(server, instance),
-            s_queryTimeout,
-            cancellationToken);
+        var database = await RunAsync(instance, database => database, s_queryTimeout, cancellationToken);
 
         return database.IsSuccess;
     }
 
-    private static Result<Dax.Metadata.Model> ExtractDaxModel(Server server, DesktopInstance instance)
+    private static Dax.Metadata.Model ExtractDaxModel(Database database)
     {
-        var result = GetDatabase(server, instance);
-        if (!result.IsSuccess)
-        {
-            return result.Error;
-        }
-
-        // The first call reads the structure of the model, and the second one adds the sizes and the cardinalities. The
-        // name and the version of the application matter only in a VPAX file.
-        var database = result.Value;
-        var daxModel = TomExtractor.GetDaxModel(database.Model, extractorApp: null, extractorVersion: null);
-        using var connection = new TomConnection(server, database.Name);
+        // The first call reads the structure of the model, and the second one adds the sizes and the cardinalities.
+        var daxModel = TomExtractor.GetDaxModel(database.Model, ExtractorName, ExtractorVersion);
+        using var connection = new TomConnection(database.Server, database.Name);
         DmvExtractor.PopulateFromDmv(
             daxModel,
             connection,
-            instance.Server,
+            database.Server.Name,
             database.Name,
-            extractorApp: null,
-            extractorVersion: null);
+            ExtractorName,
+            ExtractorVersion);
 
         return daxModel;
     }
 
-    private static Result<Database> GetDatabase(Server server, DesktopInstance instance)
+    private static VpaxTools.VpaxContent ExtractVpaxContent(Database database)
     {
-        var databases = server.Databases;
+        var daxModel = ExtractDaxModel(database);
+        using var connection = new TomConnection(database.Server, database.Name);
+        // Bravo 1.x adds the statistics with this method too. Its replacement opens its own connections, so canceling
+        // the extraction wouldn't stop it. The method is obsolete because of Direct Lake tables, which the engine of
+        // Power BI Desktop doesn't support.
+#pragma warning disable CS0618
+        StatExtractor.UpdateStatisticsModel(
+            daxModel,
+            connection,
+            analyzeDirectQuery: true,
+            analyzeDirectLake: Dax.Metadata.DirectLakeExtractionMode.Full);
+#pragma warning restore CS0618
 
-        return databases.Count == 1 ? databases[0] : instance.GetMissingModelError(databases.Count);
+        return new VpaxTools.VpaxContent
+        {
+            DaxModel = daxModel,
+            TomDatabase = database,
+        };
     }
 
     /// <summary>
-    /// Connects to an engine and runs an operation, with a single time limit for both.
+    /// Connects to an engine and runs an operation on the database of its report, with a single time limit for both.
     /// </summary>
     /// <remarks>
     /// The connection string has two timeouts, but over TCP neither can replace this limit:
@@ -86,7 +103,7 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
     /// </remarks>
     private static async Task<Result<T>> RunAsync<T>(
         DesktopInstance instance,
-        Func<Server, Result<T>> operation,
+        Func<Database, T> operation,
         TimeSpan timeout,
         CancellationToken cancellationToken)
         where T : notnull
@@ -124,8 +141,11 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
             using (server)
             {
                 server.Connect($"Data Source={instance.Server}");
+                var databases = server.Databases;
 
-                return operation(server);
+                return databases.Count == 1
+                    ? operation(databases[0])
+                    : instance.GetMissingModelError(databases.Count);
             }
         }
     }

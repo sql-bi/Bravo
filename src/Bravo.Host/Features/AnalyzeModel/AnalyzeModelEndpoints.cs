@@ -1,9 +1,12 @@
-﻿using System.Threading;
+﻿using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Bravo.Core.Features.AnalyzeModel;
 using Bravo.Core.Features.AnalyzeModel.DataModel;
+using Bravo.Core.Files;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Host.Diagnostics;
+using Bravo.Host.Files;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -29,6 +32,8 @@ internal static class AnalyzeModelEndpoints
     public static void MapAnalyzeModelEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost("/power-bi/desktop/reports/{reportId}/analyze", AnalyzeDesktopReportAsync);
+        endpoints.MapPost("/power-bi/desktop/reports/{reportId}/vpax-files/pick", PickVpaxFileAsync);
+        endpoints.MapPost("/power-bi/desktop/reports/{reportId}/vpax-files/{fileId:guid}/save", SaveVpaxFileAsync);
         endpoints.MapPost("/vpax/analyze", AnalyzeVpax)
             // Antiforgery protects requests that a browser authenticates with its cookies. The API accepts only the key
             // in the Authorization header, which a page of another site can't send.
@@ -51,5 +56,55 @@ internal static class AnalyzeModelEndpoints
         using var stream = file.OpenReadStream();
 
         return VpaxFile.Read(stream).ToHttpResult(model => new ModelInfo(model));
+    }
+
+    /// <summary>
+    /// Asks the user where to save the VPAX file of a report. Returns no content if the user cancels.
+    /// </summary>
+    private static async Task<Results<Ok<PickedFileInfo>, NoContent, ProblemHttpResult>> PickVpaxFileAsync(
+        string reportId,
+        DesktopReportProvider reportProvider,
+        IFilePicker filePicker,
+        PickedFiles pickedFiles,
+        CancellationToken cancellationToken)
+    {
+        var fileName = reportProvider.GetFileName(reportId);
+        if (!fileName.IsSuccess)
+        {
+            return fileName.Error.ToBadRequest();
+        }
+
+        var path = await filePicker.PickSaveFileAsync(FileType.Vpax, fileName.Value, cancellationToken);
+
+        return path is null
+            ? TypedResults.NoContent()
+            : TypedResults.Ok(new PickedFileInfo(pickedFiles.Add(path)));
+    }
+
+    /// <summary>
+    /// Saves the model of a report in the VPAX file that the user picked.
+    /// </summary>
+    private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> SaveVpaxFileAsync(
+        string reportId,
+        Guid fileId,
+        PickedFiles pickedFiles,
+        DesktopReportProvider reportProvider,
+        CancellationToken cancellationToken)
+    {
+        var path = pickedFiles.Take(fileId, FileType.Vpax);
+        if (path is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var content = await reportProvider.GetVpaxContentAsync(reportId, cancellationToken);
+        if (!content.IsSuccess)
+        {
+            return content.Error.ToBadRequest();
+        }
+
+        var result = VpaxFile.Save(path, content.Value, cancellationToken);
+
+        return result.IsSuccess ? TypedResults.NoContent() : result.Error.ToBadRequest();
     }
 }

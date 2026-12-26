@@ -1,11 +1,13 @@
 ﻿using System;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Bravo.Core.Files;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Core.Startup;
 using Bravo.Dialogs;
+using Bravo.Tests.Features.AnalyzeModel;
 using Bravo.Tests.Shared;
 using Bravo.Tests.Shell;
 using Bravo.Tests.WebView;
@@ -29,6 +31,7 @@ public sealed class FilePickerTests(MainFormFixture fixture) : IClassFixture<Mai
         return RunAsync(
             async dialog =>
             {
+                Assert.Equal("Open file", dialog.Title);
                 Assert.Equal("PBIX files (*.pbix)", dialog.FileTypes);
                 await dialog.CancelAsync();
             },
@@ -44,10 +47,10 @@ public sealed class FilePickerTests(MainFormFixture fixture) : IClassFixture<Mai
         return RunAsync(
             async dialog =>
             {
-                await dialog.OpenAsync(notes);
+                await dialog.ConfirmAsync(notes);
                 Assert.Equal("notes.txt isn't a PBIX file.", await dialog.ReadMessageAsync());
                 await dialog.CloseMessageAsync();
-                await dialog.OpenAsync(sales);
+                await dialog.ConfirmAsync(sales);
             },
             expected: sales);
     }
@@ -60,15 +63,95 @@ public sealed class FilePickerTests(MainFormFixture fixture) : IClassFixture<Mai
         return RunAsync(
             async dialog =>
             {
-                await dialog.OpenAsync(Path.Combine(_folder.Path, "Missing.pbix"));
+                await dialog.ConfirmAsync(Path.Combine(_folder.Path, "Missing.pbix"));
                 await dialog.CloseMessageAsync();
-                await dialog.OpenAsync(sales);
+                await dialog.ConfirmAsync(sales);
             },
             expected: sales);
     }
 
+    [Theory]
+    [InlineData("Sales", "Sales.vpax")]
+    [InlineData("Sales.2024", "Sales.2024.vpax")]
+    public Task PickSaveFileAsync_SuggestsName(string suggestedName, string fileName)
+    {
+        return RunSaveAsync(
+            async dialog =>
+            {
+                Assert.Equal("Save VPAX", dialog.Title);
+                Assert.Equal("VPAX file (*.vpax)", dialog.FileTypes);
+                Assert.Equal(fileName, dialog.FileName);
+                await dialog.CancelAsync();
+            },
+            expected: null,
+            suggestedName);
+    }
+
+    [Theory]
+    [InlineData("Sales.VPAX", "Sales.VPAX")]
+    [InlineData("Sales.txt", "Sales.txt.vpax")]
+    public Task PickSaveFileAsync_AddsExtension(string typedName, string fileName)
+    {
+        return RunSaveAsync(
+            dialog => dialog.ConfirmAsync(Path.Combine(_folder.Path, typedName)),
+            expected: Path.Combine(_folder.Path, fileName));
+    }
+
+    [Theory]
+    [InlineData("Sales", "Sales.vpax")]
+    [InlineData("Sales.2024", "Sales.2024.vpax")]
+    [InlineData("Sales.txt", "Sales.txt.vpax")] // Here the question is Bravo's own
+    public Task PickSaveFileAsync_AsksBeforeReplacingFile(string typedName, string fileName)
+    {
+        var existingFile = CreateFile(fileName);
+        var typedPath = Path.Combine(_folder.Path, typedName);
+
+        return RunSaveAsync(
+            async dialog =>
+            {
+                await dialog.ConfirmAsync(typedPath);
+                await dialog.AnswerAsync(replace: false);
+                await dialog.ConfirmAsync(typedPath);
+                await dialog.AnswerAsync(replace: true);
+            },
+            expected: existingFile);
+    }
+
     [Fact]
-    public Task PickFileAsync_KeepsWindowWorking() => UIThread.RunAsync(async () =>
+    public Task PickSaveFileAsync_AsksBeforeReplacingFileOfQuotedName()
+    {
+        var existingFile = CreateFile("Sales.vpax");
+        // Windows adds no extension to a name in quotation marks, so the question is Bravo's own.
+        var typedPath = $"\"{Path.Combine(_folder.Path, "Sales")}\"";
+
+        return RunSaveAsync(
+            async dialog =>
+            {
+                await dialog.ConfirmAsync(typedPath);
+                await dialog.AnswerAsync(replace: true);
+            },
+            expected: existingFile);
+    }
+
+    [Fact]
+    public Task PickFileAsync_KeepsWindowWorking()
+    {
+        return RunWithLaterStartAsync(
+            (filePicker, cancellationToken) => filePicker.PickFileAsync(FileType.Pbix, cancellationToken));
+    }
+
+    [Fact]
+    public Task PickSaveFileAsync_KeepsWindowWorking()
+    {
+        return RunWithLaterStartAsync(
+            (filePicker, cancellationToken) => filePicker.PickSaveFileAsync(FileType.Vpax, "Sales", cancellationToken));
+    }
+
+    /// <summary>
+    /// Opens a dialog, and starts Bravo again with a report while the dialog is open.
+    /// </summary>
+    private static Task RunWithLaterStartAsync(
+        Func<FilePicker, CancellationToken, Task<string?>> pick) => UIThread.RunAsync(async () =>
     {
         var sales = new DesktopInstance(100, 1000, 50000, "Sales");
         await using var fixture = await MainFormFixture.StartAsync(
@@ -77,12 +160,12 @@ public sealed class FilePickerTests(MainFormFixture fixture) : IClassFixture<Mai
         using var window = fixture.CreateWindow();
         var webView = await window.ShowHomePageAsync();
         var handle = window.Handle;
-        var picking = new FilePicker(window).PickFileAsync(FileType.Pbix, TestContext.Current.CancellationToken);
+        var picking = pick(new FilePicker(window), TestContext.Current.CancellationToken);
         var dialog = await Task.Run(() => FileDialogWindow.WaitAsync(handle));
 
         fixture.Start(new CommandLineArguments(sales.Server, "Sales"));
 
-        await webView.WaitUntilAsync("document.querySelector('.analyze-model .tabulator-row') !== null");
+        await webView.WaitForModelAsync();
         Assert.False(picking.IsCompleted);
         await Task.Run(dialog.CancelAsync);
         await picking.WithTimeout();
@@ -96,16 +179,35 @@ public sealed class FilePickerTests(MainFormFixture fixture) : IClassFixture<Mai
         return path;
     }
 
-    private Task RunAsync(Func<FileDialogWindow, Task> test, string? expected) => UIThread.RunAsync(async () =>
+    private Task RunAsync(Func<FileDialogWindow, Task> test, string? expected)
+    {
+        return RunAsync(
+            (filePicker, cancellationToken) => filePicker.PickFileAsync(FileType.Pbix, cancellationToken),
+            test,
+            expected);
+    }
+
+    private Task RunSaveAsync(Func<FileDialogWindow, Task> test, string? expected, string suggestedName = "Sales")
+    {
+        return RunAsync(
+            (filePicker, cancellationToken) =>
+                filePicker.PickSaveFileAsync(FileType.Vpax, suggestedName, cancellationToken),
+            test,
+            expected);
+    }
+
+    private Task RunAsync(
+        Func<FilePicker, CancellationToken, Task<string?>> pick,
+        Func<FileDialogWindow, Task> test,
+        string? expected) => UIThread.RunAsync(async () =>
     {
         Application.EnableVisualStyles();
         using var window = _fixture.CreateWindow();
         window.Show();
         var handle = window.Handle;
 
-        var picking = new FilePicker(window).PickFileAsync(FileType.Pbix, TestContext.Current.CancellationToken);
+        var picking = pick(new FilePicker(window), TestContext.Current.CancellationToken);
         var dialog = await Task.Run(() => FileDialogWindow.WaitAsync(handle));
-        Assert.Equal("Open file", dialog.Title);
         await Task.Run(() => test(dialog));
 
         Assert.Equal(expected, await picking.WithTimeout());

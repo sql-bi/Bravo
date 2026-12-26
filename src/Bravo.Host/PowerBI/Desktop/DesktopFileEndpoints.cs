@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Bravo.Core.Files;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Host.Diagnostics;
+using Bravo.Host.Files;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -44,7 +45,7 @@ internal static class DesktopFileEndpoints
         DesktopFileOpener fileOpener,
         CancellationToken cancellationToken)
     {
-        var path = pickedFiles.Take(fileId);
+        var path = pickedFiles.Take(fileId, FileType.Pbix);
         if (path is null)
         {
             return TypedResults.NotFound();

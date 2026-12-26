@@ -2,7 +2,6 @@
 using System.Linq;
 using System.Net;
 using System.Net.Http;
-using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Bravo.Core;
@@ -55,11 +54,11 @@ public sealed class DesktopFileApiTests(BravoHostFixture fixture)
         var launcher = new FakeDesktopLauncher(new DesktopLaunch(ProcessId: 100));
 
         using var response = await OpenFileAsync(launcher, new DesktopInstance(100, 1000, 50000, "Sales"));
-        var report = await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken);
+        var report = await response.ReadJsonAsync();
 
         Assert.Equal("Sales.pbix", launcher.Path);
         var expected = JsonNode.Parse("""{ "id": "1000-50000", "name": "Sales", "isLoading": false }""");
-        Assert.True(JsonNode.DeepEquals(expected, report), report?.ToJsonString());
+        Assert.True(JsonNode.DeepEquals(expected, report), report.ToJsonString());
     }
 
     [Fact]
@@ -117,9 +116,8 @@ public sealed class DesktopFileApiTests(BravoHostFixture fixture)
     {
         filePicker.Close("Sales.pbix");
         using var response = await PostAsync(fixture.Client, PickPath);
-        var file = await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken);
 
-        return file!;
+        return await response.ReadJsonAsync();
     }
 
     private static Task<HttpResponseMessage> PostAsync(HttpClient client, string path)

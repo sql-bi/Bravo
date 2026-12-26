@@ -15,7 +15,6 @@ internal static class DesktopServiceCollectionExtensions
     {
         services.AddSingleton<DesktopFileOpener>();
         services.AddSingleton<DesktopReportProvider>();
-        services.AddSingleton<PickedFiles>();
 
         return services;
     }

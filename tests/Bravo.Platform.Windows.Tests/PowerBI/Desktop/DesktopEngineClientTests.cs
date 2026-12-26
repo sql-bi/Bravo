@@ -12,6 +12,10 @@ namespace Bravo.Platform.Windows.Tests.PowerBI.Desktop;
 
 public sealed class DesktopEngineClientTests : IDisposable
 {
+    // Nothing can listen on port 0, so the connection fails at once.
+    private static readonly DesktopInstance s_unreachableInstance =
+        new(ProcessId: 100, EngineProcessId: 1000, EnginePort: 0, "Sales");
+
     private readonly DesktopEngineClient _engineClient = new();
     // Accepts connections but never answers. For the name localhost, the client library tries this address first. If
     // nothing listens on it, the library takes two seconds to move on to 127.0.0.1.
@@ -33,10 +37,9 @@ public sealed class DesktopEngineClientTests : IDisposable
     [Fact]
     public async Task GetDaxModelAsync_ReturnsErrorWhenConnectionFails()
     {
-        // Nothing can listen on port 0, so the connection fails at once.
-        var instance = new DesktopInstance(ProcessId: 100, EngineProcessId: 1000, EnginePort: 0, "Sales");
-
-        var daxModel = await _engineClient.GetDaxModelAsync(instance, TestContext.Current.CancellationToken);
+        var daxModel = await _engineClient.GetDaxModelAsync(
+            s_unreachableInstance,
+            TestContext.Current.CancellationToken);
 
         Assert.Equal("power-bi/desktop/connection-failed", daxModel.Error?.Code);
         Assert.NotNull(daxModel.Error?.Exception);
@@ -72,6 +75,34 @@ public sealed class DesktopEngineClientTests : IDisposable
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => extraction);
         await WaitForCloseAsync(connection).WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
+    }
+
+    [Fact]
+    public async Task GetVpaxContentAsync_HasNoTimeLimit()
+    {
+        var engineClient = new DesktopEngineClient
+        {
+            ExtractionTimeout = TimeSpan.FromMilliseconds(100),
+        };
+        using var cancellation = new CancellationTokenSource();
+
+        var extraction = engineClient.GetVpaxContentAsync(_frozenInstance, cancellation.Token);
+        // Longer than the time limits of the other methods.
+        await Task.Delay(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
+
+        Assert.False(extraction.IsCompleted);
+        await cancellation.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => extraction);
+    }
+
+    [Fact]
+    public async Task GetVpaxContentAsync_ReturnsErrorWhenConnectionFails()
+    {
+        var content = await _engineClient.GetVpaxContentAsync(
+            s_unreachableInstance,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal("power-bi/desktop/connection-failed", content.Error?.Code);
     }
 
     [Fact]

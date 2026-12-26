@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Diagnostics;
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
@@ -168,9 +167,8 @@ public sealed class StartupApiTests
             content: null,
             TestContext.Current.CancellationToken);
         response.EnsureSuccessStatusCode();
-        var startup = await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken);
 
-        return startup!;
+        return await response.ReadJsonAsync();
     }
 
     private static Task<BravoHostFixture> StartAsync(CommandLineArguments arguments)

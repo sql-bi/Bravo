@@ -1,5 +1,5 @@
 ﻿using System;
 
-namespace Bravo.Host.PowerBI.Desktop;
+namespace Bravo.Host.Files;
 
 internal sealed record PickedFileInfo(Guid Id);

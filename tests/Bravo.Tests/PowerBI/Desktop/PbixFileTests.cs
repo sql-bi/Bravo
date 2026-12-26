@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Threading.Tasks;
 using Bravo.Core;
 using Bravo.Core.PowerBI.Desktop;
+using Bravo.Tests.Features.AnalyzeModel;
 using Bravo.Tests.Shared;
 using Bravo.Tests.Shell;
 using Bravo.Tests.WebView;
@@ -35,7 +36,7 @@ public sealed class PbixFileTests
         Assert.False(await webView.ExistsAsync(".chrome-tab"));
 
         _instanceDiscovery.Instances = [s_sales];
-        await webView.WaitUntilAsync("document.querySelector('.analyze-model .tabulator-row') !== null");
+        await webView.WaitForModelAsync();
         Assert.Equal("Sales", await webView.ReadTextAsync(".chrome-tab"));
         await webView.WaitUntilAsync("document.querySelector('#dialog-connect') === null");
         Assert.False(await webView.ExistsAsync("#dialog-error"));

@@ -6,6 +6,7 @@ using Bravo.Host.Application;
 using Bravo.Host.Authentication;
 using Bravo.Host.Diagnostics;
 using Bravo.Host.Features.AnalyzeModel;
+using Bravo.Host.Files;
 using Bravo.Host.Policies;
 using Bravo.Host.PowerBI.Desktop;
 using Bravo.Host.Settings;
@@ -47,6 +48,7 @@ internal sealed class BravoHostBuilder
         // Expose the API key to the component responsible for launching the web UI.
         Services.AddSingleton(Options.Create(options));
         Services.AddSingleton(options.DataFolder);
+        Services.AddSingleton<PickedFiles>();
         Services.AddPolicies();
         Services.AddPowerBIDesktop();
         Services.AddSettings();

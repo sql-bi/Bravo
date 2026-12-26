@@ -1,7 +1,9 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Dax.Vpax.Tools;
 
 namespace Bravo.Core.PowerBI.Desktop;
 
@@ -28,15 +30,20 @@ internal sealed class DesktopReportProvider(
         return await GetReportAsync(instance, cancellationToken);
     }
 
-    public async Task<Result<Dax.Metadata.Model>> GetDaxModelAsync(string reportId, CancellationToken cancellationToken)
+    public Task<Result<Dax.Metadata.Model>> GetDaxModelAsync(string reportId, CancellationToken cancellationToken)
     {
-        var instance = _instanceDiscovery.GetInstances().SingleOrDefault(instance => instance.Id == reportId);
-        if (instance is null)
-        {
-            return DesktopReportErrors.ReportClosed;
-        }
+        return ReadAsync(reportId, instance => _engineClient.GetDaxModelAsync(instance, cancellationToken));
+    }
 
-        return await _engineClient.GetDaxModelAsync(instance, cancellationToken);
+    /// <summary>
+    /// Returns the name of the report's file without its extension, or an empty string if Power BI Desktop doesn't show
+    /// the name.
+    /// </summary>
+    public Result<string> GetFileName(string reportId)
+    {
+        var instance = FindInstance(reportId);
+
+        return instance is null ? DesktopReportErrors.ReportClosed : instance.Title.NameWithoutMarker;
     }
 
     public async Task<IReadOnlyList<DesktopReport>> GetReportsAsync(CancellationToken cancellationToken)
@@ -47,11 +54,43 @@ internal sealed class DesktopReportProvider(
         return await Task.WhenAll(instances.Select(instance => GetReportAsync(instance, cancellationToken)));
     }
 
+    public Task<Result<VpaxTools.VpaxContent>> GetVpaxContentAsync(
+        string reportId,
+        CancellationToken cancellationToken)
+    {
+        return ReadAsync(reportId, instance => _engineClient.GetVpaxContentAsync(instance, cancellationToken));
+    }
+
+    private DesktopInstance? FindInstance(string reportId)
+    {
+        return _instanceDiscovery.GetInstances().SingleOrDefault(instance => instance.Id == reportId);
+    }
+
     private async Task<DesktopReport> GetReportAsync(DesktopInstance instance, CancellationToken cancellationToken)
     {
         // The title alone can't tell a report that is loading from one that was never saved.
         var isLoading = instance.Title.MayBeLoading && !await _engineClient.HasModelAsync(instance, cancellationToken);
 
         return instance.ToReport(isLoading);
+    }
+
+    private async Task<Result<T>> ReadAsync<T>(string reportId, Func<DesktopInstance, Task<Result<T>>> read)
+        where T : notnull
+    {
+        var instance = FindInstance(reportId);
+        if (instance is null)
+        {
+            return DesktopReportErrors.ReportClosed;
+        }
+
+        var result = await read(instance);
+
+        // When the user closes the report during the read, the engine's error only says that the connection was lost.
+        if (!result.IsSuccess && FindInstance(reportId) is null)
+        {
+            return DesktopReportErrors.ReportClosed;
+        }
+
+        return result;
     }
 }

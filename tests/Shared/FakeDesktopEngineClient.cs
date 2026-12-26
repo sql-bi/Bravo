@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Bravo.Core;
 using Bravo.Core.PowerBI.Desktop;
+using Dax.Vpax.Tools;
 
 namespace Bravo.Tests.Shared;
 
@@ -15,15 +16,28 @@ internal sealed class FakeDesktopEngineClient : IDesktopEngineClient
 {
     private readonly TaskCompletionSource _extractionCanceled = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource _extractionStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _vpaxExtractionCanceled =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _vpaxExtractionStarted =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>
     /// What an extraction returns. A test can replace it, as if the user changed the report.
     /// </summary>
     public Result<Dax.Metadata.Model> DaxModel { get; set; } = SampleDaxModel.Create();
 
+    /// <summary>
+    /// What the extraction for a VPAX file returns.
+    /// </summary>
+    public Result<VpaxTools.VpaxContent> VpaxContent { get; set; } = SampleVpaxFile.CreateContent();
+
     public Task ExtractionCanceled => _extractionCanceled.Task;
 
     public Task ExtractionStarted => _extractionStarted.Task;
+
+    public Task VpaxExtractionCanceled => _vpaxExtractionCanceled.Task;
+
+    public Task VpaxExtractionStarted => _vpaxExtractionStarted.Task;
 
     public bool HasModel { get; set; } = true;
 
@@ -32,27 +46,44 @@ internal sealed class FakeDesktopEngineClient : IDesktopEngineClient
     /// </summary>
     public IReadOnlyList<DesktopInstance> FrozenInstances { get; set; } = [];
 
+    /// <summary>
+    /// Keeps the engines working on the statistics for a VPAX file until a test sets it to <see langword="false"/>. They
+    /// still answer the other calls.
+    /// </summary>
+    public bool IsReadingStatistics { get; set; }
+
     public async Task<Result<Dax.Metadata.Model>> GetDaxModelAsync(
         DesktopInstance instance,
         CancellationToken cancellationToken)
     {
         _extractionStarted.TrySetResult();
         using var registration = cancellationToken.Register(() => _extractionCanceled.TrySetResult());
-        await WaitWhileFrozenAsync(instance, cancellationToken);
+        await WaitWhileAsync(() => FrozenInstances.Contains(instance), cancellationToken);
 
         return DaxModel;
     }
 
+    public async Task<Result<VpaxTools.VpaxContent>> GetVpaxContentAsync(
+        DesktopInstance instance,
+        CancellationToken cancellationToken)
+    {
+        _vpaxExtractionStarted.TrySetResult();
+        using var registration = cancellationToken.Register(() => _vpaxExtractionCanceled.TrySetResult());
+        await WaitWhileAsync(() => IsReadingStatistics, cancellationToken);
+
+        return VpaxContent;
+    }
+
     public async Task<bool> HasModelAsync(DesktopInstance instance, CancellationToken cancellationToken)
     {
-        await WaitWhileFrozenAsync(instance, cancellationToken);
+        await WaitWhileAsync(() => FrozenInstances.Contains(instance), cancellationToken);
 
         return HasModel;
     }
 
-    private async Task WaitWhileFrozenAsync(DesktopInstance instance, CancellationToken cancellationToken)
+    private static async Task WaitWhileAsync(Func<bool> condition, CancellationToken cancellationToken)
     {
-        while (FrozenInstances.Contains(instance))
+        while (condition())
         {
             await Task.Delay(TimeSpan.FromMilliseconds(10), cancellationToken);
         }

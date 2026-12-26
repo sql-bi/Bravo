@@ -7,7 +7,9 @@ GetWindow
 GetWindowText
 IsWindow
 IsWindowVisible
+MESSAGEBOX_RESULT
 PostMessage
 SetWindowText
+TASKDIALOG_MESSAGES
 WM_CLOSE
 WM_COMMAND

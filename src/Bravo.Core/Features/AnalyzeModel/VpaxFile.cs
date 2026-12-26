@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Threading;
 using System.Xml;
 using Bravo.Core.Features.AnalyzeModel.DataModel;
 using Dax.Vpax.Tools;
@@ -32,6 +33,32 @@ internal static class VpaxFile
             or XmlException)
         {
             return AnalyzeModelErrors.InvalidVpaxFile(exception);
+        }
+    }
+
+    /// <summary>
+    /// Saves a VPAX file, replacing any existing one. Once the writing has started, cancellation is ignored, because
+    /// stopping halfway would leave an incomplete file.
+    /// </summary>
+    public static Result Save(string path, VpaxTools.VpaxContent content, CancellationToken cancellationToken)
+    {
+        // Create the whole package in memory, so that an error here leaves the old file as it was.
+        using var package = new MemoryStream();
+        var view = new Dax.ViewVpaExport.Model(content.DaxModel);
+        VpaxTools.ExportVpax(package, content.DaxModel, view, content.TomDatabase);
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        try
+        {
+            using var file = File.Create(path);
+            package.CopyTo(file);
+
+            return Result.Success;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return AnalyzeModelErrors.SaveFailed(exception);
         }
     }
 }

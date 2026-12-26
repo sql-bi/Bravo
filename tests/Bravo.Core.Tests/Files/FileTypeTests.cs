@@ -15,4 +15,16 @@ public sealed class FileTypeTests
     {
         Assert.Equal(isMatch, FileType.Pbix.Matches(path));
     }
+
+    [Theory]
+    [InlineData("Sales", "Sales.vpax")]
+    [InlineData("Sales.vpax", "Sales.vpax")]
+    [InlineData("Sales.VPAX", "Sales.VPAX")]
+    [InlineData("Sales.2024", "Sales.2024.vpax")]
+    [InlineData("Sales.txt", "Sales.txt.vpax")]
+    [InlineData("Sales.ovpax", "Sales.ovpax.vpax")]
+    public void AddExtension_KeepsRestOfName(string path, string expected)
+    {
+        Assert.Equal(expected, FileType.Vpax.AddExtension(path));
+    }
 }

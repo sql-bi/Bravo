@@ -10,14 +10,12 @@ using Bravo.Tests.Shell;
 using Bravo.Tests.WebView;
 using Bravo.WebView;
 using Xunit;
+using static Bravo.Tests.Features.AnalyzeModel.AnalyzeModelPageExtensions;
 
 namespace Bravo.Tests.Features.AnalyzeModel;
 
 public sealed class DesktopReportPageTests : IAsyncLifetime
 {
-    private const string BadgeOfClosedReport = ".analyze-model .orphan.badge";
-    private const string SyncButton = ".analyze-model .ctrl-sync";
-
     private static readonly DesktopInstance s_budget = new(101, 1001, 50001, "Budget");
     private static readonly DesktopInstance s_sales = new(100, 1000, 50000, "Sales");
 
@@ -103,7 +101,7 @@ public sealed class DesktopReportPageTests : IAsyncLifetime
         await webView.ClickAsync(SyncButton);
 
         Assert.Contains("The report was closed in Power BI Desktop.", await webView.ReadTextAsync("#dialog-error"));
-        await WaitForClosedReportAsync(webView);
+        await webView.WaitForClosedReportAsync();
         await WaitForColumnCountAsync(webView, 2);
     });
 
@@ -116,7 +114,7 @@ public sealed class DesktopReportPageTests : IAsyncLifetime
         _instanceDiscovery.Instances = [];
         await PollAsync(webView);
 
-        await WaitForClosedReportAsync(webView);
+        await webView.WaitForClosedReportAsync();
         await WaitForColumnCountAsync(webView, 2);
     });
 
@@ -181,7 +179,7 @@ public sealed class DesktopReportPageTests : IAsyncLifetime
         _instanceDiscovery.Instances = [new DesktopInstance(200, 2000, 50000, "Another report")];
         await PollAsync(webView);
 
-        await WaitForClosedReportAsync(webView);
+        await webView.WaitForClosedReportAsync();
     });
 
     [Fact]
@@ -233,13 +231,6 @@ public sealed class DesktopReportPageTests : IAsyncLifetime
     private static Task PollAsync(WebViewControl webView)
     {
         return webView.ClickAsync(".chrome-tabs-add");
-    }
-
-    private static async Task WaitForClosedReportAsync(WebViewControl webView)
-    {
-        await webView.WaitUntilAsync($"!document.querySelector('{BadgeOfClosedReport}').hidden");
-
-        Assert.True(await webView.HasStateAsync(SyncButton, "hidden"));
     }
 
     private static Task WaitForColumnCountAsync(WebViewControl webView, int count)
