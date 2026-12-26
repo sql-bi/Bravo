@@ -2,6 +2,7 @@
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using Bravo.Core;
 using Bravo.Dialogs;
 using Xunit;
 
@@ -9,6 +10,24 @@ namespace Bravo.Tests.Dialogs;
 
 public sealed class TaskDialogServiceTests
 {
+    [Fact]
+    public Task CreatePage_OffersOnlyToCloseErrorWithoutWindow() => UIThread.RunAsync(() =>
+    {
+        var error = new Error("code", "Message")
+        {
+            Detail = "Detail",
+        };
+
+        var page = TaskDialogService.CreatePage(error);
+        ShowAndClose(page);
+
+        Assert.Equal("Message", page.Heading);
+        Assert.Equal("Detail", page.Text);
+        Assert.Equal([TaskDialogButton.Close], page.Buttons);
+
+        return Task.CompletedTask;
+    });
+
     [Fact]
     public Task CreatePage_OffersOnlyToExitForErrorWithoutLink() => UIThread.RunAsync(() =>
     {

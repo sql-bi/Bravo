@@ -1,6 +1,12 @@
+AllowSetForegroundWindow
 CreateToolhelp32Snapshot
 GetExtendedTcpTable
+GetLastActivePopup
+GetNamedPipeServerProcessId
+IsIconic
 MIB_TCPROW_OWNER_PID
 Process32FirstW
 Process32NextW
+SetForegroundWindow
+ShowWindow
 WIN32_ERROR

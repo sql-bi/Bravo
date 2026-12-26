@@ -4,8 +4,8 @@ using Bravo.Core.Startup;
 using Bravo.Dialogs;
 using Bravo.Host;
 using Bravo.Platform.Windows;
+using Bravo.Platform.Windows.SingleInstance;
 using Bravo.Shell;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -13,39 +13,64 @@ namespace Bravo;
 
 internal sealed class BravoApplication : IDisposable
 {
-    private readonly WebApplication _host;
+    // A Bravo that starts while another one is closing waits for it, so the second limit must be longer than the first.
+    private static readonly TimeSpan s_shutdownTimeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan s_startTimeout = TimeSpan.FromSeconds(10);
 
-    private BravoApplication(WebApplication host)
+    private readonly CommandLineArguments _arguments;
+    private readonly BravoInstance _instance;
+
+    private BravoApplication(CommandLineArguments arguments, BravoInstance instance)
     {
-        _host = host;
+        _arguments = arguments;
+        _instance = instance;
     }
 
     public static BravoApplication Create(string[] args)
     {
-        var builder = new BravoHostBuilder();
-        builder.Services.AddDialogs();
-        builder.Services.AddShell();
-        builder.Services.AddWindowsPlatform();
+        var arguments = CommandLineArguments.Parse(args);
+        var instance = new BravoInstance(new TaskDialogService());
 
-        var host = builder.Build();
-        host.Services.GetRequiredService<StartupQueue>().Enqueue(CommandLineArguments.Parse(args));
-
-        return new BravoApplication(host);
+        return new BravoApplication(arguments, instance);
     }
 
     public void Dispose()
     {
-        ((IDisposable)_host).Dispose();
+        // From here on, another Bravo can start, so nothing may still be writing the user's data.
+        _instance.Dispose();
     }
 
     public void Run()
     {
+        // Do this first. If another Bravo is open, this one must not touch the user's data.
+        if (!_instance.TryStart(_arguments, s_startTimeout))
+        {
+            return;
+        }
+
+        using var host = BuildHost();
+
         // Start the host before creating any control. Creating the first control installs the Windows Forms
         // synchronization context, and blocking on the host after that could deadlock.
-        _host.Start();
-        Application.Run(_host.Services.GetRequiredService<MainForm>());
+        host.Start();
+        Application.Run(host.Services.GetRequiredService<MainFormContext>());
 
         // By now Application.Run has removed that synchronization context, so blocking here can't deadlock.
-        _host.StopAsync().GetAwaiter().GetResult();
+        host.StopAsync().GetAwaiter().GetResult();
+    }
+
+    private IHost BuildHost()
+    {
+        var builder = new BravoHostBuilder();
+        builder.Services.AddDialogs();
+        builder.Services.AddShell();
+        builder.Services.AddSingleton<ApplicationInstance>(_instance);
+        builder.Services.AddWindowsPlatform();
+        builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = s_shutdownTimeout);
+
+        var host = builder.Build();
+        host.Services.GetRequiredService<StartupQueue>().Enqueue(_arguments);
+
+        return host;
     }
 }

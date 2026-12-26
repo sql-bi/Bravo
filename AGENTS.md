@@ -19,7 +19,8 @@ and the tests check that the host serves them.
 `src/Bravo`, `src/Bravo.Platform.Windows` and their test projects target Windows. They build on Linux too,
 but `dotnet test` only runs their tests on Windows. The tests in `tests/Bravo.Tests` use the real WebView2,
 so the computer needs the WebView2 Runtime, which comes with Windows 11. They run one at a time and open
-Bravo's window, which takes the focus, and one test starts `Bravo.exe` and closes it.
+Bravo's window, which takes the focus. Some of them start `Bravo.exe` and fail while another Bravo is
+running, the installed one included.
 
 Bravo's window shows the copy of the web UI in the build output, so build the web UI first and run
 `dotnet run --project src/Bravo` again after every change to it. In a Debug build, the browser's developer
@@ -33,6 +34,9 @@ one that the report's `msmdsrv.exe` process listens on, and the name can be any 
 A Debug build keeps the user's settings and the browser's data in `%LOCALAPPDATA%\Bravo.Development`. A
 Release build keeps them in `%LOCALAPPDATA%\Bravo`, the folder of the Bravo that may be installed on the
 computer, so set the `BRAVO_DATA_FOLDER` environment variable to another folder before you run one.
+
+Each user runs only one Bravo in a Windows session, whatever its build and data folder. Starting another one
+passes its command-line arguments to the one that's running, so close that one first to try a new build.
 
 `scripts/bravo-web.cs` starts Bravo without its window, on Windows or Linux, and prints the address to
 open in a browser. Claude's browser pane starts it from `.claude/launch.json`. Use it to work on the web
@@ -114,12 +118,13 @@ change.
    data immutable and don't use mutable static state. When another assembly, a test project included,
    needs a type, grant it `InternalsVisibleTo` in the project file instead of making the type `public`.
 9. Other programs, installed versions of Bravo and the users' own files depend on some of its
-   behavior: the 1.x settings file, the policy keys in the registry, the registration as a Power BI
-   Desktop external tool, the date templates that users write, the routes and files used by the
-   published VS Code extension, the MSI upgrade code and the registry values that the installer reads
-   back, the names of stored credentials, the update feed that installed versions read, and the names
-   of telemetry events. Preserve all of these and cover each one with a test. Everything else can
-   change.
+   behavior: the command-line options, the name of the pipe by which Bravo finds the one that is
+   already running and the messages that it sends through it, the 1.x settings file, the policy keys
+   in the registry, the registration as a Power BI Desktop external tool, the date templates that
+   users write, the routes and files used by the published VS Code extension, the MSI upgrade code
+   and the registry values that the installer reads back, the names of stored credentials, the update
+   feed that installed versions read, and the names of telemetry events. Preserve all of these and
+   cover each one with a test. Everything else can change.
 
 ## Code
 
@@ -157,7 +162,8 @@ change.
     `AnalyzeModelErrors`, and an error keeps the exception that caused it. The endpoint answers with
     `result.ToHttpResult(...)` or `error.ToBadRequest()`, which turn the error's code into the
     problem's `type`.
-  - Give every new error code a localized message in `web/model/exceptions.ts`.
+  - Give every new error code a localized message in `web/model/exceptions.ts`, unless the error appears
+    only in a native dialog.
 - The host sends a content security policy with every file of the web UI. The page runs script only
   from its own files and never through `eval`, so don't add inline script, event handler attributes
   or an `eval` source map. The 1.x page still puts data into its markup in many places, which the

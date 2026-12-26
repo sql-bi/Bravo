@@ -12,6 +12,7 @@
   <ItemGroup>
     <PackageReference Include="Dax.Model.Extractor" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
     <PackageReference Include="Microsoft.Windows.CsWin32" PrivateAssets="all" />
   </ItemGroup>
 
@@ -22,6 +23,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Bravo" />
     <InternalsVisibleTo Include="Bravo.Platform.Windows.Tests" />
+    <InternalsVisibleTo Include="Bravo.Tests" />
   </ItemGroup>
 
 </Project>

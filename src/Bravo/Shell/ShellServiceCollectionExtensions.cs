@@ -2,6 +2,7 @@
 using Bravo.Core.Settings;
 using Bravo.Host;
 using Bravo.Host.WebUI;
+using Bravo.Platform.Windows.SingleInstance;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -10,9 +11,13 @@ namespace Bravo.Shell;
 
 internal static class ShellServiceCollectionExtensions
 {
+    /// <summary>
+    /// Adds Bravo's window. The program must also add an <see cref="ApplicationInstance"/>.
+    /// </summary>
     public static IServiceCollection AddShell(this IServiceCollection services)
     {
         services.AddTransient<MainForm>();
+        services.AddTransient<MainFormContext>();
         services.AddOptions<MainFormOptions>()
             .Configure<DataFolder, IServer, IOptions<BravoHostOptions>, UserSettingsFile>(
                 (options, dataFolder, server, hostOptions, settingsFile) =>

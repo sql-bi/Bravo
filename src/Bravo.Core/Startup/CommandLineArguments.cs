@@ -30,6 +30,11 @@ internal sealed record CommandLineArguments(string? Server, string? Database, Er
 
     public static CommandLineArguments None { get; } = new(Server: null, Database: null);
 
+    /// <summary>
+    /// Gets the original arguments. If another Bravo is open, it receives these and parses them itself.
+    /// </summary>
+    public string[] Args { get; init; } = [];
+
     public static CommandLineArguments Parse(string[] args)
     {
         // If there are no arguments, the user started Bravo directly, so the missing options aren't an error.
@@ -43,10 +48,13 @@ internal sealed record CommandLineArguments(string? Server, string? Database, Er
             ? StartupErrors.InvalidArguments(result.Errors.Select(error => error.Message))
             : null;
 
-        return new CommandLineArguments(
-            GetValidValue(result, s_serverOption),
-            GetValidValue(result, s_databaseOption),
-            error);
+        var server = GetValidValue(result, s_serverOption);
+        var database = GetValidValue(result, s_databaseOption);
+
+        return new CommandLineArguments(server, database, error)
+        {
+            Args = args,
+        };
     }
 
     /// <summary>

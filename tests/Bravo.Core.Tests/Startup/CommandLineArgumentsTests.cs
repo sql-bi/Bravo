@@ -27,7 +27,12 @@ public sealed class CommandLineArgumentsTests
     [InlineData("--database=Sales", "--server=localhost:50000")]
     public void Parse_ReturnsServerAndDatabase(params string[] args)
     {
-        Assert.Equal(new CommandLineArguments("localhost:50000", "Sales"), CommandLineArguments.Parse(args));
+        var arguments = CommandLineArguments.Parse(args);
+
+        Assert.Equal("localhost:50000", arguments.Server);
+        Assert.Equal("Sales", arguments.Database);
+        Assert.Null(arguments.Error);
+        Assert.Equal(args, arguments.Args);
     }
 
     [Fact]
@@ -55,6 +60,7 @@ public sealed class CommandLineArgumentsTests
         Assert.Equal(server, arguments.Server);
         Assert.Equal(database, arguments.Database);
         Assert.Equal("startup/invalid-arguments", arguments.Error?.Code);
+        Assert.Equal(args, arguments.Args);
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
+using Bravo.Core;
 using Bravo.Dialogs;
 
 namespace Bravo.Tests.Fakes;
@@ -16,6 +17,11 @@ internal sealed class FakeDialogService : IDialogService
     /// What happens while an error is on screen.
     /// </summary>
     public Action? WhileOpen { get; set; }
+
+    public void ShowError(Error error)
+    {
+        throw new NotSupportedException("Bravo's window shows only fatal errors.");
+    }
 
     public void ShowFatalError(IWin32Window owner, FatalError error)
     {

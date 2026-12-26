@@ -19,6 +19,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\SingleInstancePipe.cs" Link="Shared\SingleInstancePipe.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Include="..\..\policies\bravo.admx" Link="bravo.admx" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
