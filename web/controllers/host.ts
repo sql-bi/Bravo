@@ -225,6 +225,11 @@ export interface StartupInfo {
     problem?: ProblemDetails
 }
 
+// A file that the user picked in a native dialog. The host identifies it by an ID instead of its path.
+export interface PickedFile {
+    id: string
+}
+
 export interface BravoUpdate {
     version?: string
     downloadUrl?: string
@@ -648,11 +653,17 @@ export class Host {
         return this.apiCall("api/FileSystemOpen", { path: path });
     }
 
-    openPBIX() {
-        return <Promise<PBIDesktopReport>>this.apiCall("api/PBIDesktopOpenPBIX", { waitForStarted: true });
+    // Returns null if the user cancels the dialog.
+    pickPbixFile() {
+        return <Promise<PickedFile | null>>this.apiCall("api/power-bi/desktop/files/pick", {}, { method: "POST" }, false);
     }
-    abortOpenPBIX() {
-        this.apiAbortByAction("api/PBIDesktopOpenPBIX");
+
+    // Returns null if the user closes Power BI Desktop before the report has loaded.
+    openPbixFile(file: PickedFile) {
+        return <Promise<PBIDesktopReport | null>>this.apiCall(`api/power-bi/desktop/files/${file.id}/open`, {}, { method: "POST" }, false);
+    }
+    abortOpenPbixFile(file: PickedFile) {
+        this.apiAbortByAction(`api/power-bi/desktop/files/${file.id}/open`);
     }
 
     updateProxyCredentials() {

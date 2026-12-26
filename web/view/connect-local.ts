@@ -4,7 +4,8 @@
  * https://www.sqlbi.com
 */
 
-import { host, pbiDesktop } from '../main';
+import { PickedFile } from '../controllers/host';
+import { app, host, pbiDesktop } from '../main';
 import { Utils, _, __ } from '../helpers/utils';
 import { Doc, DocType } from '../model/doc';
 import { strings } from '../model/strings';
@@ -19,7 +20,8 @@ export class ConnectLocal extends ConnectMenuItem {
     table: Tabulator;
     tableId: string;
     unopenedReports: PBIDesktopReport[];
-    waitForReportOpenTimeout: number;
+    browsing = false;
+    openingFile: PickedFile | null = null;
 
     render(element: HTMLElement) {
         super.render(element);
@@ -37,22 +39,7 @@ export class ConnectLocal extends ConnectMenuItem {
         // Browse
         _(".browse-reports", this.element).addEventListener("click", e => {
             e.preventDefault();
-
-            this.waitForReportOpen();
-            host.openPBIX()
-                .then(report => {
-                    if (report) {
-                        this.dialog.data.doc = new Doc(report.name, DocType.pbix, report);
-                        window.setTimeout(()=>{
-                            this.dialog.trigger("action", "ok");
-                        }, 3000); // The timeout is needed to avoid the 'Power BI Desktop process is opening...' error
-                    } else {
-                        this.stopWaitingForReportOpen();
-                    }
-                })
-                .catch(ignore=>{
-                    this.stopWaitingForReportOpen();
-                });
+            this.browse();
         });
 
         pbiDesktop.on("poll", () => {
@@ -143,36 +130,65 @@ export class ConnectLocal extends ConnectMenuItem {
         }, 0);
     }
 
-    waitForReportOpen() {
+    async browse() {
+        // The second click of a double-click would open another dialog.
+        if (this.browsing) return;
+        this.browsing = true;
 
-        window.clearTimeout(this.waitForReportOpenTimeout);
-        this.waitForReportOpenTimeout = window.setTimeout(()=>{
-
-            let overlay = document.createElement("div");
-            overlay.classList.add("observing");
-            overlay.innerHTML = `
-                <div class="notice">
-                    <div class="waiting-logo icon-powerbi"></div>
-                    <p>
-                        ${i18n(strings.powerBiObserving)} 
-                        <span class="cancel-observing link">${i18n(strings.powerBiObservingCancel)}</span>
-                    </p>
-                </div>
-            `;
-            _(".list", this.element).append(overlay);
-
-            _(".cancel-observing", overlay).addEventListener("click", e => {
-                e.preventDefault();
-                this.stopWaitingForReportOpen();
-            });
-        }, 3000);
+        try {
+            const file = await host.pickPbixFile();
+            // The user can close the "Open" dialog just before the file dialog appears.
+            if (file && this.element)
+                await this.openFile(file);
+        } catch (error) {
+            if (!error.requestAborted)
+                app.showError(error);
+        } finally {
+            this.browsing = false;
+        }
     }
 
-    stopWaitingForReportOpen() {
-        host.abortOpenPBIX();
-        window.clearTimeout(this.waitForReportOpenTimeout);
-        if (this.element)
-            _(".observing", this.element).remove();
+    async openFile(file: PickedFile) {
+        this.openingFile = file;
+        const notice = this.showNotice();
+
+        try {
+            const report = await host.openPbixFile(file);
+            if (report) {
+                this.dialog.data.doc = new Doc(report.name, DocType.pbix, report);
+                this.dialog.trigger("action", "ok");
+            }
+        } finally {
+            this.openingFile = null;
+            notice.remove();
+        }
+    }
+
+    stopOpeningFile() {
+        if (this.openingFile)
+            host.abortOpenPbixFile(this.openingFile);
+    }
+
+    showNotice() {
+        let overlay = document.createElement("div");
+        overlay.classList.add("observing");
+        overlay.innerHTML = `
+            <div class="notice">
+                <div class="waiting-logo icon-powerbi"></div>
+                <p>
+                    ${i18n(strings.powerBiObserving)} 
+                    <span class="cancel-observing link">${i18n(strings.powerBiObservingCancel)}</span>
+                </p>
+            </div>
+        `;
+        _(".list", this.element).append(overlay);
+
+        _(".cancel-observing", overlay).addEventListener("click", e => {
+            e.preventDefault();
+            this.stopOpeningFile();
+        });
+
+        return overlay;
     }
 
     destroyTable() {
@@ -184,7 +200,7 @@ export class ConnectLocal extends ConnectMenuItem {
 
     destroy() {
         pbiDesktop.off("poll", this.dialog.id);
-        this.stopWaitingForReportOpen();
+        this.stopOpeningFile();
         this.destroyTable();
         super.destroy();
     }
