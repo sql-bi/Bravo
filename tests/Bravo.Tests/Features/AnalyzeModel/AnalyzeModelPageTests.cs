@@ -22,9 +22,21 @@ public sealed class AnalyzeModelPageTests(MainFormFixture fixture) : IClassFixtu
         await webView.WaitUntilAsync("document.querySelector('.welcome') !== null");
 
         await DropFileAsync(webView, SampleVpaxFile.Create(), "Sales.vpax");
-        await webView.WaitUntilAsync("document.querySelector('.analyze-model .tabulator-row') !== null");
+        await webView.WaitForModelAsync();
 
         Assert.Equal("[]", await webView.EvaluateAsync("JSON.stringify(policyViolations)"));
+    });
+
+    [Fact]
+    public Task Drop_HidesSaveButton() => UIThread.RunAsync(async () =>
+    {
+        using var window = _fixture.CreateWindow();
+        var webView = await window.ShowHomePageAsync();
+
+        await DropFileAsync(webView, SampleVpaxFile.Create(), "Sales.vpax");
+        await webView.WaitForModelAsync();
+
+        Assert.True(await webView.HasStateAsync(".save-vpax", "hidden"));
     });
 
     private static Task DropFileAsync(WebViewControl webView, byte[] file, string fileName)

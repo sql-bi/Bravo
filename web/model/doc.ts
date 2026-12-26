@@ -272,7 +272,7 @@ export class Doc {
 
         switch (pageType) {
             case PageType.AnalyzeModel:
-                return [feature == "Page" || (feature == "Synchronize" && isReport), ""];
+                return [feature == "Page" || (isReport && (feature == "ExportVpax" || feature == "Synchronize")), ""];
             case PageType.ManageDates:
             case PageType.ExportData:
                 // These pages need a live model. Without a reason they show their generic message.

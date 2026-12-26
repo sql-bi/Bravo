@@ -545,12 +545,16 @@ export class Host {
         return <Promise<PBICloudDataset[]>>this.apiCall("api/ListDatasets", {}, {}, true, logSettings);
     }
 
-    exportVpax(datasource: PBIDesktopReport | PBICloudDataset, type: DocType) {
-        return <Promise<boolean>>this.apiCall(`api/ExportVpaxFrom${type == DocType.dataset ? "Dataset" : "Report"}`, datasource, { method: "POST" })
-            .then(response => (response !== null));
+    // Returns null if the user cancels the dialog.
+    pickVpaxFile(report: PBIDesktopReport) {
+        return <Promise<PickedFile | null>>this.apiCall(`api/power-bi/desktop/reports/${report.id}/vpax-files/pick`, {}, { method: "POST" }, false);
     }
-    abortExportVpax(type: DocType) {
-        this.apiAbortByAction(`api/ExportVpaxFrom${type == DocType.dataset ? "Dataset" : "Report"}`);
+
+    saveVpaxFile(report: PBIDesktopReport, file: PickedFile) {
+        return <Promise<void>>this.apiCall(`api/power-bi/desktop/reports/${report.id}/vpax-files/${file.id}/save`, {}, { method: "POST" }, false);
+    }
+    abortSaveVpaxFile(report: PBIDesktopReport, file: PickedFile) {
+        this.apiAbortByAction(`api/power-bi/desktop/reports/${report.id}/vpax-files/${file.id}/save`);
     }
 
     /* Format DAX */

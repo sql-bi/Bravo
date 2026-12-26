@@ -22,7 +22,7 @@ export abstract class DocScene extends NavigatorScene {
     showToolbar: boolean;
 
     get syncing(): boolean {
-        return this.element.classList.contains("syncing");
+        return this.element.closest(".syncing") !== null;
     }
 
     constructor(id: string, container: HTMLElement, path: string[], doc: Doc, type: PageType, showToolbar: boolean, onBack?: ()=>void) {
@@ -155,11 +155,19 @@ export abstract class DocScene extends NavigatorScene {
             div.toggle(!condition);
         });
         __(`.enable-if-${nameSuffix}`, this.element).forEach((div: HTMLElement) => {
-            div.toggleAttr("disabled", !condition);
+            this.toggleDisabled(div, !condition);
         });
         __(`.disable-if-${nameSuffix}`, this.element).forEach((div: HTMLElement) => {
-            div.toggleAttr("disabled", condition);
+            this.toggleDisabled(div, condition);
         });
+    }
+
+    toggleDisabled(element: HTMLElement, disabled: boolean) {
+        // The sheet keeps these elements disabled during a sync, and restores the state saved here when the sync ends.
+        if (this.syncing && element.classList.contains("disable-on-syncing"))
+            element.dataset.disabledBeforeSyncing = String(disabled);
+        else
+            element.toggleAttr("disabled", disabled);
     }
 
     destroy() {

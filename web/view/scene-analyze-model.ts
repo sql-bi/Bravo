@@ -3,7 +3,7 @@
  * Copyright (c) SQLBI corp. - All rights reserved.
  * https://www.sqlbi.com
 */
-import { host, telemetry, themeController } from "../main";
+import { host, pbiDesktop, telemetry, themeController } from "../main";
 import { i18n, I18n } from '../model/i18n'; 
 import { Dic, Utils, _, __ } from '../helpers/utils';
 import { Doc, DocType } from '../model/doc';
@@ -17,9 +17,9 @@ import * as sanitizeHtml from 'sanitize-html';
 import { ContextMenu } from '../helpers/contextmenu';
 import { DocScene } from './scene-doc';
 import { LoaderScene } from './scene-loader';
-import { AppError } from '../model/exceptions';
 import { ErrorScene } from './scene-error';
 import { PageType } from '../controllers/page';
+import { PBIDesktopReport } from '../model/pbi-report';
 import { tabulatorTreeChildrenFilter, TabulatorTreeChildrenFilterParams } from '../model/extend-tabulator';
 
 Chart.register(TreemapController, TreemapElement);
@@ -50,6 +50,7 @@ export class AnalyzeModelScene extends DocScene {
     showAllRows = false; //options.data.model.showAllColumns;
     groupByTable = false; //options.data.model.groupByTable;
     showUnrefOnly = false; //options.data.model.showUnrefOnly;
+    savingVpax = false;
 
     get canExportVpax(): boolean {
         return this.doc.featureSupported("ExportVpax", this.type)[0] && !this.doc.orphan;
@@ -761,7 +762,7 @@ export class AnalyzeModelScene extends DocScene {
     update() {
         if (!super.update()) return false;
 
-        this.updateConditionalElements("exportable", this.canExportVpax);
+        this.updateSaveButton();
 
         this.updateData();
         this.updateTable(false);
@@ -843,29 +844,7 @@ export class AnalyzeModelScene extends DocScene {
             if (el.hasAttribute("disabled")) return;
 
             telemetry.track("Save VPAX");
-
-            el.toggleAttr("disabled", true);
-            if (this.canExportVpax) {
-
-                let exportingScene = new LoaderScene(Utils.DOM.uniqueId(), this.element.parentElement, i18n(strings.savingVpax), ()=>{
-                    host.abortExportVpax(this.doc.type);
-                });
-                this.push(exportingScene);
-
-                host.exportVpax(<any>this.doc.sourceData, this.doc.type)
-                    .then(ok => {
-                        this.pop();
-                    })
-                    .catch((error: AppError) => {
-                        if (error.requestAborted) return;
-
-                        let errorScene = new ErrorScene(Utils.DOM.uniqueId(), this.element.parentElement, error, true);
-                        this.splice(errorScene);
-                    })
-                    .finally(() => {
-                        el.toggleAttr("disabled", false);
-                    });
-            }
+            this.saveVpax();
         });
 
         themeController.on("change", () => {
@@ -873,6 +852,48 @@ export class AnalyzeModelScene extends DocScene {
                 this.chart.update("none");
             }
         });
+    }
+
+    async saveVpax() {
+        const report = <PBIDesktopReport>this.doc.sourceData;
+        const container = this.element.parentElement;
+        let loader: LoaderScene;
+
+        this.savingVpax = true;
+        this.updateSaveButton();
+
+        try {
+            const file = await host.pickVpaxFile(report);
+            if (!file) return;
+
+            loader = new LoaderScene(Utils.DOM.uniqueId(), container, i18n(strings.savingVpax), () => {
+                host.abortSaveVpaxFile(report, file);
+            });
+            this.push(loader);
+
+            await host.saveVpaxFile(report, file);
+            this.pop();
+
+        } catch (error) {
+            if (error.requestAborted) return;
+
+            const errorScene = new ErrorScene(Utils.DOM.uniqueId(), container, error, true);
+            if (loader)
+                this.splice(errorScene);
+            else
+                this.push(errorScene);
+
+            // If the report was closed, show it at once.
+            pbiDesktop.poll();
+
+        } finally {
+            this.savingVpax = false;
+            this.updateSaveButton();
+        }
+    }
+
+    updateSaveButton() {
+        this.updateConditionalElements("exportable", this.canExportVpax && !this.savingVpax);
     }
 
 }

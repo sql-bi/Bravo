@@ -23,6 +23,7 @@ export const settingsReadFailedProblem = "https://docs.sqlbi.com/bravo/problems/
 // The localized message for each type of problem that the API reports.
 const problemMessages: Dic<strings> = {
     "https://docs.sqlbi.com/bravo/problems/analyze-model/invalid-vpax-file": strings.errorVpaxFileImportError,
+    "https://docs.sqlbi.com/bravo/problems/analyze-model/save-failed": strings.errorVpaxFileExportError,
     "https://docs.sqlbi.com/bravo/problems/policies/read-failed": strings.errorPoliciesReadFailed,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/connection-failed": strings.errorReportConnectionUnsupportedConnectionException,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/live-connection": strings.errorReportLiveConnection,
