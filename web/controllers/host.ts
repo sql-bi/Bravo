@@ -219,7 +219,7 @@ export interface ColumnInfo {
     isReferenced: boolean
 }
 
-// The report to open at startup and the problem to display, if any.
+// The report to open when the user starts Bravo and the problem to display, if any.
 export interface StartupInfo {
     report?: PBIDesktopReport
     problem?: ProblemDetails
@@ -619,8 +619,9 @@ export class Host {
         return this.apiCall("api/ChangeTheme", { theme: theme });
     }
 
-    getStartup() {
-        return <Promise<StartupInfo>>this.apiCall("api/startup", {}, {}, false);
+    // The first call returns how Bravo was started. Later calls stay pending until the user starts Bravo again.
+    waitForStartup() {
+        return <Promise<StartupInfo>>this.apiCall("api/startup/wait", {}, { method: "POST" }, false);
     }
 
     getSettings() {

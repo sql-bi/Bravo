@@ -73,11 +73,11 @@ async function start() {
         version: applicationInfo.version
     }));
 
-    // Wait until the user closes this dialog, because opening the startup report can also display an error.
+    // Wait until the user closes this dialog, because opening a startup report can also display an error.
     if (settingsResponse.problem)
         await new ErrorAlert(AppError.InitFromProblem(settingsResponse.problem)).show();
 
-    app.openStartupReport();
+    app.openStartupReports();
 }
 
 start().catch(error => {

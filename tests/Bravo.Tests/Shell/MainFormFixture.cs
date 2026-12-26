@@ -46,8 +46,8 @@ public sealed class MainFormFixture : IAsyncLifetime
         builder.Services.AddSingleton<IInstallationSettings, NullInstallationSettings>();
         builder.Services.AddSingleton(policyReader ?? new NullPolicyReader());
         builder.Services.AddSingleton(instanceDiscovery ?? new NullDesktopInstanceDiscovery());
-        builder.Services.AddSingleton(arguments ?? CommandLineArguments.None);
         _host = builder.Build();
+        Start(arguments ?? CommandLineArguments.None);
     }
 
     public Uri Address { get; private set; } = null!;
@@ -78,6 +78,14 @@ public sealed class MainFormFixture : IAsyncLifetime
         await fixture.InitializeAsync();
 
         return fixture;
+    }
+
+    /// <summary>
+    /// Simulates the user starting Bravo, for the first time or again.
+    /// </summary>
+    internal void Start(CommandLineArguments arguments)
+    {
+        _host.Services.GetRequiredService<StartupQueue>().Enqueue(arguments);
     }
 
     public string CreateUserDataFolder()

@@ -50,6 +50,7 @@ internal sealed class BravoHostBuilder
         Services.AddPolicies();
         Services.AddPowerBIDesktop();
         Services.AddSettings();
+        Services.AddStartup();
     }
 
     public IServiceCollection Services => _builder.Services;

@@ -1,4 +1,7 @@
-﻿using System.Threading;
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Bravo.Core;
 using Bravo.Core.PowerBI.Desktop;
@@ -25,26 +28,33 @@ internal sealed class FakeDesktopEngineClient : IDesktopEngineClient
     public bool HasModel { get; set; } = true;
 
     /// <summary>
-    /// Makes every extraction wait until it's canceled.
+    /// The instances whose engine doesn't answer until a test removes them from this list.
     /// </summary>
-    public bool IsFrozen { get; set; }
+    public IReadOnlyList<DesktopInstance> FrozenInstances { get; set; } = [];
 
     public async Task<Result<Dax.Metadata.Model>> GetDaxModelAsync(
         DesktopInstance instance,
         CancellationToken cancellationToken)
     {
         _extractionStarted.TrySetResult();
-        if (IsFrozen)
-        {
-            using var registration = cancellationToken.Register(() => _extractionCanceled.TrySetResult());
-            await Task.Delay(Timeout.Infinite, cancellationToken);
-        }
+        using var registration = cancellationToken.Register(() => _extractionCanceled.TrySetResult());
+        await WaitWhileFrozenAsync(instance, cancellationToken);
 
         return DaxModel;
     }
 
-    public Task<bool> HasModelAsync(DesktopInstance instance, CancellationToken cancellationToken)
+    public async Task<bool> HasModelAsync(DesktopInstance instance, CancellationToken cancellationToken)
     {
-        return Task.FromResult(HasModel);
+        await WaitWhileFrozenAsync(instance, cancellationToken);
+
+        return HasModel;
+    }
+
+    private async Task WaitWhileFrozenAsync(DesktopInstance instance, CancellationToken cancellationToken)
+    {
+        while (FrozenInstances.Contains(instance))
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(10), cancellationToken);
+        }
     }
 }

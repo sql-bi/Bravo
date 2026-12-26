@@ -375,20 +375,24 @@ export class App {
         this.openDoc(new Doc(report.name, DocType.pbix, report));
     }
 
-    openStartupReport() {
-        host.getStartup()
-            .then(startup => {
-                if (startup.report)
+    async openStartupReports() {
+        while (true) {
+            try {
+                const startup = await host.waitForStartup();
+                if (startup?.report)
                     this.openReport(startup.report);
-                if (startup.problem)
+                if (startup?.problem)
                     this.showError(AppError.InitFromProblem(startup.problem));
-            })
-            .catch((error: AppError) => this.showError(error));
+            } catch (error) {
+                // Wait until the user closes the dialog, because the next call may fail too.
+                await this.showError(error);
+            }
+        }
     }
 
     showError(error: AppError) {
-        new ErrorAlert(error).show();
         logger.logError(error);
+        return new ErrorAlert(error).show();
     }
 
     openDoc(doc: Doc) {

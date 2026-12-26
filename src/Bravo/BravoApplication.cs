@@ -23,12 +23,14 @@ internal sealed class BravoApplication : IDisposable
     public static BravoApplication Create(string[] args)
     {
         var builder = new BravoHostBuilder();
-        builder.Services.AddSingleton(CommandLineArguments.Parse(args));
         builder.Services.AddDialogs();
         builder.Services.AddShell();
         builder.Services.AddWindowsPlatform();
 
-        return new BravoApplication(builder.Build());
+        var host = builder.Build();
+        host.Services.GetRequiredService<StartupQueue>().Enqueue(CommandLineArguments.Parse(args));
+
+        return new BravoApplication(host);
     }
 
     public void Dispose()

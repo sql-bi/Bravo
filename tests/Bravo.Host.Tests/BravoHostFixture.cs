@@ -44,8 +44,8 @@ public sealed class BravoHostFixture : IAsyncLifetime
         builder.Services.AddSingleton<IInstallationSettings, NullInstallationSettings>();
         builder.Services.AddSingleton(policyReader ?? new NullPolicyReader());
         builder.Services.AddSingleton(instanceDiscovery ?? new NullDesktopInstanceDiscovery());
-        builder.Services.AddSingleton(arguments ?? CommandLineArguments.None);
         _host = builder.Build();
+        Start(arguments ?? CommandLineArguments.None);
         ApiKey = options.ApiKey;
         Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ApiKey);
     }
@@ -73,6 +73,19 @@ public sealed class BravoHostFixture : IAsyncLifetime
         return fixture;
     }
 
+    /// <summary>
+    /// Simulates the user starting Bravo, for the first time or again.
+    /// </summary>
+    internal void Start(CommandLineArguments arguments)
+    {
+        _host.Services.GetRequiredService<StartupQueue>().Enqueue(arguments);
+    }
+
+    public Task StopAsync()
+    {
+        return _host.StopAsync(TestContext.Current.CancellationToken);
+    }
+
     public async ValueTask InitializeAsync()
     {
         await _host.StartAsync(TestContext.Current.CancellationToken);
@@ -84,7 +97,7 @@ public sealed class BravoHostFixture : IAsyncLifetime
     {
         Client.Dispose();
         AnonymousClient.Dispose();
-        await _host.StopAsync(TestContext.Current.CancellationToken);
+        await StopAsync();
         await _host.DisposeAsync();
         _dataFolder.Dispose();
     }

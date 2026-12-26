@@ -21,6 +21,8 @@ public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
     private const string InvalidVpaxFileType = "https://docs.sqlbi.com/bravo/problems/analyze-model/invalid-vpax-file";
     private const string ReportId = "1000-50000";
 
+    private static readonly DesktopInstance s_sales = new(1000, 50000, "Sales");
+
     private readonly BravoHostFixture _fixture = fixture;
 
     [Fact]
@@ -87,7 +89,7 @@ public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
         var cancellationToken = TestContext.Current.CancellationToken;
         var engineClient = new FakeDesktopEngineClient
         {
-            IsFrozen = true,
+            FrozenInstances = [s_sales],
         };
         await using var fixture = await StartHostWithReportAsync(engineClient);
         using var requestCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -257,7 +259,7 @@ public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
     /// </summary>
     private static Task<BravoHostFixture> StartHostWithReportAsync(FakeDesktopEngineClient engineClient)
     {
-        var instanceDiscovery = new FakeDesktopInstanceDiscovery(new DesktopInstance(1000, 50000, "Sales"));
+        var instanceDiscovery = new FakeDesktopInstanceDiscovery(s_sales);
 
         return BravoHostFixture.StartAsync(instanceDiscovery: instanceDiscovery, engineClient: engineClient);
     }

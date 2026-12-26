@@ -187,7 +187,7 @@ public sealed class DesktopReportPageTests : IAsyncLifetime
     [Fact]
     public Task CloseTab_StopsReading() => UIThread.RunAsync(async () =>
     {
-        _engineClient.IsFrozen = true;
+        _engineClient.FrozenInstances = [s_sales];
         using var window = _fixture.CreateWindow();
         var webView = await window.ShowHomePageAsync();
         await webView.OpenReportAsync("Sales");
@@ -202,7 +202,7 @@ public sealed class DesktopReportPageTests : IAsyncLifetime
     [Fact]
     public Task CloseWindow_StopsReading() => UIThread.RunAsync(async () =>
     {
-        _engineClient.IsFrozen = true;
+        _engineClient.FrozenInstances = [s_sales];
         using var window = _fixture.CreateWindow();
         var webView = await window.ShowHomePageAsync();
         await webView.OpenReportAsync("Sales");
