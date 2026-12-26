@@ -19,20 +19,26 @@ internal static class ShellServiceCollectionExtensions
         services.AddTransient<MainForm>();
         services.AddTransient<MainFormContext>();
         services.AddOptions<MainFormOptions>()
-            .Configure<DataFolder, IServer, IOptions<BravoHostOptions>, UserSettingsFile>(
-                (options, dataFolder, server, hostOptions, settingsFile) =>
-                {
-                    var theme = settingsFile.Read().Settings.Theme;
-
-#if DEBUG
-                    options.AreDeveloperToolsEnabled = true;
-#endif
-                    // By default, WebView2 keeps its data next to Bravo.exe, where an installed application can't write.
-                    options.CreationProperties.UserDataFolder = dataFolder.GetPath("WebView2");
-                    options.PageAddress = server.GetWebUIAddress(hostOptions.Value.ApiKey, theme);
-                    options.Theme = theme;
-                });
+            .Configure<DataFolder, IServer, IOptions<BravoHostOptions>, UserSettingsFile>(ConfigureMainForm);
 
         return services;
+    }
+
+    private static void ConfigureMainForm(
+        MainFormOptions options,
+        DataFolder dataFolder,
+        IServer server,
+        IOptions<BravoHostOptions> hostOptions,
+        UserSettingsFile settingsFile)
+    {
+        var theme = settingsFile.Read().Settings.Theme;
+
+#if DEBUG
+        options.AreDeveloperToolsEnabled = true;
+#endif
+        // By default, WebView2 keeps its data next to Bravo.exe, where an installed application can't write.
+        options.CreationProperties.UserDataFolder = dataFolder.GetPath("WebView2");
+        options.PageAddress = server.GetWebUIAddress(hostOptions.Value.ApiKey, theme);
+        options.Theme = theme;
     }
 }
