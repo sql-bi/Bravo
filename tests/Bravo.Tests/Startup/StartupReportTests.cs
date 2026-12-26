@@ -187,6 +187,30 @@ public sealed class StartupReportTests
         await WaitForTabsAsync(webView, "Budget", current: "Budget");
     });
 
+    /// <summary>
+    /// The first model to load selects a page in the sidebar. Here, that model loads while another tab is current.
+    /// </summary>
+    [Fact]
+    public Task ChangeTab_ShowsReportThatLoadedInBackground() => UIThread.RunAsync(async () =>
+    {
+        _instanceDiscovery.Instances = [s_sales, s_budget];
+        _engineClient.FrozenInstances = [s_sales, s_budget];
+        await using var fixture = await StartAsync(s_sales.Server);
+        fixture.Start(new CommandLineArguments(s_budget.Server, "Budget"));
+        using var window = fixture.CreateWindow();
+        var webView = await window.ShowHomePageAsync();
+        await webView.WaitUntilAsync("document.querySelectorAll('.sheet.loading').length === 2");
+        _engineClient.FrozenInstances = [s_budget];
+        await webView.WaitUntilAsync("document.querySelectorAll('.sheet.loading').length === 1");
+
+        // This goes back to the first tab.
+        fixture.Start(new CommandLineArguments(s_sales.Server, "Sales"));
+        await WaitForTabsAsync(webView, "Sales|Budget", current: "Sales");
+
+        await webView.WaitUntilAsync(
+            "document.querySelector('.analyze-model .tabulator-table .tabulator-row')?.getClientRects().length > 0");
+    });
+
     private Task<MainFormFixture> StartAsync(string server, Error? error = null)
     {
         return StartAsync(new CommandLineArguments(server, "Sales", error));

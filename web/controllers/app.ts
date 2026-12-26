@@ -222,6 +222,12 @@ export class App {
 
         this.tabs.on("change", (id: string) => {
             this.showSheet(id, <PageType>this.sidebar.currentItem);
+
+            // The sidebar has no current item until a model loads in the current tab, and this one loaded in the
+            // background.
+            const sheet = this.sheets[id];
+            if (!this.sidebar.currentItem && sheet.doc.loaded)
+                this.selectFirstSupportedPage(sheet);
         });
 
         this.sidebar.on("change", (id: string) => {
