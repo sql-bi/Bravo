@@ -22,7 +22,7 @@ public sealed class DesktopEngineClientTests : IDisposable
     {
         _frozenEngine.Start();
         var port = ((IPEndPoint)_frozenEngine.LocalEndpoint).Port;
-        _frozenInstance = new DesktopInstance(EngineProcessId: 1000, port, "Sales");
+        _frozenInstance = new DesktopInstance(ProcessId: 100, EngineProcessId: 1000, port, "Sales");
     }
 
     public void Dispose()
@@ -34,7 +34,7 @@ public sealed class DesktopEngineClientTests : IDisposable
     public async Task GetDaxModelAsync_ReturnsErrorWhenConnectionFails()
     {
         // Nothing can listen on port 0, so the connection fails at once.
-        var instance = new DesktopInstance(EngineProcessId: 1000, EnginePort: 0, "Sales");
+        var instance = new DesktopInstance(ProcessId: 100, EngineProcessId: 1000, EnginePort: 0, "Sales");
 
         var daxModel = await _engineClient.GetDaxModelAsync(instance, TestContext.Current.CancellationToken);
 

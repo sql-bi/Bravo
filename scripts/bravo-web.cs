@@ -9,6 +9,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Bravo.Core;
+using Bravo.Core.Files;
 using Bravo.Core.Policies;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Core.Settings;
@@ -51,6 +52,8 @@ internal static class Program
         // and what the user chose in the installer.
         builder.Services.AddSingleton<IDesktopEngineClient, NullDesktopEngineClient>();
         builder.Services.AddSingleton<IDesktopInstanceDiscovery, NullDesktopInstanceDiscovery>();
+        builder.Services.AddSingleton<IDesktopLauncher, NullDesktopLauncher>();
+        builder.Services.AddSingleton<IFilePicker, NullFilePicker>();
         builder.Services.AddSingleton<IInstallationSettings, NullInstallationSettings>();
         builder.Services.AddSingleton<IPolicyReader, NullPolicyReader>();
         // Shows what goes wrong, such as the exception behind a 500 response, without a line for every request.

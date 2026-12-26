@@ -35,7 +35,7 @@ public sealed class DesktopReportApiTests(BravoHostFixture fixture)
     [Fact]
     public async Task GetReports_ReturnsOpenReports()
     {
-        var instanceDiscovery = new FakeDesktopInstanceDiscovery(new DesktopInstance(1000, 50000, "Sales"));
+        var instanceDiscovery = new FakeDesktopInstanceDiscovery(new DesktopInstance(100, 1000, 50000, "Sales"));
         await using var fixture = await BravoHostFixture.StartAsync(instanceDiscovery: instanceDiscovery);
 
         var reports = await GetReportsAsync(fixture);

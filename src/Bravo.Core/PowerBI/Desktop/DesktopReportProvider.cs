@@ -49,11 +49,9 @@ internal sealed class DesktopReportProvider(
 
     private async Task<DesktopReport> GetReportAsync(DesktopInstance instance, CancellationToken cancellationToken)
     {
-        var title = instance.Title;
-        var name = title.ReportName.Length > 0 ? title.ReportName : instance.Server;
         // The title alone can't tell a report that is loading from one that was never saved.
-        var isLoading = title.MayBeLoading && !await _engineClient.HasModelAsync(instance, cancellationToken);
+        var isLoading = instance.Title.MayBeLoading && !await _engineClient.HasModelAsync(instance, cancellationToken);
 
-        return new DesktopReport(instance.Id, name, isLoading);
+        return instance.ToReport(isLoading);
     }
 }

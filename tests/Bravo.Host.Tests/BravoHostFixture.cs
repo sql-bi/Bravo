@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Threading.Tasks;
 using Bravo.Core;
+using Bravo.Core.Files;
 using Bravo.Core.Policies;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Core.Startup;
@@ -25,15 +26,17 @@ public sealed class BravoHostFixture : IAsyncLifetime
     private readonly WebApplication _host;
 
     public BravoHostFixture()
-        : this(policyReader: null, instanceDiscovery: null, engineClient: null, arguments: null)
+        : this(policyReader: null)
     {
     }
 
     private BravoHostFixture(
-        IPolicyReader? policyReader,
-        IDesktopInstanceDiscovery? instanceDiscovery,
-        IDesktopEngineClient? engineClient,
-        CommandLineArguments? arguments)
+        IPolicyReader? policyReader = null,
+        IDesktopInstanceDiscovery? instanceDiscovery = null,
+        IDesktopEngineClient? engineClient = null,
+        IFilePicker? filePicker = null,
+        IDesktopLauncher? launcher = null,
+        CommandLineArguments? arguments = null)
     {
         var options = new BravoHostOptions
         {
@@ -41,6 +44,8 @@ public sealed class BravoHostFixture : IAsyncLifetime
         };
         var builder = new BravoHostBuilder(options);
         builder.Services.AddSingleton(engineClient ?? new NullDesktopEngineClient());
+        builder.Services.AddSingleton(filePicker ?? new NullFilePicker());
+        builder.Services.AddSingleton(launcher ?? new NullDesktopLauncher());
         builder.Services.AddSingleton<IInstallationSettings, NullInstallationSettings>();
         builder.Services.AddSingleton(policyReader ?? new NullPolicyReader());
         builder.Services.AddSingleton(instanceDiscovery ?? new NullDesktopInstanceDiscovery());
@@ -65,9 +70,17 @@ public sealed class BravoHostFixture : IAsyncLifetime
         IPolicyReader? policyReader = null,
         IDesktopInstanceDiscovery? instanceDiscovery = null,
         IDesktopEngineClient? engineClient = null,
+        IFilePicker? filePicker = null,
+        IDesktopLauncher? launcher = null,
         CommandLineArguments? arguments = null)
     {
-        var fixture = new BravoHostFixture(policyReader, instanceDiscovery, engineClient, arguments);
+        var fixture = new BravoHostFixture(
+            policyReader,
+            instanceDiscovery,
+            engineClient,
+            filePicker,
+            launcher,
+            arguments);
         await fixture.InitializeAsync();
 
         return fixture;

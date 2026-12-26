@@ -1,0 +1,13 @@
+EnumChildWindows
+EnumWindows
+GetClassName
+GetDlgCtrlID
+GetDlgItem
+GetWindow
+GetWindowText
+IsWindow
+IsWindowVisible
+PostMessage
+SetWindowText
+WM_CLOSE
+WM_COMMAND

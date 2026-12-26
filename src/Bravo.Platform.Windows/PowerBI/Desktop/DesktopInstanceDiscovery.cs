@@ -8,11 +8,20 @@ namespace Bravo.Platform.Windows.PowerBI.Desktop;
 
 internal sealed class DesktopInstanceDiscovery : IDesktopInstanceDiscovery
 {
+    // Reading the session ID takes as long as listing every process, and it never changes.
+    private readonly int _sessionId = GetCurrentSessionId();
+
     public IReadOnlyList<DesktopInstance> GetInstances()
     {
-        using var bravo = Process.GetCurrentProcess();
+        return SelectInstances(AnalysisServicesInstance.GetInstances(), _sessionId);
+    }
 
-        return SelectInstances(AnalysisServicesInstance.GetInstances(), bravo.SessionId);
+    public IReadOnlyList<int> GetProcessIds()
+    {
+        return [.. Process
+            .GetProcessesByName("PBIDesktop")
+            .Where(process => process.SessionId == _sessionId)
+            .Select(process => process.Id)];
     }
 
     internal static IReadOnlyList<DesktopInstance> SelectInstances(
@@ -23,6 +32,17 @@ internal sealed class DesktopInstanceDiscovery : IDesktopInstanceDiscovery
         return [.. instances
             .Where(instance => instance.Type == AnalysisServicesInstanceType.PowerBIDesktop)
             .Where(instance => instance.SessionId == sessionId)
-            .Select(instance => new DesktopInstance(instance.ProcessId, instance.Port, instance.WindowTitle))];
+            .Select(instance => new DesktopInstance(
+                instance.ParentProcessId!.Value,
+                instance.ProcessId,
+                instance.Port,
+                instance.WindowTitle))];
+    }
+
+    private static int GetCurrentSessionId()
+    {
+        using var bravo = Process.GetCurrentProcess();
+
+        return bravo.SessionId;
     }
 }

@@ -74,6 +74,7 @@ internal sealed class BravoHostBuilder
         api.MapApplicationEndpoints();
         api.MapSettingsEndpoints();
         api.MapStartupEndpoints();
+        api.MapDesktopFileEndpoints();
         api.MapDesktopReportEndpoints();
         api.MapAnalyzeModelEndpoints();
 

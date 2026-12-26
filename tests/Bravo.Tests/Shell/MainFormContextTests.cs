@@ -1,10 +1,15 @@
 ﻿using System;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using Bravo.Core.Files;
 using Bravo.Core.Startup;
+using Bravo.Dialogs;
 using Bravo.Platform.Windows.SingleInstance;
 using Bravo.Shell;
+using Bravo.Tests.Dialogs;
 using Microsoft.Extensions.Logging.Abstractions;
+using Windows.Win32;
+using Windows.Win32.Foundation;
 using Xunit;
 
 namespace Bravo.Tests.Shell;
@@ -38,6 +43,26 @@ public sealed class MainFormContextTests(MainFormFixture fixture) : IClassFixtur
         var arguments = await _startups.DequeueAsync(TestContext.Current.CancellationToken).AsTask().WithTimeout();
         Assert.Equal("localhost:50000", arguments.Server);
         Assert.Equal("Sales", arguments.Database);
+    });
+
+    [Fact]
+    public Task Show_HandlesLaterStartWhileFileDialogIsOpen() => UIThread.RunAsync(async () =>
+    {
+        using var window = _fixture.CreateWindow();
+        using var context = await CreateContextAsync(window);
+        window.Show();
+        var handle = window.Handle;
+        var picking = new FilePicker(window).PickFileAsync(FileType.Pbix, TestContext.Current.CancellationToken);
+        var dialog = await Task.Run(() => FileDialogWindow.WaitAsync(handle));
+
+        var hasReplaced = await StartOtherAsync(["--server=localhost:50000", "--database=Sales"]);
+
+        Assert.False(hasReplaced);
+        await _startups.DequeueAsync(TestContext.Current.CancellationToken).AsTask().WithTimeout();
+        // Bravo comes to the foreground with this popup in front of its window.
+        Assert.Equal(dialog.Handle, (nint)PInvoke.GetLastActivePopup((HWND)handle));
+        await Task.Run(dialog.CancelAsync);
+        await picking.WithTimeout();
     });
 
     [Fact]

@@ -11,4 +11,9 @@ internal interface IDesktopInstanceDiscovery
     /// Returns the instances whose engine accepts connections. An instance that has just started isn't included.
     /// </summary>
     IReadOnlyList<DesktopInstance> GetInstances();
+
+    /// <summary>
+    /// Returns the process IDs of all the instances, including those that have just started.
+    /// </summary>
+    IReadOnlyList<int> GetProcessIds();
 }

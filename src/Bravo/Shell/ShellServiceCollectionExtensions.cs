@@ -16,7 +16,8 @@ internal static class ShellServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddShell(this IServiceCollection services)
     {
-        services.AddTransient<MainForm>();
+        // The file picker shows its dialog in front of the same window.
+        services.AddSingleton<MainForm>();
         services.AddTransient<MainFormContext>();
         services.AddOptions<MainFormOptions>()
             .Configure<DataFolder, IServer, IOptions<BravoHostOptions>, UserSettingsFile>(ConfigureMainForm);

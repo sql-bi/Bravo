@@ -12,6 +12,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Windows.CsWin32" PrivateAssets="all" />
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
 
@@ -22,6 +23,8 @@
   <ItemGroup>
     <Compile Include="..\Shared\FakeDesktopEngineClient.cs" Link="Shared\FakeDesktopEngineClient.cs" />
     <Compile Include="..\Shared\FakeDesktopInstanceDiscovery.cs" Link="Shared\FakeDesktopInstanceDiscovery.cs" />
+    <Compile Include="..\Shared\FakeDesktopLauncher.cs" Link="Shared\FakeDesktopLauncher.cs" />
+    <Compile Include="..\Shared\FakeFilePicker.cs" Link="Shared\FakeFilePicker.cs" />
     <Compile Include="..\Shared\FakePolicyReader.cs" Link="Shared\FakePolicyReader.cs" />
     <Compile Include="..\Shared\SampleDaxModel.cs" Link="Shared\SampleDaxModel.cs" />
     <Compile Include="..\Shared\SampleVpaxFile.cs" Link="Shared\SampleVpaxFile.cs" />

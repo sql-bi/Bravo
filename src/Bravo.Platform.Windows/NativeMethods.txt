@@ -1,4 +1,5 @@
 AllowSetForegroundWindow
+AssocQueryString
 CreateToolhelp32Snapshot
 GetExtendedTcpTable
 GetLastActivePopup

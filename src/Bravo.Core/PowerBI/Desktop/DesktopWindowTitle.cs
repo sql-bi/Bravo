@@ -30,6 +30,8 @@ internal sealed partial record DesktopWindowTitle(string ReportName, bool MayBeL
     [GeneratedRegex(@" \[[^\[\]]+\]\z")]
     private static partial Regex ReadOnlyMarker { get; }
 
+    public string NameWithoutMarker { get; private init; } = ReportName;
+
     public static DesktopWindowTitle Parse(string title)
     {
         var applicationName = ApplicationName.Match(title);
@@ -38,6 +40,9 @@ internal sealed partial record DesktopWindowTitle(string ReportName, bool MayBeL
         var isReadOnly = applicationName.Success && ReadOnlyMarker.IsMatch(reportName);
         var mayBeLoading = (applicationName.Success && !isReadOnly) || title.Length == 0;
 
-        return new DesktopWindowTitle(reportName, mayBeLoading);
+        return new DesktopWindowTitle(reportName, mayBeLoading)
+        {
+            NameWithoutMarker = isReadOnly ? ReadOnlyMarker.Replace(reportName, "") : reportName,
+        };
     }
 }

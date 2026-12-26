@@ -14,9 +14,9 @@ namespace Bravo.Tests.Startup;
 
 public sealed class StartupReportTests
 {
-    private static readonly DesktopInstance s_sales = new(1000, 50000, "Sales");
-    private static readonly DesktopInstance s_budget = new(2000, 50002, "Budget");
-    private static readonly DesktopInstance s_stock = new(3000, 50003, "Stock");
+    private static readonly DesktopInstance s_sales = new(100, 1000, 50000, "Sales");
+    private static readonly DesktopInstance s_budget = new(200, 2000, 50002, "Budget");
+    private static readonly DesktopInstance s_stock = new(300, 3000, 50003, "Stock");
 
     private readonly FakeDesktopEngineClient _engineClient = new();
     private readonly FakeDesktopInstanceDiscovery _instanceDiscovery = new(s_sales);
@@ -36,7 +36,7 @@ public sealed class StartupReportTests
     [Fact]
     public Task Show_OffersRetryWhileStartupReportLoads() => UIThread.RunAsync(async () =>
     {
-        _instanceDiscovery.Instances = [new DesktopInstance(1000, 50000, "Untitled - Power BI Desktop")];
+        _instanceDiscovery.Instances = [new DesktopInstance(100, 1000, 50000, "Untitled - Power BI Desktop")];
         _engineClient.HasModel = false;
         _engineClient.DaxModel = DesktopReportErrors.NotReady;
         await using var fixture = await StartAsync("localhost:50000");

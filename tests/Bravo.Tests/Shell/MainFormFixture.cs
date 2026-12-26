@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Bravo.Core;
+using Bravo.Core.Files;
 using Bravo.Core.Policies;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Core.Settings;
@@ -26,15 +27,17 @@ public sealed class MainFormFixture : IAsyncLifetime
     private readonly UserDataFolders _userDataFolders = new();
 
     public MainFormFixture()
-        : this(policyReader: null, instanceDiscovery: null, engineClient: null, arguments: null)
+        : this(policyReader: null)
     {
     }
 
     private MainFormFixture(
-        IPolicyReader? policyReader,
-        IDesktopInstanceDiscovery? instanceDiscovery,
-        IDesktopEngineClient? engineClient,
-        CommandLineArguments? arguments)
+        IPolicyReader? policyReader = null,
+        IDesktopInstanceDiscovery? instanceDiscovery = null,
+        IDesktopEngineClient? engineClient = null,
+        IFilePicker? filePicker = null,
+        IDesktopLauncher? launcher = null,
+        CommandLineArguments? arguments = null)
     {
         _dataFolder = _userDataFolders.Create();
         var builder = new BravoHostBuilder(new BravoHostOptions
@@ -43,6 +46,8 @@ public sealed class MainFormFixture : IAsyncLifetime
         });
         builder.Services.AddShell();
         builder.Services.AddSingleton(engineClient ?? new NullDesktopEngineClient());
+        builder.Services.AddSingleton(filePicker ?? new NullFilePicker());
+        builder.Services.AddSingleton(launcher ?? new NullDesktopLauncher());
         builder.Services.AddSingleton<IInstallationSettings, NullInstallationSettings>();
         builder.Services.AddSingleton(policyReader ?? new NullPolicyReader());
         builder.Services.AddSingleton(instanceDiscovery ?? new NullDesktopInstanceDiscovery());
@@ -72,9 +77,17 @@ public sealed class MainFormFixture : IAsyncLifetime
         IPolicyReader? policyReader = null,
         IDesktopInstanceDiscovery? instanceDiscovery = null,
         IDesktopEngineClient? engineClient = null,
+        IFilePicker? filePicker = null,
+        IDesktopLauncher? launcher = null,
         CommandLineArguments? arguments = null)
     {
-        var fixture = new MainFormFixture(policyReader, instanceDiscovery, engineClient, arguments);
+        var fixture = new MainFormFixture(
+            policyReader,
+            instanceDiscovery,
+            engineClient,
+            filePicker,
+            launcher,
+            arguments);
         await fixture.InitializeAsync();
 
         return fixture;

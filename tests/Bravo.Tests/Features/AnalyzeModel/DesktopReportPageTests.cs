@@ -18,8 +18,8 @@ public sealed class DesktopReportPageTests : IAsyncLifetime
     private const string BadgeOfClosedReport = ".analyze-model .orphan.badge";
     private const string SyncButton = ".analyze-model .ctrl-sync";
 
-    private static readonly DesktopInstance s_budget = new(1001, 50001, "Budget");
-    private static readonly DesktopInstance s_sales = new(1000, 50000, "Sales");
+    private static readonly DesktopInstance s_budget = new(101, 1001, 50001, "Budget");
+    private static readonly DesktopInstance s_sales = new(100, 1000, 50000, "Sales");
 
     private readonly FakeDesktopEngineClient _engineClient = new();
     private readonly FakeDesktopInstanceDiscovery _instanceDiscovery = new(s_sales);
@@ -149,7 +149,7 @@ public sealed class DesktopReportPageTests : IAsyncLifetime
         using var window = _fixture.CreateWindow();
         var webView = await OpenSalesAsync(window);
 
-        _instanceDiscovery.Instances = [new DesktopInstance(1000, 50000, windowTitle), s_budget];
+        _instanceDiscovery.Instances = [new DesktopInstance(100, 1000, 50000, windowTitle), s_budget];
         _engineClient.HasModel = false;
         await PollAsync(webView);
         // The dialog lists only the other report, because the busy one is already open.
@@ -178,7 +178,7 @@ public sealed class DesktopReportPageTests : IAsyncLifetime
         using var window = _fixture.CreateWindow();
         var webView = await OpenSalesAsync(window);
 
-        _instanceDiscovery.Instances = [new DesktopInstance(2000, 50000, "Another report")];
+        _instanceDiscovery.Instances = [new DesktopInstance(200, 2000, 50000, "Another report")];
         await PollAsync(webView);
 
         await WaitForClosedReportAsync(webView);

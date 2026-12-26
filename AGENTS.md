@@ -46,6 +46,7 @@ UI and to test it by hand:
   to reload the page. After a change to the .NET code, restart the script and reload the page.
 - While you work on the web UI, build it with `npm run build:UI`, or keep `npm run watch:UI` running. A
   development build writes to the browser console, and a production build silences it.
+- It has no window, so it can't show native dialogs: "Browse..." in the page's "Open" dialog does nothing.
 - It writes the host's warnings and errors to its console, so a call that fails with 500 shows its
   exception there. `Bravo.exe` doesn't log anything yet.
 - While it runs, `dotnet build scripts/bravo-web.cs` fails because its files are locked (MSB3027). Stop

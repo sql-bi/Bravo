@@ -21,7 +21,7 @@ public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
     private const string InvalidVpaxFileType = "https://docs.sqlbi.com/bravo/problems/analyze-model/invalid-vpax-file";
     private const string ReportId = "1000-50000";
 
-    private static readonly DesktopInstance s_sales = new(1000, 50000, "Sales");
+    private static readonly DesktopInstance s_sales = new(100, 1000, 50000, "Sales");
 
     private readonly BravoHostFixture _fixture = fixture;
 

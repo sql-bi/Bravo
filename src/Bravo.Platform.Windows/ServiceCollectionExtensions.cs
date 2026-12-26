@@ -14,6 +14,7 @@ internal static class ServiceCollectionExtensions
     {
         services.AddSingleton<IDesktopEngineClient, DesktopEngineClient>();
         services.AddSingleton<IDesktopInstanceDiscovery, DesktopInstanceDiscovery>();
+        services.AddSingleton<IDesktopLauncher, DesktopLauncher>();
         services.AddSingleton<IInstallationSettings, RegistryInstallationSettings>();
         services.AddSingleton<IPolicyReader, RegistryPolicyReader>();
 

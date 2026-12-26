@@ -11,7 +11,7 @@ namespace Bravo.Core.Tests.Startup;
 public sealed class StartupReportProviderTests
 {
     // With this title, the search for the report has to ask the engine.
-    private static readonly DesktopInstance s_instance = new(1000, 50000, "Untitled - Power BI Desktop");
+    private static readonly DesktopInstance s_instance = new(100, 1000, 50000, "Untitled - Power BI Desktop");
     private static readonly Error s_argumentsError = StartupErrors.InvalidArguments(["A mistake."]);
 
     private readonly FakeDesktopEngineClient _engineClient = new();

@@ -12,4 +12,9 @@ internal sealed class NullDesktopInstanceDiscovery : IDesktopInstanceDiscovery
     {
         return [];
     }
+
+    public IReadOnlyList<int> GetProcessIds()
+    {
+        return [];
+    }
 }

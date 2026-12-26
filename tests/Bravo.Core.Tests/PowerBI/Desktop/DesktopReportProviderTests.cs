@@ -11,7 +11,8 @@ namespace Bravo.Core.Tests.PowerBI.Desktop;
 public sealed class DesktopReportProviderTests
 {
     private readonly FakeDesktopEngineClient _engineClient = new();
-    private readonly FakeDesktopInstanceDiscovery _instanceDiscovery = new(new DesktopInstance(1000, 50000, "Sales"));
+    private readonly FakeDesktopInstanceDiscovery _instanceDiscovery =
+        new(new DesktopInstance(100, 1000, 50000, "Sales"));
     private readonly DesktopReportProvider _provider;
 
     public DesktopReportProviderTests()
@@ -24,8 +25,8 @@ public sealed class DesktopReportProviderTests
     {
         _instanceDiscovery.Instances =
         [
-            new DesktopInstance(1000, 50000, "Sales"),
-            new DesktopInstance(1001, 50001, "Budget"),
+            new DesktopInstance(100, 1000, 50000, "Sales"),
+            new DesktopInstance(101, 1001, 50001, "Budget"),
         ];
 
         var report = await _provider.FindReportAsync("localhost:50001", TestContext.Current.CancellationToken);
@@ -37,7 +38,7 @@ public sealed class DesktopReportProviderTests
     public async Task FindReportAsync_ReturnsReportThatIsLoading()
     {
         _engineClient.HasModel = false;
-        _instanceDiscovery.Instances = [new DesktopInstance(1000, 50000, "Untitled - Power BI Desktop")];
+        _instanceDiscovery.Instances = [new DesktopInstance(100, 1000, 50000, "Untitled - Power BI Desktop")];
 
         var report = await _provider.FindReportAsync("localhost:50000", TestContext.Current.CancellationToken);
 
@@ -95,7 +96,7 @@ public sealed class DesktopReportProviderTests
     public async Task GetReportsAsync_ReturnsOpenReport(string title, bool hasModel, string name, bool isLoading)
     {
         _engineClient.HasModel = hasModel;
-        _instanceDiscovery.Instances = [new DesktopInstance(1000, 50000, title)];
+        _instanceDiscovery.Instances = [new DesktopInstance(100, 1000, 50000, title)];
 
         var reports = await _provider.GetReportsAsync(TestContext.Current.CancellationToken);
 
@@ -107,7 +108,11 @@ public sealed class DesktopReportProviderTests
     {
         var instances = Enumerable
             .Range(1, 3)
-            .Select(number => new DesktopInstance(1000 + number, 50000 + number, $"Untitled {number} - Power BI Desktop"))
+            .Select(number => new DesktopInstance(
+                100 + number,
+                1000 + number,
+                50000 + number,
+                $"Untitled {number} - Power BI Desktop"))
             .ToArray();
         var engineClient = new SlowDesktopEngineClient(expectedCalls: instances.Length);
         var provider = new DesktopReportProvider(engineClient, new FakeDesktopInstanceDiscovery(instances));

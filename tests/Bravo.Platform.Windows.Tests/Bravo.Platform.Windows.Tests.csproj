@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\SingleInstancePipe.cs" Link="Shared\SingleInstancePipe.cs" />
+    <Compile Include="..\Shared\TemporaryFolder.cs" Link="Shared\TemporaryFolder.cs" />
   </ItemGroup>
 
   <ItemGroup>

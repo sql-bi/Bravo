@@ -110,7 +110,7 @@ public sealed class StartupApiTests
     public async Task WaitForStartup_KeepsStartWhenCallerLeavesDuringSearch()
     {
         // With this title, the search for the report has to ask the engine.
-        var instance = new DesktopInstance(1000, 50000, "Untitled - Power BI Desktop");
+        var instance = new DesktopInstance(100, 1000, 50000, "Untitled - Power BI Desktop");
         var engineClient = new FakeDesktopEngineClient
         {
             FrozenInstances = [instance],
@@ -175,7 +175,7 @@ public sealed class StartupApiTests
 
     private static Task<BravoHostFixture> StartAsync(CommandLineArguments arguments)
     {
-        var instanceDiscovery = new FakeDesktopInstanceDiscovery(new DesktopInstance(1000, 50000, "Sales"));
+        var instanceDiscovery = new FakeDesktopInstanceDiscovery(new DesktopInstance(100, 1000, 50000, "Sales"));
 
         return BravoHostFixture.StartAsync(instanceDiscovery: instanceDiscovery, arguments: arguments);
     }

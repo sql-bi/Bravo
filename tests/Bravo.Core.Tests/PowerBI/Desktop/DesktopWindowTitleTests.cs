@@ -51,6 +51,7 @@ public sealed class DesktopWindowTitleTests
         var windowTitle = DesktopWindowTitle.Parse(title);
 
         Assert.False(windowTitle.MayBeLoading);
+        Assert.Equal("Sales", windowTitle.NameWithoutMarker);
     }
 
     [Fact]

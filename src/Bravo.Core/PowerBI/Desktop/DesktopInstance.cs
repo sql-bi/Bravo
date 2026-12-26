@@ -1,4 +1,6 @@
 ﻿using System;
+using System.IO;
+using System.Linq;
 
 namespace Bravo.Core.PowerBI.Desktop;
 
@@ -6,7 +8,7 @@ namespace Bravo.Core.PowerBI.Desktop;
 /// Represents a running instance of Power BI Desktop. Each instance has its own Analysis Services engine, which holds
 /// the model of the open report.
 /// </summary>
-internal sealed record DesktopInstance(int EngineProcessId, int EnginePort, string WindowTitle)
+internal sealed record DesktopInstance(int ProcessId, int EngineProcessId, int EnginePort, string WindowTitle)
 {
     private const string ServerPrefix = "localhost:";
 
@@ -26,6 +28,27 @@ internal sealed record DesktopInstance(int EngineProcessId, int EnginePort, stri
     public static bool IsEngineAddress(string server)
     {
         return server.StartsWith(ServerPrefix, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Determines whether the instance has loaded a file. While a file loads, the window title says "Untitled" instead
+    /// of the file's name, so a file that is itself called "Untitled" seems loaded too early.
+    /// </summary>
+    public bool HasLoaded(string path)
+    {
+        var fileName = Path.GetFileNameWithoutExtension(path);
+        // Compare the whole title too, because a file can have a name such as "Training - Power BI Desktop".
+        string[] names = [WindowTitle, Title.ReportName, Title.NameWithoutMarker];
+
+        return names.Contains(fileName, StringComparer.OrdinalIgnoreCase);
+    }
+
+    public DesktopReport ToReport(bool isLoading)
+    {
+        var title = Title;
+        var name = title.ReportName.Length > 0 ? title.ReportName : Server;
+
+        return new DesktopReport(Id, name, isLoading);
     }
 
     public Error GetMissingModelError(int databaseCount)

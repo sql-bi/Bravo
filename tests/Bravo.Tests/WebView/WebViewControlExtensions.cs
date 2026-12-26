@@ -23,6 +23,11 @@ internal static class WebViewControlExtensions
         return JsonSerializer.Deserialize<string>(json);
     }
 
+    public static async Task<bool> ExistsAsync(this WebViewControl webView, string selector)
+    {
+        return await webView.ExecuteScriptAsync($"document.querySelector('{selector}') !== null") == "true";
+    }
+
     /// <summary>
     /// Determines whether an element has a state, such as hidden, disabled or checked.
     /// </summary>

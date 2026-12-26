@@ -1,4 +1,6 @@
 ﻿using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
 
 namespace Bravo.Core.PowerBI.Desktop;
 
@@ -8,10 +10,19 @@ internal static class DesktopReportErrors
         new("power-bi/desktop/live-connection", "The report has a live connection to its model.");
 
     /// <summary>
+    /// Gets the error for a computer where Windows has no application for PBIX files.
+    /// </summary>
+    public static Error NotInstalled { get; } =
+        new("power-bi/desktop/not-installed", "No app is set up to open PBIX files.");
+
+    /// <summary>
     /// Gets the error for a report whose model isn't ready, because Power BI Desktop is still loading or replacing it.
     /// </summary>
     public static Error NotReady { get; } =
         new("power-bi/desktop/not-ready", "Power BI Desktop is still loading the report.");
+
+    public static Error OpenTimedOut { get; } =
+        new("power-bi/desktop/open-timed-out", "Power BI Desktop is taking too long to open the file.");
 
     public static Error ReportClosed { get; } =
         new("power-bi/desktop/report-closed", "The report was closed in Power BI Desktop.");
@@ -24,6 +35,15 @@ internal static class DesktopReportErrors
     public static Error NotResponding(Exception exception)
     {
         return new("power-bi/desktop/not-responding", "Power BI Desktop isn't responding.", exception);
+    }
+
+    public static Error OpenFailed(Win32Exception exception)
+    {
+        return new("power-bi/desktop/open-failed", "Windows can't open the file.", exception)
+        {
+            // .NET adds the paths of the file and of the working directory to the message.
+            Detail = Marshal.GetPInvokeErrorMessage(exception.NativeErrorCode),
+        };
     }
 
     public static Error ReadFailed(Exception exception)
