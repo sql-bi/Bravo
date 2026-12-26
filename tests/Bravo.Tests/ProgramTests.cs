@@ -6,6 +6,7 @@ using System.IO.Pipes;
 using System.Linq;
 using System.Threading.Tasks;
 using Bravo.Tests.Shared;
+using Bravo.Tests.WebView;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Xunit;
@@ -130,10 +131,13 @@ public sealed class ProgramTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task Main_EndsWhenRunningBravoShowsError()
+    public Task Main_EndsWhenRunningBravoShowsError() => UIThread.RunAsync(async () =>
     {
-        // The browser can't start, because a file has the name of its data folder.
-        File.WriteAllText(Path.Combine(_dataFolder, "WebView2"), "");
+        // Bravo's browser can't start, because another one uses the same data folder with different options.
+        using var otherWindow = new TestWindow(Path.Combine(_dataFolder, "WebView2"));
+        otherWindow.WebView.CreationProperties.Language = "it";
+        otherWindow.Show();
+        await otherWindow.WebView.EnsureCoreWebView2Async();
         var bravo = Start(_dataFolder);
         await Wait.UntilAsync(() => HasOpenedWindow(bravo));
         await Wait.UntilAsync(() => HasOpenedDialog(bravo));
@@ -142,7 +146,7 @@ public sealed class ProgramTests : IAsyncDisposable
         await WaitForExitAsync(other);
 
         Assert.True(HasOpenedDialog(bravo));
-    }
+    });
 
     private static async Task CloseAsync(Process bravo)
     {
