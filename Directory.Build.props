@@ -4,9 +4,9 @@
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <UseArtifactsOutput>true</UseArtifactsOutput>
-    <!-- Bravo reports ThisAssembly.NuGetPackageVersion as its version because, unlike the informational version, it's
-         valid SemVer 2. -->
-    <NBGV_ThisAssemblyIncludesPackageVersion>true</NBGV_ThisAssemblyIncludesPackageVersion>
+    <!-- Only Bravo.Core generates ThisAssembly, and the other projects can use it, like its other internal types. A
+         second class with the same name would clash with it (CS0436). -->
+    <NBGV_EmitThisAssemblyClass>false</NBGV_EmitThisAssemblyClass>
   </PropertyGroup>
 
 </Project>

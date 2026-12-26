@@ -24,7 +24,6 @@ public sealed class ApplicationApiTests(BravoHostFixture fixture)
         var application = await response.Content.ReadFromJsonAsync<Dictionary<string, string>>(cancellationToken);
         var expected = new Dictionary<string, string>
         {
-            // The host's own ThisAssembly class: this project doesn't generate one.
             ["version"] = ThisAssembly.NuGetPackageVersion,
             ["culture"] = CultureInfo.CurrentCulture.Name,
         };

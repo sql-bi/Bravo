@@ -2,9 +2,10 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <!-- Bravo.Host sees this project's internal types and has a ThisAssembly class of its own. A second class with the
-         same name would clash with it (CS0436). -->
-    <NBGV_EmitThisAssemblyClass>false</NBGV_EmitThisAssemblyClass>
+    <NBGV_EmitThisAssemblyClass>true</NBGV_EmitThisAssemblyClass>
+    <!-- Bravo reports ThisAssembly.NuGetPackageVersion as its version because, unlike the informational version, it's
+         valid SemVer 2. -->
+    <NBGV_ThisAssemblyIncludesPackageVersion>true</NBGV_ThisAssemblyIncludesPackageVersion>
   </PropertyGroup>
 
   <ItemGroup>
