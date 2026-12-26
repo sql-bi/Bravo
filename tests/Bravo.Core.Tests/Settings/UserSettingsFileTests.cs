@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Runtime.Versioning;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Bravo.Core.Settings;
@@ -153,6 +154,25 @@ public sealed class UserSettingsFileTests : IDisposable
         Assert.Equal("settings/save-failed", result.Error?.Code);
         Assert.IsType<UnauthorizedAccessException>(result.Error?.Exception);
         Assert.Equal(Content, File.ReadAllText(_path));
+    }
+
+    [Fact]
+    [SupportedOSPlatform("windows")]
+    public void Save_KeepsOldSettingsWhenWritingFails()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Linux doesn't lock an open file.");
+        Save(_settingsFile, s_darkTheme);
+        using (var stream = File.Open(_path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        {
+            // Others can open the file and empty it, but not write to it, as if the disk were full.
+            stream.Lock(0, long.MaxValue);
+
+            var result = _settingsFile.Save(UserSettings.Default);
+
+            Assert.Equal("settings/save-failed", result.Error?.Code);
+        }
+
+        Assert.Equal(new UserSettingsReadResult(s_darkTheme), _settingsFile.Read());
     }
 
     [Fact]

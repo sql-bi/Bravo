@@ -17,12 +17,14 @@ internal sealed class UserSettingsFile
     private readonly DataFolder _dataFolder;
     private readonly Lock _lock = new();
     private readonly string _path;
+    private readonly string _temporaryPath;
 
     public UserSettingsFile(DataFolder dataFolder)
     {
         _dataFolder = dataFolder;
         _path = dataFolder.GetPath("usersettings.json");
         _backupPath = dataFolder.GetPath("usersettings.backup.json");
+        _temporaryPath = dataFolder.GetPath("usersettings.tmp.json");
     }
 
     /// <summary>
@@ -80,7 +82,9 @@ internal sealed class UserSettingsFile
         try
         {
             _dataFolder.Create();
-            File.WriteAllText(_path, json);
+            // Writing straight to the file empties it first, so a full disk or a crash would lose the user's settings.
+            File.WriteAllText(_temporaryPath, json);
+            File.Move(_temporaryPath, _path, overwrite: true);
 
             return Result.Success;
         }

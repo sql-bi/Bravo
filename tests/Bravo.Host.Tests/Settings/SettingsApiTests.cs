@@ -125,7 +125,9 @@ public sealed class SettingsApiTests : IAsyncLifetime
         Assert.Equal(ProblemTypes + "save-failed", problem.Type);
         Assert.Equal("The settings file can't be saved.", problem.Title);
         var exception = Assert.IsType<JsonElement>(problem.Extensions["exception"]);
-        Assert.Equal(typeof(UnauthorizedAccessException).ToString(), exception.GetProperty("type").GetString());
+        // Windows and Linux report this case with different exceptions.
+        string[] expectedTypes = ["System.UnauthorizedAccessException", "System.IO.IOException"];
+        Assert.Contains(exception.GetProperty("type").GetString(), expectedTypes);
     }
 
     [Theory]
