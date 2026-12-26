@@ -72,8 +72,8 @@ public sealed class DesktopFileOpenerTests
         await AssertStillWaitingAsync(opening);
         _instanceDiscovery.StartingProcessIds = [102];
         await AssertStillWaitingAsync(opening);
-        _instanceDiscovery.StartingProcessIds = [];
         _instanceDiscovery.Instances = [earlierReport, new DesktopInstance(102, 1002, 50002, "Sales")];
+        _instanceDiscovery.StartingProcessIds = [];
 
         Assert.Equal("1002-50002", (await opening).Value.Id);
     }
