@@ -5,8 +5,8 @@ namespace Bravo.WebView;
 internal static class UriExtensions
 {
     /// <summary>
-    /// Makes the same check as <see cref="Uri.IsBaseOf(Uri)"/> on an address in a string, which is how WebView2 reports
-    /// addresses. Returns <see langword="false"/> if the string isn't an absolute address.
+    /// Determines whether this address is a base of another one, which is a string because WebView2 reports addresses
+    /// that way. Returns <see langword="false"/> if the string isn't an absolute address.
     /// </summary>
     public static bool IsBaseOf(this Uri uri, string address)
     {

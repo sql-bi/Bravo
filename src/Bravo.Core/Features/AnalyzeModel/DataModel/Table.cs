@@ -23,7 +23,7 @@ internal sealed class Table
     public IReadOnlyList<Column> Columns { get; }
 
     /// <summary>
-    /// Leaves out the row-number column that the engine adds to every table, which the user never sees.
+    /// Determines whether the user can see a column. The engine adds a hidden row-number column to every table.
     /// </summary>
     private static bool IsAnalyzed(Dax.Metadata.Column daxColumn)
     {

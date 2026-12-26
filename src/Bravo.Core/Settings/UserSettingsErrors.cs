@@ -8,17 +8,11 @@ namespace Bravo.Core.Settings;
 
 internal static class UserSettingsErrors
 {
-    /// <summary>
-    /// The settings file isn't a JSON object, so all settings have their default values.
-    /// </summary>
     public static Error InvalidFile(JsonException exception)
     {
         return new("settings/invalid-file", "The settings file isn't valid.", exception);
     }
 
-    /// <summary>
-    /// Some values in the settings file are invalid, so those settings have their default values.
-    /// </summary>
     public static Error InvalidValues(IReadOnlyList<JsonMemberError> errors)
     {
         var names = string.Join(", ", errors.Select(error => error.Name));
@@ -29,7 +23,8 @@ internal static class UserSettingsErrors
     }
 
     /// <summary>
-    /// The settings file can't be opened. Its content may be valid, so don't overwrite it.
+    /// Returns the error for a settings file that can't be read. Don't overwrite the file, because its content may be
+    /// valid.
     /// </summary>
     public static Error ReadFailed(Exception exception)
     {

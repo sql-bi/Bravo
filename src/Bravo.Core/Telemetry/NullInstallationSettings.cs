@@ -1,7 +1,8 @@
 ﻿namespace Bravo.Core.Telemetry;
 
 /// <summary>
-/// Holds no choice. Use it where Bravo runs without having been installed, such as on Linux and in tests.
+/// An implementation of <see cref="IInstallationSettings"/> that holds no choice. Use it where Bravo isn't installed,
+/// such as on Linux and in tests.
 /// </summary>
 internal sealed class NullInstallationSettings : IInstallationSettings
 {

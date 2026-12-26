@@ -5,26 +5,24 @@ using Bravo.Core.Policies;
 namespace Bravo.Core.Settings;
 
 /// <summary>
-/// The user's settings. Don't change the property names or the enum values: the settings file contains them, and users
-/// who upgrade from Bravo 1.x already have one.
+/// Represents the user's settings. Don't change the property names or the enum values, because the settings files of
+/// Bravo 1.x already contain them.
 /// </summary>
 internal sealed record UserSettings
 {
-    /// <summary>
-    /// The settings to use if the user hasn't saved any, or if a saved value can't be read.
-    /// </summary>
     public static UserSettings Default { get; } = new();
 
     /// <summary>
-    /// The user's choice, or <see langword="null"/> if they haven't made one. <see cref="Telemetry.TelemetryConsent"/>
-    /// decides whether Bravo can send telemetry.
+    /// Gets the user's choice about telemetry, or <see langword="null"/> if they haven't made one.
+    /// <see cref="Telemetry.TelemetryConsent"/> decides whether Bravo can send it.
     /// </summary>
     public bool? TelemetryEnabled { get; init; }
 
     public DiagnosticLevel DiagnosticLevel { get; init; }
 
     /// <summary>
-    /// The user's choice. <see cref="ApplicationPolicies.UpdateCheckEnabled"/> can override it.
+    /// Gets a value indicating whether Bravo checks for updates automatically.
+    /// <see cref="ApplicationPolicies.UpdateCheckEnabled"/> can override this setting.
     /// </summary>
     public bool UpdateCheckEnabled { get; init; } = true;
 
@@ -36,17 +34,19 @@ internal sealed record UserSettings
     public ProxySettings Proxy { get; init => field = value ?? new(); } = new();
 
     /// <summary>
-    /// The user's choice. <see cref="ApplicationPolicies.UseSystemBrowserForAuthentication"/> can override it.
+    /// Gets a value indicating whether the user signs in with the system browser.
+    /// <see cref="ApplicationPolicies.UseSystemBrowserForAuthentication"/> can override this setting.
     /// </summary>
     public bool UseSystemBrowserForAuthentication { get; init; }
 
     /// <summary>
-    /// The user's choice. <see cref="ApplicationPolicies.CustomTemplatesEnabled"/> can override it.
+    /// Gets a value indicating whether the user can use custom date templates.
+    /// <see cref="ApplicationPolicies.CustomTemplatesEnabled"/> can override this setting.
     /// </summary>
     public bool CustomTemplatesEnabled { get; init; } = true;
 
     /// <summary>
-    /// The web UI's own options, such as the language. Bravo stores them as is.
+    /// Gets the web UI's own options, such as the language. Bravo stores them as they are.
     /// </summary>
     public JsonObject? CustomOptions { get; init; }
 }

@@ -4,7 +4,7 @@ using Bravo.Core.Settings;
 namespace Bravo.Core.Telemetry;
 
 /// <summary>
-/// Decides whether Bravo can send telemetry. The installer's choice counts only until the user makes one in Bravo.
+/// Decides whether Bravo can send telemetry. The installer's choice applies only until the user makes one in Bravo.
 /// </summary>
 internal sealed class TelemetryConsent(IInstallationSettings installationSettings)
 {
@@ -16,8 +16,8 @@ internal sealed class TelemetryConsent(IInstallationSettings installationSetting
     }
 
     /// <summary>
-    /// Returns the choice that the user made in Bravo or in its installer, or <see langword="true"/> if they never made
-    /// one. It ignores the group policy, because this value is saved in the user's settings.
+    /// Returns the choice that the user made in Bravo or in its installer, or <see langword="true"/> if they made none.
+    /// The group policy is ignored, because the page saves this value in the user's settings.
     /// </summary>
     public bool GetUserChoice(UserSettings settings)
     {

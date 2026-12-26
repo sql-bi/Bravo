@@ -28,7 +28,7 @@ internal sealed class Column
     public bool IsReferenced { get; }
 
     /// <summary>
-    /// The share of the model's total size that this column takes, from 0 to 1.
+    /// Gets the share of the model's total size that this column takes, from 0 to 1.
     /// </summary>
     public double Weight
     {

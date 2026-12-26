@@ -5,9 +5,6 @@ using System.Threading.Tasks;
 
 namespace Bravo.Core.PowerBI.Desktop;
 
-/// <summary>
-/// Provides the reports that are open in Power BI Desktop, and their models.
-/// </summary>
 internal sealed class DesktopReportProvider(
     IDesktopEngineClient engineClient,
     IDesktopInstanceDiscovery instanceDiscovery)
@@ -15,12 +12,8 @@ internal sealed class DesktopReportProvider(
     private readonly IDesktopEngineClient _engineClient = engineClient;
     private readonly IDesktopInstanceDiscovery _instanceDiscovery = instanceDiscovery;
 
-    /// <summary>
-    /// Finds the open report whose model is on the specified server.
-    /// </summary>
     public async Task<Result<DesktopReport>> FindReportAsync(string server, CancellationToken cancellationToken)
     {
-        // If the model isn't in a Power BI Desktop engine, the report uses a live connection.
         if (!DesktopInstance.IsEngineAddress(server))
         {
             return DesktopReportErrors.LiveConnection;

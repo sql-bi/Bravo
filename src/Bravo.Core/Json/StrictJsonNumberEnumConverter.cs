@@ -5,7 +5,7 @@ using System.Text.Json.Serialization;
 namespace Bravo.Core.Json;
 
 /// <summary>
-/// Reads and writes an enumeration value as a number, and rejects a number that the enumeration doesn't define.
+/// Converts an enum to and from a JSON number, and rejects numbers that the enum doesn't define.
 /// </summary>
 internal sealed class StrictJsonNumberEnumConverter<TEnum> : JsonConverter<TEnum>
     where TEnum : struct, Enum

@@ -4,16 +4,16 @@ using System.Linq;
 namespace Bravo.Core.Startup;
 
 /// <summary>
-/// Bravo's command-line arguments. When the user clicks Bravo on the External Tools ribbon, Power BI Desktop passes the
-/// location of the report's model.
+/// Represents Bravo's command-line arguments. When the user starts Bravo from the External Tools ribbon, Power BI
+/// Desktop passes the location of the report's model.
 /// </summary>
 /// <param name="Server">
-/// The server that hosts the model: a Power BI Desktop engine or, if the report uses a live connection, a remote server.
-/// This is untrusted input, so never connect to it without validating it first.
+/// The server that hosts the model: a Power BI Desktop engine or, for a report with a live connection, a remote server.
+/// This is untrusted input, so validate it before connecting.
 /// </param>
-/// <param name="Database">The database that contains the model.</param>
+/// <param name="Database">The name of the database that contains the model.</param>
 /// <param name="Error">
-/// An error that describes the invalid arguments, if any. The valid ones still have their values.
+/// The error that describes the invalid arguments, if any. The valid ones keep their values.
 /// </param>
 internal sealed record CommandLineArguments(string? Server, string? Database, Error? Error = null)
 {

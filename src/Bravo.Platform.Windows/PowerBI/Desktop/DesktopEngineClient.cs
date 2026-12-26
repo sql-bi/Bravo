@@ -19,8 +19,7 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
     private static readonly TimeSpan s_queryTimeout = TimeSpan.FromSeconds(2);
 
     /// <summary>
-    /// The longest time that the extraction of a model can take. A model with tables of millions of rows takes about a
-    /// second.
+    /// Gets the time limit for the extraction of a model. A model with tables of millions of rows takes about a second.
     /// </summary>
     public TimeSpan ExtractionTimeout { get; init; } = TimeSpan.FromMinutes(2);
 
@@ -50,8 +49,8 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
             return result.Error;
         }
 
-        // The first call reads the structure of the model, the second one adds the sizes and the cardinalities. The name
-        // and the version of the application only matter in a VPAX file.
+        // The first call reads the structure of the model, and the second one adds the sizes and the cardinalities. The
+        // name and the version of the application matter only in a VPAX file.
         var database = result.Value;
         var daxModel = TomExtractor.GetDaxModel(database.Model, extractorApp: null, extractorVersion: null);
         using var connection = new TomConnection(server, database.Name);
@@ -66,9 +65,6 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
         return daxModel;
     }
 
-    /// <summary>
-    /// Returns the database that holds the model of the open report.
-    /// </summary>
     private static Result<Database> GetDatabase(Server server, DesktopInstance instance)
     {
         var databases = server.Databases;
@@ -77,7 +73,7 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
     }
 
     /// <summary>
-    /// Connects to the engine of an instance and runs an operation, with a single time limit for both.
+    /// Connects to an engine and runs an operation, with a single time limit for both.
     /// </summary>
     /// <remarks>
     /// The connection string has two timeouts, but over TCP neither can replace this limit:

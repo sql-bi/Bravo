@@ -3,16 +3,16 @@
 namespace Bravo.Core.PowerBI.Desktop;
 
 /// <summary>
-/// A running instance of Power BI Desktop. Each one starts its own Analysis Services engine, which holds the model of
-/// the open report.
+/// Represents a running instance of Power BI Desktop. Each instance has its own Analysis Services engine, which holds
+/// the model of the open report.
 /// </summary>
 internal sealed record DesktopInstance(int EngineProcessId, int EnginePort, string WindowTitle)
 {
     private const string ServerPrefix = "localhost:";
 
     /// <summary>
-    /// Identifies the instance for as long as it runs. Windows reuses process ids and ports, but a new instance is very
-    /// unlikely to get both from the same old one.
+    /// Gets a value that identifies the instance while it runs. Windows can reuse the process ID and the port, but a
+    /// new instance is very unlikely to get both.
     /// </summary>
     public string Id => $"{EngineProcessId}-{EnginePort}";
 
@@ -21,16 +21,13 @@ internal sealed record DesktopInstance(int EngineProcessId, int EnginePort, stri
     public DesktopWindowTitle Title => DesktopWindowTitle.Parse(WindowTitle);
 
     /// <summary>
-    /// Determines whether the specified server is a Power BI Desktop engine, even one that is no longer running.
+    /// Determines whether an address belongs to a Power BI Desktop engine, even if that engine is no longer running.
     /// </summary>
     public static bool IsEngineAddress(string server)
     {
         return server.StartsWith(ServerPrefix, StringComparison.Ordinal);
     }
 
-    /// <summary>
-    /// Explains why the engine doesn't have exactly one database, the model of the open report.
-    /// </summary>
     public Error GetMissingModelError(int databaseCount)
     {
         // When Power BI Desktop starts without a file, it creates a database for a blank report. If the user opens a

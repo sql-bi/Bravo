@@ -10,7 +10,7 @@ namespace Bravo.Core.Json;
 internal static class LenientJsonDeserializer
 {
     /// <summary>
-    /// Creates an object from the valid members. All other properties keep their initial values.
+    /// Creates an object from the valid members. The other properties keep their initial values.
     /// </summary>
     public static LenientJsonResult<T> Deserialize<T>(JsonObject members, JsonSerializerOptions options)
     {

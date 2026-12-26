@@ -1,8 +1,8 @@
 ﻿namespace Bravo.Core.Policies;
 
 /// <summary>
-/// Finds no policies. Use it where the computer's policies don't exist or must be ignored, such as on Linux and in
-/// tests.
+/// An implementation of <see cref="IPolicyReader"/> that finds no policies. Use it on Linux, in tests, and wherever the
+/// computer's policies must be ignored.
 /// </summary>
 internal sealed class NullPolicyReader : IPolicyReader
 {

@@ -8,8 +8,8 @@ using Microsoft.Win32;
 namespace Bravo.Platform.Windows.Policies;
 
 /// <summary>
-/// Reads the group policies from the registry. Don't change the key, the names or the values: companies have used them
-/// since Bravo 1.x.
+/// Reads the group policies from the registry. Don't change the key, the names or the values, because companies have
+/// used them since Bravo 1.x.
 /// </summary>
 internal sealed class RegistryPolicyReader : IPolicyReader
 {

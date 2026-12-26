@@ -5,7 +5,7 @@ using Bravo.Core.Settings;
 namespace Bravo.Shell;
 
 /// <summary>
-/// Shows Bravo's logo while the page isn't there: until it has loaded, and after the browser has failed.
+/// Shows Bravo's logo until the page has loaded, and again if the browser fails.
 /// </summary>
 internal sealed class SplashScreen : PictureBox
 {

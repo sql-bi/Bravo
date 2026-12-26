@@ -7,9 +7,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace Bravo.Host.Settings;
 
 /// <summary>
-/// The user's settings, the policies that override them, and the problem that made Bravo use defaults for some or all
-/// of the settings, if any. The web UI saves all of <paramref name="Settings"/>, so a policy's value must never end up
-/// in it.
+/// Represents the user's settings and the policies that override them. The web UI saves all of
+/// <paramref name="Settings"/>, so a policy's value must never end up in it.
 /// </summary>
 internal sealed record SettingsResponse(SettingsInfo Settings, PoliciesInfo Policies, ProblemDetails? Problem)
 {

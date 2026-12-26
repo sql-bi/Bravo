@@ -5,9 +5,8 @@ using Microsoft.Web.WebView2.WinForms;
 namespace Bravo.WebView;
 
 /// <summary>
-/// A WebView2 control that has events of its own for what WebView2 only reports on
-/// <see cref="WebView2.CoreWebView2"/>. That object doesn't exist until the browser has started, so without these
-/// events an application would have to wait until then to subscribe.
+/// Represents a WebView2 control whose events are available before the browser starts. WebView2 itself has them only on
+/// <see cref="WebView2.CoreWebView2"/>, which doesn't exist until then.
 /// </summary>
 internal sealed class WebViewControl : WebView2
 {
@@ -23,9 +22,8 @@ internal sealed class WebViewControl : WebView2
     public event EventHandler<CoreWebView2PermissionRequestedEventArgs>? PermissionRequested;
 
     /// <summary>
-    /// Raised when the page is gone because the browser process or the page's renderer process has ended. After the
-    /// renderer process ends, <see cref="WebView2.Reload"/> shows the page again. After the browser process ends,
-    /// the control can't be used any more.
+    /// Occurs when the page is gone because the browser process or the page's renderer process has ended.
+    /// <see cref="WebView2.Reload"/> shows the page again only after the renderer process ends.
     /// </summary>
     public event EventHandler<CoreWebView2ProcessFailedEventArgs>? ProcessTerminated;
 

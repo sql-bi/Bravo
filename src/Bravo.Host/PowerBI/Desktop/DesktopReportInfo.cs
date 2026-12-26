@@ -3,8 +3,8 @@
 namespace Bravo.Host.PowerBI.Desktop;
 
 /// <summary>
-/// A report that is open in Power BI Desktop. Bravo finds out whether it can use the report's model only when an
-/// operation reads it.
+/// Represents a report that is open in Power BI Desktop. It doesn't say whether Bravo can use the report's model,
+/// because Bravo finds that out only when it reads the model.
 /// </summary>
 internal sealed record DesktopReportInfo(string Id, string Name, bool IsLoading)
 {

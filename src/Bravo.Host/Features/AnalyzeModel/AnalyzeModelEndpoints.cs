@@ -15,15 +15,14 @@ namespace Bravo.Host.Features.AnalyzeModel;
 internal static class AnalyzeModelEndpoints
 {
     /// <summary>
-    /// The largest VPAX file the API reads, which File Explorer shows as 100 MB. The page checks this size before it
-    /// sends a file, because a browser can report a closed connection instead of the 413 that the host answers for a
-    /// request over its limit.
+    /// The largest VPAX file that the API accepts, which File Explorer shows as 100 MB. The page checks this limit
+    /// before it sends a file, because a browser can report a closed connection instead of the host's 413 response.
     /// </summary>
     public const long MaxVpaxFileSize = 100 * 1024 * 1024;
 
     /// <summary>
-    /// The largest request the API reads. It leaves room for what the form adds around the file, such as its boundaries
-    /// and the file's name, so that a file the page lets through never makes the request too large.
+    /// The largest request that the API accepts. It leaves room for what the form adds to the file, such as its name,
+    /// so that a file within the limit is never refused.
     /// </summary>
     public const long MaxRequestSize = MaxVpaxFileSize + 64 * 1024;
 

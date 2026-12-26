@@ -1,10 +1,12 @@
 ﻿namespace Bravo.Core.Telemetry;
 
 /// <summary>
-/// The choices that the user made in Bravo's installer.
+/// Provides the choices that the user made in Bravo's installer.
 /// </summary>
 internal interface IInstallationSettings
 {
-    /// <returns><see langword="null"/> if the installer didn't save a choice.</returns>
+    /// <summary>
+    /// Returns the user's choice about telemetry, or <see langword="null"/> if the installer didn't save one.
+    /// </summary>
     bool? GetTelemetryEnabled();
 }

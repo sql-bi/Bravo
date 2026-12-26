@@ -43,7 +43,7 @@ internal sealed class TaskDialogService : IDialogService
     {
         return new TaskDialogPage
         {
-            // Also lets Esc and the close button in the title bar close the dialog.
+            // This also lets the user close the dialog with Esc or with the close button in the title bar.
             AllowCancel = true,
             // Without a caption, the dialog shows the executable's file name.
             Caption = Application.ProductName,
@@ -55,7 +55,7 @@ internal sealed class TaskDialogService : IDialogService
 
     private static TaskDialogButton CreateLinkButton(DialogLink link)
     {
-        // Not a command link: a dialog can't show one together with a button that has a text of its own.
+        // Don't use a command link, because a dialog can't show one together with a button that has custom text.
         var button = new TaskDialogButton(link.Text);
         button.Click += (_, _) => OpenInBrowser(link.Address);
 

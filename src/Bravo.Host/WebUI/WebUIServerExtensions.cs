@@ -11,7 +11,8 @@ namespace Bravo.Host.WebUI;
 internal static class WebUIServerExtensions
 {
     /// <summary>
-    /// Gets the address that opens the web UI. The server has an address only once the host has started.
+    /// Returns the address that opens the web UI. Call this method after the host has started, because the server has
+    /// no address before that.
     /// </summary>
     public static Uri GetWebUIAddress(this IServer server, string apiKey, Theme theme)
     {

@@ -7,8 +7,8 @@ namespace Bravo.Host.Policies;
 internal static class PoliciesServiceCollectionExtensions
 {
     /// <summary>
-    /// Adds <see cref="ApplicationPolicies"/> for the code that follows them, and the result of reading them for the
-    /// code that reports an error. The program that runs the host must add an <see cref="IPolicyReader"/>.
+    /// Adds <see cref="ApplicationPolicies"/>, and the result of reading them for the code that reports an error. The
+    /// program that runs the host must add an <see cref="IPolicyReader"/>.
     /// </summary>
     public static IServiceCollection AddPolicies(this IServiceCollection services)
     {

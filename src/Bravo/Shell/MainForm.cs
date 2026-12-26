@@ -58,8 +58,8 @@ internal sealed class MainForm : Form
     }
 
     /// <summary>
-    /// Turns off the browser features that the page doesn't use. The shortcuts for editing text, such as Ctrl+C, aren't
-    /// browser accelerator keys, so they always work.
+    /// Turns off the browser features that the page doesn't use. Shortcuts for editing text, such as Ctrl+C, still
+    /// work, because they aren't browser accelerator keys.
     /// </summary>
     private void ConfigureBrowser(CoreWebView2Settings settings)
     {
@@ -76,9 +76,6 @@ internal sealed class MainForm : Form
         settings.IsWebMessageEnabled = false;
     }
 
-    /// <summary>
-    /// Determines whether an address has the same scheme, host and port as Bravo's page.
-    /// </summary>
     private bool IsFromPageOrigin(string address)
     {
         return _options.PageAddress.IsBaseOf(address);
@@ -158,7 +155,7 @@ internal sealed class MainForm : Form
 
         _hasFatalError = true;
 
-        // Hides whatever the browser now shows instead of the page, such as its own error page.
+        // Hide whatever the browser now shows instead of the page, such as its own error page.
         _splashScreen.Show();
         // WebView2 raises its events from inside a callback, where it doesn't allow modal dialogs. Show the error once
         // the event handler has returned.

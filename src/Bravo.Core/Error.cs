@@ -3,18 +3,15 @@
 namespace Bravo.Core;
 
 /// <summary>
-/// A failure that Bravo expects, such as a file that isn't valid. Unexpected failures are exceptions.
+/// Represents an expected failure, such as a file that isn't valid. Unexpected failures are exceptions.
 /// </summary>
-/// <param name="Code">
-/// Identifies the error, such as <c>analyze-model/invalid-vpax-file</c>. The page uses it to choose the message that it
-/// shows.
-/// </param>
-/// <param name="Message">What went wrong, in English. It's always the same for a code.</param>
+/// <param name="Code">The code that identifies the error. The page uses it to choose the message to show.</param>
+/// <param name="Message">A description of the error, in English. It's always the same for a given code.</param>
 /// <param name="Exception">The exception that caused the error, if any.</param>
 internal sealed record Error(string Code, string Message, Exception? Exception = null)
 {
     /// <summary>
-    /// An explanation specific to this occurrence of the error, if any. The default is the message of the exception.
+    /// Gets the explanation of this occurrence of the error. By default, it's the exception's message.
     /// </summary>
     public string? Detail { get; init; } = Exception?.Message;
 }

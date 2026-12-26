@@ -13,14 +13,14 @@ using Windows.Win32.System.Diagnostics.ToolHelp;
 namespace Bravo.Platform.Windows.AnalysisServices;
 
 /// <summary>
-/// Reads what <see cref="Process"/> doesn't expose. These methods don't open the process, so they also work for one
-/// that runs as administrator.
+/// Provides information about a process that <see cref="Process"/> doesn't expose. These methods don't open the
+/// process, so they also work for one that runs as administrator.
 /// </summary>
 internal static class ProcessExtensions
 {
     /// <summary>
-    /// Returns the id of the process that started this one, or <see langword="null"/> if this one has exited. The
-    /// process that started it may have exited too.
+    /// Returns the ID of the process that started this one, or <see langword="null"/> if this process has exited. The
+    /// parent process may have exited too.
     /// </summary>
     public static int? GetParentId(this Process process)
     {
@@ -51,8 +51,7 @@ internal static class ProcessExtensions
     }
 
     /// <summary>
-    /// Returns the port on which the process accepts TCP connections over IPv4, or <see langword="null"/> if there's
-    /// none.
+    /// Returns the TCP port that the process listens on over IPv4, or <see langword="null"/> if there's none.
     /// </summary>
     public static int? GetListeningPort(this Process process)
     {

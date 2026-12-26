@@ -9,9 +9,6 @@ internal static class ErrorExtensions
 {
     private const string TypeBaseAddress = "https://docs.sqlbi.com/bravo/problems/";
 
-    /// <summary>
-    /// Creates a 400 response with the problem details of an expected error.
-    /// </summary>
     public static ProblemHttpResult ToBadRequest(this Error error)
     {
         var problemDetails = error.ToProblemDetails();
@@ -21,8 +18,7 @@ internal static class ErrorExtensions
     }
 
     /// <summary>
-    /// Creates the problem details of an expected error, with its exception for the web UI's diagnostics. Use them only
-    /// in an answer to a caller with the API key.
+    /// Creates the problem details of an error, including its exception. Return them only to a caller with the API key.
     /// </summary>
     public static ProblemDetails ToProblemDetails(this Error error)
     {

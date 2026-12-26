@@ -4,9 +4,6 @@ using Microsoft.Win32;
 
 namespace Bravo.Platform.Windows.Installation;
 
-/// <summary>
-/// Reads the choices that Bravo's installer saved in the registry.
-/// </summary>
 internal sealed class RegistryInstallationSettings : IInstallationSettings
 {
     public bool? GetTelemetryEnabled()
@@ -19,7 +16,8 @@ internal sealed class RegistryInstallationSettings : IInstallationSettings
         var perMachineChoice = ReadTelemetryChoice(localMachine);
         var perUserChoice = ReadTelemetryChoice(currentUser);
 
-        // If Bravo was installed both ways, one refusal is enough.
+        // Bravo can be installed both per machine and per user. If the user refused telemetry in either installer,
+        // respect that choice.
         if (perMachineChoice is false || perUserChoice is false)
         {
             return false;

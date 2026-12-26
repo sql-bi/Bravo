@@ -4,7 +4,8 @@ using System.Threading.Tasks;
 namespace Bravo.Core.PowerBI.Desktop;
 
 /// <summary>
-/// Finds no models. Use it together with <see cref="NullDesktopInstanceDiscovery"/>.
+/// An implementation of <see cref="IDesktopEngineClient"/> that finds no models. Use it together with
+/// <see cref="NullDesktopInstanceDiscovery"/>.
 /// </summary>
 internal sealed class NullDesktopEngineClient : IDesktopEngineClient
 {

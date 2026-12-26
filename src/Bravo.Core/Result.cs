@@ -5,7 +5,7 @@ namespace Bravo.Core;
 
 // When Bravo moves to .NET 11, replace these types with unions.
 /// <summary>
-/// The outcome of an operation: success, or the error that explains the failure.
+/// Represents the outcome of an operation: a success or an error.
 /// </summary>
 internal class Result
 {
@@ -16,9 +16,6 @@ internal class Result
 
     public static Result Success { get; } = new(error: null);
 
-    /// <summary>
-    /// The error, or <see langword="null"/> if the operation succeeded.
-    /// </summary>
     public Error? Error { get; }
 
     [MemberNotNullWhen(false, nameof(Error))]
@@ -33,7 +30,7 @@ internal class Result
 }
 
 /// <summary>
-/// The outcome of an operation that returns a value.
+/// Represents the outcome of an operation that returns a value.
 /// </summary>
 internal sealed class Result<T> : Result
     where T : notnull
@@ -46,7 +43,6 @@ internal sealed class Result<T> : Result
         _value = value;
     }
 
-    /// <exception cref="InvalidOperationException">The operation failed.</exception>
     public T Value => IsSuccess
         ? _value!
         : throw new InvalidOperationException($"A failed result has no value. {Error.Message}", Error.Exception);

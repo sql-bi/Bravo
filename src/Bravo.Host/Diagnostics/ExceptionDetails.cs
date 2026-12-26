@@ -3,12 +3,13 @@
 namespace Bravo.Host.Diagnostics;
 
 /// <summary>
-/// The exception behind a problem, as the web UI receives it in the problem's <c>exception</c> member. The names
-/// follow OpenTelemetry's <c>exception.type</c>, <c>exception.message</c> and <c>exception.stacktrace</c>.
+/// Represents the exception behind a problem, for the web UI's diagnostics. The names follow the <c>exception</c>
+/// attributes of OpenTelemetry.
 /// </summary>
+/// <param name="Type">The full name of the exception's type.</param>
+/// <param name="Message">The exception's message.</param>
 /// <param name="StackTrace">
-/// The text of the whole exception, with its inner exceptions, and not only <see cref="Exception.StackTrace"/>. .NET
-/// records the same text for OpenTelemetry.
+/// The text of the whole exception, including its inner exceptions, as .NET records it for OpenTelemetry.
 /// </param>
 internal sealed record ExceptionDetails(string Type, string Message, string StackTrace)
 {

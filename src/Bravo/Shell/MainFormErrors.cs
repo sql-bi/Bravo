@@ -3,9 +3,6 @@ using Bravo.Dialogs;
 
 namespace Bravo.Shell;
 
-/// <summary>
-/// The errors that leave Bravo's window without its page.
-/// </summary>
 internal static class MainFormErrors
 {
     public static FatalError BrowserStartFailed { get; } = new(
@@ -26,7 +23,7 @@ internal static class MainFormErrors
         "The Microsoft Edge WebView2 Runtime isn't installed on this computer. To use Bravo, install the runtime, "
             + "then start Bravo again.")
     {
-        // The Evergreen Bootstrapper, which downloads and installs the right runtime for the computer.
+        // This is the Evergreen Bootstrapper, which downloads and installs the right runtime for the computer.
         Link = new("Download the WebView2 Runtime", new Uri("https://go.microsoft.com/fwlink/p/?LinkId=2124703")),
     };
 }

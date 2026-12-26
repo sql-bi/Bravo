@@ -3,12 +3,12 @@
 namespace Bravo.Core.PowerBI.Desktop;
 
 /// <summary>
-/// The title of a Power BI Desktop window.
+/// Represents the title of a Power BI Desktop window.
 /// </summary>
-/// <param name="ReportName">The title without the name of the application.</param>
+/// <param name="ReportName">The title without the application name.</param>
 /// <param name="MayBeLoading">
-/// The title is empty or includes the name of the application, as it does until the report is loaded. A report that is
-/// read-only or was never saved keeps the name of the application, and older versions add it to every title.
+/// Indicates whether the report may still be loading. While it loads, the title is empty or includes the application
+/// name. A report that is read-only or was never saved also keeps that name, and older versions always show it.
 /// </param>
 internal sealed partial record DesktopWindowTitle(string ReportName, bool MayBeLoading)
 {

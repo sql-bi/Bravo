@@ -5,23 +5,19 @@ namespace Bravo.Host;
 
 internal sealed class BravoHostOptions
 {
-    // In hexadecimal digits. Each one holds 4 random bits, so the key has 128.
+    // The length is in hexadecimal digits, so the key has 128 random bits.
     private const int ApiKeyLength = 32;
 
-    /// <summary>
-    /// The folder for the user's data.
-    /// </summary>
     public DataFolder DataFolder { get; init; } = DataFolder.Default;
 
     /// <summary>
-    /// The port the host listens on. The default, 0, lets the operating system choose a free port.
+    /// Gets the port that the host listens on. The default, 0, lets the operating system choose a free port.
     /// </summary>
     public int Port { get; init; }
 
     /// <summary>
-    /// The key that the web UI must send with every call to the API. Whoever starts the host gives it to the page in
-    /// the fragment of the page's address, which a browser never sends to a server. Don't put it in a query string, on
-    /// a command line or in a log.
+    /// Gets the key that the web UI sends with every API call. The page receives it in the fragment of its address,
+    /// which a browser never sends to a server. Never put the key in a query string, on a command line or in a log.
     /// </summary>
     public string ApiKey { get; } = RandomNumberGenerator.GetHexString(ApiKeyLength, lowercase: true);
 }

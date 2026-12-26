@@ -3,8 +3,8 @@
 namespace Bravo.Host.Policies;
 
 /// <summary>
-/// The group policies that are set. The web UI matches a policy to an option by name, so keep the names the same as in
-/// <see cref="Settings.SettingsInfo"/>.
+/// Represents the group policies that the web UI receives. It matches each policy to an option by name, so use the same
+/// names as in <see cref="Settings.SettingsInfo"/>.
 /// </summary>
 internal sealed record PoliciesInfo(
     bool? TelemetryEnabled,

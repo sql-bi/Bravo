@@ -1,7 +1,7 @@
 ﻿namespace Bravo.Core.Features.AnalyzeModel.DataModel;
 
 /// <summary>
-/// The data types of the Tabular Object Model. Don't rename them: a VPAX file stores a column's data type by name.
+/// Specifies the data type of a column. Don't rename the members, because a VPAX file stores data types by name.
 /// </summary>
 internal enum DataType
 {

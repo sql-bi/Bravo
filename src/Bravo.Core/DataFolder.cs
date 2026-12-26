@@ -4,7 +4,7 @@ using System.IO;
 namespace Bravo.Core;
 
 /// <summary>
-/// The folder where Bravo keeps the user's data, such as the settings and the browser's data.
+/// Represents the folder where Bravo keeps the user's data.
 /// </summary>
 internal sealed class DataFolder(string path)
 {
@@ -18,8 +18,7 @@ internal sealed class DataFolder(string path)
     private readonly string _path = path;
 
     /// <summary>
-    /// The folder of the current user. To use a different one, set the BRAVO_DATA_FOLDER environment variable, as the
-    /// test that starts Bravo.exe does.
+    /// Gets the folder of the current user, or the one in the <c>BRAVO_DATA_FOLDER</c> environment variable.
     /// </summary>
     public static DataFolder Default => new(Environment.GetEnvironmentVariable("BRAVO_DATA_FOLDER") ?? GetDefaultPath());
 
@@ -28,9 +27,6 @@ internal sealed class DataFolder(string path)
         Directory.CreateDirectory(_path);
     }
 
-    /// <summary>
-    /// Returns the path of a file or folder in this folder.
-    /// </summary>
     public string GetPath(string name)
     {
         return Path.Combine(_path, name);

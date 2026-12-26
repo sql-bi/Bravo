@@ -16,9 +16,8 @@ internal static class DiagnosticsServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Adds the unhandled exception behind a problem, with its stack trace, so that the web UI can show it in its
-    /// diagnostics. Microsoft advises against this for an app on the internet, but only a caller with the API key gets
-    /// it: Bravo's own page, which runs on the same computer.
+    /// Adds an unhandled exception to the problem details, for the web UI's diagnostics. Microsoft advises against
+    /// returning exceptions from an app on the internet, but here only a caller with the API key gets them.
     /// </summary>
     private static void AddUnhandledException(ProblemDetailsContext context)
     {

@@ -4,9 +4,6 @@ using Bravo.Core.Json;
 
 namespace Bravo.Core.Settings;
 
-/// <summary>
-/// Converts the user's settings to and from the JSON in the settings file.
-/// </summary>
 internal static class UserSettingsSerializer
 {
     private static readonly JsonDocumentOptions s_documentOptions = new()
@@ -28,9 +25,6 @@ internal static class UserSettingsSerializer
         WriteIndented = true,
     };
 
-    /// <summary>
-    /// Reads the settings, using the default for any value that isn't valid.
-    /// </summary>
     public static UserSettingsReadResult Deserialize(string json)
     {
         try

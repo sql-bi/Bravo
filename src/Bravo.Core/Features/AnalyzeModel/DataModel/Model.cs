@@ -23,8 +23,8 @@ internal sealed class Model
     public int UnreferencedColumnCount { get; }
 
     /// <summary>
-    /// Leaves out the tables that Power BI Desktop adds by itself: private tables and the date tables of the auto
-    /// date/time option. The user didn't design them and can't change them.
+    /// Determines whether the user designed a table. Power BI Desktop adds the others by itself: private tables, and
+    /// the date tables of the auto date/time option.
     /// </summary>
     private static bool IsAnalyzed(Dax.Metadata.Table daxTable)
     {

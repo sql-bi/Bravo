@@ -5,7 +5,7 @@ using System.Threading;
 namespace Bravo.Core.Settings;
 
 /// <summary>
-/// The file that holds the user's settings.
+/// Reads and writes the file that holds the user's settings.
 /// </summary>
 internal sealed class UserSettingsFile
 {
@@ -28,8 +28,8 @@ internal sealed class UserSettingsFile
     }
 
     /// <summary>
-    /// Reads the settings, using the default for any value that can't be read. If the content isn't valid, keeps a
-    /// backup of it, because the next save replaces the file.
+    /// Reads the settings, and uses the default for any value that isn't valid. Keeps a backup of an invalid file,
+    /// because the next save replaces it.
     /// </summary>
     public UserSettingsReadResult Read()
     {
