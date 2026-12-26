@@ -6,6 +6,8 @@ using System.IO.Pipes;
 using System.Linq;
 using System.Threading.Tasks;
 using Bravo.Tests.Shared;
+using Windows.Win32;
+using Windows.Win32.Foundation;
 using Xunit;
 
 namespace Bravo.Tests;
@@ -130,21 +132,29 @@ public sealed class ProgramTests : IAsyncDisposable
     [Fact]
     public async Task Main_EndsWhenRunningBravoShowsError()
     {
-        // WebView2 looks for its runtime in this folder and doesn't find it.
-        var bravo = Start(_dataFolder, [], browserFolder: _userDataFolders.Create());
+        // The browser can't start, because a file has the name of its data folder.
+        File.WriteAllText(Path.Combine(_dataFolder, "WebView2"), "");
+        var bravo = Start(_dataFolder);
         await Wait.UntilAsync(() => HasOpenedWindow(bravo));
+        await Wait.UntilAsync(() => HasOpenedDialog(bravo));
 
         var other = Start(_dataFolder);
         await WaitForExitAsync(other);
 
-        Assert.False(bravo.HasExited);
-        Assert.False(Directory.Exists(Path.Combine(_dataFolder, "WebView2", "EBWebView")));
+        Assert.True(HasOpenedDialog(bravo));
     }
 
     private static async Task CloseAsync(Process bravo)
     {
         Assert.True(bravo.CloseMainWindow());
         await WaitForExitAsync(bravo);
+    }
+
+    private static bool HasOpenedDialog(Process bravo)
+    {
+        var window = (HWND)bravo.MainWindowHandle;
+
+        return PInvoke.GetLastActivePopup(window) != window;
     }
 
     private static bool HasOpenedWindow(Process bravo)
@@ -172,12 +182,11 @@ public sealed class ProgramTests : IAsyncDisposable
         Assert.Equal(0, bravo.ExitCode);
     }
 
-    private Process Start(string dataFolder, string[]? args = null, string? browserFolder = null)
+    private Process Start(string dataFolder, params string[] args)
     {
         // The build copies Bravo.exe and its files next to the tests.
-        var startInfo = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "Bravo.exe"), args ?? []);
+        var startInfo = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "Bravo.exe"), args);
         startInfo.Environment["BRAVO_DATA_FOLDER"] = dataFolder;
-        startInfo.Environment["WEBVIEW2_BROWSER_EXECUTABLE_FOLDER"] = browserFolder;
 
         var process = Process.Start(startInfo)!;
         _processes.Add(process);
