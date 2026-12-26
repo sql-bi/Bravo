@@ -12,9 +12,8 @@ import { LoaderScene } from '../view/scene-loader';
 import { View } from '../view/view';
 import { AppError, AppErrorType } from '../model/exceptions';
 import { Page, PageType } from './page';
-import { host, logger, pbiDesktop, telemetry } from '../main';
+import { app, host, pbiDesktop, telemetry } from '../main';
 import { PBIDesktopReport } from '../model/pbi-report';
-import { ErrorAlert } from '../view/error-alert';
 
 export class Sheet extends View { 
     
@@ -154,8 +153,7 @@ export class Sheet extends View {
 
                 } else if (error.type != AppErrorType.Abort) {
                     // Keep the data of the last sync that worked.
-                    new ErrorAlert(error).show();
-                    logger.logError(error);
+                    app.showError(error);
 
                     // If the report was closed, show it at once.
                     if (isReport)
