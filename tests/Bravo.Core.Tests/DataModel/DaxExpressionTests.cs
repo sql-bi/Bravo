@@ -36,4 +36,17 @@ public sealed class DaxExpressionTests
     {
         Assert.Equal(expression, DaxExpression.Normalize(expression));
     }
+
+    [Theory]
+    [InlineData("\nA", true)]
+    [InlineData("\n", true)]
+    [InlineData("\n\nA", false)]
+    [InlineData("A\nB", false)]
+    [InlineData(" \nA", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void StartsOnNewLine_ReturnsWhetherExpressionBeginsWithOneLineBreak(string? expression, bool expected)
+    {
+        Assert.Equal(expected, DaxExpression.StartsOnNewLine(expression));
+    }
 }

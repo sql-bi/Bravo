@@ -1,9 +1,13 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using System.Threading;
 using System.Threading.Tasks;
+using Bravo.Core.PowerBI.Desktop;
 using Bravo.Tests.Shared;
 using Dax.Formatter.Models;
 using Xunit;
@@ -13,13 +17,18 @@ namespace Bravo.Host.Tests.Features.FormatDax;
 public sealed class FormatDaxApiTests : IAsyncLifetime
 {
     private const string FormatPath = "/api/dax/format";
+    private const string MeasuresPath = "/api/power-bi/desktop/reports/1000-50000/measures";
 
     private readonly FakeDaxFormatterClient _client = new();
+    private readonly FakeDesktopEngineClient _engineClient = new();
     private BravoHostFixture _fixture = null!;
 
     public async ValueTask InitializeAsync()
     {
-        _fixture = await BravoHostFixture.StartAsync(daxFormatterClient: _client);
+        _fixture = await BravoHostFixture.StartAsync(
+            instanceDiscovery: new FakeDesktopInstanceDiscovery(new DesktopInstance(100, 1000, 50000, "Sales")),
+            engineClient: _engineClient,
+            daxFormatterClient: _client);
     }
 
     public async ValueTask DisposeAsync()
@@ -126,6 +135,128 @@ public sealed class FormatDaxApiTests : IAsyncLifetime
         Assert.Empty(_client.Requests);
     }
 
+    [Fact]
+    public async Task UpdateMeasures_WritesExpressionsAndReturnsBrokenMeasures()
+    {
+        _engineClient.UpdateErrors = new Dictionary<string, string>
+        {
+            ["Average Amount"] = "Column 'Amount' cannot be found.",
+        };
+        var request = JsonNode.Parse("""
+            {
+              "measures": [
+                {
+                  "tableName": "Sales",
+                  "name": "Total Amount",
+                  "expression": "SUM(Sales[Amount])",
+                  "formattedExpression": "SUM ( Sales[Amount] )"
+                },
+                {
+                  "tableName": "Sales",
+                  "name": "Average Amount",
+                  "expression": "AVERAGE ( Sales[Amount] )",
+                  "formattedExpression": "AVERAGE ( Sales[Amount] )"
+                }
+              ],
+              "lineBreakStyle": "newLine"
+            }
+            """);
+
+        using var response = await PatchAsync(_fixture.Client, request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var content = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        var expected = JsonNode.Parse("""
+            [
+              {
+                "tableName": "Sales",
+                "name": "Average Amount",
+                "error": "Column 'Amount' cannot be found."
+              }
+            ]
+            """);
+        Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(content)), content);
+        Assert.Equal(
+            ["\nSUM ( Sales[Amount] )", "\nAVERAGE ( Sales[Amount] )", "TOTALYTD([Total Amount],Sales[Order Date])"],
+            GetExpressions());
+        Assert.Empty(_client.Requests);
+    }
+
+    [Fact]
+    public async Task UpdateMeasures_ReturnsNamesOfChangedMeasures()
+    {
+        _engineClient.Measures["Total Amount"].Expression = "1";
+
+        using var response = await PatchAsync(_fixture.Client, CreateUpdate());
+
+        var problem = await response.ReadProblemAsync(HttpStatusCode.BadRequest);
+        Assert.Equal("https://docs.sqlbi.com/bravo/problems/format-dax/measures-changed", problem.Type);
+        Assert.Equal("'Sales'[Total Amount]", problem.Detail);
+        Assert.Equal("1", GetExpressions().First());
+    }
+
+    [Fact]
+    public async Task UpdateMeasures_ReturnsWhyEngineRefusesChanges()
+    {
+        _engineClient.UpdateFailure = DesktopReportErrors.UpdateFailed(new InvalidOperationException("No."));
+
+        using var response = await PatchAsync(_fixture.Client, CreateUpdate());
+
+        var problem = await response.ReadProblemAsync(HttpStatusCode.BadRequest);
+        Assert.Equal("https://docs.sqlbi.com/bravo/problems/power-bi/desktop/update-failed", problem.Type);
+        Assert.Equal("No.", problem.Detail);
+    }
+
+    [Fact]
+    public async Task UpdateMeasures_HasNoSizeLimit()
+    {
+        var request = CreateUpdate();
+        // More than ASP.NET Core accepts by default.
+        request["measures"]![0]!["formattedExpression"] = new string('1', 31_000_000);
+
+        using var response = await PatchAsync(_fixture.Client, request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("newName")]
+    [InlineData("formatString")]
+    public async Task UpdateMeasures_RefusesOtherChanges(string property)
+    {
+        var request = CreateUpdate();
+        request["measures"]![0]![property] = "Something";
+
+        using var response = await PatchAsync(_fixture.Client, request);
+
+        await response.ReadProblemAsync(HttpStatusCode.BadRequest);
+        Assert.False(_engineClient.UpdateStarted.IsCompleted);
+    }
+
+    [Fact]
+    public async Task UpdateMeasures_StopsWhenPageCancels()
+    {
+        _engineClient.IsRefreshing = true;
+        using var cancellation = new CancellationTokenSource();
+        var response = _fixture.Client.PatchAsJsonAsync(MeasuresPath, CreateUpdate(), cancellation.Token);
+        await _engineClient.UpdateStarted.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => response);
+        await _engineClient.UpdateCanceled.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Assert.Equal("SUM(Sales[Amount])", GetExpressions().First());
+    }
+
+    [Fact]
+    public async Task UpdateMeasures_RefusesRequestWithoutApiKey()
+    {
+        using var response = await PatchAsync(_fixture.AnonymousClient, CreateUpdate());
+
+        await response.ReadProblemAsync(HttpStatusCode.Unauthorized);
+        Assert.False(_engineClient.UpdateStarted.IsCompleted);
+    }
+
     /// <summary>
     /// Creates a request for a VPAX file, whose source can lack everything but the compatibility level.
     /// </summary>
@@ -146,6 +277,31 @@ public sealed class FormatDaxApiTests : IAsyncLifetime
                 ["compatibilityLevel"] = 1600,
             },
         };
+    }
+
+    private static JsonObject CreateUpdate()
+    {
+        return new JsonObject
+        {
+            ["measures"] = new JsonArray(new JsonObject
+            {
+                ["tableName"] = "Sales",
+                ["name"] = "Total Amount",
+                ["expression"] = "SUM(Sales[Amount])",
+                ["formattedExpression"] = "SUM ( Sales[Amount] )",
+            }),
+            ["lineBreakStyle"] = "sameLine",
+        };
+    }
+
+    private IEnumerable<string> GetExpressions()
+    {
+        return _engineClient.Measures.Select(measure => measure.Expression);
+    }
+
+    private static Task<HttpResponseMessage> PatchAsync(HttpClient client, JsonNode? request)
+    {
+        return client.PatchAsJsonAsync(MeasuresPath, request, TestContext.Current.CancellationToken);
     }
 
     private static Task<HttpResponseMessage> PostAsync(HttpClient client, JsonNode? request)

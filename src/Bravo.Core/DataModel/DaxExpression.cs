@@ -17,8 +17,7 @@ internal static class DaxExpression
         }
 
         var text = expression.Replace("\r\n", "\n");
-        // Two or more are there on purpose, so leave them.
-        if (text.StartsWith('\n') && !text.StartsWith("\n\n", StringComparison.Ordinal))
+        if (StartsOnNewLine(text))
         {
             text = text[1..];
         }
@@ -26,6 +25,17 @@ internal static class DaxExpression
         text = RemoveLast(text, '\n');
 
         return RemoveLast(text, ' ');
+    }
+
+    /// <summary>
+    /// Determines whether an expression begins with a single line break, which the engine always stores as <c>\n</c>.
+    /// </summary>
+    public static bool StartsOnNewLine(string? expression)
+    {
+        // Two or more are there on purpose, so they don't count.
+        return expression is not null
+            && expression.StartsWith('\n')
+            && !expression.StartsWith("\n\n", StringComparison.Ordinal);
     }
 
     private static string RemoveLast(string text, char character)

@@ -1,9 +1,22 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace Bravo.Core.Features.FormatDax;
 
 internal static class FormatDaxErrors
 {
+    /// <summary>
+    /// Creates the error for measures that are gone, or whose expression has changed since the user saw it.
+    /// </summary>
+    public static Error MeasuresChanged(IEnumerable<FormattedMeasure> measures)
+    {
+        return new("format-dax/measures-changed", "Some measures have changed in the model.")
+        {
+            Detail = string.Join(", ", measures.Select(measure => $"'{measure.TableName}'[{measure.Name}]")),
+        };
+    }
+
     public static Error NotConnected(Exception exception)
     {
         return new("format-dax/not-connected", "Bravo can't connect to the DAX Formatter service.", exception);
