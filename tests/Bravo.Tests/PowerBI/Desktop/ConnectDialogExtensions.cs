@@ -11,6 +11,8 @@ internal static class ConnectDialogExtensions
     /// </summary>
     public static async Task OpenReportAsync(this WebViewControl webView, string name)
     {
+        // A dialog that has just closed stays in the page while it fades out, and the clicks below would go to it.
+        await webView.WaitUntilAsync("document.querySelector('#dialog-connect') === null");
         await webView.ClickAsync(".quick-attach-pbi");
         await webView.WaitForReportsAsync(name);
         await webView.ClickAsync("#dialog-connect .tabulator-row");
