@@ -16,7 +16,10 @@ internal static class VpaxFile
     /// </summary>
     public static IReadOnlyList<FileType> FileTypes { get; } = [FileType.Vpax, FileType.ObfuscatedVpax];
 
-    public static Result<Model> Read(Stream stream)
+    /// <summary>
+    /// Reads the model in a VPAX file. An obfuscated file needs its dictionary to show the real names.
+    /// </summary>
+    public static Result<Model> Read(Stream stream, Stream? dictionary = null)
     {
         try
         {
@@ -25,6 +28,15 @@ internal static class VpaxFile
             var content = VpaxTools.ImportVpax(stream, importDatabase: false);
             var daxModel = content.DaxModel
                 ?? throw new InvalidDataException("The file doesn't contain a VertiPaq Analyzer model.");
+
+            if (dictionary is not null)
+            {
+                var deobfuscation = daxModel.Deobfuscate(dictionary);
+                if (!deobfuscation.IsSuccess)
+                {
+                    return deobfuscation.Error;
+                }
+            }
 
             return new Model(daxModel);
         }

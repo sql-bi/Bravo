@@ -9,6 +9,8 @@ using System.Xml;
 using Bravo.Core.Features.AnalyzeModel;
 using Bravo.Core.Features.AnalyzeModel.DataModel;
 using Bravo.Tests.Shared;
+using Dax.Vpax.Obfuscator;
+using Dax.Vpax.Obfuscator.Common;
 using Dax.Vpax.Tools;
 using Xunit;
 
@@ -35,6 +37,23 @@ public sealed class VpaxFileTests : IDisposable
         { CreatePackage("/DaxModel.json", "{ \"Tables\": [{}] }"), typeof(InvalidDataException) },
     };
 
+    /// <summary>
+    /// Damaged dictionaries and dictionaries of other files, each with the message that the user sees.
+    /// </summary>
+    public static TheoryData<byte[], string> WrongDictionaries => new()
+    {
+        {
+            SampleVpaxFile.CreateObfuscated().Dictionary,
+            "The model has not been obfuscated with the specified dictionary."
+        },
+        { [], "The deserialized dictionary is null." },
+        { Encoding.UTF8.GetBytes("{}"), "The dictionary identifier is not valid. (Parameter 'id')" },
+        {
+            Encoding.UTF8.GetBytes("This isn't a dictionary."),
+            "Unexpected character encountered while parsing value: T. Path '', line 0, position 0."
+        },
+    };
+
     private readonly TemporaryFolder _folder = new();
     private readonly string _path;
 
@@ -56,12 +75,95 @@ public sealed class VpaxFileTests : IDisposable
         var result = VpaxFile.Read(stream);
 
         Assert.True(result.IsSuccess);
+        Assert.False(result.Value.IsObfuscated);
         var table = Assert.Single(result.Value.Tables);
         Assert.Equal("Sales", table.Name);
         Assert.Equal(1000, table.RowCount);
         Assert.Equal(["Amount", "Order Date"], table.Columns.Select(column => column.Name));
         Assert.Equal([DataType.Decimal, DataType.DateTime], table.Columns.Select(column => column.DataType));
         Assert.Equal([true, false], table.Columns.Select(column => column.IsReferenced));
+    }
+
+    [Fact]
+    public void Read_ReturnsObfuscatedNamesWithoutDictionary()
+    {
+        using var stream = new MemoryStream(SampleVpaxFile.CreateObfuscated().File);
+
+        var model = VpaxFile.Read(stream).Value;
+
+        Assert.True(model.IsObfuscated);
+        Assert.NotEqual("Sales", Assert.Single(model.Tables).Name);
+    }
+
+    [Fact]
+    public void Read_ReturnsRealNamesWithDictionary()
+    {
+        var (file, dictionaryFile) = SampleVpaxFile.CreateObfuscated();
+        using var stream = new MemoryStream(file);
+        using var dictionary = new MemoryStream(dictionaryFile);
+
+        var model = VpaxFile.Read(stream, dictionary).Value;
+
+        Assert.False(model.IsObfuscated);
+        var table = Assert.Single(model.Tables);
+        Assert.Equal("Sales", table.Name);
+        Assert.Equal(["Amount", "Order Date"], table.Columns.Select(column => column.Name));
+    }
+
+    [Fact]
+    public void Read_AcceptsDictionaryOfAnyLibraryVersion()
+    {
+        var (file, dictionaryFile) = SampleVpaxFile.CreateObfuscated();
+        var content = Encoding.UTF8.GetString(dictionaryFile);
+        var otherVersion = content.Replace($"\"{VpaxObfuscator.Version}\"", "\"9.9.9\"");
+        Assert.NotEqual(content, otherVersion);
+        using var stream = new MemoryStream(file);
+        using var dictionary = new MemoryStream(Encoding.UTF8.GetBytes(otherVersion));
+
+        Assert.Equal("Sales", Assert.Single(VpaxFile.Read(stream, dictionary).Value.Tables).Name);
+    }
+
+    [Fact]
+    public void Read_ReportsFileDeobfuscatedByOtherToolAsObfuscated()
+    {
+        var (file, dictionaryFile) = SampleVpaxFile.CreateObfuscated();
+        using var stream = new MemoryStream();
+        stream.Write(file);
+        using var dictionary = new MemoryStream(dictionaryFile);
+        new VpaxObfuscator().Deobfuscate(stream, ObfuscationDictionary.ReadFrom(dictionary));
+
+        var model = VpaxFile.Read(stream).Value;
+
+        // The library leaves the dictionary's ID in the file. Bravo 1.x shows the badge for such a file too.
+        Assert.True(model.IsObfuscated);
+        Assert.Equal("Sales", Assert.Single(model.Tables).Name);
+    }
+
+    [Theory]
+    [MemberData(nameof(WrongDictionaries))]
+    public void Read_ReturnsErrorForWrongDictionary(byte[] dictionaryFile, string detail)
+    {
+        using var stream = new MemoryStream(SampleVpaxFile.CreateObfuscated().File);
+        using var dictionary = new MemoryStream(dictionaryFile);
+
+        var result = VpaxFile.Read(stream, dictionary);
+
+        Assert.Equal("analyze-model/deobfuscation-failed", result.Error?.Code);
+        Assert.Equal(detail, result.Error?.Detail);
+    }
+
+    [Fact]
+    public void Read_ReturnsErrorForDictionaryWithMissingNames()
+    {
+        var (file, dictionaryFile) = SampleVpaxFile.CreateObfuscated();
+        var content = Encoding.UTF8.GetString(dictionaryFile).Replace("\"Obfuscated\":\"", "\"Obfuscated\":\"x");
+        using var stream = new MemoryStream(file);
+        using var dictionary = new MemoryStream(Encoding.UTF8.GetBytes(content));
+
+        var result = VpaxFile.Read(stream, dictionary);
+
+        Assert.Equal("analyze-model/deobfuscation-failed", result.Error?.Code);
+        Assert.StartsWith("The obfuscated value was not found in the dictionary", result.Error?.Detail);
     }
 
     [Theory]

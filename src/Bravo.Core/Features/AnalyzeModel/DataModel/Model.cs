@@ -12,6 +12,7 @@ internal sealed class Model
         TotalSize = columns.Sum(column => column.TotalSize);
         ColumnCount = columns.Count;
         UnreferencedColumnCount = columns.Count(column => !column.IsReferenced);
+        IsObfuscated = daxModel.IsObfuscated;
     }
 
     public IReadOnlyList<Table> Tables { get; }
@@ -21,6 +22,8 @@ internal sealed class Model
     public int ColumnCount { get; }
 
     public int UnreferencedColumnCount { get; }
+
+    public bool IsObfuscated { get; }
 
     /// <summary>
     /// Determines whether the user designed a table. Power BI Desktop adds the others by itself: private tables, and

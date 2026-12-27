@@ -12,6 +12,11 @@ internal static class AnalyzeModelErrors
         "A dictionary (.dict) already exists for a file with this name. Bravo does not overwrite existing dictionaries, "
             + "as doing so would make the associated file impossible to deobfuscate. Choose a different name.");
 
+    public static Error DeobfuscationFailed(Exception exception)
+    {
+        return new("analyze-model/deobfuscation-failed", "Bravo can't deobfuscate the VPAX file.", exception);
+    }
+
     public static Error InvalidVpaxFile(Exception exception)
     {
         return new("analyze-model/invalid-vpax-file", "The file isn't a valid VPAX file.", exception);

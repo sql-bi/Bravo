@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
+using System.Threading.Channels;
 using System.Threading.Tasks;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Host.Features.AnalyzeModel;
@@ -127,6 +128,70 @@ public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
     }
 
     [Fact]
+    public async Task AnalyzeVpax_ReportsThatFileIsObfuscated()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var content = CreateContent(SampleVpaxFile.CreateObfuscated().File);
+
+        using var response = await _fixture.Client.PostAsync("/api/vpax/analyze", content, cancellationToken);
+
+        var model = await response.ReadJsonAsync();
+        Assert.True((bool)model["isObfuscated"]!);
+        Assert.NotEqual("Sales", (string)model["tables"]![0]!["name"]!);
+    }
+
+    [Fact]
+    public async Task AnalyzeVpax_ReturnsRealNamesWithDictionary()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var (file, dictionary) = SampleVpaxFile.CreateObfuscated();
+        using var content = CreateContent(file, dictionary);
+
+        using var response = await _fixture.Client.PostAsync("/api/vpax/analyze", content, cancellationToken);
+
+        await AssertSampleModelAsync(response);
+    }
+
+    [Fact]
+    public async Task AnalyzeVpax_ReturnsProblemForWrongDictionary()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var file = SampleVpaxFile.CreateObfuscated().File;
+        var otherDictionary = SampleVpaxFile.CreateObfuscated().Dictionary;
+        using var content = CreateContent(file, otherDictionary);
+
+        using var response = await _fixture.Client.PostAsync("/api/vpax/analyze", content, cancellationToken);
+
+        var problem = await response.ReadProblemAsync(HttpStatusCode.BadRequest);
+        Assert.Equal("https://docs.sqlbi.com/bravo/problems/analyze-model/deobfuscation-failed", problem.Type);
+        Assert.Equal("The model has not been obfuscated with the specified dictionary.", problem.Detail);
+    }
+
+    [Fact]
+    public async Task AnalyzeVpax_WritesNoTemporaryFile()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var (file, dictionary) = SampleVpaxFile.CreateObfuscated();
+        // ASP.NET Core writes files over 64 KB to disk by default.
+        using var content = CreateContent(file, AddSpaces(dictionary, size: 200_000));
+        var createdFiles = Channel.CreateUnbounded<string?>();
+        using var watcher = new FileSystemWatcher(Path.GetTempPath(), "ASPNETCORE_*");
+        watcher.Created += (_, e) => createdFiles.Writer.TryWrite(e.Name);
+        watcher.EnableRaisingEvents = true;
+
+        using var response = await _fixture.Client.PostAsync("/api/vpax/analyze", content, cancellationToken);
+
+        await AssertSampleModelAsync(response);
+        // The watcher reports files in order, so any file that the host wrote would come before this one.
+        var lastFile = $"ASPNETCORE_{Guid.NewGuid()}.tmp";
+        var lastPath = Path.Combine(Path.GetTempPath(), lastFile);
+        File.WriteAllText(lastPath, "");
+        var firstFile = await createdFiles.Reader.ReadAsync(cancellationToken);
+        File.Delete(lastPath);
+        Assert.Equal(lastFile, firstFile);
+    }
+
+    [Fact]
     public async Task AnalyzeVpax_ReturnsProblemForFileThatIsNotVpax()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -198,16 +263,20 @@ public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
     }
 
     [Fact]
-    public async Task AnalyzeVpax_LetsFileOfMaxSizeThrough()
+    public async Task AnalyzeVpax_LetsFilesOfMaxSizeThrough()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        // The file is larger than Kestrel's default limit for a request (30,000,000 bytes), and the form adds to it.
-        using var content = CreateContent(new byte[AnalyzeModelEndpoints.MaxVpaxFileSize]);
+        // The files are larger than Kestrel's default limit for a request (30,000,000 bytes), and the form adds to them.
+        var (file, dictionary) = SampleVpaxFile.CreateObfuscated();
+        var emptyPartSize = AddPart(file, size: 0).Length;
+        var largestFile = AddPart(file, AnalyzeModelEndpoints.MaxFileSize - emptyPartSize);
+        Assert.Equal(AnalyzeModelEndpoints.MaxFileSize, largestFile.Length);
+        var largestDictionary = AddSpaces(dictionary, AnalyzeModelEndpoints.MaxFileSize);
+        using var content = CreateContent(largestFile, largestDictionary);
 
         using var response = await _fixture.Client.PostAsync("/api/vpax/analyze", content, cancellationToken);
 
-        var problem = await response.ReadProblemAsync(HttpStatusCode.BadRequest);
-        Assert.Equal(InvalidVpaxFileType, problem.Type);
+        await AssertSampleModelAsync(response);
     }
 
     [Fact]
@@ -264,6 +333,38 @@ public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
         return BravoHostFixture.StartAsync(instanceDiscovery: instanceDiscovery, engineClient: engineClient);
     }
 
+    /// <summary>
+    /// Adds a part that Bravo ignores to a package, without compressing it.
+    /// </summary>
+    private static byte[] AddPart(byte[] file, int size)
+    {
+        using var stream = new MemoryStream();
+        stream.Write(file);
+        using (var package = Package.Open(stream, FileMode.Open))
+        {
+            var part = package.CreatePart(
+                new Uri("/Ignored.bin", UriKind.Relative),
+                "application/octet-stream",
+                CompressionOption.NotCompressed);
+            using var partStream = part.GetStream();
+            partStream.Write(new byte[size]);
+        }
+
+        return stream.ToArray();
+    }
+
+    /// <summary>
+    /// Pads a dictionary to the given size with spaces, which JSON ignores.
+    /// </summary>
+    private static byte[] AddSpaces(byte[] dictionary, int size)
+    {
+        var content = new byte[size];
+        Array.Fill(content, (byte)' ');
+        dictionary.CopyTo(content, 0);
+
+        return content;
+    }
+
     private static async Task AssertSampleModelAsync(HttpResponseMessage response)
     {
         var content = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
@@ -273,6 +374,7 @@ public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
               "totalSize": 4000,
               "columnCount": 2,
               "unreferencedColumnCount": 1,
+              "isObfuscated": false,
               "tables": [
                 {
                   "name": "Sales",
@@ -302,12 +404,18 @@ public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
         Assert.True(JsonNode.DeepEquals(expected, model), content);
     }
 
-    private static MultipartFormDataContent CreateContent(byte[] file)
+    private static MultipartFormDataContent CreateContent(byte[] file, byte[]? dictionary = null)
     {
-        return new MultipartFormDataContent
+        var content = new MultipartFormDataContent
         {
             { new ByteArrayContent(file), "file", "Model.vpax" },
         };
+        if (dictionary is not null)
+        {
+            content.Add(new ByteArrayContent(dictionary), "dictionary", "Model.dict");
+        }
+
+        return content;
     }
 
     private static byte[] CreatePackageWithoutModel()

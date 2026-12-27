@@ -1,4 +1,5 @@
 ﻿using System.IO;
+using Dax.Vpax.Obfuscator;
 using Dax.Vpax.Tools;
 using Microsoft.AnalysisServices.Tabular;
 
@@ -15,6 +16,20 @@ internal static class SampleVpaxFile
         VpaxTools.ExportVpax(stream, SampleDaxModel.Create());
 
         return stream.ToArray();
+    }
+
+    /// <summary>
+    /// Creates an obfuscated file and the dictionary that restores its names.
+    /// </summary>
+    public static (byte[] File, byte[] Dictionary) CreateObfuscated()
+    {
+        var model = SampleDaxModel.Create();
+        using var dictionary = new MemoryStream();
+        new VpaxObfuscator().Obfuscate(model).WriteTo(dictionary, leaveOpen: true);
+        using var file = new MemoryStream();
+        VpaxTools.ExportVpax(file, model);
+
+        return (file.ToArray(), dictionary.ToArray());
     }
 
     /// <summary>
