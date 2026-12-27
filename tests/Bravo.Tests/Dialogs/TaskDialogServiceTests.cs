@@ -54,8 +54,8 @@ public sealed class TaskDialogServiceTests
         var page = TaskDialogService.CreateErrorPage(error);
         ShowAndClose(page);
 
-        Assert.Equal(["&Copy details", "Exit Bravo"], page.Buttons.Select(button => button.Text));
-        Assert.Equal("Exit Bravo", page.DefaultButton?.Text);
+        Assert.Equal(["&Copy details", "E&xit Bravo"], page.Buttons.Select(button => button.Text));
+        Assert.Equal("E&xit Bravo", page.DefaultButton?.Text);
         Assert.EndsWith("Error: Cause", page.Expander?.Text);
 
         return Task.CompletedTask;
@@ -72,7 +72,7 @@ public sealed class TaskDialogServiceTests
         var page = TaskDialogService.CreateErrorPage(error);
         ShowAndClose(page);
 
-        Assert.Equal(["Open the link", "&Copy details", "Exit Bravo"], page.Buttons.Select(button => button.Text));
+        Assert.Equal(["Open the link", "&Copy details", "E&xit Bravo"], page.Buttons.Select(button => button.Text));
         Assert.Equal("Open the link", page.DefaultButton?.Text);
 
         return Task.CompletedTask;

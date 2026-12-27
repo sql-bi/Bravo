@@ -10,7 +10,7 @@ namespace Bravo.Platform.Windows.SingleInstance;
 internal static class ApplicationInstanceErrors
 {
     public static Error NotResponding { get; } =
-        new("single-instance/not-responding", "Bravo is already open but isn't responding")
+        new("single-instance/not-responding", "Bravo is already open but is not responding")
         {
             Detail = "To continue, close it, then start Bravo again.",
         };
@@ -23,7 +23,7 @@ internal static class ApplicationInstanceErrors
     {
         return new(
             "single-instance/access-denied",
-            "Bravo can't switch to the window that's already open",
+            "Bravo cannot switch to the window that is already open",
             exception)
         {
             Detail = "The open Bravo may be running with different permissions, for example as administrator, or it "

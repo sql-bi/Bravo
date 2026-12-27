@@ -137,7 +137,7 @@ public sealed class ApplicationInstanceTests : IDisposable
 
         var result = await instance.RegisterOrRedirectAsync(s_args, TimeSpan.FromSeconds(1));
 
-        Assert.Equal("Bravo is already open but isn't responding", result.Error?.Message);
+        Assert.Equal("Bravo is already open but is not responding", result.Error?.Message);
         Assert.False(instance.IsCurrent);
     }
 
@@ -156,7 +156,7 @@ public sealed class ApplicationInstanceTests : IDisposable
         var result = await instance.RegisterOrRedirectAsync(s_args, Timeout.InfiniteTimeSpan)
             .WaitAsync(s_timeout, CancellationToken);
 
-        Assert.Equal("Bravo can't switch to the window that's already open", result.Error?.Message);
+        Assert.Equal("Bravo cannot switch to the window that is already open", result.Error?.Message);
         Assert.False(instance.IsCurrent);
     }
 

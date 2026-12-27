@@ -61,7 +61,7 @@ internal sealed class TaskDialogService : IDialogService
     internal static TaskDialogPage CreateErrorPage(FatalError error)
     {
         // Windows' guidelines ask for this button instead of Close when an error ends the program.
-        var exitButton = new TaskDialogButton("Exit Bravo");
+        var exitButton = new TaskDialogButton("E&xit Bravo");
         var linkButton = error.Link is null ? null : CreateLinkButton(error.Link);
         var page = CreatePage(TaskDialogIcon.ShieldErrorRedBar, error.Heading, error.Text);
         if (linkButton is not null)

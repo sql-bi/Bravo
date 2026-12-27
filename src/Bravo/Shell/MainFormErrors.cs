@@ -8,19 +8,19 @@ internal static class MainFormErrors
 {
     public static FatalError RuntimeNotFound { get; } = new(
         "Bravo needs the WebView2 Runtime",
-        "The Microsoft Edge WebView2 Runtime isn't installed on this computer. To use Bravo, install the runtime, "
+        "The Microsoft Edge WebView2 Runtime is not installed on this computer. To use Bravo, install the runtime, "
             + "then start Bravo again.",
         "WebView2 Runtime not found")
     {
         // This is the Evergreen Bootstrapper, which downloads and installs the right runtime for the computer.
-        Link = new("Download the WebView2 Runtime", new Uri("https://go.microsoft.com/fwlink/p/?LinkId=2124703")),
+        Link = new("&Download the WebView2 Runtime", new Uri("https://go.microsoft.com/fwlink/p/?LinkId=2124703")),
     };
 
     public static FatalError BrowserStartFailed(Exception exception)
     {
         return new(
-            "Bravo can't start",
-            "Microsoft Edge WebView2, which Bravo uses to display its window, didn't start. To try again, restart "
+            "Bravo cannot start",
+            "Microsoft Edge WebView2, which Bravo uses to display its window, did not start. To try again, restart "
                 + "Bravo.",
             $"browser start failed, 0x{exception.HResult:X8}, {exception.Message}");
     }
@@ -37,8 +37,8 @@ internal static class MainFormErrors
     public static FatalError PageNotLoaded(CoreWebView2NavigationCompletedEventArgs navigation)
     {
         return new(
-            "Bravo can't start",
-            "The contents of Bravo's window didn't load. To try again, restart Bravo.",
+            "Bravo cannot start",
+            "The contents of Bravo's window did not load. To try again, restart Bravo.",
             $"page not loaded, {navigation.WebErrorStatus}, HTTP status {navigation.HttpStatusCode}");
     }
 }

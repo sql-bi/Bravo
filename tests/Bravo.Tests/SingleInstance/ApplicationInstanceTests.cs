@@ -42,7 +42,7 @@ public sealed class ApplicationInstanceTests : IDisposable
         var patient = StartOtherAsync(TimeSpan.FromSeconds(10));
         Thread.Sleep(TimeSpan.FromSeconds(2));
 
-        Assert.Equal("Bravo is already open but isn't responding", (await impatient).Error?.Message);
+        Assert.Equal("Bravo is already open but is not responding", (await impatient).Error?.Message);
         Assert.True((await patient).IsSuccess);
         Assert.Equal(1, _receivedCount);
     });
