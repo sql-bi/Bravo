@@ -8,6 +8,7 @@
 | Build the web UI | `npm run build` | `web/` |
 | Build the .NET code | `dotnet build Bravo.slnx` | the repository root |
 | Test the .NET code | `dotnet test --solution Bravo.slnx` | the repository root |
+| Test the window as CI does | `./scripts/test-window.ps1` | the repository root |
 | Run Bravo in its window | `dotnet run --project src/Bravo` | the repository root |
 | Run Bravo in a browser | `dotnet run --file scripts/bravo-web.cs` | the repository root |
 | Build the installer | `dotnet build installer/Bravo.Installer.wixproj -c Release` | the repository root |
@@ -21,6 +22,12 @@ but `dotnet test` only runs their tests on Windows. The tests in `tests/Bravo.Te
 so the computer needs the WebView2 Runtime, which comes with Windows 11. They run one at a time and open
 Bravo's window, which takes the focus. Some of them start `Bravo.exe` and fail while another Bravo is
 running, the installed one included.
+
+`scripts/test-window.ps1` runs the tests in `tests/Bravo.Tests` in Windows Sandbox, under the same conditions
+as in CI: as administrator, and with file name extensions hidden, as Windows does by default. A test can pass
+on your computer and fail there, so run the script before you push a change to the window, to a native dialog
+or to their tests. It takes about six minutes and opens no window of Bravo on your computer. Only one
+sandbox can run at a time, so don't run it together with `scripts/test-installer.ps1`.
 
 Bravo's window shows the copy of the web UI in the build output, so build the web UI first and run
 `dotnet run --project src/Bravo` again after every change to it. In a Debug build, the browser's developer
