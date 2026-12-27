@@ -115,6 +115,39 @@ public sealed class DesktopEngineClientTests : IDisposable
         Assert.False(hasModel);
     }
 
+    [Fact]
+    public async Task UpdateModelAsync_ReturnsErrorWhenConnectionFails()
+    {
+        var name = await _engineClient.UpdateModelAsync<string>(
+            s_unreachableInstance,
+            model => model.Name,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal("power-bi/desktop/connection-failed", name.Error?.Code);
+    }
+
+    [Fact]
+    public async Task UpdateModelAsync_HasNoTimeLimitAndClosesConnectionWhenCanceled()
+    {
+        var engineClient = new DesktopEngineClient
+        {
+            ExtractionTimeout = TimeSpan.FromMilliseconds(100),
+        };
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var cancellation = new CancellationTokenSource();
+
+        var update = engineClient.UpdateModelAsync<string>(_frozenInstance, model => model.Name, cancellation.Token);
+        using var connection = await _frozenEngine.AcceptTcpClientAsync(cancellationToken);
+        // Longer than the time limits of the other methods.
+        await Task.Delay(TimeSpan.FromSeconds(3), cancellationToken);
+
+        Assert.False(update.IsCompleted);
+        await cancellation.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => update);
+        // The engine discards the changes of a client that disconnects before they're saved.
+        await WaitForCloseAsync(connection).WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
+    }
+
     private static async Task WaitForCloseAsync(TcpClient connection)
     {
         try

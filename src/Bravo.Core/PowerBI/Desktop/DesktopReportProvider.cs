@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Bravo.Core.DataModel;
 using Dax.Vpax.Tools;
+using TabularModel = Microsoft.AnalysisServices.Tabular.Model;
 
 namespace Bravo.Core.PowerBI.Desktop;
 
@@ -44,7 +45,7 @@ internal sealed class DesktopReportProvider(
 
     public async Task<Result<Model>> GetModelAsync(string reportId, CancellationToken cancellationToken)
     {
-        var content = await ReadAsync(
+        var content = await RunAsync(
             reportId,
             instance => _engineClient.GetVpaxContentAsync(instance, cancellationToken));
 
@@ -69,9 +70,24 @@ internal sealed class DesktopReportProvider(
         string reportId,
         CancellationToken cancellationToken)
     {
-        return ReadAsync(
+        return RunAsync(
             reportId,
             instance => _engineClient.GetVpaxContentWithStatisticsAsync(instance, cancellationToken));
+    }
+
+    /// <summary>
+    /// Updates the model of the report and saves all the changes in one transaction. If the update returns an error,
+    /// nothing is saved. This can take as long as a data refresh, so let the user cancel it.
+    /// </summary>
+    public Task<Result<T>> UpdateModelAsync<T>(
+        string reportId,
+        Func<TabularModel, Result<T>> update,
+        CancellationToken cancellationToken)
+        where T : notnull
+    {
+        return RunAsync(
+            reportId,
+            instance => _engineClient.UpdateModelAsync(instance, update, cancellationToken));
     }
 
     private DesktopInstance? FindInstance(string reportId)
@@ -87,7 +103,7 @@ internal sealed class DesktopReportProvider(
         return instance.ToReport(isLoading);
     }
 
-    private async Task<Result<T>> ReadAsync<T>(string reportId, Func<DesktopInstance, Task<Result<T>>> read)
+    private async Task<Result<T>> RunAsync<T>(string reportId, Func<DesktopInstance, Task<Result<T>>> operation)
         where T : notnull
     {
         var instance = FindInstance(reportId);
@@ -96,9 +112,9 @@ internal sealed class DesktopReportProvider(
             return DesktopReportErrors.ReportClosed;
         }
 
-        var result = await read(instance);
+        var result = await operation(instance);
 
-        // When the user closes the report during the read, the engine's error only says that the connection was lost.
+        // When the user closes the report in the meantime, the engine's error only says that the connection was lost.
         if (!result.IsSuccess && FindInstance(reportId) is null)
         {
             return DesktopReportErrors.ReportClosed;

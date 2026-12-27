@@ -1,11 +1,13 @@
-﻿using System.Threading;
+﻿using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Dax.Vpax.Tools;
+using Microsoft.AnalysisServices.Tabular;
 
 namespace Bravo.Core.PowerBI.Desktop;
 
 /// <summary>
-/// Reads from the Analysis Services engines of Power BI Desktop.
+/// Reads and updates the models in the Analysis Services engines of Power BI Desktop.
 /// </summary>
 internal interface IDesktopEngineClient
 {
@@ -29,4 +31,19 @@ internal interface IDesktopEngineClient
     /// Determines whether the engine has a model. Returns <see langword="false"/> if the engine doesn't answer in time.
     /// </summary>
     Task<bool> HasModelAsync(DesktopInstance instance, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Updates the model of the open report and saves all the changes in one transaction. If the update returns an
+    /// error, nothing is saved.
+    /// </summary>
+    /// <remarks>
+    /// This can take a long time. The engine first waits for a data refresh or a slow query to finish, and in a model
+    /// with thousands of measures it needs many seconds to save even one change. There's no time limit, so let the
+    /// user cancel, which discards the changes that the engine hasn't accepted yet.
+    /// </remarks>
+    Task<Result<T>> UpdateModelAsync<T>(
+        DesktopInstance instance,
+        Func<Model, Result<T>> update,
+        CancellationToken cancellationToken)
+        where T : notnull;
 }

@@ -50,4 +50,9 @@ internal static class DesktopReportErrors
     {
         return new("power-bi/desktop/read-failed", "Bravo can't read the report's model.", exception);
     }
+
+    public static Error UpdateFailed(Exception exception)
+    {
+        return new("power-bi/desktop/update-failed", "Power BI Desktop didn't accept the changes.", exception);
+    }
 }

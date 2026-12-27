@@ -45,30 +45,29 @@ internal static class SampleVpaxFile
     }
 
     /// <summary>
-    /// Creates a database that has only what the other model leaves out: the annotation of Manage Dates.
+    /// Creates a database with the measures of <see cref="SampleDaxModel"/>. Unlike that model, it says which one Manage
+    /// Dates created.
     /// </summary>
     public static Database CreateDatabase()
     {
-        var measure = new Measure
-        {
-            Name = "YTD Amount",
-            Annotations =
-            {
-                new Annotation
-                {
-                    Name = "SQLBI_Template",
-                    Value = "TimeIntelligence",
-                },
-            },
-        };
         var table = new Table
         {
             Name = "Sales",
-            Measures =
-            {
-                measure,
-            },
         };
+        foreach (var measure in SampleDaxModel.Create().Tables[0].Measures)
+        {
+            table.Measures.Add(new Measure
+            {
+                Name = measure.MeasureName.Name,
+                Expression = measure.MeasureExpression.Expression,
+            });
+        }
+
+        table.Measures["YTD Amount"].Annotations.Add(new Annotation
+        {
+            Name = "SQLBI_Template",
+            Value = "TimeIntelligence",
+        });
 
         return new Database("Sales")
         {

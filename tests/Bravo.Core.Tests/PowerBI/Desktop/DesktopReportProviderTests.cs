@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Tests.Shared;
 using Dax.Vpax.Tools;
+using Microsoft.AnalysisServices.Tabular;
 using Xunit;
 
 namespace Bravo.Core.Tests.PowerBI.Desktop;
@@ -177,6 +178,44 @@ public sealed class DesktopReportProviderTests
         Assert.Equal(["Untitled 1", "Untitled 2", "Untitled 3"], reports.Select(report => report.Name));
     }
 
+    [Fact]
+    public async Task UpdateModelAsync_UpdatesModelOfReport()
+    {
+        var name = await _provider.UpdateModelAsync("1000-50000", Rename, TestContext.Current.CancellationToken);
+
+        Assert.Equal("Renamed", name.Value);
+        Assert.Equal("Renamed", _engineClient.TomDatabase.Model.Name);
+    }
+
+    [Fact]
+    public async Task UpdateModelAsync_ReturnsReportClosedForUnknownReport()
+    {
+        var name = await _provider.UpdateModelAsync("1000-50001", Rename, TestContext.Current.CancellationToken);
+
+        Assert.Same(DesktopReportErrors.ReportClosed, name.Error);
+        Assert.False(_engineClient.UpdateStarted.IsCompleted);
+    }
+
+    [Fact]
+    public async Task UpdateModelAsync_ReturnsReportClosedWhenReportClosesDuringUpdate()
+    {
+        _engineClient.IsRefreshing = true;
+        _engineClient.UpdateFailure = DesktopReportErrors.ConnectionFailed(new InvalidOperationException("Lost"));
+        var update = _provider.UpdateModelAsync("1000-50000", Rename, TestContext.Current.CancellationToken);
+
+        _instanceDiscovery.Instances = [];
+        _engineClient.IsRefreshing = false;
+
+        Assert.Same(DesktopReportErrors.ReportClosed, (await update).Error);
+    }
+
+    private static Result<string> Rename(Model model)
+    {
+        model.Name = "Renamed";
+
+        return model.Name;
+    }
+
     /// <summary>
     /// Answers only once it has been asked about every instance, so a provider that waits for one answer before it asks
     /// for the next gets none.
@@ -211,6 +250,15 @@ public sealed class DesktopReportProviderTests
             await _allCallsArrived.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
 
             return true;
+        }
+
+        public Task<Result<T>> UpdateModelAsync<T>(
+            DesktopInstance instance,
+            Func<Model, Result<T>> update,
+            CancellationToken cancellationToken)
+            where T : notnull
+        {
+            throw new NotSupportedException();
         }
     }
 }

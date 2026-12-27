@@ -8,12 +8,13 @@ using Dax.Model.Extractor.Data;
 using Dax.Vpax.Tools;
 using Microsoft.AnalysisServices;
 using Database = Microsoft.AnalysisServices.Tabular.Database;
+using Model = Microsoft.AnalysisServices.Tabular.Model;
 using Server = Microsoft.AnalysisServices.Tabular.Server;
 
 namespace Bravo.Platform.Windows.PowerBI.Desktop;
 
 /// <summary>
-/// Reads from the engines with the client library of Analysis Services, which can connect to them only on Windows.
+/// Connects to the engines with the client library of Analysis Services, which can do so only on Windows.
 /// </summary>
 internal sealed class DesktopEngineClient : IDesktopEngineClient
 {
@@ -32,7 +33,11 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
         DesktopInstance instance,
         CancellationToken cancellationToken)
     {
-        return RunAsync(instance, ExtractVpaxContent, ExtractionTimeout, cancellationToken);
+        return RunAsync<VpaxTools.VpaxContent>(
+            instance,
+            database => ExtractVpaxContent(database),
+            ExtractionTimeout,
+            cancellationToken);
     }
 
     public Task<Result<VpaxTools.VpaxContent>> GetVpaxContentWithStatisticsAsync(
@@ -41,14 +46,31 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
     {
         // Bravo 1.x once had a time limit here, and large models exceeded it:
         // https://github.com/sql-bi/Bravo/issues/517
-        return RunAsync(instance, ExtractVpaxContentWithStatistics, Timeout.InfiniteTimeSpan, cancellationToken);
+        return RunAsync<VpaxTools.VpaxContent>(
+            instance,
+            database => ExtractVpaxContentWithStatistics(database),
+            Timeout.InfiniteTimeSpan,
+            cancellationToken);
     }
 
     public async Task<bool> HasModelAsync(DesktopInstance instance, CancellationToken cancellationToken)
     {
-        var database = await RunAsync(instance, database => database, s_queryTimeout, cancellationToken);
+        var database = await RunAsync<Database>(instance, database => database, s_queryTimeout, cancellationToken);
 
         return database.IsSuccess;
+    }
+
+    public Task<Result<T>> UpdateModelAsync<T>(
+        DesktopInstance instance,
+        Func<Model, Result<T>> update,
+        CancellationToken cancellationToken)
+        where T : notnull
+    {
+        return RunAsync(
+            instance,
+            database => UpdateModel(database.Model, update),
+            Timeout.InfiniteTimeSpan,
+            cancellationToken);
     }
 
     private static VpaxTools.VpaxContent ExtractVpaxContent(Database database)
@@ -89,6 +111,30 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
         return content;
     }
 
+    private static Result<T> UpdateModel<T>(Model model, Func<Model, Result<T>> update)
+        where T : notnull
+    {
+        var result = update(model);
+        if (!result.IsSuccess)
+        {
+            return result;
+        }
+
+        try
+        {
+            // The library doesn't check for conflicts. If another program changed the same property after this model was
+            // read, or the engine was still working on that change, this overwrites it.
+            model.SaveChanges();
+
+            return result;
+        }
+        // The engine refused the changes, or the library couldn't send them.
+        catch (Exception exception) when (exception is OperationException or InvalidOperationException)
+        {
+            return DesktopReportErrors.UpdateFailed(exception);
+        }
+    }
+
     /// <summary>
     /// Connects to an engine and runs an operation on the database of its report, with a single time limit for both.
     /// </summary>
@@ -103,7 +149,7 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
     /// </remarks>
     private static async Task<Result<T>> RunAsync<T>(
         DesktopInstance instance,
-        Func<Database, T> operation,
+        Func<Database, Result<T>> operation,
         TimeSpan timeout,
         CancellationToken cancellationToken)
         where T : notnull
@@ -141,6 +187,8 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
             using (server)
             {
                 server.Connect($"Data Source={instance.Server}");
+                // Closing a connection that isn't open yet does nothing, so stop here if the call has been canceled.
+                cancellationToken.ThrowIfCancellationRequested();
                 var databases = server.Databases;
 
                 return databases.Count == 1

@@ -1,12 +1,14 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Bravo.Core;
 using Bravo.Core.PowerBI.Desktop;
 using Dax.Vpax.Tools;
 using Microsoft.AnalysisServices.Tabular;
+using DaxExpression = Dax.Metadata.DaxExpression;
 
 namespace Bravo.Tests.Shared;
 
@@ -17,6 +19,8 @@ internal sealed class FakeDesktopEngineClient : IDesktopEngineClient
 {
     private readonly TaskCompletionSource _extractionCanceled = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource _extractionStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _updateCanceled = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _updateStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource _vpaxExtractionCanceled =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource _vpaxExtractionStarted =
@@ -24,13 +28,30 @@ internal sealed class FakeDesktopEngineClient : IDesktopEngineClient
 
     /// <summary>
     /// What the extraction without the statistics returns. A test can replace it, as if the user changed the report.
+    /// The measures get their expressions from <see cref="TomDatabase"/>, as in a real extraction.
     /// </summary>
     public Result<Dax.Metadata.Model> DaxModel { get; set; } = SampleDaxModel.Create();
 
     /// <summary>
-    /// The Tabular database that goes with <see cref="DaxModel"/>.
+    /// The Tabular database that goes with <see cref="DaxModel"/>. The updates change it, and a test can change it too,
+    /// as if the user changed the report.
     /// </summary>
     public Database TomDatabase { get; } = SampleVpaxFile.CreateDatabase();
+
+    /// <summary>
+    /// The measures of <see cref="TomDatabase"/>.
+    /// </summary>
+    public MeasureCollection Measures => TomDatabase.Model.Tables["Sales"].Measures;
+
+    /// <summary>
+    /// The error that each measure gets from an update, by the name of the measure.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> UpdateErrors { get; set; } = new Dictionary<string, string>();
+
+    /// <summary>
+    /// Why the engine refuses an update, if it does.
+    /// </summary>
+    public Error? UpdateFailure { get; set; }
 
     /// <summary>
     /// What the extraction with the statistics returns.
@@ -40,6 +61,10 @@ internal sealed class FakeDesktopEngineClient : IDesktopEngineClient
     public Task ExtractionCanceled => _extractionCanceled.Task;
 
     public Task ExtractionStarted => _extractionStarted.Task;
+
+    public Task UpdateCanceled => _updateCanceled.Task;
+
+    public Task UpdateStarted => _updateStarted.Task;
 
     public Task VpaxExtractionCanceled => _vpaxExtractionCanceled.Task;
 
@@ -53,6 +78,11 @@ internal sealed class FakeDesktopEngineClient : IDesktopEngineClient
     public IReadOnlyList<DesktopInstance> FrozenInstances { get; set; } = [];
 
     /// <summary>
+    /// Makes the updates wait, as during a data refresh, until a test sets it to <see langword="false"/>.
+    /// </summary>
+    public bool IsRefreshing { get; set; }
+
+    /// <summary>
     /// Keeps the engines working on the statistics for a VPAX file until a test sets it to <see langword="false"/>. They
     /// still answer the other calls.
     /// </summary>
@@ -64,11 +94,21 @@ internal sealed class FakeDesktopEngineClient : IDesktopEngineClient
     {
         _extractionStarted.TrySetResult();
         using var registration = cancellationToken.Register(() => _extractionCanceled.TrySetResult());
+        // An extraction reads the measures first, so it misses the updates that arrive while it goes on.
+        var expressions = Measures.ToDictionary(measure => measure.Name, measure => measure.Expression);
         await WaitWhileAsync(() => FrozenInstances.Contains(instance), cancellationToken);
 
         if (!DaxModel.IsSuccess)
         {
             return DaxModel.Error;
+        }
+
+        foreach (var measure in DaxModel.Value.Tables.SelectMany(table => table.Measures))
+        {
+            if (expressions.TryGetValue(measure.MeasureName.Name, out var expression))
+            {
+                measure.MeasureExpression = DaxExpression.GetExpression(expression);
+            }
         }
 
         return new VpaxTools.VpaxContent
@@ -95,6 +135,39 @@ internal sealed class FakeDesktopEngineClient : IDesktopEngineClient
 
         return HasModel;
     }
+
+    public async Task<Result<T>> UpdateModelAsync<T>(
+        DesktopInstance instance,
+        Func<Model, Result<T>> update,
+        CancellationToken cancellationToken)
+        where T : notnull
+    {
+        _updateStarted.TrySetResult();
+        using var registration = cancellationToken.Register(() => _updateCanceled.TrySetResult());
+        await WaitWhileAsync(() => IsRefreshing, cancellationToken);
+
+        if (UpdateFailure is not null)
+        {
+            return UpdateFailure;
+        }
+
+        var result = update(TomDatabase.Model);
+        if (result.IsSuccess)
+        {
+            foreach (var measure in Measures)
+            {
+                SetErrorMessage(measure, UpdateErrors.GetValueOrDefault(measure.Name, ""));
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Sets the error that the engine reports for a measure. Only the client library can set this property.
+    /// </summary>
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_ErrorMessage")]
+    private static extern void SetErrorMessage(Measure measure, string? value);
 
     private static async Task WaitWhileAsync(Func<bool> condition, CancellationToken cancellationToken)
     {
