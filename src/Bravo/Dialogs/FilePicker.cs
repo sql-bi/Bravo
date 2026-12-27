@@ -60,33 +60,18 @@ internal sealed class FilePicker(MainForm mainForm, IDialogService dialogService
         var filters = fileTypes.Select(type => $"{type.Name} file (*{type.Extension})|*{type.Extension}");
         using var dialog = new SaveFileDialog
         {
-            // Windows adds the extension by itself. Windows Forms would also add it to a name in quotation marks, but
-            // too late to ask before replacing the file.
+            // Windows adds the extension of the type that the user chose. Windows Forms would add the default one to a
+            // name in quotation marks, whatever the type.
             AddExtension = false,
             DefaultExt = fileTypes[0].Extension,
             FileName = suggestedName,
             Filter = string.Join('|', filters),
+            // Bravo asks instead. Windows would ask before the path is validated, and would miss the names that Bravo
+            // completes later: those in quotation marks, or with an extension that Windows knows, as in "Sales.txt".
+            OverwritePrompt = false,
             Title = $"Save {fileTypes[0].Name}",
         };
-        dialog.FileOk += (_, e) =>
-        {
-            var path = GetPath();
-            var validation = validate(path);
-            if (!validation.IsSuccess)
-            {
-                e.Cancel = true;
-                _dialogService.ShowWarning(_mainForm, validation.Error);
-
-                return;
-            }
-
-            // Windows adds the extension and asks before it replaces the file, unless the name is in quotation marks or
-            // ends with an extension that Windows knows, as in "Sales.txt".
-            if (path != dialog.FileName && File.Exists(path))
-            {
-                e.Cancel = !ConfirmReplace(path);
-            }
-        };
+        dialog.FileOk += (_, e) => e.Cancel = !ConfirmPath(GetPath(), validate);
 
         return dialog.ShowDialog(_mainForm) == DialogResult.OK ? GetPath() : null;
 
@@ -95,6 +80,22 @@ internal sealed class FilePicker(MainForm mainForm, IDialogService dialogService
             // The first type is number 1.
             return fileTypes[dialog.FilterIndex - 1].AddExtension(dialog.FileName);
         }
+    }
+
+    /// <summary>
+    /// Validates the path that the user chose, and asks before replacing an existing file.
+    /// </summary>
+    private bool ConfirmPath(string path, Func<string, Result> validate)
+    {
+        var validation = validate(path);
+        if (!validation.IsSuccess)
+        {
+            _dialogService.ShowWarning(_mainForm, validation.Error);
+
+            return false;
+        }
+
+        return !File.Exists(path) || ConfirmReplace(path);
     }
 
     private bool ConfirmReplace(string path)

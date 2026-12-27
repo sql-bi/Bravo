@@ -103,31 +103,13 @@ public sealed class FilePickerTests(MainFormFixture fixture) : IClassFixture<Mai
     }
 
     [Theory]
-    [InlineData("Sales", "Sales.vpax")]
-    [InlineData("Sales.2024", "Sales.2024.vpax")]
-    public Task PickSaveFileAsync_AsksBeforeReplacingFile(string typedName, string fileName)
-    {
-        var existingFile = CreateFile(fileName);
-        var typedPath = Path.Combine(_folder.Path, typedName);
-
-        return RunSaveAsync(
-            async dialog =>
-            {
-                await dialog.ConfirmAsync(typedPath);
-                await dialog.AnswerAsync(replace: false);
-                await dialog.ConfirmAsync(typedPath);
-                await dialog.AnswerAsync(replace: true);
-            },
-            expected: existingFile);
-    }
-
-    [Theory]
+    [InlineData("Sales", "", "Sales.vpax")]
+    [InlineData("Sales.2024", "", "Sales.2024.vpax")]
     [InlineData("Sales.txt", "", "Sales.txt.vpax")]
-    [InlineData("Sales", "\"", "Sales.vpax")]
-    public Task PickSaveFileAsync_AsksBeforeReplacingFileThatWindowsMisses(string name, string quote, string fileName)
+    [InlineData("Sales", "\"", "Sales.vpax")] // Windows adds no extension to a name in quotation marks
+    public Task PickSaveFileAsync_AsksBeforeReplacingFile(string name, string quote, string fileName)
     {
         var existingFile = CreateFile(fileName);
-        // Windows adds no extension to these names, so the question is Bravo's own.
         var typedPath = $"{quote}{Path.Combine(_folder.Path, name)}{quote}";
 
         return RunSaveAsync(
@@ -138,11 +120,45 @@ public sealed class FilePickerTests(MainFormFixture fixture) : IClassFixture<Mai
                 Assert.Equal($"Do you want to replace \"{fileName}\"?", question.Heading);
                 await question.ClickAsync("Cancel");
                 await dialog.ConfirmAsync(typedPath);
+                // The close button in the title bar and Esc mean Cancel too.
+                await dialog.CloseMessageAsync();
+                await dialog.ConfirmAsync(typedPath);
                 question = await dialog.WaitForTaskDialogAsync();
                 await question.ClickAsync("Replace");
             },
             expected: existingFile);
     }
+
+    [Fact]
+    public Task PickSaveFileAsync_DoesNotAskAboutFileThatItLeavesAlone()
+    {
+        var otherFile = CreateFile("Sales.txt");
+
+        return RunSaveAsync(
+            dialog => dialog.ConfirmAsync(otherFile),
+            expected: Path.Combine(_folder.Path, "Sales.txt.vpax"));
+    }
+
+    [Fact]
+    public Task PickSaveFileAsync_ReturnsNullWhenWindowClosesDuringQuestion() => UIThread.RunAsync(async () =>
+    {
+        var existingFile = CreateFile("Sales.vpax");
+        using var window = _fixture.CreateWindow();
+        window.Show();
+        var handle = window.Handle;
+        var filePicker = new FilePicker(window, new TaskDialogService());
+        var picking = PickSaveFileAsync(filePicker, "Sales", TestContext.Current.CancellationToken);
+        await Task.Run(async () =>
+        {
+            var dialog = await FileDialogWindow.WaitAsync(handle);
+            await dialog.ConfirmAsync(existingFile);
+            await dialog.WaitForTaskDialogAsync();
+        });
+
+        window.Close();
+
+        Assert.Null(await picking.WithTimeout());
+    });
 
     [Theory]
     [InlineData("Sales")]
@@ -166,39 +182,41 @@ public sealed class FilePickerTests(MainFormFixture fixture) : IClassFixture<Mai
 
     [Theory]
     [InlineData("Sales.OVPAX", "Sales.OVPAX")]
+    [InlineData("Sales", "Sales.ovpax", "\"")]
     [InlineData("Sales.vpax", "Sales.vpax.ovpax")]
     [InlineData("Sales.txt", "Sales.txt.ovpax")]
-    public Task PickSaveFileAsync_AddsExtensionOfTypeThatUserChose(string typedName, string fileName)
+    public Task PickSaveFileAsync_AddsExtensionOfTypeThatUserChose(string typedName, string fileName, string quote = "")
     {
         return RunSaveAsync(
             async dialog =>
             {
                 dialog.SelectFileType(index: 1);
-                await dialog.ConfirmAsync(Path.Combine(_folder.Path, typedName));
+                await dialog.ConfirmAsync($"{quote}{Path.Combine(_folder.Path, typedName)}{quote}");
             },
             expected: Path.Combine(_folder.Path, fileName));
     }
 
     [Fact]
-    public Task PickSaveFileAsync_KeepsDialogOpenForPathWithError()
+    public Task PickSaveFileAsync_KeepsDialogOpenForRefusedName()
     {
         CreateFile("Refused.ovpax");
+        var existingFile = CreateFile("Sales.ovpax");
 
         return RunSaveAsync(
             async dialog =>
             {
                 dialog.SelectFileType(index: 1);
                 await dialog.ConfirmAsync(Path.Combine(_folder.Path, "Refused"));
-                // Windows asks its own question before Bravo can check the name.
-                await dialog.AnswerAsync(replace: true);
                 var message = await dialog.WaitForTaskDialogAsync();
                 Assert.Equal("This name is taken", message.Heading);
                 Assert.Equal("Choose another name.", message.Text);
                 await message.ClickAsync("Close");
                 Assert.Equal("Obfuscated VPAX file (*.ovpax)", dialog.FileType);
                 await dialog.ConfirmAsync(Path.Combine(_folder.Path, "Sales"));
+                var question = await dialog.WaitForTaskDialogAsync();
+                await question.ClickAsync("Replace");
             },
-            expected: Path.Combine(_folder.Path, "Sales.ovpax"));
+            expected: existingFile);
     }
 
     [Fact]

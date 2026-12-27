@@ -6,7 +6,6 @@ using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Windows.Win32;
 using Windows.Win32.Foundation;
-using Windows.Win32.UI.Controls;
 using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace Bravo.Tests.Dialogs;
@@ -76,17 +75,6 @@ internal sealed class FileDialogWindow
         // The box notifies the dialog only when the user makes the choice, so send the notification too.
         var notification = (nuint)(TestPInvoke.CBN_SELENDOK << 16);
         TestPInvoke.SendMessage(TestPInvoke.GetParent(box), TestPInvoke.WM_COMMAND, notification, (nint)box);
-    }
-
-    /// <summary>
-    /// Waits until Windows asks whether to replace a file, and answers.
-    /// </summary>
-    public async Task AnswerAsync(bool replace)
-    {
-        var button = (nuint)(replace ? MESSAGEBOX_RESULT.IDYES : MESSAGEBOX_RESULT.IDNO);
-        var question = await WaitForDialogAsync(_dialog);
-        TestPInvoke.PostMessage(question, (uint)TASKDIALOG_MESSAGES.TDM_CLICK_BUTTON, button, lParam: 0);
-        await Wait.UntilAsync(() => !TestPInvoke.IsWindow(question));
     }
 
     /// <summary>

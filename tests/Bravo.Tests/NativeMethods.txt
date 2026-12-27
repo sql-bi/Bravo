@@ -11,7 +11,6 @@ GetWindow
 GetWindowText
 IsWindow
 IsWindowVisible
-MESSAGEBOX_RESULT
 PostMessage
 SendMessage
 TASKDIALOG_MESSAGES
