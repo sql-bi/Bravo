@@ -9,6 +9,7 @@ using Bravo.Host.Diagnostics;
 using Bravo.Host.Features.AnalyzeModel;
 using Bravo.Host.Features.FormatDax;
 using Bravo.Host.Files;
+using Bravo.Host.Links;
 using Bravo.Host.Policies;
 using Bravo.Host.PowerBI.Desktop;
 using Bravo.Host.Settings;
@@ -77,6 +78,7 @@ internal sealed class BravoHostBuilder
         // Keep CORS disabled: allowing cross-origin requests would let other websites access the local API.
         var api = app.MapGroup("/api").RequireAuthorization();
         api.MapApplicationEndpoints();
+        api.MapLinkEndpoints();
         api.MapSettingsEndpoints();
         api.MapStartupEndpoints();
         api.MapDesktopFileEndpoints();

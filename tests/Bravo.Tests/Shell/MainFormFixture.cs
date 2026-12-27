@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Bravo.Core;
 using Bravo.Core.Files;
+using Bravo.Core.Links;
 using Bravo.Core.Policies;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Core.Settings;
@@ -14,6 +15,7 @@ using Bravo.Host;
 using Bravo.Shell;
 using Bravo.Tests.Fakes;
 using Bravo.Tests.Shared;
+using Bravo.WebView;
 using Dax.Formatter;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
@@ -40,6 +42,7 @@ public sealed class MainFormFixture : IAsyncLifetime
         IFilePicker? filePicker = null,
         IDesktopLauncher? launcher = null,
         IDaxFormatterClient? daxFormatterClient = null,
+        IBrowserLauncher? browserLauncher = null,
         CommandLineArguments? arguments = null)
     {
         _dataFolder = _userDataFolders.Create();
@@ -48,6 +51,7 @@ public sealed class MainFormFixture : IAsyncLifetime
             DataFolder = new DataFolder(_dataFolder),
         });
         builder.Services.AddShell();
+        builder.Services.AddSingleton(browserLauncher ?? new FakeBrowserLauncher());
         builder.Services.AddSingleton(daxFormatterClient ?? new FakeDaxFormatterClient());
         builder.Services.AddSingleton(engineClient ?? new NullDesktopEngineClient());
         builder.Services.AddSingleton(filePicker ?? new NullFilePicker());
@@ -84,6 +88,7 @@ public sealed class MainFormFixture : IAsyncLifetime
         IFilePicker? filePicker = null,
         IDesktopLauncher? launcher = null,
         IDaxFormatterClient? daxFormatterClient = null,
+        IBrowserLauncher? browserLauncher = null,
         CommandLineArguments? arguments = null)
     {
         var fixture = new MainFormFixture(
@@ -93,6 +98,7 @@ public sealed class MainFormFixture : IAsyncLifetime
             filePicker,
             launcher,
             daxFormatterClient,
+            browserLauncher,
             arguments);
         await fixture.InitializeAsync();
 
@@ -126,6 +132,19 @@ public sealed class MainFormFixture : IAsyncLifetime
         configure?.Invoke(options);
 
         return new MainForm(Options.Create(options), dialogService ?? new FakeDialogService());
+    }
+
+    /// <summary>
+    /// Runs a test on the UI thread, in a new window that shows the home page.
+    /// </summary>
+    internal Task RunOnHomePageAsync(Func<WebViewControl, Task> test)
+    {
+        return UIThread.RunAsync(async () =>
+        {
+            using var window = CreateWindow();
+
+            await test(await window.ShowHomePageAsync());
+        });
     }
 
     public async ValueTask InitializeAsync()

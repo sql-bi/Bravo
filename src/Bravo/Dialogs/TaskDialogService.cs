@@ -1,9 +1,9 @@
 ﻿using System;
-using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Bravo.Core;
+using Bravo.Core.Links;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 
@@ -11,6 +11,7 @@ namespace Bravo.Dialogs;
 
 internal sealed class TaskDialogService : IDialogService
 {
+    private static readonly BrowserLauncher s_browserLauncher = new();
     // Keep the icon in a field: a task dialog holds only its handle, which is released with the icon.
     private static readonly Icon s_footnoteIcon = CreateFootnoteIcon();
 
@@ -149,19 +150,18 @@ internal sealed class TaskDialogService : IDialogService
     {
         // Don't use a command link, because a dialog can't show one together with a button that has custom text.
         var button = new TaskDialogButton(link.Text);
-        button.Click += (_, _) => OpenInBrowser(link.Address);
+        button.Click += (_, _) => OpenLink(button.BoundPage!.BoundDialog!, link);
 
         return button;
     }
 
-    private static void OpenInBrowser(Uri address)
+    private static void OpenLink(TaskDialog owner, DialogLink link)
     {
-        var startInfo = new ProcessStartInfo(address.AbsoluteUri)
+        var result = s_browserLauncher.Launch(link.Address);
+        if (!result.IsSuccess)
         {
-            UseShellExecute = true,
-        };
-
-        Process.Start(startInfo)?.Dispose();
+            ShowDialog(owner, CreateErrorPage(result.Error));
+        }
     }
 
     private static TaskDialogButton ShowDialog(IWin32Window? owner, TaskDialogPage page)

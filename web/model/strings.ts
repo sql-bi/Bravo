@@ -132,6 +132,8 @@ export enum strings {
     errorFileTooLarge,
     
     errorGetEnvironments,
+    errorLinkOpenFailed,
+    errorLinkUntrustedSite,
     errorManageDateNoTemplates,
     errorManageDateTemplateError,
     errorNetworkError,

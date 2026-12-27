@@ -38,10 +38,6 @@ internal static class SettingsEndpoints
         SettingsInfo settings,
         UserSettingsFile settingsFile)
     {
-        var result = settingsFile.Save(settings.ToUserSettings());
-
-        return result.IsSuccess
-            ? TypedResults.NoContent()
-            : result.Error.ToBadRequest();
+        return settingsFile.Save(settings.ToUserSettings()).ToHttpResult();
     }
 }

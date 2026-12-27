@@ -23,6 +23,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\FakeBrowserLauncher.cs" Link="Shared\FakeBrowserLauncher.cs" />
     <Compile Include="..\Shared\FakeDaxFormatterClient.cs" Link="Shared\FakeDaxFormatterClient.cs" />
     <Compile Include="..\Shared\FakeDesktopEngineClient.cs" Link="Shared\FakeDesktopEngineClient.cs" />
     <Compile Include="..\Shared\FakeDesktopInstanceDiscovery.cs" Link="Shared\FakeDesktopInstanceDiscovery.cs" />

@@ -6,6 +6,7 @@ using System.Net.Http.Headers;
 using System.Threading.Tasks;
 using Bravo.Core;
 using Bravo.Core.Files;
+using Bravo.Core.Links;
 using Bravo.Core.Policies;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Core.Startup;
@@ -38,6 +39,7 @@ public sealed class BravoHostFixture : IAsyncLifetime
         IFilePicker? filePicker = null,
         IDesktopLauncher? launcher = null,
         IDaxFormatterClient? daxFormatterClient = null,
+        IBrowserLauncher? browserLauncher = null,
         CommandLineArguments? arguments = null)
     {
         var options = new BravoHostOptions
@@ -45,6 +47,7 @@ public sealed class BravoHostFixture : IAsyncLifetime
             DataFolder = new DataFolder(_dataFolder.Path),
         };
         var builder = new BravoHostBuilder(options);
+        builder.Services.AddSingleton(browserLauncher ?? new FakeBrowserLauncher());
         builder.Services.AddSingleton(daxFormatterClient ?? new FakeDaxFormatterClient());
         builder.Services.AddSingleton(engineClient ?? new NullDesktopEngineClient());
         builder.Services.AddSingleton(filePicker ?? new NullFilePicker());
@@ -76,6 +79,7 @@ public sealed class BravoHostFixture : IAsyncLifetime
         IFilePicker? filePicker = null,
         IDesktopLauncher? launcher = null,
         IDaxFormatterClient? daxFormatterClient = null,
+        IBrowserLauncher? browserLauncher = null,
         CommandLineArguments? arguments = null)
     {
         var fixture = new BravoHostFixture(
@@ -85,6 +89,7 @@ public sealed class BravoHostFixture : IAsyncLifetime
             filePicker,
             launcher,
             daxFormatterClient,
+            browserLauncher,
             arguments);
         await fixture.InitializeAsync();
 

@@ -10,6 +10,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Bravo.Core;
 using Bravo.Core.Files;
+using Bravo.Core.Links;
 using Bravo.Core.Policies;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Core.Settings;
@@ -57,6 +58,7 @@ internal static class Program
         builder.Services.AddSingleton<IFilePicker, NullFilePicker>();
         builder.Services.AddSingleton<IInstallationSettings, NullInstallationSettings>();
         builder.Services.AddSingleton<IPolicyReader, NullPolicyReader>();
+        builder.Services.AddSingleton<IBrowserLauncher, BrowserLauncher>();
         builder.Services.AddSingleton<IDaxFormatterClient, DaxFormatterClient>();
         // Shows what goes wrong, such as the exception behind a 500 response, without a line for every request.
         builder.Services.AddLogging(logging =>

@@ -27,6 +27,14 @@ internal sealed class TaskDialogWindow(nint handle)
     public string Text => Find(AutomationElement.AutomationIdProperty, "ContentText").Current.Name;
 
     /// <summary>
+    /// Waits until Bravo shows a dialog that belongs to a window.
+    /// </summary>
+    public static async Task<TaskDialogWindow> WaitAsync(nint owner)
+    {
+        return new TaskDialogWindow(await FileDialogWindow.WaitForDialogAsync((HWND)owner));
+    }
+
+    /// <summary>
     /// Clicks a button, and waits until the dialog has closed.
     /// </summary>
     public Task ClickAsync(string buttonText)

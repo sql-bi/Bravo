@@ -140,6 +140,8 @@ const locale: Locale = {
         [_.errorFileNotReadable]: "The file cannot be read. It may have been moved, deleted, or modified since it was selected.",
         [_.errorFileTooLarge]: "The file is too large. Bravo can open files of up to {limit}.",
         [_.errorGetEnvironments]: "Please enter a valid Power BI account.",
+        [_.errorLinkOpenFailed]: "Bravo cannot open the link in your browser.",
+        [_.errorLinkUntrustedSite]: "Bravo does not open links to this site.",
         [_.errorManageDateNoTemplates]: "There are no enough date templates in the system. Check whether the administrator has disabled them.",
         [_.errorManageDateTemplateError]: "An exception occurred while executing the DAX template engine.",
         [_.errorNetworkError]: "You are not connected to the Internet.",

@@ -652,7 +652,7 @@ export class Host {
     }
 
     navigateTo(url: string) {
-        return this.apiCall("api/NavigateTo", { address: url });
+        return this.apiCall("api/links/open", { address: url }, { method: "POST" }, false);
     }
 
     getDiagnostics(after: number, max: number) {

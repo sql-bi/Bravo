@@ -90,9 +90,9 @@ internal sealed class FileDialogWindow
     /// <summary>
     /// Waits until Bravo shows a dialog that belongs to this one.
     /// </summary>
-    public async Task<TaskDialogWindow> WaitForTaskDialogAsync()
+    public Task<TaskDialogWindow> WaitForTaskDialogAsync()
     {
-        return new TaskDialogWindow(await WaitForDialogAsync(_dialog));
+        return TaskDialogWindow.WaitAsync(_dialog);
     }
 
     /// <summary>
@@ -149,7 +149,10 @@ internal sealed class FileDialogWindow
         return text[..TestPInvoke.GetWindowText(window, text)].ToString();
     }
 
-    private static async Task<HWND> WaitForDialogAsync(HWND owner)
+    /// <summary>
+    /// Waits until a dialog that belongs to a window is open.
+    /// </summary>
+    internal static async Task<HWND> WaitForDialogAsync(HWND owner)
     {
         HWND? dialog = null;
         await Wait.UntilAsync(() => (dialog = FindDialog(owner)) is not null);

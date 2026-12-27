@@ -79,6 +79,38 @@ public sealed class TaskDialogServiceTests
     });
 
     [Fact]
+    public Task CreateErrorPage_ShowsWhyLinkCannotBeOpened() => UIThread.RunAsync(async () =>
+    {
+        var error = new FatalError("Heading", "Text", "Cause")
+        {
+            // Bravo opens only the links to its own sites, so this one never opens a browser.
+            Link = new DialogLink("Open the link", new Uri("https://example.com/")),
+        };
+        var page = TaskDialogService.CreateErrorPage(error);
+        Task<string>? heading = null;
+        page.Created += (_, _) =>
+        {
+            var dialog = page.BoundDialog!.Handle;
+            heading = Task.Run(() => ReadHeadingAndCloseAsync(dialog));
+            page.Buttons[0].PerformClick();
+        };
+
+        Application.EnableVisualStyles();
+        TaskDialog.ShowDialog(page);
+
+        Assert.Equal("Bravo does not open links to this site", await heading!);
+
+        static async Task<string> ReadHeadingAndCloseAsync(nint owner)
+        {
+            var message = await TaskDialogWindow.WaitAsync(owner);
+            var heading = message.Heading;
+            await message.ClickAsync("Close");
+
+            return heading;
+        }
+    });
+
+    [Fact]
     public Task CreateWarningPage_OffersOnlyToClose() => UIThread.RunAsync(() =>
     {
         var error = new Error("code", "Message")

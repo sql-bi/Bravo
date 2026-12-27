@@ -171,7 +171,7 @@ export class App {
             if (target && target == "downloader") {
                 window.open(url, "downloader");
             } else {
-                host.navigateTo(url);
+                this.openLink(url);
                 telemetry.track("Link", { "Url": url});
             }
         });
@@ -394,6 +394,10 @@ export class App {
                 await this.showError(error);
             }
         }
+    }
+
+    openLink(url: string) {
+        host.navigateTo(url).catch((error: AppError) => this.showError(error));
     }
 
     showError(error: AppError) {

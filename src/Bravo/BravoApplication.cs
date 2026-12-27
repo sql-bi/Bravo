@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Windows.Forms;
+using Bravo.Core.Links;
 using Bravo.Core.Startup;
 using Bravo.Dialogs;
 using Bravo.Host;
@@ -66,6 +67,7 @@ internal sealed class BravoApplication : IDisposable
         builder.Services.AddDialogs();
         builder.Services.AddShell();
         builder.Services.AddSingleton<ApplicationInstance>(_instance);
+        builder.Services.AddSingleton<IBrowserLauncher, BrowserLauncher>();
         builder.Services.AddSingleton<IDaxFormatterClient, DaxFormatterClient>();
         builder.Services.AddWindowsPlatform();
         builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = s_shutdownTimeout);

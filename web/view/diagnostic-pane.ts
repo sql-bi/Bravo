@@ -7,7 +7,7 @@
 import { Logger, LogMessage, LogMessageUpdate } from '../controllers/logger';
 import { ContextMenu, ContextMenuItemOptions, ContextMenuItemType } from '../helpers/contextmenu';
 import { Utils, _, __ } from '../helpers/utils';
-import { host, logger, optionsController } from '../main';
+import { app, logger, optionsController } from '../main';
 import { I18n, i18n } from '../model/i18n';
 import { strings } from '../model/strings';
 import { View } from './view';
@@ -72,7 +72,7 @@ export class DiagnosticPane extends View {
                 },
                 { 
                     label: i18n(strings.createIssue), cssIcon: "icon-github",  enabled: true, onClick: () => { 
-                        host.navigateTo(logger.exportMessage(message, "github"));
+                        app.openLink(logger.exportMessage(message, "github"));
                     }
                 }
             ];

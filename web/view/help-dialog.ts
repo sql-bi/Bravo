@@ -4,7 +4,7 @@
  * https://www.sqlbi.com
 */
 import { _ } from '../helpers/utils';
-import { host } from '../main';
+import { app } from '../main';
 import { HelpRes } from '../model/help';
 import { i18n } from '../model/i18n';
 import { strings } from '../model/strings';
@@ -29,7 +29,7 @@ export class HelpDialog extends Dialog {
 
             _(".open-docs", this.element).addEventListener("click", e => {
                 e.preventDefault();
-                host.navigateTo(this.help.link);
+                app.openLink(this.help.link);
             });
         }
 
