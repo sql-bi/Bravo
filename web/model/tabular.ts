@@ -4,8 +4,6 @@
  * https://www.sqlbi.com
 */
 
-import { FormatOptions } from '../controllers/host';
-
 export interface TabularDatabase {
     model: TabularDatabaseInfo
     measures: TabularMeasure[]
@@ -51,7 +49,6 @@ export interface TabularColumn {
 }
 
 export interface TabularMeasure {
-    etag?:	string
     name?:	string
     tableName?:	string
     expression?: string
@@ -74,9 +71,16 @@ export enum DaxLineBreakStyle {
     Auto = 2
 }
 
+// The formatting options that affect a preview, as the user sets them. A preview made with other ones is out of date.
+export interface PreviewOptions {
+    region: string
+    lineStyle: number
+    spacingStyle: number
+}
+
 export interface FormattedMeasure extends TabularMeasure {
     errors?: DaxError[]
-    options: FormatOptions // The ones that the service used
+    options: PreviewOptions
 }
 
 export function daxName(tableName: string, columnName: string) {

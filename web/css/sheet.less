@@ -199,6 +199,8 @@
 
             .details-text {
                 font-size: 16px;
+                max-height: 25vh;
+                overflow: auto;
                 word-break: break-word;
             }
         }
@@ -230,6 +232,20 @@
             }
             .icon-error:before {
                 color: @bad-color;
+            }
+
+            .warnings {
+                font-size: 16px;
+                list-style: none;
+                margin: 0;
+                max-height: 40%;
+                overflow: auto;
+                padding: 0;
+                word-break: break-word;
+
+                li {
+                    margin: 0 0 10px 0;
+                }
             }
         }
 

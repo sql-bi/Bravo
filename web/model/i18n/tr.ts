@@ -159,7 +159,6 @@ const locale: Locale = {
         [_.errorTOMDatabaseUpdateConflictMeasure]: "İstenen güncelleme, hedef kaynağın mevcut durumuyla çakışıyor.",
         [_.errorTOMDatabaseUpdateErrorMeasure]: "Bir veya daha fazla ölçüyü hata içerdiğinden istenen güncelleme başarısız oldu.",
         [_.errorTOMDatabaseUpdateFailed]: "Modelde yapılan yerel değişiklikler veritabanı sunucusuna kaydedilirken veritabanı güncellemesi başarısız oldu.",
-        [_.errorTryingToUpdateMeasuresWithErrors]: `Aşağıdaki ölçüleri hata içerdiğinden istenen güncelleme başarısız oldu:<br><strong>{measures}</strong>`,
         [_.errorUnhandled]: "Beklenmeyen hata - lütfen bu hatayı bildirin ve varsa izleme kimliğini sağlayın.",
         [_.errorUnspecified]: "Belirtilmemiş hata.",
         [_.errorUserSettingsSaveError]: "Ayarlar kaydedilemedi.",

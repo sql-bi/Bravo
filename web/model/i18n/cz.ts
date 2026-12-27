@@ -157,7 +157,6 @@ const locale: Locale = {
         [_.errorTOMDatabaseUpdateConflictMeasure]: "The requested update conflicts with the current state of the target resource.",
         [_.errorTOMDatabaseUpdateErrorMeasure]: "The requested update failed because one or more measures contain errors.", 
         [_.errorTOMDatabaseUpdateFailed]: "The database update failed while saving the local changes made to the model on database server.",
-        [_.errorTryingToUpdateMeasuresWithErrors]: `The requested update failed because the following measures contain errors:<br><strong>{measures}</strong>`,
         [_.errorUnhandled]: "Neošetřená chyba – nahlašte ji prosím a uveďte ID trasování, je-li k dispozici.",
         [_.errorUnspecified]: "Nespecifikovaná chyba.",
         [_.errorUserSettingsSaveError]: "Nastavení nelze uložit.",

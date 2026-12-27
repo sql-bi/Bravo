@@ -161,7 +161,6 @@ const locale: Locale = {
         [_.errorTOMDatabaseUpdateConflictMeasure]: "به روز رسانی درخواستی با وضعیت فعلی منبع هدف مغایرت دارد.",
         [_.errorTOMDatabaseUpdateErrorMeasure]: "به روز رسانی درخواستی انجام نشد زیرا یک یا چند سنجه حاوی خطا هستند.", 
         [_.errorTOMDatabaseUpdateFailed]: "به روز رسانی هنگام ذخیره تغییرات Local انجام شده در مدل، در سرور پایگاه داده انجام نشد.",
-        [_.errorTryingToUpdateMeasuresWithErrors]: `به‌روزرسانی درخواستی انجام نشد زیرا سنجه های زیر حاوی خطا می باشند:<br><strong>{measures}</strong>`,
         [_.errorUnhandled]: "خطای ناشناخته - لطفاً آن را گزارش کنید و شناسه ردیابی را در صورت وجود ارائه دهید.",
         [_.errorUnspecified]: "خطای نامشخص.",
         [_.errorUserSettingsSaveError]: "نمی توان تنظیمات را ذخیره کرد.",

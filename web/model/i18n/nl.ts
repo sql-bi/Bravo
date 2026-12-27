@@ -157,7 +157,6 @@ const locale: Locale = {
         [_.errorTOMDatabaseUpdateConflictMeasure]: "De aangevraagde update conflicteert met de huidige status van het doelbestand.",
         [_.errorTOMDatabaseUpdateErrorMeasure]: "De aangevraagde update heeft geresulteerd in een fout omdat een of meerdere meetwaarden fouten bevatten.", 
         [_.errorTOMDatabaseUpdateFailed]: "De database update heeft geresulteerd in een fout bij het wegschrijven van de lokale wijzigingen naar de database server.",
-        [_.errorTryingToUpdateMeasuresWithErrors]: `De aangevraagde update resulteert in een fout omdat de volgende meetwaarden fouten bevatten:<br><strong>{measures}</strong>`,
         [_.errorUnhandled]: "Onverwerkte fout - meld dit en geef het traceer-ID op, indien beschikbaar.",
         [_.errorUnspecified]: "Niet gespecificeerde fout.",
         [_.errorUserSettingsSaveError]: "Kan de instellingen niet opslaan.",

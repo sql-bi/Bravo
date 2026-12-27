@@ -5,9 +5,9 @@
 */
 
 import { host } from "../main";
-import { FormatOptions, ModelInfo, ModelSource } from '../controllers/host';
+import { ModelInfo, ModelSource } from '../controllers/host';
 import { Dic, Utils } from '../helpers/utils';
-import { daxName, FormattedMeasure, TabularDatabase, TabularDatabaseFeature, TabularDatabaseFeatureUnsupportedReason, TabularDatabaseInfo, TabularMeasure } from './tabular';
+import { daxName, FormattedMeasure, PreviewOptions, TabularDatabase, TabularDatabaseFeature, TabularDatabaseFeatureUnsupportedReason, TabularDatabaseInfo, TabularMeasure } from './tabular';
 import { deepEqual } from 'fast-equals';
 import { PBICloudDataset } from './pbi-dataset';
 import { PBIDesktopReport } from './pbi-report';
@@ -41,6 +41,8 @@ export class Doc {
     formattedMeasures: Dic<FormattedMeasure>;
     isObfuscated = false;
     lastSync: number;
+    updateCount = 0; // How many times Bravo has written to the report
+    private closing = new AbortController();
 
     isDirty = false;
     loaded = false;
@@ -86,6 +88,15 @@ export class Doc {
         return Utils.Text.uuid();
     }
 
+    // Aborted when the user closes the tab.
+    get closeSignal(): AbortSignal {
+        return this.closing.signal;
+    }
+
+    close() {
+        this.closing.abort();
+    }
+
     sync() {
 
         const processResponse = (response: TabularDatabase)  => {
@@ -124,7 +135,7 @@ export class Doc {
 
             } else if (this.type == DocType.pbix) {
 
-                return host.analyzeReport(<PBIDesktopReport>this.sourceData)
+                return this.readReport()
                     .then(model => this.loadModel(model));
             }
         }
@@ -132,6 +143,14 @@ export class Doc {
         return new Promise((resolve, reject) => { 
             reject(AppError.InitFromResponseStatus(Utils.ResponseStatusCode.InternalError)); 
         });
+    }
+
+    // If Bravo writes to the report while the model is being read, the model may have the old measures, so read it again.
+    private async readReport(): Promise<ModelInfo> {
+        const updateCount = this.updateCount;
+        const model = await host.analyzeReport(<PBIDesktopReport>this.sourceData);
+
+        return (updateCount == this.updateCount ? model : this.readReport());
     }
 
     // Takes over the current name of the report, which changes after a "Save as". Returns whether it's a new one.
@@ -164,10 +183,7 @@ export class Doc {
     // What the pages can do with a report or with a VPAX file, and why they can't do the rest.
     private getFeatures(): [TabularDatabaseFeature, TabularDatabaseFeatureUnsupportedReason] {
         if (this.type == DocType.pbix) {
-            // Bravo can't write to a model yet, so Format DAX looks as it does for a model that nobody can change.
-            const features = TabularDatabaseFeature.AnalyzeModelAll
-                | TabularDatabaseFeature.FormatDaxPage
-                | TabularDatabaseFeature.FormatDaxSynchronize;
+            const features = TabularDatabaseFeature.AnalyzeModelAll | TabularDatabaseFeature.FormatDaxAll;
 
             return [features, TabularDatabaseFeatureUnsupportedReason.None];
         }
@@ -226,11 +242,38 @@ export class Doc {
         return MeasureStatus.NotAnalyzed;
     }
 
-    // Whether a measure has a preview made with these options.
-    hasPreview(measure: TabularMeasure, options: FormatOptions): boolean {
-        const key = daxName(measure.tableName, measure.name);
+    // Returns the preview of a measure if it was made with these options.
+    getPreview(measure: TabularMeasure, options: PreviewOptions): FormattedMeasure | undefined {
+        const preview = this.formattedMeasures[daxName(measure.tableName, measure.name)];
 
-        return deepEqual(this.formattedMeasures[key]?.options, options);
+        return deepEqual(preview?.options, options) ? preview : undefined;
+    }
+
+    // Keeps new previews, which can arrive after the user has changed an option or formatted some of the measures. An
+    // up-to-date preview gives way only if it has errors, which wrong separators can cause, and only to another one that's
+    // up to date.
+    addPreviews(previews: FormattedMeasure[], currentOptions: PreviewOptions) {
+        for (const preview of previews) {
+            const currentPreview = this.getPreview(preview, currentOptions);
+            const isUpToDate = deepEqual(preview.options, currentOptions);
+            if (!currentPreview || (currentPreview.errors.length > 0 && isUpToDate))
+                this.formattedMeasures[daxName(preview.tableName, preview.name)] = preview;
+        }
+    }
+
+    // Applies to the page what Bravo has written to the report, so that the user doesn't have to synchronize.
+    updateMeasures(formattedMeasures: FormattedMeasure[]) {
+        this.updateCount++;
+        // A model can have thousands of measures, so look them up by name.
+        const updates = new Map(formattedMeasures.map(measure => [daxName(measure.tableName, measure.name), measure]));
+        for (const measure of this.measures) {
+            const key = daxName(measure.tableName, measure.name);
+            const formattedMeasure = updates.get(key);
+            if (formattedMeasure) {
+                measure.expression = formattedMeasure.expression;
+                this.formattedMeasures[key] = formattedMeasure;
+            }
+        }
     }
 
     featureSupported(feature: string, pageType?: PageType): [boolean, string] {

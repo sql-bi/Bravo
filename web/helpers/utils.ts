@@ -51,7 +51,7 @@ export module Utils {
             let mergedOptions = {...defaultOptions, ...options};
 
             if (data && !Utils.Obj.isEmpty(data)) {
-                if (mergedOptions.method == "POST" || mergedOptions.method == "PUT") {
+                if (["PATCH", "POST", "PUT"].includes(mergedOptions.method)) {
                     if ((<any>mergedOptions.headers)["Content-Type"] == "application/json") {
                         mergedOptions.body = JSON.stringify(data);
                     } else {

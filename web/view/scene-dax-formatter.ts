@@ -10,18 +10,19 @@ import { Dic, Utils, _, __ } from '../helpers/utils';
 import { Doc, DocType, MeasureStatus } from '../model/doc';
 import { strings } from '../model/strings';
 import { Alert } from './alert';
-import { FormattedMeasure, TabularMeasure, daxName } from '../model/tabular';
+import { DaxLineBreakStyle, FormattedMeasure, PreviewOptions, TabularMeasure, daxName } from '../model/tabular';
 import { ContextMenu } from '../helpers/contextmenu';
 import { Loader } from '../helpers/loader';
 import * as sanitizeHtml from 'sanitize-html';
 import { DocScene } from './scene-doc';
 import { LoaderScene } from './scene-loader';
 import { ErrorScene } from './scene-error';
-import { FormatOptions, UpdatePBICloudDatasetRequest, UpdatePBIDesktopReportRequest } from '../controllers/host';
+import { FormatOptions, LineBreakStyle } from '../controllers/host';
 import { SuccessScene } from './scene-success';
 import { AppError, AppProblem } from '../model/exceptions';
 import { ClientOptionsFormattingRegion, DaxFormatterLineStyle, DaxFormatterSpacingStyle } from '../controllers/options';
 import { PageType } from '../controllers/page';
+import { PBIDesktopReport } from '../model/pbi-report';
 import { MultiViewPane, MultiViewPaneMode, ViewPane } from './multiview-pane';
 import { DaxEditor } from './dax-editor';
 import { Confirm } from './confirm';
@@ -63,6 +64,26 @@ export class DaxFormatterScene extends DocScene {
             return this.doc.measures.filter(measure => !measure.isCreatedByManageDates);
         }
         return this.doc.measures;
+    }
+
+    get lineBreakStyle(): LineBreakStyle {
+        const styles: { [key: number]: LineBreakStyle } = {
+            [DaxLineBreakStyle.None]: "sameLine",
+            [DaxLineBreakStyle.InitialLineBreak]: "newLine",
+            [DaxLineBreakStyle.Auto]: "auto"
+        };
+
+        return styles[optionsController.options.customOptions.formatting.daxFormatter.lineBreakStyle];
+    }
+
+    get previewOptions(): PreviewOptions {
+        const formattingOptions = optionsController.options.customOptions.formatting;
+
+        return {
+            region: formattingOptions.region,
+            lineStyle: formattingOptions.daxFormatter.lineStyle,
+            spacingStyle: formattingOptions.daxFormatter.spacingStyle
+        };
     }
 
     // Closing a tab removes its pages from the document, but doesn't destroy them.
@@ -288,8 +309,8 @@ export class DaxFormatterScene extends DocScene {
         const measures = this.formattableMeasures;
         if (!measures.length) return false;
 
-        const options = this.getFormatOptions(measures);
-        return measures.some(measure => !this.doc.hasPreview(measure, options));
+        const options = this.previewOptions;
+        return measures.some(measure => !this.doc.getPreview(measure, options));
     }
 
     async generateFormattedPreview(measures: TabularMeasure[]) {
@@ -309,10 +330,9 @@ export class DaxFormatterScene extends DocScene {
             this.togglePreview(false);
         this.updateMeasuresStatus();
 
-        let formattedMeasures: FormattedMeasure[] = [];
         let failure: AppError = null;
         try {
-            formattedMeasures = await host.formatDax(measures, this.getFormatOptions(measures), this.doc.source);
+            await this.requestPreviews(measures, this.getFormatOptions(measures));
         } catch (error) {
             failure = error;
         }
@@ -323,16 +343,13 @@ export class DaxFormatterScene extends DocScene {
             delete this.previewing[key];
         });
 
-        // If a synchronization has replaced the measures in the meantime, this outcome is about the old ones.
+        // If a synchronization has replaced the measures in the meantime, a failure is about the old ones.
         if (this.doc.measures === docMeasures) {
             // An option may have removed some of the measures from the list, and "Retry" must not send them.
             const listedMeasures = new Set(this.formattableMeasures);
             const measuresToRetry = measures.filter(measure => listedMeasures.has(measure));
             const canRetry = (failure !== null && measuresToRetry.length > 0);
             this.previewFailure = (canRetry ? { error: failure, measures: measuresToRetry } : null);
-            formattedMeasures.forEach((measure, index) => {
-                this.doc.formattedMeasures[keys[index]] = measure;
-            });
         }
         this.updateMeasuresStatus();
         this.updateSummary();
@@ -344,6 +361,20 @@ export class DaxFormatterScene extends DocScene {
             // An option or a measure may have changed in the meantime.
             this.maybeAutoGenerateFormattedPreview();
         }
+    }
+
+    // Asks the service for the previews, and keeps them unless a synchronization has replaced the measures in the
+    // meantime.
+    async requestPreviews(measures: TabularMeasure[], formatOptions: FormatOptions, signal?: AbortSignal): Promise<FormattedMeasure[]> {
+        const options = this.previewOptions;
+        const docMeasures = this.doc.measures;
+        const results = await host.formatDax(measures, formatOptions, this.doc.source, signal);
+        const previews = results.map((result, index) => ({ ...measures[index], ...result, options: options }));
+
+        if (this.doc.measures === docMeasures)
+            this.doc.addPreviews(previews, this.previewOptions);
+
+        return previews;
     }
 
     showPreviewFailure() {
@@ -372,7 +403,7 @@ export class DaxFormatterScene extends DocScene {
         else
             this.togglePreview(false);
 
-        this.formatButton.toggleAttr("disabled", true);
+        this.toggleDisabled(this.formatButton, true);
     }
 
     updateMeasuresStatus() {
@@ -394,14 +425,8 @@ export class DaxFormatterScene extends DocScene {
         _(".filter-unformatted-measures", this.element).toggleAttr("disabled", !canFilter);
     }
 
-    updateTable(redraw = true) {
+    updateTable() {
 
-        if (redraw) {
-            if (this.table) {
-                this.table.destroy();
-                this.table = null;
-            }
-        }
         this.deselectMeasures();
         let data = this.formattableMeasures;
 
@@ -518,7 +543,7 @@ export class DaxFormatterScene extends DocScene {
             this.table = new Tabulator(`#${this.element.id} .table`, tableConfig);
             this.table.on("rowSelectionChanged", (data: any[], rows: Tabulator.RowComponent[]) =>{
                 this.table.recalc();
-                this.formatButton.toggleAttr("disabled", !rows.length || !this.canFormat);
+                this.toggleDisabled(this.formatButton, !rows.length || !this.canFormat);
             });
             this.table.on("rowClick", (e, row) => {
 
@@ -536,10 +561,6 @@ export class DaxFormatterScene extends DocScene {
 
         } else {
             this.table.setData(data);
-
-            //Force disabling button from parent
-            this.formatButton.dataset.disabledBeforeSyncing = "true";
-            this.formatButton.toggleAttr("disabled", true);
         }
     }
 
@@ -548,7 +569,7 @@ export class DaxFormatterScene extends DocScene {
         if (!super.update()) return false;
 
         this.previewFailure = null;
-        this.updateTable(false);
+        this.updateTable();
         this.maybeAutoGenerateFormattedPreview();
 
         this.updateSummary();
@@ -609,104 +630,86 @@ export class DaxFormatterScene extends DocScene {
         };
     }
 
-    format() {
+    // Formats the selected measures and writes them to the report: all of them, or none if anything goes wrong.
+    async format() {
         if (!this.canFormat) return;
 
-        let measures: TabularMeasure[] = this.table.getSelectedData();
+        // The selection, the expressions and the options can change during the requests. What counts is what they were
+        // at the click.
+        const measures: TabularMeasure[] = this.table.getSelectedData();
         if (!measures.length) return;
+        const lineBreakStyle = this.lineBreakStyle;
 
         telemetry.track("Format", { "Count": measures.length });
 
-        this.formatButton.toggleAttr("disabled", true);
+        // Canceling discards an update that the engine hasn't accepted yet, so the user can go back or close the tab at
+        // any time.
+        const abortController = new AbortController();
+        this.doc.closeSignal.addEventListener("abort", () => abortController.abort());
+        this.push(new LoaderScene(Utils.DOM.uniqueId(), this.element.parentElement, i18n(strings.formattingMeasures), () => {
+            abortController.abort();
+        }));
 
-        let formattingScene = new LoaderScene(Utils.DOM.uniqueId(), this.element.parentElement, i18n(strings.formattingMeasures), ()=>{
-            host.abortFormatDax(this.doc.type);
-        });
-        this.push(formattingScene);
+        try {
+            const formattedMeasures = await this.getFormattedMeasures(measures, abortController.signal);
+            const updates = formattedMeasures.map((formattedMeasure, index) => ({
+                tableName: formattedMeasure.tableName,
+                name: formattedMeasure.name,
+                expression: measures[index].expression,
+                formattedExpression: formattedMeasure.expression
+            }));
+            const brokenMeasures = await host.updateMeasures(<PBIDesktopReport>this.doc.sourceData, updates, lineBreakStyle, abortController.signal);
 
-        let errorResponse = (error: AppError) => {
+            this.doc.updateMeasures(formattedMeasures);
+            this.updateTable();
+
+            const warnings = brokenMeasures.map(measure => `${daxName(measure.tableName, measure.name)}: ${measure.error}`);
+            const message = i18n(warnings.length ? strings.daxFormatterMeasuresBroken : strings.daxFormatterSuccessSceneMessage, { count: measures.length });
+            this.splice(new SuccessScene(Utils.DOM.uniqueId(), this.element.parentElement, message, () => this.pop(), warnings));
+
+        } catch (error) {
             if (error.requestAborted) return;
 
-            let errorScene = new ErrorScene(Utils.DOM.uniqueId(), this.element.parentElement, error, () => {
-                this.updateMeasuresStatus();
-                this.updateSummary();
+            this.splice(new ErrorScene(Utils.DOM.uniqueId(), this.element.parentElement, error, true));
+
+        } finally {
+            this.updateMeasuresStatus();
+            this.updateSummary();
+        }
+    }
+
+    // Returns the previews of the measures, and sends the service only the ones whose preview is missing or out of date,
+    // or has errors.
+    async getFormattedMeasures(measures: TabularMeasure[], signal: AbortSignal): Promise<FormattedMeasure[]> {
+        const options = this.previewOptions;
+        const previews = new Map(measures.map(measure => [measure, this.doc.getPreview(measure, options)]));
+        // The errors can come from the separators that "Auto" picked for an earlier request, so a different selection can
+        // make them go away.
+        const measuresToSend = measures.filter(measure => {
+            const preview = previews.get(measure);
+            return !preview || preview.errors.length > 0;
+        });
+
+        if (measuresToSend.length) {
+            // "Auto" picks the separators from the first selected measure, even if that one isn't sent.
+            const newPreviews = await this.requestPreviews(measuresToSend, this.getFormatOptions(measures), signal);
+            measuresToSend.forEach((measure, index) => {
+                previews.set(measure, newPreviews[index]);
             });
-            this.splice(errorScene);
-        };
 
-        host.formatDax(measures, this.getFormatOptions(measures), this.doc.source)
-            .then(formattedMeasures => {
+            this.previewFailure = null;
+            this.togglePreview(!!this.activeMeasure);
+            this.renderPreview();
+        }
 
-                // Update model's formatted measures
-                let measuresWithErrors: string[] = [];
-                formattedMeasures.forEach(measure => {
-                    const measureName = daxName(measure.tableName, measure.name);
-                    this.doc.formattedMeasures[measureName] = measure;
-                    if (measure.errors && measure.errors.length) {
-                        measuresWithErrors.push(measureName);
-                    }
-                });
+        const formattedMeasures = [...previews.values()];
+        const measuresWithErrors = formattedMeasures.filter(measure => measure.errors?.length);
+        if (measuresWithErrors.length) {
+            const names = measuresWithErrors.map(measure => daxName(measure.tableName, measure.name));
+            throw AppError.InitFromProblemCode(AppProblem.TOMDatabaseUpdateErrorMeasure, undefined, names.join(", "));
+        }
 
-                if (measuresWithErrors.length) {
-
-                    throw AppError.InitFromProblemCode(AppProblem.TOMDatabaseUpdateErrorMeasure, i18n(strings.errorTryingToUpdateMeasuresWithErrors, {measures: measuresWithErrors.join(", ")}));
-                }
-
-                let updateRequest;
-                if (this.doc.type == DocType.dataset) {
-                    updateRequest = <UpdatePBICloudDatasetRequest>{
-                        dataset: this.doc.sourceData,
-                        measures: formattedMeasures
-                    };
-                } else if (this.doc.type == DocType.pbix) {
-                    updateRequest = <UpdatePBIDesktopReportRequest>{
-                        report: this.doc.sourceData,
-                        measures: formattedMeasures
-                    };
-                } else {
-                    throw AppError.InitFromResponseStatus(Utils.ResponseStatusCode.InternalError);
-                }
-
-                host.updateModel(updateRequest, this.doc.type)
-                    .then(response => {
-                      
-                        // Update model's measures (formula and etag)
-                        // Strip errors from formatted measures
-                        if (response.etag) {
-
-                            // Update measures with formatted version
-                            formattedMeasures.forEach(formattedMeasure => {
-                                const measureName = daxName(formattedMeasure.tableName, formattedMeasure.name);
-                                for (let i = 0; i < this.doc.measures.length; i++) {
-
-                                    let docMeasureName = daxName(this.doc.measures[i].tableName, this.doc.measures[i].name)
-                                    
-                                    if (measureName == docMeasureName) {
-                                        this.doc.measures[i].expression = formattedMeasure.expression;
-                                        break;
-                                    }
-                                }
-                            });
-
-                            // Update all measures etags
-                            for (let i = 0; i < this.doc.measures.length; i++) {
-                                this.doc.measures[i].etag = response.etag;
-                            }
-                        }
-                        this.updateTable(true);
-
-                        let successScene = new SuccessScene(Utils.DOM.uniqueId(), this.element.parentElement, i18n(strings.daxFormatterSuccessSceneMessage, {count: formattedMeasures.length}), ()=>{
-                            this.pop();
-                            this.updateSummary();
-                        });
-                        this.splice(successScene);
-                    })
-                    .catch(error => errorResponse(error));
-            })
-            .catch(error => errorResponse(error))
-            .finally(() => {
-                this.deselectMeasures();
-            });
+        return formattedMeasures;
     }
 
     listen() {

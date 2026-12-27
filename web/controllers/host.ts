@@ -9,7 +9,7 @@ import { auth, debug, logger } from '../main';
 import { DocType } from '../model/doc';
 import { AppError, AppErrorType, AppProblem } from '../model/exceptions';
 import { PBICloudDataset, PBICloudDatasetConnectionMode } from '../model/pbi-dataset';
-import { DaxError, FormattedMeasure, TabularDatabase, TabularMeasure, TabularTable } from '../model/tabular';
+import { DaxError, TabularDatabase, TabularMeasure, TabularTable } from '../model/tabular';
 import { Account, SignInRequest } from './auth';
 import { DiagnosticLevelType, Options, Policies } from './options';
 import { PBIDesktopReport } from '../model/pbi-report';
@@ -63,18 +63,25 @@ export interface FormatOptions {
     decimalSeparator: string
 }
 
-export interface UpdatePBIDesktopReportRequest{
-    report: PBIDesktopReport
-    measures: FormattedMeasure[]
+export interface FormattedExpression {
+    expression: string
+    errors: DaxError[]
 }
 
-export interface UpdatePBICloudDatasetRequest{
-    dataset: PBICloudDataset
-    measures: FormattedMeasure[]
+export type LineBreakStyle = "sameLine" | "newLine" | "auto";
+
+// The host refuses the update if the expression in the report is no longer this one.
+export interface MeasureUpdate {
+    tableName: string
+    name: string
+    expression: string
+    formattedExpression: string
 }
 
-export interface DatabaseUpdateResult {
-    etag?: string
+export interface BrokenMeasure {
+    tableName: string
+    name: string
+    error: string
 }
 
 export enum HostLogLevel {
@@ -288,7 +295,10 @@ export class Host {
         if (!("method" in options))
             options["method"] = "GET";
         
-        options["signal"] = abortController.signal;
+        // A caller can pass a signal of its own to stop only its calls.
+        options.signal?.addEventListener("abort", () => this.apiAbortById(requestId));
+        if (options.signal?.aborted)
+            abortController.abort();
 
         if (timeout) {
             this.requests[requestId].timeout = window.setTimeout(()=> {
@@ -298,7 +308,7 @@ export class Host {
 
         let logMessageId = (logSettings ? this.apiLog(action, data, logSettings) : null);
 
-        return Utils.Request.ajax(`${this.address}/${action}`, data, options, `Bearer ${this.apiKey}`)
+        return Utils.Request.ajax(`${this.address}/${action}`, data, { ...options, signal: abortController.signal }, `Bearer ${this.apiKey}`)
             .then(response => {
                 if (logSettings) {
                     logSettings.dataLevel = DiagnosticLevelType.Verbose; //Response data is visible only if Verbose
@@ -581,7 +591,7 @@ export class Host {
     /* Format DAX */
 
     // Sends only the expressions, because the service must never get the names of the measures.
-    async formatDax(measures: TabularMeasure[], options: FormatOptions, source: ModelSource) {
+    formatDax(measures: TabularMeasure[], options: FormatOptions, source: ModelSource, signal?: AbortSignal) {
         const logSettings: ApiLogSettings = {};
         const request = {
             expressions: measures.map(measure => measure.expression),
@@ -589,18 +599,16 @@ export class Host {
             source: source
         };
 
-        const results: { expression: string, errors: DaxError[] }[] = await this.apiCall("api/dax/format", request, { method: "POST" }, false, logSettings);
-
-        return results.map((result, index) => <FormattedMeasure>{ ...measures[index], ...result, options: options });
-    }
-    abortFormatDax(type: DocType) {
-        this.apiAbortByAction(["api/dax/format", `api/Update${type == DocType.dataset ? "Dataset" : "Report"}`]);
+        return <Promise<FormattedExpression[]>>this.apiCall("api/dax/format", request, { method: "POST", signal: signal }, false, logSettings);
     }
 
-    updateModel(request: UpdatePBIDesktopReportRequest | UpdatePBICloudDatasetRequest, type: DocType) {
+    // Writes all the measures or none of them, and returns the ones that worked before but no longer do. It can take as
+    // long as a data refresh. Aborting it discards the changes that the engine hasn't accepted yet.
+    updateMeasures(report: PBIDesktopReport, measures: MeasureUpdate[], lineBreakStyle: LineBreakStyle, signal: AbortSignal) {
         const logSettings: ApiLogSettings = {};
-        
-        return <Promise<DatabaseUpdateResult>>this.apiCall(`api/Update${type == DocType.dataset ? "Dataset" : "Report"}`, request, { method: "POST" }, true, logSettings);
+        const request = { measures: measures, lineBreakStyle: lineBreakStyle };
+
+        return <Promise<BrokenMeasure[]>>this.apiCall(`api/power-bi/desktop/reports/${report.id}/measures`, request, { method: "PATCH", signal: signal }, false, logSettings);
     }
 
     /* Export Data */

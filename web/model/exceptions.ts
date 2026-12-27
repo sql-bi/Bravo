@@ -22,6 +22,7 @@ export const settingsReadFailedProblem = "https://docs.sqlbi.com/bravo/problems/
 
 // The localized message for each type of problem that the API reports.
 const problemMessages: Dic<strings> = {
+    "https://docs.sqlbi.com/bravo/problems/format-dax/measures-changed": strings.errorFormatDaxMeasuresChanged,
     "https://docs.sqlbi.com/bravo/problems/format-dax/not-connected": strings.errorFormatDaxNotConnected,
     "https://docs.sqlbi.com/bravo/problems/format-dax/not-responding": strings.errorFormatDaxNotResponding,
     "https://docs.sqlbi.com/bravo/problems/format-dax/proxy-authentication-required": strings.errorFormatDaxProxyAuthenticationRequired,
@@ -38,6 +39,7 @@ const problemMessages: Dic<strings> = {
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/open-timed-out": strings.errorReportOpenTimedOut,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/read-failed": strings.errorReportReadFailed,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/report-closed": strings.errorReportClosed,
+    "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/update-failed": strings.errorTOMDatabaseUpdateFailed,
     "https://docs.sqlbi.com/bravo/problems/settings/invalid-file": strings.errorSettingsInvalidFile,
     "https://docs.sqlbi.com/bravo/problems/settings/invalid-values": strings.errorSettingsInvalidValues,
     "https://docs.sqlbi.com/bravo/problems/settings/save-failed": strings.errorUserSettingsSaveError,

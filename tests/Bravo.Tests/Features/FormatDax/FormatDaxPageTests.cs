@@ -10,7 +10,6 @@ using Bravo.Tests.Shell;
 using Bravo.Tests.WebView;
 using Bravo.WebView;
 using Dax.Formatter.Models;
-using Dax.Metadata;
 using Xunit;
 using static Bravo.Tests.Features.FormatDax.FormatDaxPageExtensions;
 
@@ -20,7 +19,6 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
 {
     private const string AllMeasures = "Average Amount|Total Amount|YTD Amount";
     private const string ErrorDialog = "#dialog-error";
-    private const string ReportMeasures = "Average Amount|Total Amount";
 
     private static readonly string[] s_reportExpressions = ["SUM(Sales[Amount])", "AVERAGE ( Sales[Amount] )"];
     private static readonly DesktopInstance s_sales = new(100, 1000, 50000, "Sales");
@@ -49,18 +47,17 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
     public Task Open_ListsMeasuresOfReportAndSendsNothing() => RunAsync(async webView =>
     {
         // YTD Amount isn't in the list, because Manage Dates created it.
-        await OpenReportAsync(webView);
+        await webView.OpenFormatDaxOfReportAsync();
 
         await webView.WaitForSummaryAsync(
             "Your dataset contains 2 measures: 0 with errors, 0 to format, 2 to analyze (analyze now).");
         Assert.True(await webView.ExistsAsync($"{Page} .tabulator-row.row-hidden"));
-        // Until Bravo can write to a report, the page looks as it does for a model that can't be changed.
-        Assert.False(await webView.HasStateAsync($"{Page} .readonly.badge", "hidden"));
+        Assert.True(await webView.HasStateAsync($"{Page} .readonly.badge", "hidden"));
         Assert.False(await webView.HasStateAsync(SyncButton, "hidden"));
-        Assert.False(await webView.ExistsAsync($"{Page} .column-select"));
-        Assert.Equal("Format Selected", await webView.ReadTextAsync($"{Page} .do-format"));
-        Assert.True(await webView.ExistsAsync($"{Page} .do-format[disabled]"));
-        await AssertNothingElseIsSentAsync(0);
+        Assert.True(await webView.ExistsAsync($"{Page} .column-select"));
+        Assert.Equal("Format Selected", await webView.ReadTextAsync(FormatSelected));
+        Assert.True(await webView.ExistsAsync($"{FormatSelected}[disabled]"));
+        await _daxFormatterClient.AssertNothingElseIsSentAsync(0);
     });
 
     [Fact]
@@ -75,8 +72,9 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
         Assert.True(await webView.ExistsAsync($"{Page} .tabulator-row.row-hidden"));
         Assert.False(await webView.HasStateAsync($"{Page} .readonly.badge", "hidden"));
         Assert.True(await webView.HasStateAsync(SyncButton, "hidden"));
-        Assert.Equal("Format (Unsupported)", await webView.ReadTextAsync($"{Page} .do-format"));
-        await AssertNothingElseIsSentAsync(0);
+        Assert.False(await webView.ExistsAsync($"{Page} .column-select"));
+        Assert.Equal("Format (Unsupported)", await webView.ReadTextAsync(FormatSelected));
+        await _daxFormatterClient.AssertNothingElseIsSentAsync(0);
     });
 
     [Fact]
@@ -86,7 +84,7 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
         daxModel.Tables[0].Measures.Clear();
         _engineClient.DaxModel = daxModel;
 
-        await OpenReportAsync(webView, "");
+        await webView.OpenFormatDaxOfReportAsync("");
 
         await webView.WaitForSummaryAsync("Your dataset contains 0 measures: 0 with errors and 0 to format.");
         Assert.False(await webView.ExistsAsync(ErrorDialog));
@@ -95,7 +93,7 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
     [Fact]
     public Task Preview_SendsOnlyOpenMeasure() => RunAsync(async webView =>
     {
-        await OpenReportAsync(webView);
+        await webView.OpenFormatDaxOfReportAsync();
 
         await webView.ClickMeasureAsync("Total Amount");
         await webView.WaitForCodeAsync("current", "SUM(Sales[Amount])");
@@ -117,7 +115,7 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
     [Fact]
     public Task PreviewAll_SendsEveryListedMeasure() => RunAsync(async webView =>
     {
-        await OpenReportAsync(webView);
+        await webView.OpenFormatDaxOfReportAsync();
         await webView.OpenPreviewAsync("Average Amount");
 
         await webView.ClickAsync(PreviewAll);
@@ -130,15 +128,15 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
 
         await webView.ClickAsync("#body-formatted .refresh");
 
-        await WaitForRequestsAsync(2);
+        await _daxFormatterClient.WaitForRequestsAsync(2);
         Assert.Equal(s_reportExpressions, _daxFormatterClient.SentExpressions[1]);
     });
 
     [Fact]
     public Task PreviewAll_ShowsSyntaxErrorInCode() => RunAsync(async webView =>
     {
-        SetExpression("Total Amount", "SUM(Sales[Amount])\n*");
-        await OpenReportAsync(webView);
+        _engineClient.Measures["Total Amount"].Expression = "SUM(Sales[Amount])\n*";
+        await webView.OpenFormatDaxOfReportAsync();
         await webView.OpenPreviewAsync("Total Amount");
 
         await webView.ClickAsync(PreviewAll);
@@ -157,8 +155,8 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
     [InlineData("AVERAGE ( Sales[Amount] )\r\n")]
     public Task PreviewAll_CountsInvisibleDifferencesAsFormatted(string? expression) => RunAsync(async webView =>
     {
-        SetExpression("Average Amount", expression);
-        await OpenReportAsync(webView);
+        _engineClient.Measures["Average Amount"].Expression = expression;
+        await webView.OpenFormatDaxOfReportAsync();
         await webView.OpenPreviewAsync("Average Amount");
 
         await webView.ClickAsync(PreviewAll);
@@ -169,7 +167,7 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
     [Fact]
     public Task AnalyzeNow_AsksBeforeItSends() => RunAsync(async webView =>
     {
-        await OpenReportAsync(webView);
+        await webView.OpenFormatDaxOfReportAsync();
 
         await webView.ClickAsync(AnalyzeNow);
         Assert.Contains(
@@ -179,40 +177,40 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
         // Canceling doesn't count as an answer for the next time.
         await webView.ClickAsync($"{ConfirmDialog} .remember");
         await CloseConfirmDialogAsync(webView, "cancel");
-        await AssertNothingElseIsSentAsync(0);
+        await _daxFormatterClient.AssertNothingElseIsSentAsync(0);
 
         await webView.ClickAsync(AnalyzeNow);
         await webView.WaitForElementAsync(ConfirmDialog);
         // A dialog that the user has turned off is there too, but hidden, and it sends the measures at once.
         Assert.False(await webView.HasStateAsync(ConfirmDialog, "hidden"));
-        await AssertNothingElseIsSentAsync(0);
+        await _daxFormatterClient.AssertNothingElseIsSentAsync(0);
         await webView.ClickAsync($"{ConfirmDialog} .remember");
         await CloseConfirmDialogAsync(webView, "ok");
-        await WaitForRequestsAsync(1);
+        await _daxFormatterClient.WaitForRequestsAsync(1);
         await webView.WaitForSummaryAsync("Your dataset contains 2 measures: 0 with errors and 1 to format.");
 
-        SetExpression("Total Amount", "MAX(Sales[Amount])");
+        _engineClient.Measures["Total Amount"].Expression = "MAX(Sales[Amount])";
         await webView.ClickAsync(SyncButton);
         await webView.WaitForElementAsync(AnalyzeNow);
         await webView.ClickAsync(AnalyzeNow);
         // The dialog is still there, but the user doesn't see it.
         Assert.True(await webView.HasStateAsync(ConfirmDialog, "hidden"));
-        await WaitForRequestsAsync(2);
+        await _daxFormatterClient.WaitForRequestsAsync(2);
     });
 
     [Fact]
     public Task AutomaticPreviewSwitch_SendsOnlyWhenTurnedOn() => RunAsync(async webView =>
     {
-        await OpenReportAsync(webView);
+        await webView.OpenFormatDaxOfReportAsync();
         await webView.OpenPreviewAsync("Total Amount");
 
         await webView.ClickAsync(AutomaticPreviewSwitch);
         await webView.ClickAsync(AutomaticPreviewSwitch);
-        await AssertNothingElseIsSentAsync(0);
+        await _daxFormatterClient.AssertNothingElseIsSentAsync(0);
 
         await webView.ClickAsync(AutomaticPreviewSwitch);
         await webView.WaitForStatusAsync("Average Amount", "icon-completed");
-        await AssertNothingElseIsSentAsync(1);
+        await _daxFormatterClient.AssertNothingElseIsSentAsync(1);
         Assert.Equal(s_reportExpressions, _daxFormatterClient.SentExpressions[0]);
     });
 
@@ -231,7 +229,7 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
         await webView.ClickAsync($"{Page} label[for]");
 
         await webView.WaitForStatusAsync("Total Amount", "icon-unformatted");
-        await AssertNothingElseIsSentAsync(1);
+        await _daxFormatterClient.AssertNothingElseIsSentAsync(1);
     });
 
     [Fact]
@@ -245,7 +243,7 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
         await webView.WaitForElementAsync(".welcome");
         await webView.OpenReportAsync("Sales");
         await webView.WaitForModelAsync();
-        await AssertNothingElseIsSentAsync(0);
+        await _daxFormatterClient.AssertNothingElseIsSentAsync(0);
 
         await webView.OpenFormatDaxAsync(ReportMeasures);
         await webView.WaitForStatusAsync("Total Amount", "icon-unformatted");
@@ -256,24 +254,24 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
         await webView.ChangeOptionAsync("daxformatter-linebreakstyle", "'0'");
         await webView.ClickAsync("#item-AnalyzeModel");
         await webView.ClickAsync("#item-DaxFormatter");
-        await AssertNothingElseIsSentAsync(1);
+        await _daxFormatterClient.AssertNothingElseIsSentAsync(1);
 
         await webView.ChangeOptionAsync("daxformatter-linestyle", "'1'");
-        await WaitForRequestsAsync(2);
+        await _daxFormatterClient.WaitForRequestsAsync(2);
         await webView.WaitForStatusAsync("Total Amount", "icon-unformatted");
 
         // On another page, Bravo waits until the user comes back.
         await webView.ClickAsync("#item-AnalyzeModel");
-        SetExpression("Total Amount", "MAX(Sales[Amount])");
+        _engineClient.Measures["Total Amount"].Expression = "MAX(Sales[Amount])";
         await webView.ClickAsync(".analyze-model .ctrl-sync");
         await webView.ChangeOptionAsync("region", "'EU'");
-        await AssertNothingElseIsSentAsync(2);
+        await _daxFormatterClient.AssertNothingElseIsSentAsync(2);
         await webView.ClickAsync("#item-DaxFormatter");
-        await WaitForRequestsAsync(3);
+        await _daxFormatterClient.WaitForRequestsAsync(3);
         Assert.Equal(["MAX(Sales[Amount])", s_reportExpressions[1]], _daxFormatterClient.SentExpressions[2]);
         Assert.Equal(';', _daxFormatterClient.Requests[2].ListSeparator);
         await webView.WaitForStatusAsync("Total Amount", "icon-unformatted");
-        await AssertNothingElseIsSentAsync(3);
+        await _daxFormatterClient.AssertNothingElseIsSentAsync(3);
     });
 
     /// <summary>
@@ -302,9 +300,9 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
         await webView.NavigateAsync(webView.Reload);
         await webView.WaitForElementAsync(".welcome");
 
-        await OpenReportAsync(webView, AllMeasures);
+        await webView.OpenFormatDaxOfReportAsync(AllMeasures);
 
-        await WaitForRequestsAsync(1);
+        await _daxFormatterClient.WaitForRequestsAsync(1);
         var request = _daxFormatterClient.Requests[0];
         Assert.Equal(3, request.Dax.Count);
         Assert.Equal((';', ','), (request.ListSeparator, request.DecimalSeparator));
@@ -315,24 +313,25 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
     [Fact]
     public Task Options_ChooseSeparatorsByFirstMeasure() => RunAsync(async webView =>
     {
-        SetExpression("Average Amount", "FORMAT(1,\"0;-0;-\")");
-        await OpenReportAsync(webView);
+        _engineClient.Measures["Average Amount"].Expression = "FORMAT(1,\"0;-0;-\")";
+        await webView.OpenFormatDaxOfReportAsync();
         await webView.OpenPreviewAsync("Average Amount");
 
+        // This measure has more semicolons than commas, so Bravo picks the European separators, which are wrong for it.
         await webView.ClickAsync(Preview);
-        await webView.WaitForStatusAsync("Average Amount", "icon-unformatted");
+        await webView.WaitForStatusAsync("Average Amount", "icon-alert");
         await webView.OpenPreviewAsync("Total Amount");
         await webView.ClickAsync(PreviewAll);
 
         // The first measure of the model is Total Amount.
-        await WaitForRequestsAsync(2);
+        await _daxFormatterClient.WaitForRequestsAsync(2);
         Assert.Equal([';', ','], _daxFormatterClient.Requests.Select(request => request.ListSeparator));
     });
 
     [Fact]
     public Task Options_ApplyToNextPreview() => RunAsync(async webView =>
     {
-        await OpenReportAsync(webView);
+        await webView.OpenFormatDaxOfReportAsync();
         await webView.OpenPreviewAsync("Total Amount");
         await webView.ClickAsync(PreviewAll);
         await webView.WaitForStatusAsync("Total Amount", "icon-unformatted");
@@ -343,13 +342,14 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
         await webView.ChangeOptionAsync("daxformatter-includetimeintelligence", "true");
         await webView.WaitForMeasuresAsync(AllMeasures);
         // Without automatic preview, the old previews stay until the user asks for new ones.
-        await AssertNothingElseIsSentAsync(1);
+        await _daxFormatterClient.AssertNothingElseIsSentAsync(1);
         await webView.WaitForStatusAsync("Total Amount", "icon-unformatted");
         await webView.WaitForStatusAsync("YTD Amount", "");
         await webView.OpenPreviewAsync("YTD Amount");
         await webView.ClickAsync(PreviewAll);
 
-        await webView.WaitForStatusAsync("YTD Amount", "icon-unformatted");
+        // Its arguments are separated by commas.
+        await webView.WaitForStatusAsync("YTD Amount", "icon-alert");
         var (first, second) = (_daxFormatterClient.Requests[0], _daxFormatterClient.Requests[1]);
         Assert.Equal((',', '.'), (first.ListSeparator, first.DecimalSeparator));
         Assert.Equal((';', ','), (second.ListSeparator, second.DecimalSeparator));
@@ -364,7 +364,7 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
     public Task Failure_ShowsMessageWithoutOpenMeasure() => RunAsync(async webView =>
     {
         _daxFormatterClient.Exception = new HttpRequestException(HttpRequestError.ConnectionError, "No such host.");
-        await OpenReportAsync(webView);
+        await webView.OpenFormatDaxOfReportAsync();
 
         await webView.ClickAsync(AnalyzeNow);
         await CloseConfirmDialogAsync(webView, "ok");
@@ -390,7 +390,7 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
     {
         await webView.ChangeOptionAsync("daxformatter-includetimeintelligence", "true");
         _daxFormatterClient.Exception = new HttpRequestException(HttpRequestError.ConnectionError);
-        await OpenReportAsync(webView, AllMeasures);
+        await webView.OpenFormatDaxOfReportAsync(AllMeasures);
         await webView.OpenPreviewAsync("Total Amount");
         await webView.ClickAsync(PreviewAll);
         await webView.WaitForElementAsync($"{PreviewArea} .retry-preview");
@@ -402,7 +402,7 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
         Assert.True(await webView.HasStateAsync($"{Page} .preview", "hidden"));
         await webView.OpenPreviewAsync("Total Amount");
         Assert.False(await webView.ExistsAsync($"{PreviewArea} .retry-preview"));
-        await AssertNothingElseIsSentAsync(1);
+        await _daxFormatterClient.AssertNothingElseIsSentAsync(1);
     });
 
     [Fact]
@@ -411,10 +411,10 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
         await webView.ChangeOptionAsync("daxformatter-includetimeintelligence", "true");
         _daxFormatterClient.Exception = new HttpRequestException(HttpRequestError.ConnectionError);
         _daxFormatterClient.IsBusy = true;
-        await OpenReportAsync(webView, AllMeasures);
+        await webView.OpenFormatDaxOfReportAsync(AllMeasures);
         await webView.OpenPreviewAsync("Total Amount");
         await webView.ClickAsync(PreviewAll);
-        await WaitForRequestsAsync(1);
+        await _daxFormatterClient.WaitForRequestsAsync(1);
 
         // The request fails after one of its measures has left the list.
         await webView.ChangeOptionAsync("daxformatter-includetimeintelligence", "false");
@@ -423,14 +423,14 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
         await webView.WaitForElementAsync($"{PreviewArea} .retry-preview");
         await webView.ClickAsync($"{PreviewArea} .retry-preview");
 
-        await WaitForRequestsAsync(2);
+        await _daxFormatterClient.WaitForRequestsAsync(2);
         Assert.Equal(s_reportExpressions, _daxFormatterClient.SentExpressions[1]);
     });
 
     [Fact]
     public Task Failure_KeepsEarlierPreviews() => RunAsync(async webView =>
     {
-        await OpenReportAsync(webView);
+        await webView.OpenFormatDaxOfReportAsync();
         await webView.OpenPreviewAsync("Average Amount");
         await webView.ClickAsync(Preview);
         await webView.WaitForStatusAsync("Average Amount", "icon-completed");
@@ -454,10 +454,10 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
     {
         _daxFormatterClient.IsBusy = true;
         _daxFormatterClient.Exception = new HttpRequestException(HttpRequestError.ConnectionError);
-        await OpenReportAsync(webView);
+        await webView.OpenFormatDaxOfReportAsync();
         await webView.OpenPreviewAsync("Total Amount");
         await webView.ClickAsync(Preview);
-        await WaitForRequestsAsync(1);
+        await _daxFormatterClient.WaitForRequestsAsync(1);
 
         await webView.ClickAsync("#item-AnalyzeModel");
         _daxFormatterClient.IsBusy = false;
@@ -473,10 +473,10 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
     {
         _daxFormatterClient.IsBusy = true;
         _daxFormatterClient.Exception = new HttpRequestException(HttpRequestError.ConnectionError);
-        await OpenReportAsync(webView);
+        await webView.OpenFormatDaxOfReportAsync();
         await webView.OpenPreviewAsync("Total Amount");
         await webView.ClickAsync(PreviewAll);
-        await WaitForRequestsAsync(1);
+        await _daxFormatterClient.WaitForRequestsAsync(1);
         await webView.ExecuteScriptAsync(
             "window.failures = []; addEventListener('error', e => failures.push(e.error?.stack ?? e.message)); "
                 + "addEventListener('unhandledrejection', e => failures.push(e.reason?.stack ?? String(e.reason)))");
@@ -486,7 +486,7 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
         // The closed page no longer follows the options.
         await webView.ChangeOptionAsync("daxformatter-linestyle", "'1'");
         await webView.ChangeOptionAsync("daxformatter-includetimeintelligence", "true");
-        await AssertNothingElseIsSentAsync(1);
+        await _daxFormatterClient.AssertNothingElseIsSentAsync(1);
 
         Assert.False(await webView.ExistsAsync(ErrorDialog));
         Assert.Equal("", await webView.EvaluateAsync("failures.join()"));
@@ -512,13 +512,13 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
         await webView.CloseOtherTabsAsync("Third.vpax");
 
         await webView.WaitForStatusAsync("Total Amount", "icon-unformatted");
-        await AssertNothingElseIsSentAsync(2);
+        await _daxFormatterClient.AssertNothingElseIsSentAsync(2);
     });
 
     [Fact]
     public Task Sync_RemovesPreviewsOnlyWhenMeasureChanged() => RunAsync(async webView =>
     {
-        await OpenReportAsync(webView);
+        await webView.OpenFormatDaxOfReportAsync();
         await webView.OpenPreviewAsync("Total Amount");
         await webView.ClickAsync(PreviewAll);
         await webView.WaitForStatusAsync("Total Amount", "icon-unformatted");
@@ -527,30 +527,30 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
         var daxModel = SampleDaxModel.Create();
         daxModel.Tables[0].RowsCount = 2000;
         _engineClient.DaxModel = daxModel;
-        await SyncAsync(webView);
+        await webView.SyncFormatDaxAsync();
         await webView.WaitForStatusAsync("Total Amount", "icon-unformatted");
 
-        SetExpression("Total Amount", "MAX(Sales[Amount])");
-        await SyncAsync(webView);
+        _engineClient.Measures["Total Amount"].Expression = "MAX(Sales[Amount])";
+        await webView.SyncFormatDaxAsync();
         await webView.WaitForStatusAsync("Total Amount", "");
         await webView.WaitForStatusAsync("Average Amount", "");
         await webView.ClickAsync("#item-current");
         await webView.ClickMeasureAsync("Total Amount");
         await webView.WaitForCodeAsync("current", "MAX(Sales[Amount])");
-        await AssertNothingElseIsSentAsync(1);
+        await _daxFormatterClient.AssertNothingElseIsSentAsync(1);
     });
 
     [Fact]
     public Task Sync_IgnoresPreviewOfOldMeasure() => RunAsync(async webView =>
     {
         _daxFormatterClient.IsBusy = true;
-        await OpenReportAsync(webView);
+        await webView.OpenFormatDaxOfReportAsync();
         await webView.OpenPreviewAsync("Total Amount");
         await webView.ClickAsync(PreviewAll);
-        await WaitForRequestsAsync(1);
+        await _daxFormatterClient.WaitForRequestsAsync(1);
 
-        SetExpression("Total Amount", "MAX(Sales[Amount])");
-        await SyncAsync(webView);
+        _engineClient.Measures["Total Amount"].Expression = "MAX(Sales[Amount])";
+        await webView.SyncFormatDaxAsync();
         _daxFormatterClient.IsBusy = false;
 
         await webView.WaitForStatusAsync("Total Amount", "");
@@ -603,19 +603,19 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
         await webView.ClickAsync("#item-current");
         await webView.ClickMeasureAsync("Total Amount");
         await webView.WaitForCodeAsync("current", "SUM(Sales[Amount])");
-        await AssertNothingElseIsSentAsync(1);
+        await _daxFormatterClient.AssertNothingElseIsSentAsync(1);
     });
 
     [Fact]
     public Task Search_LooksAtNamesAndFilterHidesFormattedMeasures() => RunAsync(async webView =>
     {
-        await OpenReportAsync(webView);
-        await SearchAsync(webView, "total");
+        await webView.OpenFormatDaxOfReportAsync();
+        await webView.SearchAsync("total");
         await webView.WaitForMeasuresAsync("Total Amount");
         // This word is in the DAX of both measures, but not in their names.
-        await SearchAsync(webView, "sales");
+        await webView.SearchAsync("sales");
         await webView.WaitForMeasuresAsync("");
-        await SearchAsync(webView, "");
+        await webView.SearchAsync("");
 
         await webView.OpenPreviewAsync("Total Amount");
         await webView.ClickAsync(PreviewAll);
@@ -628,8 +628,8 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
     [Fact]
     public Task FormatOnline_OpensBrowser() => RunAsync(async webView =>
     {
-        SetExpression("Total Amount", "SUM(Sales[Amount]) + \"A&B\"");
-        await OpenReportAsync(webView);
+        _engineClient.Measures["Total Amount"].Expression = "SUM(Sales[Amount]) + \"A&B\"";
+        await webView.OpenFormatDaxOfReportAsync();
         await webView.OpenPreviewAsync("Total Amount");
 
         await webView.ClickAsync("#body-formatted .open-with-dax-formatter");
@@ -640,14 +640,15 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
             "https://www.daxformatter.com/?fx=Total%20Amount%20%3D%20SUM(Sales%5BAmount%5D)%20%2B%20%22A%26B%22"
                 + "&r=Auto&s=&l=long&",
             address);
-        await AssertNothingElseIsSentAsync(0);
+        await _daxFormatterClient.AssertNothingElseIsSentAsync(0);
     });
 
     [Fact]
     public Task FormatOnline_SaysThatMeasureIsTooLong() => RunAsync(async webView =>
     {
-        SetExpression("Total Amount", string.Join('+', Enumerable.Repeat("SUM(Sales[Amount])", 500)));
-        await OpenReportAsync(webView);
+        var expression = string.Join('+', Enumerable.Repeat("SUM(Sales[Amount])", 500));
+        _engineClient.Measures["Total Amount"].Expression = expression;
+        await webView.OpenFormatDaxOfReportAsync();
         await webView.OpenPreviewAsync("Total Amount");
 
         await webView.ClickAsync("#body-formatted .open-with-dax-formatter");
@@ -661,7 +662,7 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
     [Fact]
     public Task Link_OpensBrowser() => RunAsync(async webView =>
     {
-        await OpenReportAsync(webView);
+        await webView.OpenFormatDaxOfReportAsync();
 
         await webView.ClickAsync($"{Page} .show-data-usage");
         await webView.WaitForElementAsync("#dialog-data-usage .link");
@@ -678,52 +679,8 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
         await webView.WaitForRemovalAsync(ConfirmDialog);
     }
 
-    private static async Task OpenReportAsync(WebViewControl webView, string measures = ReportMeasures)
-    {
-        await webView.OpenReportAsync("Sales");
-        await webView.WaitForModelAsync();
-        await webView.OpenFormatDaxAsync(measures);
-    }
-
-    private static Task SearchAsync(WebViewControl webView, string text)
-    {
-        var searchBox = $"document.querySelector('{Page} .search input')";
-
-        return webView.ExecuteScriptAsync(
-            $"{searchBox}.value = '{text}'; {searchBox}.dispatchEvent(new KeyboardEvent('keyup'))");
-    }
-
-    private static async Task SyncAsync(WebViewControl webView)
-    {
-        await webView.ClickAsync(SyncButton);
-        await webView.WaitForRemovalAsync(".syncing");
-    }
-
-    /// <summary>
-    /// Checks that Bravo doesn't call the service again. The page never waits longer than this before it sends.
-    /// </summary>
-    private async Task AssertNothingElseIsSentAsync(int requestCount)
-    {
-        await Task.Delay(TimeSpan.FromMilliseconds(700), TestContext.Current.CancellationToken);
-
-        Assert.Equal(requestCount, _daxFormatterClient.Requests.Count);
-    }
-
     private Task RunAsync(Func<WebViewControl, Task> test)
     {
         return _fixture.RunOnHomePageAsync(test);
-    }
-
-    private void SetExpression(string measureName, string? expression)
-    {
-        var daxModel = SampleDaxModel.Create();
-        var measure = daxModel.Tables[0].Measures.Single(measure => measure.MeasureName.Name == measureName);
-        measure.MeasureExpression = DaxExpression.GetExpression(expression);
-        _engineClient.DaxModel = daxModel;
-    }
-
-    private Task WaitForRequestsAsync(int count)
-    {
-        return Wait.UntilAsync(() => _daxFormatterClient.Requests.Count == count);
     }
 }

@@ -157,7 +157,6 @@ const locale: Locale = {
         [_.errorTOMDatabaseUpdateConflictMeasure]: "Den anmodede ændring er i konflikt med den aktuelle tilstand af destinationsressources.",
         [_.errorTOMDatabaseUpdateErrorMeasure]: "Den anmodede ændring fejlede fordi én eller flere målinger indeholder fejl.", 
         [_.errorTOMDatabaseUpdateFailed]: "Der opstod en fejl under forsøget på at gemme ændringer til databasen.",
-        [_.errorTryingToUpdateMeasuresWithErrors]: `Ændringsanmodningen fejlede fordi følgende målinger indeholder fejl:<br><strong>{measures}</strong>`,
         [_.errorUnhandled]: "Uventet fejl - venligst indrapportér den og oplys sporings id, hvis muligt.",
         [_.errorUnspecified]: "Ukendt fejl.",
         [_.errorUserSettingsSaveError]: "Indstillingerne kunne ikke gemmes.",

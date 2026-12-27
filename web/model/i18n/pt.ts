@@ -157,7 +157,6 @@ const locale: Locale = {
         [_.errorTOMDatabaseUpdateConflictMeasure]: "O pedido de atualização está em conflito com o atual estado do recurso alvo.",
         [_.errorTOMDatabaseUpdateErrorMeasure]: "O pedido de atualização falhou porque uma ou mais medidas contêm erros.", 
         [_.errorTOMDatabaseUpdateFailed]: "A atualização da base de dados falhou na gravação de alterações locais feitas ao modelo que se encontra no servidor de base de dados.",
-        [_.errorTryingToUpdateMeasuresWithErrors]: `O pedido de atualização falhou porque as seguintes medidas contêm erros:<br><strong>{measures}</strong>`,
         [_.errorUnhandled]: "Erro não tratado - por favor, reporte o erro e forneça o ID de rastreio, se disponível.",
         [_.errorUnspecified]: "Erro não especificado.",
         [_.errorUserSettingsSaveError]: "Não foi possível guardar as definições.",

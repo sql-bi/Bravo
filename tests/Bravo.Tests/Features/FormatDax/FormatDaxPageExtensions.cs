@@ -1,5 +1,7 @@
 ﻿using System.Text.Json;
 using System.Threading.Tasks;
+using Bravo.Tests.PowerBI.Desktop;
+using Bravo.Tests.Shell;
 using Bravo.Tests.WebView;
 using Bravo.WebView;
 
@@ -10,13 +12,17 @@ internal static class FormatDaxPageExtensions
     public const string AnalyzeNow = ".dax-formatter .manual-analyze";
     public const string AutomaticPreviewSwitch = $"{Page} .automatic-preview";
     public const string ConfirmDialog = "#dialog-confirm-analyze-measures";
+    public const string FormatSelected = $"{Page} .do-format";
+    public const string HeaderCheckbox = $"{Page} .tabulator-header input[type=checkbox]";
     public const string Page = ".sheet:not([hidden]) .dax-formatter";
     public const string Preview = ".dax-formatter .gen-preview";
     public const string PreviewAll = ".dax-formatter .gen-preview-all";
     public const string PreviewArea = ".dax-formatter .preview-overlay";
+    public const string ReportMeasures = "Average Amount|Total Amount";
     public const string SyncButton = ".dax-formatter .ctrl-sync";
 
-    private const string Rows = $"[...document.querySelectorAll('{Page} .tabulator-row')]";
+    // The last row of the table counts the selected measures.
+    private const string Rows = $"[...document.querySelectorAll('{Page} .tabulator-row:not(.tabulator-calcs)')]";
 
     /// <summary>
     /// Changes an option in the Options dialog. The value is a JavaScript expression.
@@ -34,6 +40,14 @@ internal static class FormatDaxPageExtensions
         await webView.ExecuteScriptAsync($"{control}.dispatchEvent(new Event('change'))");
         await webView.ClickAsync($"{Dialog} .ctrl-close");
         await webView.WaitForRemovalAsync(Dialog);
+    }
+
+    /// <summary>
+    /// Selects a measure, or removes it from the selection.
+    /// </summary>
+    public static Task ClickCheckboxAsync(this WebViewControl webView, string measure)
+    {
+        return webView.ExecuteScriptAsync($"{FindRow(measure)}.querySelector('.column-select input').click()");
     }
 
     public static async Task ClickMeasureAsync(this WebViewControl webView, string name)
@@ -62,6 +76,30 @@ internal static class FormatDaxPageExtensions
     }
 
     /// <summary>
+    /// Opens the report "Sales" and goes to Format DAX.
+    /// </summary>
+    public static async Task OpenFormatDaxOfReportAsync(this WebViewControl webView, string measures = ReportMeasures)
+    {
+        await webView.OpenReportAsync("Sales");
+        await webView.WaitForModelAsync();
+        await webView.OpenFormatDaxAsync(measures);
+    }
+
+    public static Task SearchAsync(this WebViewControl webView, string text)
+    {
+        var searchBox = $"document.querySelector('{Page} .search input')";
+
+        return webView.ExecuteScriptAsync(
+            $"{searchBox}.value = '{text}'; {searchBox}.dispatchEvent(new KeyboardEvent('keyup'))");
+    }
+
+    public static async Task SyncFormatDaxAsync(this WebViewControl webView)
+    {
+        await webView.ClickAsync(SyncButton);
+        await webView.WaitForRemovalAsync(".syncing");
+    }
+
+    /// <summary>
     /// Waits until one of the two editors, "current" or "formatted", has this code.
     /// </summary>
     public static Task WaitForCodeAsync(this WebViewControl webView, string editor, string code)
@@ -75,6 +113,18 @@ internal static class FormatDaxPageExtensions
     {
         return webView.WaitUntilAsync(
             $"{Rows}.map(row => row.innerText.trim()).join('|') === {JsonSerializer.Serialize(names)}");
+    }
+
+    /// <summary>
+    /// Waits until this many measures are selected, including the ones that a search hides.
+    /// </summary>
+    public static Task WaitForSelectionAsync(this WebViewControl webView, int count)
+    {
+        var isDisabled = count == 0 ? "true" : "false";
+
+        return webView.WaitUntilAsync(
+            $"document.querySelector('{Page} .tabulator-calcs-bottom').innerText.trim() === '{count} Selected'"
+                + $" && document.querySelector('{FormatSelected}').hasAttribute('disabled') === {isDisabled}");
     }
 
     /// <summary>

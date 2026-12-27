@@ -159,7 +159,6 @@ const locale: Locale = {
         [_.errorTOMDatabaseUpdateConflictMeasure]: "Die angeforderte Aktualisierung steht im Konflikt mit dem aktuellen Zustand der Zielressource.",
         [_.errorTOMDatabaseUpdateErrorMeasure]: "Die angeforderte Aktualisierung ist fehlgeschlagen, weil eine oder mehrere Measures Fehler enthalten.",
         [_.errorTOMDatabaseUpdateFailed]: "Die Datenbankaktualisierung ist beim Speichern der lokalen Änderungen am Modell auf dem Datenbankserver fehlgeschlagen.",
-        [_.errorTryingToUpdateMeasuresWithErrors]: `Die angeforderte Aktualisierung ist fehlgeschlagen, weil die folgenden Measures Fehler enthalten:<br><strong>{measures}</strong>`,
         [_.errorUnhandled]: "Unbehandelter Fehler - bitte melden Sie ihn und geben Sie die Trace-ID an, falls verfügbar.", 
         [_.errorUnspecified]: "Nicht spezifizierter Fehler.",
         [_.errorUserSettingsSaveError]: "Die Einstellungen können nicht gespeichert werden.",

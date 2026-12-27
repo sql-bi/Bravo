@@ -157,7 +157,6 @@ const locale: Locale = {
         [_.errorTOMDatabaseUpdateConflictMeasure]: "Oczekiwana aktualizacja konfliktuje z obecnym stanem zasobu docelowego.",
         [_.errorTOMDatabaseUpdateErrorMeasure]: "Operacja nieudana ponieważ jedna lub więcej miar zawiera błędy.", 
         [_.errorTOMDatabaseUpdateFailed]: "Operacja nieudana w trakcie zapisywania lokalnych zmian do modelu na serwerze.",
-        [_.errorTryingToUpdateMeasuresWithErrors]: `Operacja nieudana ponieważ nastepujące miary zawierają błędy:<br><strong>{measures}</strong>`,
         [_.errorUnhandled]: "Nieobsługiwany błąd - prosimy zgłoś go podając trace id jeżeli dostępne.",
         [_.errorUnspecified]: "Nieokreślony błąd.",
         [_.errorUserSettingsSaveError]: "Nie możemy zapisać ustawień.",

@@ -231,11 +231,7 @@ export class Logger extends Dispatchable {
                 time: message.time
             });
         } else if (destination == "github") {
-            const maxLength = 500;
-            let truncatedObjs = (objs ? JSON.stringify(objs) : "");
-            if (truncatedObjs.length > maxLength) 
-                truncatedObjs = truncatedObjs.substring(0, maxLength) + " [truncated]";
-            return Logger.GithubIssueUrl(`${message.name}\n${truncatedObjs}`);
+            return Logger.GithubIssueUrl(`${message.name}\n${objs ? JSON.stringify(objs) : ""}`);
         }
 
         return null;
@@ -253,6 +249,13 @@ export class Logger extends Dispatchable {
     }
 
     static GithubIssueUrl(message: string, context: string = "") {
+        // GitHub refuses a long address, and an error can name thousands of measures.
+        const maxLength = 1000;
+        // Unlike substring, this never cuts an emoji in half, which encodeURIComponent would refuse.
+        const characters = [...message];
+        if (characters.length > maxLength)
+            message = characters.slice(0, maxLength).join("") + " [truncated]";
+
         const version = (app ? app.currentVersion.toString() : "");
         const problem = encodeURIComponent(message);
 

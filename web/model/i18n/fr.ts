@@ -159,7 +159,6 @@ const locale: Locale = {
         [_.errorTOMDatabaseUpdateConflictMeasure]: "La mise à jour demandée est en conflit avec l'état courant de la ressource cible.",
         [_.errorTOMDatabaseUpdateErrorMeasure]: "La mise à jour demandée a échoué car une ou plusieurs mesures comportent des erreurs.", 
         [_.errorTOMDatabaseUpdateFailed]: "La mise à jour de la base de données a échoué lors de la sauvegarde des changements faits en local sur le modèle sur le serveur de bases de données.",
-        [_.errorTryingToUpdateMeasuresWithErrors]: `La mise à jour demandée a échoué car les mesures suivantes comportent des erreurs :<br><strong>{measures}</strong>`,
         [_.errorUnhandled]: "Erreur non gérée - merci de la remonter en fournissant l'identifiant de suivi, si disponible.",
         [_.errorUnspecified]: "Erreur non spécifiée.",
         [_.errorUserSettingsSaveError]: "Impossible de sauvegarder les propriétés.",

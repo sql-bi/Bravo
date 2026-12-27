@@ -157,7 +157,6 @@ const locale: Locale = {
         [_.errorTOMDatabaseUpdateConflictMeasure]: "Запрошенное обновление конфликтует с текущим состоянием целевого ресурса.",
         [_.errorTOMDatabaseUpdateErrorMeasure]: "Запрошенное обновление не выполнено, поскольку одна или несколько мер содержат ошибки.", 
         [_.errorTOMDatabaseUpdateFailed]: "Не удалось обновить базу данных при сохранении локальных изменений, внесенных в модель на сервере базы данных.",
-        [_.errorTryingToUpdateMeasuresWithErrors]: `Запрошенное обновление не выполнено, поскольку следующие меры содержат ошибки:<br><strong>{measures}</strong>`,
         [_.errorUnhandled]: "Неизвестная ошибка. Сообщите о ней и укажите идентификатор трассировки, если он доступен.",
         [_.errorUnspecified]: "Неизвестная ошибка.",
         [_.errorUserSettingsSaveError]: "Не удалось сохранить настройки.",

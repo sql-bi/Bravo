@@ -46,6 +46,7 @@ export class Sheet extends View {
             pbiDesktop.off("poll", this.id);
             host.abortAnalyzeReport(<PBIDesktopReport>this.doc.sourceData);
         }
+        this.doc.close();
         this.doc = null;
 
         super.destroy();
