@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Bravo.Host.Application;
 using Bravo.Host.Authentication;
+using Bravo.Host.DataModel;
 using Bravo.Host.Diagnostics;
 using Bravo.Host.Features.AnalyzeModel;
 using Bravo.Host.Files;
@@ -78,6 +79,7 @@ internal sealed class BravoHostBuilder
         api.MapStartupEndpoints();
         api.MapDesktopFileEndpoints();
         api.MapDesktopReportEndpoints();
+        api.MapModelEndpoints();
         api.MapAnalyzeModelEndpoints();
 
         return app;

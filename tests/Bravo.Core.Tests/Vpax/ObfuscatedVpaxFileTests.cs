@@ -3,14 +3,14 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Threading;
-using Bravo.Core.Features.AnalyzeModel;
+using Bravo.Core.Vpax;
 using Bravo.Tests.Shared;
 using Dax.Vpax.Obfuscator;
 using Dax.Vpax.Obfuscator.Common;
 using Dax.Vpax.Tools;
 using Xunit;
 
-namespace Bravo.Core.Tests.Features.AnalyzeModel;
+namespace Bravo.Core.Tests.Vpax;
 
 public sealed class ObfuscatedVpaxFileTests : IDisposable
 {
@@ -118,7 +118,7 @@ public sealed class ObfuscatedVpaxFileTests : IDisposable
 
         var result = Save(model);
 
-        Assert.Equal("analyze-model/obfuscation-failed", result.Error?.Code);
+        Assert.Equal("vpax/obfuscation-failed", result.Error?.Code);
         Assert.Equal("The model has already been obfuscated.", result.Error?.Detail);
         AssertOnlyOldFile();
     }
@@ -131,7 +131,7 @@ public sealed class ObfuscatedVpaxFileTests : IDisposable
 
         var result = Save(SampleDaxModel.Create());
 
-        Assert.Equal("analyze-model/save-failed", result.Error?.Code);
+        Assert.Equal("vpax/save-failed", result.Error?.Code);
         Assert.Equal(OldFile, File.ReadAllText(_path));
         Assert.Equal("The old dictionary", File.ReadAllText(_dictionaryPath));
     }
@@ -144,7 +144,7 @@ public sealed class ObfuscatedVpaxFileTests : IDisposable
         {
             var result = Save(SampleDaxModel.Create());
 
-            Assert.Equal("analyze-model/save-failed", result.Error?.Code);
+            Assert.Equal("vpax/save-failed", result.Error?.Code);
         }
 
         AssertOnlyOldFile();
@@ -160,7 +160,7 @@ public sealed class ObfuscatedVpaxFileTests : IDisposable
 
         // Otherwise the folder can't be deleted.
         File.SetAttributes(_path, FileAttributes.Normal);
-        Assert.Equal("analyze-model/save-failed", result.Error?.Code);
+        Assert.Equal("vpax/save-failed", result.Error?.Code);
         AssertOnlyOldFile();
     }
 

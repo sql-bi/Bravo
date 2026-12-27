@@ -1,7 +1,7 @@
 ﻿using System;
 using System.IO;
 
-namespace Bravo.Core.Features.AnalyzeModel.DataModel;
+namespace Bravo.Core.DataModel;
 
 internal sealed class Column
 {

@@ -1,6 +1,6 @@
-﻿using Bravo.Core.Features.AnalyzeModel.DataModel;
+﻿using Bravo.Core.DataModel;
 
-namespace Bravo.Host.Features.AnalyzeModel;
+namespace Bravo.Host.DataModel;
 
 internal sealed record ColumnInfo(
     string Name,

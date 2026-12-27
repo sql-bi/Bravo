@@ -1,8 +1,8 @@
 ﻿using System.IO;
-using Bravo.Core.Features.AnalyzeModel.DataModel;
+using Bravo.Core.DataModel;
 using Xunit;
 
-namespace Bravo.Core.Tests.Features.AnalyzeModel.DataModel;
+namespace Bravo.Core.Tests.DataModel;
 
 public sealed class ModelTests
 {

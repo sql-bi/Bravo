@@ -167,7 +167,7 @@ change.
     copies, never in its HTML.
   - `Bravo.Core` returns an expected failure as an `Error` in a `Result`, instead of throwing an
     exception. Each feature or component lists its errors in a class of its own, such as
-    `AnalyzeModelErrors`, and an error keeps the exception that caused it. The endpoint answers with
+    `DesktopReportErrors`, and an error keeps the exception that caused it. The endpoint answers with
     `result.ToHttpResult(...)` or `error.ToBadRequest()`, which turn the error's code into the
     problem's `type`.
   - Give every new error code a localized message in `web/model/exceptions.ts`, unless the error appears

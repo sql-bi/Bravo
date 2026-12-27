@@ -1,7 +1,8 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
+using Bravo.Core.Vpax;
 
-namespace Bravo.Core.Features.AnalyzeModel.DataModel;
+namespace Bravo.Core.DataModel;
 
 internal sealed class Model
 {

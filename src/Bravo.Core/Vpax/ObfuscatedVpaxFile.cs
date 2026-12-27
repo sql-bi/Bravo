@@ -4,7 +4,7 @@ using System.Threading;
 using Dax.Vpax.Obfuscator;
 using Dax.Vpax.Tools;
 
-namespace Bravo.Core.Features.AnalyzeModel;
+namespace Bravo.Core.Vpax;
 
 /// <summary>
 /// Represents a VPAX file that hides the names and the DAX code of a model, together with the dictionary that brings
@@ -38,7 +38,7 @@ internal sealed class ObfuscatedVpaxFile(string path)
         // The library doesn't document the exceptions that it throws.
         catch (Exception exception)
         {
-            return AnalyzeModelErrors.ObfuscationFailed(exception);
+            return VpaxErrors.ObfuscationFailed(exception);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -51,7 +51,7 @@ internal sealed class ObfuscatedVpaxFile(string path)
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return AnalyzeModelErrors.SaveFailed(exception);
+            return VpaxErrors.SaveFailed(exception);
         }
     }
 

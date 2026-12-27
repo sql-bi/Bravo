@@ -1,4 +1,4 @@
-﻿namespace Bravo.Core.Features.AnalyzeModel.DataModel;
+﻿namespace Bravo.Core.DataModel;
 
 /// <summary>
 /// Specifies the data type of a column. Don't rename the members, because a VPAX file stores data types by name.

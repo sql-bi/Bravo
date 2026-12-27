@@ -6,9 +6,9 @@ using System.Net.Http;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
-using Bravo.Core.Features.AnalyzeModel;
 using Bravo.Core.Files;
 using Bravo.Core.PowerBI.Desktop;
+using Bravo.Core.Vpax;
 using Bravo.Tests.Shared;
 using Xunit;
 
@@ -65,7 +65,7 @@ public sealed class VpaxFileApiTests : IAsyncLifetime
         await PickFileAsync(_path);
 
         var result = _filePicker.Validate!(Path.Combine(_folder.Path, "Sales.ovpax"));
-        Assert.Equal("analyze-model/dictionary-exists", result.Error?.Code);
+        Assert.Equal("vpax/dictionary-exists", result.Error?.Code);
     }
 
     [Fact]
@@ -152,7 +152,7 @@ public sealed class VpaxFileApiTests : IAsyncLifetime
         using var response = await PostAsync(GetSavePath(file));
 
         var problem = await response.ReadProblemAsync(HttpStatusCode.BadRequest);
-        Assert.Equal("https://docs.sqlbi.com/bravo/problems/analyze-model/save-failed", problem.Type);
+        Assert.Equal("https://docs.sqlbi.com/bravo/problems/vpax/save-failed", problem.Type);
         Assert.NotNull(problem.Detail);
     }
 

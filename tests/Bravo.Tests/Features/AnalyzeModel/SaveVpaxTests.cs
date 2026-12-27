@@ -2,8 +2,8 @@
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using Bravo.Core.Features.AnalyzeModel;
 using Bravo.Core.PowerBI.Desktop;
+using Bravo.Core.Vpax;
 using Bravo.Tests.PowerBI.Desktop;
 using Bravo.Tests.Shared;
 using Bravo.Tests.Shell;

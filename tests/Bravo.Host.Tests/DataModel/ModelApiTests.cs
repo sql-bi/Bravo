@@ -10,16 +10,16 @@ using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
 using Bravo.Core.PowerBI.Desktop;
-using Bravo.Host.Features.AnalyzeModel;
+using Bravo.Host.DataModel;
 using Bravo.Tests.Shared;
 using Dax.Vpax.Tools;
 using Xunit;
 
-namespace Bravo.Host.Tests.Features.AnalyzeModel;
+namespace Bravo.Host.Tests.DataModel;
 
-public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
+public sealed class ModelApiTests(BravoHostFixture fixture)
 {
-    private const string InvalidVpaxFileType = "https://docs.sqlbi.com/bravo/problems/analyze-model/invalid-vpax-file";
+    private const string InvalidVpaxFileType = "https://docs.sqlbi.com/bravo/problems/vpax/invalid-file";
     private const string ReportId = "1000-50000";
 
     private static readonly DesktopInstance s_sales = new(100, 1000, 50000, "Sales");
@@ -163,7 +163,7 @@ public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
         using var response = await _fixture.Client.PostAsync("/api/vpax/analyze", content, cancellationToken);
 
         var problem = await response.ReadProblemAsync(HttpStatusCode.BadRequest);
-        Assert.Equal("https://docs.sqlbi.com/bravo/problems/analyze-model/deobfuscation-failed", problem.Type);
+        Assert.Equal("https://docs.sqlbi.com/bravo/problems/vpax/deobfuscation-failed", problem.Type);
         Assert.Equal("The model has not been obfuscated with the specified dictionary.", problem.Detail);
     }
 
@@ -269,9 +269,9 @@ public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
         // The files are larger than Kestrel's default limit for a request (30,000,000 bytes), and the form adds to them.
         var (file, dictionary) = SampleVpaxFile.CreateObfuscated();
         var emptyPartSize = AddPart(file, size: 0).Length;
-        var largestFile = AddPart(file, AnalyzeModelEndpoints.MaxFileSize - emptyPartSize);
-        Assert.Equal(AnalyzeModelEndpoints.MaxFileSize, largestFile.Length);
-        var largestDictionary = AddSpaces(dictionary, AnalyzeModelEndpoints.MaxFileSize);
+        var largestFile = AddPart(file, ModelEndpoints.MaxFileSize - emptyPartSize);
+        Assert.Equal(ModelEndpoints.MaxFileSize, largestFile.Length);
+        var largestDictionary = AddSpaces(dictionary, ModelEndpoints.MaxFileSize);
         using var content = CreateContent(largestFile, largestDictionary);
 
         using var response = await _fixture.Client.PostAsync("/api/vpax/analyze", content, cancellationToken);
@@ -284,7 +284,7 @@ public sealed class AnalyzeModelApiTests(BravoHostFixture fixture)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/vpax/analyze")
         {
-            Content = CreateContent(new byte[AnalyzeModelEndpoints.MaxRequestSize + 1]),
+            Content = CreateContent(new byte[ModelEndpoints.MaxRequestSize + 1]),
         };
         // The host refuses the request as soon as it reads its length, so the client never sends the body.
         request.Headers.ExpectContinue = true;

@@ -2,7 +2,7 @@
 using System.IO;
 using System.Linq;
 
-namespace Bravo.Core.Features.AnalyzeModel.DataModel;
+namespace Bravo.Core.DataModel;
 
 internal sealed class Table
 {

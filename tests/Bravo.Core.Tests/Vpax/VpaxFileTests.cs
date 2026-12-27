@@ -6,15 +6,15 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Xml;
-using Bravo.Core.Features.AnalyzeModel;
-using Bravo.Core.Features.AnalyzeModel.DataModel;
+using Bravo.Core.DataModel;
+using Bravo.Core.Vpax;
 using Bravo.Tests.Shared;
 using Dax.Vpax.Obfuscator;
 using Dax.Vpax.Obfuscator.Common;
 using Dax.Vpax.Tools;
 using Xunit;
 
-namespace Bravo.Core.Tests.Features.AnalyzeModel;
+namespace Bravo.Core.Tests.Vpax;
 
 public sealed class VpaxFileTests : IDisposable
 {
@@ -148,7 +148,7 @@ public sealed class VpaxFileTests : IDisposable
 
         var result = VpaxFile.Read(stream, dictionary);
 
-        Assert.Equal("analyze-model/deobfuscation-failed", result.Error?.Code);
+        Assert.Equal("vpax/deobfuscation-failed", result.Error?.Code);
         Assert.Equal(detail, result.Error?.Detail);
     }
 
@@ -162,7 +162,7 @@ public sealed class VpaxFileTests : IDisposable
 
         var result = VpaxFile.Read(stream, dictionary);
 
-        Assert.Equal("analyze-model/deobfuscation-failed", result.Error?.Code);
+        Assert.Equal("vpax/deobfuscation-failed", result.Error?.Code);
         Assert.StartsWith("The obfuscated value was not found in the dictionary", result.Error?.Detail);
     }
 
@@ -174,7 +174,7 @@ public sealed class VpaxFileTests : IDisposable
 
         var result = VpaxFile.Read(stream);
 
-        Assert.Equal("analyze-model/invalid-vpax-file", result.Error?.Code);
+        Assert.Equal("vpax/invalid-file", result.Error?.Code);
         Assert.IsAssignableFrom(innerExceptionType, result.Error?.Exception);
     }
 
@@ -185,7 +185,7 @@ public sealed class VpaxFileTests : IDisposable
 
         var result = VpaxFile.Read(stream);
 
-        Assert.Equal("analyze-model/invalid-vpax-file", result.Error?.Code);
+        Assert.Equal("vpax/invalid-file", result.Error?.Code);
         Assert.IsType<InvalidDataException>(result.Error?.Exception);
     }
 
@@ -266,7 +266,7 @@ public sealed class VpaxFileTests : IDisposable
         {
             var result = VpaxFile.Save(_path, SampleVpaxFile.CreateContent(), TestContext.Current.CancellationToken);
 
-            Assert.Equal("analyze-model/save-failed", result.Error?.Code);
+            Assert.Equal("vpax/save-failed", result.Error?.Code);
             Assert.IsType<IOException>(result.Error?.Exception);
         }
 
@@ -283,7 +283,7 @@ public sealed class VpaxFileTests : IDisposable
 
         // Otherwise the folder can't be deleted.
         File.SetAttributes(_path, FileAttributes.Normal);
-        Assert.Equal("analyze-model/save-failed", result.Error?.Code);
+        Assert.Equal("vpax/save-failed", result.Error?.Code);
         Assert.Equal("The old file", File.ReadAllText(_path));
     }
 
@@ -294,7 +294,7 @@ public sealed class VpaxFileTests : IDisposable
 
         var result = VpaxFile.Save(path, SampleVpaxFile.CreateContent(), TestContext.Current.CancellationToken);
 
-        Assert.Equal("analyze-model/save-failed", result.Error?.Code);
+        Assert.Equal("vpax/save-failed", result.Error?.Code);
     }
 
     [Fact]
@@ -305,7 +305,7 @@ public sealed class VpaxFileTests : IDisposable
 
         var result = VpaxFile.ValidatePath(Path.Combine(_folder.Path, "Sales.ovpax"));
 
-        Assert.Equal("analyze-model/dictionary-exists", result.Error?.Code);
+        Assert.Equal("vpax/dictionary-exists", result.Error?.Code);
         Assert.True(VpaxFile.ValidatePath(Path.Combine(_folder.Path, "Sales 2.ovpax")).IsSuccess);
         // A plain file has no dictionary.
         Assert.True(VpaxFile.ValidatePath(_path).IsSuccess);

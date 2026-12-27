@@ -3,7 +3,7 @@ using System.IO;
 using Dax.Vpax.Obfuscator;
 using Dax.Vpax.Obfuscator.Common;
 
-namespace Bravo.Core.Features.AnalyzeModel;
+namespace Bravo.Core.Vpax;
 
 internal static class DaxModelExtensions
 {
@@ -31,7 +31,7 @@ internal static class DaxModelExtensions
             // The library doesn't document the exceptions that it throws.
             catch (Exception exception)
             {
-                return AnalyzeModelErrors.DeobfuscationFailed(exception);
+                return VpaxErrors.DeobfuscationFailed(exception);
             }
         }
     }

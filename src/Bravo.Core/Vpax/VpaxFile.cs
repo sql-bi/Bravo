@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Xml;
-using Bravo.Core.Features.AnalyzeModel.DataModel;
+using Bravo.Core.DataModel;
 using Bravo.Core.Files;
 using Dax.Vpax.Tools;
 
-namespace Bravo.Core.Features.AnalyzeModel;
+namespace Bravo.Core.Vpax;
 
 internal static class VpaxFile
 {
@@ -51,7 +51,7 @@ internal static class VpaxFile
             or Newtonsoft.Json.JsonException
             or XmlException)
         {
-            return AnalyzeModelErrors.InvalidVpaxFile(exception);
+            return VpaxErrors.InvalidVpaxFile(exception);
         }
     }
 
@@ -82,7 +82,7 @@ internal static class VpaxFile
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return AnalyzeModelErrors.SaveFailed(exception);
+            return VpaxErrors.SaveFailed(exception);
         }
     }
 
@@ -94,6 +94,6 @@ internal static class VpaxFile
     {
         var hasDictionary = FileType.ObfuscatedVpax.Matches(path) && new ObfuscatedVpaxFile(path).HasDictionary;
 
-        return hasDictionary ? AnalyzeModelErrors.DictionaryExists : Result.Success;
+        return hasDictionary ? VpaxErrors.DictionaryExists : Result.Success;
     }
 }
