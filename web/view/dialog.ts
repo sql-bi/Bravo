@@ -81,13 +81,6 @@ export class Dialog extends View {
             this.trigger("action", "cancel");
         });
 
-        _(".remember", this.element).addEventListener("change", e => {
-            e.preventDefault();
-            const element = <HTMLInputElement>e.target;
-            optionsController.options.customOptions.alerts[this.id] = !element.checked;
-            optionsController.save();
-        });
-        
         // Catch ESC key
         /*document.addEventListener("keydown", e => {
             if (e.which === 27 && this.isOpen) {
@@ -122,6 +115,13 @@ export class Dialog extends View {
     }
 
     onAction(action: string, resolve: any, reject: any) {
+        // If the user cancels, Bravo has to ask again.
+        const neverShowAgain = (<HTMLInputElement>_(".remember", this.element)).checked;
+        if (action == "ok" && neverShowAgain) {
+            optionsController.options.customOptions.alerts[this.id] = false;
+            optionsController.save();
+        }
+
         this.destroy();
         resolve(<DialogResponse>{ action: action, data: this.data  });
     }
