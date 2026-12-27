@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Windows.Win32;
 using Windows.Win32.Foundation;
@@ -32,8 +33,7 @@ internal sealed class FileDialogWindow
 
     public string FileName => GetText(FindFileNameBox());
 
-    // In the save dialog this box has no ID, so look for its text.
-    public string FileTypes => FindChildren(_dialog, "ComboBox").Select(GetText).SingleOrDefault(IsFileType, "");
+    public string FileType => GetText(FindFileTypeBox());
 
     public nint Handle => _dialog;
 
@@ -45,7 +45,7 @@ internal sealed class FileDialogWindow
     public static async Task<FileDialogWindow> WaitAsync(nint owner)
     {
         var dialog = new FileDialogWindow(await WaitForDialogAsync((HWND)owner));
-        await Wait.UntilAsync(() => dialog.FileTypes.Length > 0);
+        await Wait.UntilAsync(() => dialog.FileType.Length > 0);
 
         return dialog;
     }
@@ -62,9 +62,21 @@ internal sealed class FileDialogWindow
     {
         return RepeatUntilHandledAsync(() =>
         {
-            TestPInvoke.SetWindowText(FindFileNameBox(), path);
+            TypeFileName(path);
             Click(OpenButtonId);
         });
+    }
+
+    /// <summary>
+    /// Chooses another file type.
+    /// </summary>
+    public void SelectFileType(int index)
+    {
+        var box = FindFileTypeBox();
+        TestPInvoke.SendMessage(box, TestPInvoke.CB_SETCURSEL, (nuint)index, lParam: 0);
+        // The box notifies the dialog only when the user makes the choice, so send the notification too.
+        var notification = (nuint)(TestPInvoke.CBN_SELENDOK << 16);
+        TestPInvoke.SendMessage(TestPInvoke.GetParent(box), TestPInvoke.WM_COMMAND, notification, (nint)box);
     }
 
     /// <summary>
@@ -173,6 +185,27 @@ internal sealed class FileDialogWindow
     {
         return FindChildren(_dialog, "Edit")
             .Single(box => TestPInvoke.GetDlgCtrlID(box) is OpenFileNameBoxId or SaveFileNameBoxId);
+    }
+
+    /// <summary>
+    /// Finds the box with the file types by its text, because it has no ID in the save dialog.
+    /// </summary>
+    private HWND FindFileTypeBox()
+    {
+        return FindChildren(_dialog, "ComboBox").SingleOrDefault(box => IsFileType(GetText(box)));
+    }
+
+    /// <summary>
+    /// Replaces the file name the way typing does. After the file type changes, the dialog ignores a name set any other
+    /// way.
+    /// </summary>
+    private void TypeFileName(string name)
+    {
+        var box = FindFileNameBox();
+        var text = Marshal.StringToHGlobalUni(name);
+        TestPInvoke.SendMessage(box, TestPInvoke.EM_SETSEL, wParam: 0, lParam: -1);
+        TestPInvoke.SendMessage(box, TestPInvoke.EM_REPLACESEL, wParam: 0, text);
+        Marshal.FreeHGlobal(text);
     }
 
     private void Click(int buttonId)

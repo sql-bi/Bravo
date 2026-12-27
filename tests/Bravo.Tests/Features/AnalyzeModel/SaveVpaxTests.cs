@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Bravo.Core.Features.AnalyzeModel;
 using Bravo.Core.PowerBI.Desktop;
@@ -8,6 +9,7 @@ using Bravo.Tests.Shared;
 using Bravo.Tests.Shell;
 using Bravo.Tests.WebView;
 using Bravo.WebView;
+using Dax.Vpax.Obfuscator;
 using Xunit;
 
 namespace Bravo.Tests.Features.AnalyzeModel;
@@ -75,6 +77,21 @@ public sealed class SaveVpaxTests : IAsyncLifetime
         Assert.False(await webView.ExistsAsync("#dialog-error"));
         using var file = File.OpenRead(_path);
         Assert.Equal("Sales 2027", Assert.Single(VpaxFile.Read(file).Value.Tables).Name);
+    });
+
+    [Fact]
+    public Task Save_WritesObfuscatedFileWithItsDictionary() => RunAsync(async webView =>
+    {
+        var path = Path.Combine(_folder.Path, "Sales.ovpax");
+        _filePicker.Close(path);
+
+        await webView.ClickAsync(SaveButton);
+
+        await WaitUntilEnabledAsync(webView);
+        await WaitForPageAsync(webView);
+        // Nothing tells the user about the dictionary, as in Bravo 1.x.
+        Assert.False(await webView.ExistsAsync(".dialog"));
+        Assert.Equal([path, $"{path}.dict"], Directory.GetFileSystemEntries(_folder.Path).Order());
     });
 
     [Fact]
@@ -170,6 +187,23 @@ public sealed class SaveVpaxTests : IAsyncLifetime
     });
 
     [Fact]
+    public Task Save_ShowsWhyObfuscationFailed() => RunAsync(async webView =>
+    {
+        var content = SampleVpaxFile.CreateContent();
+        // The library refuses a model that is already obfuscated.
+        new VpaxObfuscator().Obfuscate(content.DaxModel);
+        _engineClient.VpaxContent = content;
+        _filePicker.Close(Path.Combine(_folder.Path, "Sales.ovpax"));
+
+        await webView.ClickAsync(SaveButton);
+
+        var text = await webView.ReadTextAsync(ErrorPage);
+        Assert.Contains("An error occurred while obfuscating the VPAX file.", text);
+        Assert.Contains("The model has already been obfuscated.", text);
+        Assert.Empty(Directory.GetFileSystemEntries(_folder.Path));
+    });
+
+    [Fact]
     public Task Back_StopsSave() => RunAsync(async webView =>
     {
         File.WriteAllText(_path, OldFile);
@@ -209,8 +243,7 @@ public sealed class SaveVpaxTests : IAsyncLifetime
     {
         await StartSaveAsync(webView);
 
-        await webView.ClickAsync(".chrome-tab-close");
-        await webView.WaitUntilAsync("document.querySelector('.chrome-tab') === null");
+        await webView.CloseTabAsync();
         _engineClient.IsReadingStatistics = false;
 
         await Wait.UntilAsync(() => File.Exists(_path));
@@ -220,8 +253,7 @@ public sealed class SaveVpaxTests : IAsyncLifetime
     public Task CloseTab_AllowsAnotherSaveOfSameReport() => RunAsync(async webView =>
     {
         await StartSaveAsync(webView);
-        await webView.ClickAsync(".chrome-tab-close");
-        await webView.WaitUntilAsync("document.querySelector('.chrome-tab') === null");
+        await webView.CloseTabAsync();
 
         await webView.OpenReportAsync("Sales");
         await webView.WaitUntilAsync($"document.querySelector('{SaveButton}') !== null");

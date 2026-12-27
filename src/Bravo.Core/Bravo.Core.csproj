@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <PackageReference Include="Dax.Vpax" />
+    <PackageReference Include="Dax.Vpax.Obfuscator" />
     <PackageReference Include="System.CommandLine" />
   </ItemGroup>
 

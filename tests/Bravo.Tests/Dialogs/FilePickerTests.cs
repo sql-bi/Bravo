@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using Bravo.Core;
 using Bravo.Core.Files;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Core.Startup;
@@ -10,7 +11,6 @@ using Bravo.Dialogs;
 using Bravo.Tests.Features.AnalyzeModel;
 using Bravo.Tests.Shared;
 using Bravo.Tests.Shell;
-using Bravo.Tests.WebView;
 using Xunit;
 
 namespace Bravo.Tests.Dialogs;
@@ -32,7 +32,7 @@ public sealed class FilePickerTests(MainFormFixture fixture) : IClassFixture<Mai
             async dialog =>
             {
                 Assert.Equal("Open file", dialog.Title);
-                Assert.Equal("PBIX files (*.pbix)", dialog.FileTypes);
+                Assert.Equal("PBIX files (*.pbix)", dialog.FileType);
                 await dialog.CancelAsync();
             },
             expected: null);
@@ -79,7 +79,7 @@ public sealed class FilePickerTests(MainFormFixture fixture) : IClassFixture<Mai
             async dialog =>
             {
                 Assert.Equal("Save VPAX", dialog.Title);
-                Assert.Equal("VPAX file (*.vpax)", dialog.FileTypes);
+                Assert.Equal("VPAX file (*.vpax)", dialog.FileType);
                 Assert.Equal(fileName, dialog.FileName);
                 await dialog.CancelAsync();
             },
@@ -90,6 +90,7 @@ public sealed class FilePickerTests(MainFormFixture fixture) : IClassFixture<Mai
     [Theory]
     [InlineData("Sales.VPAX", "Sales.VPAX")]
     [InlineData("Sales.txt", "Sales.txt.vpax")]
+    [InlineData("Sales.ovpax", "Sales.ovpax.vpax")]
     public Task PickSaveFileAsync_AddsExtension(string typedName, string fileName)
     {
         return RunSaveAsync(
@@ -133,6 +134,61 @@ public sealed class FilePickerTests(MainFormFixture fixture) : IClassFixture<Mai
             expected: existingFile);
     }
 
+    [Theory]
+    [InlineData("Sales")]
+    [InlineData("Sales.2024")]
+    public Task PickSaveFileAsync_SuggestsNameForTypeThatUserChose(string suggestedName)
+    {
+        // The dialog shows the extension only if File Explorer does.
+        string[] shownNames = [suggestedName, $"{suggestedName}.ovpax"];
+
+        return RunSaveAsync(
+            async dialog =>
+            {
+                dialog.SelectFileType(index: 1);
+                Assert.Equal("Obfuscated VPAX file (*.ovpax)", dialog.FileType);
+                Assert.Contains(dialog.FileName, shownNames);
+                await dialog.CancelAsync();
+            },
+            expected: null,
+            suggestedName);
+    }
+
+    [Theory]
+    [InlineData("Sales.OVPAX", "Sales.OVPAX")]
+    [InlineData("Sales.vpax", "Sales.vpax.ovpax")]
+    [InlineData("Sales.txt", "Sales.txt.ovpax")]
+    public Task PickSaveFileAsync_AddsExtensionOfTypeThatUserChose(string typedName, string fileName)
+    {
+        return RunSaveAsync(
+            async dialog =>
+            {
+                dialog.SelectFileType(index: 1);
+                await dialog.ConfirmAsync(Path.Combine(_folder.Path, typedName));
+            },
+            expected: Path.Combine(_folder.Path, fileName));
+    }
+
+    [Fact]
+    public Task PickSaveFileAsync_KeepsDialogOpenForPathWithError()
+    {
+        CreateFile("Refused.ovpax");
+
+        return RunSaveAsync(
+            async dialog =>
+            {
+                dialog.SelectFileType(index: 1);
+                await dialog.ConfirmAsync(Path.Combine(_folder.Path, "Refused"));
+                // Windows asks its own question before Bravo can check the name.
+                await dialog.AnswerAsync(replace: true);
+                Assert.Equal("Choose another name.", await dialog.ReadMessageAsync());
+                await dialog.CloseMessageAsync();
+                Assert.Equal("Obfuscated VPAX file (*.ovpax)", dialog.FileType);
+                await dialog.ConfirmAsync(Path.Combine(_folder.Path, "Sales"));
+            },
+            expected: Path.Combine(_folder.Path, "Sales.ovpax"));
+    }
+
     [Fact]
     public Task PickFileAsync_KeepsWindowWorking()
     {
@@ -144,7 +200,7 @@ public sealed class FilePickerTests(MainFormFixture fixture) : IClassFixture<Mai
     public Task PickSaveFileAsync_KeepsWindowWorking()
     {
         return RunWithLaterStartAsync(
-            (filePicker, cancellationToken) => filePicker.PickSaveFileAsync(FileType.Vpax, "Sales", cancellationToken));
+            (filePicker, cancellationToken) => PickSaveFileAsync(filePicker, "Sales", cancellationToken));
     }
 
     /// <summary>
@@ -187,11 +243,29 @@ public sealed class FilePickerTests(MainFormFixture fixture) : IClassFixture<Mai
             expected);
     }
 
+    private static Task<string?> PickSaveFileAsync(
+        FilePicker filePicker,
+        string suggestedName,
+        CancellationToken cancellationToken)
+    {
+        return filePicker.PickSaveFileAsync(
+            [FileType.Vpax, FileType.ObfuscatedVpax],
+            suggestedName,
+            Validate,
+            cancellationToken);
+    }
+
+    private static Result Validate(string path)
+    {
+        return Path.GetFileName(path) == "Refused.ovpax"
+            ? new Error("test/refused-name", "Choose another name.")
+            : Result.Success;
+    }
+
     private Task RunSaveAsync(Func<FileDialogWindow, Task> test, string? expected, string suggestedName = "Sales")
     {
         return RunAsync(
-            (filePicker, cancellationToken) =>
-                filePicker.PickSaveFileAsync(FileType.Vpax, suggestedName, cancellationToken),
+            (filePicker, cancellationToken) => PickSaveFileAsync(filePicker, suggestedName, cancellationToken),
             test,
             expected);
     }

@@ -1,4 +1,6 @@
-﻿using System.Threading;
+﻿using System;
+using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Bravo.Core.Files;
@@ -15,8 +17,9 @@ internal sealed class NullFilePicker : IFilePicker
     }
 
     public Task<string?> PickSaveFileAsync(
-        FileType fileType,
+        IReadOnlyList<FileType> fileTypes,
         string suggestedName,
+        Func<string, Result> validate,
         CancellationToken cancellationToken)
     {
         return Task.FromResult<string?>(null);

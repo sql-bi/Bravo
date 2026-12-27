@@ -52,9 +52,20 @@ public sealed class VpaxFileApiTests : IAsyncLifetime
         var file = await PickFileAsync(_path);
 
         Assert.Equal(["id"], file.Select(member => member.Key));
-        Assert.Equal(FileType.Vpax, _filePicker.FileType);
+        Assert.Equal([FileType.Vpax, FileType.ObfuscatedVpax], _filePicker.FileTypes);
         Assert.Equal("Sales", _filePicker.SuggestedName);
         Assert.False(File.Exists(_path));
+    }
+
+    [Fact]
+    public async Task PickFile_RefusesNameThatAlreadyHasDictionary()
+    {
+        File.WriteAllText(Path.Combine(_folder.Path, "Sales.ovpax.dict"), "");
+
+        await PickFileAsync(_path);
+
+        var result = _filePicker.Validate!(Path.Combine(_folder.Path, "Sales.ovpax"));
+        Assert.Equal("analyze-model/dictionary-exists", result.Error?.Code);
     }
 
     [Fact]
@@ -92,6 +103,32 @@ public sealed class VpaxFileApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SaveFile_WritesObfuscatedFileWithItsDictionary()
+    {
+        var path = Path.Combine(_folder.Path, "Sales.ovpax");
+        var file = await PickFileAsync(path);
+
+        using var response = await PostAsync(GetSavePath(file));
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal([path, $"{path}.dict"], Directory.GetFileSystemEntries(_folder.Path).Order());
+        using var stream = File.OpenRead(path);
+        Assert.NotEqual("Sales", Assert.Single(VpaxFile.Read(stream).Value.Tables).Name);
+    }
+
+    [Fact]
+    public async Task SaveFile_LeavesNoDictionaryWhenReadFails()
+    {
+        _engineClient.VpaxContent = DesktopReportErrors.ReadFailed(new InvalidOperationException("The cause"));
+        var file = await PickFileAsync(Path.Combine(_folder.Path, "Sales.ovpax"));
+
+        using var response = await PostAsync(GetSavePath(file));
+
+        await response.ReadProblemAsync(HttpStatusCode.BadRequest);
+        Assert.Empty(Directory.GetFileSystemEntries(_folder.Path));
+    }
+
+    [Fact]
     public async Task SaveFile_KeepsOldFileWhenReadFails()
     {
         File.WriteAllText(_path, "The old file");
@@ -119,13 +156,16 @@ public sealed class VpaxFileApiTests : IAsyncLifetime
         Assert.NotNull(problem.Detail);
     }
 
-    [Fact]
-    public async Task SaveFile_KeepsOldFileWhenRequestIsAborted()
+    [Theory]
+    [InlineData("Sales.vpax")]
+    [InlineData("Sales.ovpax")]
+    public async Task SaveFile_LeavesOnlyOldFileWhenRequestIsAborted(string fileName)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        File.WriteAllText(_path, "The old file");
+        var path = Path.Combine(_folder.Path, fileName);
+        File.WriteAllText(path, "The old file");
         _engineClient.IsReadingStatistics = true;
-        var file = await PickFileAsync(_path);
+        var file = await PickFileAsync(path);
         using var requestCancellation = new CancellationTokenSource();
         var response = _fixture.Client.PostAsync(GetSavePath(file), content: null, requestCancellation.Token);
         await _engineClient.VpaxExtractionStarted.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
@@ -134,7 +174,8 @@ public sealed class VpaxFileApiTests : IAsyncLifetime
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => response);
         await _engineClient.VpaxExtractionCanceled.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
-        Assert.Equal("The old file", File.ReadAllText(_path));
+        Assert.Equal([path], Directory.GetFileSystemEntries(_folder.Path));
+        Assert.Equal("The old file", File.ReadAllText(path));
     }
 
     [Fact]

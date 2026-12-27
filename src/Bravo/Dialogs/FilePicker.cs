@@ -1,7 +1,11 @@
-﻿using System.IO;
+﻿using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using Bravo.Core;
 using Bravo.Core.Files;
 using Bravo.Shell;
 
@@ -18,11 +22,12 @@ internal sealed class FilePicker(MainForm mainForm) : IFilePicker
     }
 
     public Task<string?> PickSaveFileAsync(
-        FileType fileType,
+        IReadOnlyList<FileType> fileTypes,
         string suggestedName,
+        Func<string, Result> validate,
         CancellationToken cancellationToken)
     {
-        return _mainForm.InvokeAsync(() => ShowSaveDialog(fileType, suggestedName), cancellationToken);
+        return _mainForm.InvokeAsync(() => ShowSaveDialog(fileTypes, suggestedName, validate), cancellationToken);
     }
 
     private string? ShowOpenDialog(FileType fileType)
@@ -39,37 +44,55 @@ internal sealed class FilePicker(MainForm mainForm) : IFilePicker
             if (!fileType.Matches(dialog.FileName))
             {
                 e.Cancel = true;
-                ShowWrongType(dialog, fileType);
+                ShowWarning(dialog, $"{Path.GetFileName(dialog.FileName)} isn't a {fileType.Name} file.");
             }
         };
 
         return dialog.ShowDialog(_mainForm) == DialogResult.OK ? dialog.FileName : null;
     }
 
-    private string? ShowSaveDialog(FileType fileType, string suggestedName)
+    private string? ShowSaveDialog(
+        IReadOnlyList<FileType> fileTypes,
+        string suggestedName,
+        Func<string, Result> validate)
     {
+        var filters = fileTypes.Select(type => $"{type.Name} file (*{type.Extension})|*{type.Extension}");
         using var dialog = new SaveFileDialog
         {
             // Windows adds the extension by itself. Windows Forms would also add it to a name in quotation marks, but
             // too late to ask before replacing the file.
             AddExtension = false,
-            DefaultExt = fileType.Extension,
+            DefaultExt = fileTypes[0].Extension,
             FileName = suggestedName,
-            Filter = $"{fileType.Name} file (*{fileType.Extension})|*{fileType.Extension}",
-            Title = $"Save {fileType.Name}",
+            Filter = string.Join('|', filters),
+            Title = $"Save {fileTypes[0].Name}",
         };
         dialog.FileOk += (_, e) =>
         {
+            var path = GetPath();
+            var validation = validate(path);
+            if (!validation.IsSuccess)
+            {
+                e.Cancel = true;
+                ShowWarning(dialog, validation.Error.Message);
+                return;
+            }
+
             // Windows adds the extension and asks before it replaces the file, unless the name is in quotation marks or
             // ends with an extension that Windows knows, as in "Sales.txt".
-            var path = fileType.AddExtension(dialog.FileName);
             if (path != dialog.FileName && File.Exists(path))
             {
                 e.Cancel = !ConfirmReplace(path);
             }
         };
 
-        return dialog.ShowDialog(_mainForm) == DialogResult.OK ? fileType.AddExtension(dialog.FileName) : null;
+        return dialog.ShowDialog(_mainForm) == DialogResult.OK ? GetPath() : null;
+
+        string GetPath()
+        {
+            // The first type is number 1.
+            return fileTypes[dialog.FilterIndex - 1].AddExtension(dialog.FileName);
+        }
     }
 
     private static bool ConfirmReplace(string path)
@@ -85,13 +108,9 @@ internal sealed class FilePicker(MainForm mainForm) : IFilePicker
         return answer == DialogResult.Yes;
     }
 
-    private static void ShowWrongType(OpenFileDialog dialog, FileType fileType)
+    private static void ShowWarning(FileDialog dialog, string message)
     {
         // Without an owner, a message box belongs to the active window, which here is the file dialog.
-        MessageBox.Show(
-            $"{Path.GetFileName(dialog.FileName)} isn't a {fileType.Name} file.",
-            dialog.Title,
-            MessageBoxButtons.OK,
-            MessageBoxIcon.Warning);
+        MessageBox.Show(message, dialog.Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 }

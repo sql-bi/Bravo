@@ -4,7 +4,6 @@ using System.Net;
 using System.Net.Http;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
-using Bravo.Core;
 using Bravo.Core.Files;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Tests.Shared;
@@ -45,7 +44,7 @@ public sealed class DesktopFileApiTests(BravoHostFixture fixture)
         var file = await PickFileAsync(fixture, filePicker);
 
         Assert.Equal(["id"], file.Select(member => member.Key));
-        Assert.Equal(FileType.Pbix, filePicker.FileType);
+        Assert.Equal([FileType.Pbix], filePicker.FileTypes);
     }
 
     [Fact]

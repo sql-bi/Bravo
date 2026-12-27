@@ -105,6 +105,17 @@ public sealed class VpaxFileTests : IDisposable
     }
 
     [Fact]
+    public void Save_ObfuscatesOvpaxFile()
+    {
+        var path = Path.Combine(_folder.Path, "Sales.ovpax");
+
+        VpaxFile.Save(path, SampleVpaxFile.CreateContent(), TestContext.Current.CancellationToken);
+
+        using var file = File.OpenRead(path);
+        Assert.NotEqual("Sales", Assert.Single(VpaxFile.Read(file).Value.Tables).Name);
+    }
+
+    [Fact]
     public void Save_KeepsTablesThatPageHides()
     {
         var content = SampleVpaxFile.CreateContent();
@@ -182,6 +193,20 @@ public sealed class VpaxFileTests : IDisposable
         var result = VpaxFile.Save(path, SampleVpaxFile.CreateContent(), TestContext.Current.CancellationToken);
 
         Assert.Equal("analyze-model/save-failed", result.Error?.Code);
+    }
+
+    [Fact]
+    public void ValidatePath_RefusesOnlyObfuscatedFileWithDictionary()
+    {
+        File.WriteAllText(Path.Combine(_folder.Path, "Sales.ovpax.dict"), "");
+        File.WriteAllText(Path.Combine(_folder.Path, "Sales.vpax.dict"), "");
+
+        var result = VpaxFile.ValidatePath(Path.Combine(_folder.Path, "Sales.ovpax"));
+
+        Assert.Equal("analyze-model/dictionary-exists", result.Error?.Code);
+        Assert.True(VpaxFile.ValidatePath(Path.Combine(_folder.Path, "Sales 2.ovpax")).IsSuccess);
+        // A plain file has no dictionary.
+        Assert.True(VpaxFile.ValidatePath(_path).IsSuccess);
     }
 
     private static byte[] CreateDamagedPackage()

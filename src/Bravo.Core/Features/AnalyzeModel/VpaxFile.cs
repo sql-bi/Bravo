@@ -1,14 +1,21 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Xml;
 using Bravo.Core.Features.AnalyzeModel.DataModel;
+using Bravo.Core.Files;
 using Dax.Vpax.Tools;
 
 namespace Bravo.Core.Features.AnalyzeModel;
 
 internal static class VpaxFile
 {
+    /// <summary>
+    /// Gets the types of file that <see cref="Save"/> writes. The extension of the path decides which one.
+    /// </summary>
+    public static IReadOnlyList<FileType> FileTypes { get; } = [FileType.Vpax, FileType.ObfuscatedVpax];
+
     public static Result<Model> Read(Stream stream)
     {
         try
@@ -42,6 +49,11 @@ internal static class VpaxFile
     /// </summary>
     public static Result Save(string path, VpaxTools.VpaxContent content, CancellationToken cancellationToken)
     {
+        if (FileType.ObfuscatedVpax.Matches(path))
+        {
+            return new ObfuscatedVpaxFile(path).Save(content.DaxModel, cancellationToken);
+        }
+
         // Create the whole package in memory, so that an error here leaves the old file as it was.
         using var package = new MemoryStream();
         var view = new Dax.ViewVpaExport.Model(content.DaxModel);
@@ -60,5 +72,16 @@ internal static class VpaxFile
         {
             return AnalyzeModelErrors.SaveFailed(exception);
         }
+    }
+
+    /// <summary>
+    /// Determines whether <see cref="Save"/> can use this path. It can't use the path of an obfuscated file that
+    /// already has a dictionary.
+    /// </summary>
+    public static Result ValidatePath(string path)
+    {
+        var hasDictionary = FileType.ObfuscatedVpax.Matches(path) && new ObfuscatedVpaxFile(path).HasDictionary;
+
+        return hasDictionary ? AnalyzeModelErrors.DictionaryExists : Result.Success;
     }
 }

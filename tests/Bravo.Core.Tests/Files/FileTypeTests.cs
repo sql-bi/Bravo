@@ -27,4 +27,14 @@ public sealed class FileTypeTests
     {
         Assert.Equal(expected, FileType.Vpax.AddExtension(path));
     }
+
+    [Fact]
+    public void ObfuscatedVpax_DiffersFromVpax()
+    {
+        // The extension tells people and other tools whether a file shows the real names.
+        Assert.Equal(".ovpax", FileType.ObfuscatedVpax.Extension);
+        Assert.False(FileType.ObfuscatedVpax.Matches("Sales.vpax"));
+        Assert.False(FileType.Vpax.Matches("Sales.ovpax"));
+        Assert.Equal("Sales.vpax.ovpax", FileType.ObfuscatedVpax.AddExtension("Sales.vpax"));
+    }
 }

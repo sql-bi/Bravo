@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
 using Bravo.Core.Files;
 
 namespace Bravo.Host.Files;
@@ -22,11 +24,11 @@ internal sealed class PickedFiles
 
     /// <summary>
     /// Removes a file and returns its path, or <see langword="null"/> if the ID is unknown or was already used. Also
-    /// returns <see langword="null"/> for a file of another type, so that the page can't save over a file that the user
-    /// picked to open.
+    /// returns <see langword="null"/> for a file of any type other than the given ones, so that the page can't save over
+    /// a file that the user picked to open.
     /// </summary>
-    public string? Take(Guid id, FileType fileType)
+    public string? Take(Guid id, params IReadOnlyList<FileType> fileTypes)
     {
-        return _paths.TryRemove(id, out var path) && fileType.Matches(path) ? path : null;
+        return _paths.TryRemove(id, out var path) && fileTypes.Any(fileType => fileType.Matches(path)) ? path : null;
     }
 }

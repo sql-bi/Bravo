@@ -1,5 +1,8 @@
-﻿using System.Threading;
+﻿using System;
+using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Bravo.Core;
 using Bravo.Core.Files;
 
 namespace Bravo.Tests.Shared;
@@ -15,29 +18,32 @@ internal sealed class FakeFilePicker : IFilePicker
 
     public int Count => _count;
 
-    public FileType? FileType { get; private set; }
+    public IReadOnlyList<FileType> FileTypes { get; private set; } = [];
 
     public string? SuggestedName { get; private set; }
 
     public Task Opened => _opened.Task;
 
+    /// <summary>
+    /// Gets the check that the save dialog runs on the path that the user chose.
+    /// </summary>
+    public Func<string, Result>? Validate { get; private set; }
+
     public Task<string?> PickFileAsync(FileType fileType, CancellationToken cancellationToken)
     {
-        FileType = fileType;
-        Interlocked.Increment(ref _count);
-        _opened.TrySetResult();
-
-        return _path.Task.WaitAsync(cancellationToken);
+        return PickAsync([fileType], cancellationToken);
     }
 
     public Task<string?> PickSaveFileAsync(
-        FileType fileType,
+        IReadOnlyList<FileType> fileTypes,
         string suggestedName,
+        Func<string, Result> validate,
         CancellationToken cancellationToken)
     {
         SuggestedName = suggestedName;
+        Validate = validate;
 
-        return PickFileAsync(fileType, cancellationToken);
+        return PickAsync(fileTypes, cancellationToken);
     }
 
     /// <summary>
@@ -46,5 +52,14 @@ internal sealed class FakeFilePicker : IFilePicker
     public void Close(string? path)
     {
         _path.SetResult(path);
+    }
+
+    private Task<string?> PickAsync(IReadOnlyList<FileType> fileTypes, CancellationToken cancellationToken)
+    {
+        FileTypes = fileTypes;
+        Interlocked.Increment(ref _count);
+        _opened.TrySetResult();
+
+        return _path.Task.WaitAsync(cancellationToken);
     }
 }

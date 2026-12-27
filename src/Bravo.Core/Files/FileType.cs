@@ -5,6 +5,8 @@ namespace Bravo.Core.Files;
 
 internal sealed record FileType(string Name, string Extension)
 {
+    public static FileType ObfuscatedVpax { get; } = new("Obfuscated VPAX", ".ovpax");
+
     public static FileType Pbix { get; } = new("PBIX", ".pbix");
 
     public static FileType Vpax { get; } = new("VPAX", ".vpax");

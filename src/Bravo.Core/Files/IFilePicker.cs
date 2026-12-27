@@ -1,4 +1,6 @@
-﻿using System.Threading;
+﻿using System;
+using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Bravo.Core.Files;
@@ -16,9 +18,19 @@ internal interface IFilePicker
     Task<string?> PickFileAsync(FileType fileType, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Asks the user where to save a file of the given type. Returns its path, which always has the extension of that
-    /// type, or <see langword="null"/> if the user cancels. If the file exists, the user has agreed to replace it.
-    /// Canceling the call doesn't close a dialog that is already open.
+    /// Asks the user where to save a file and which of the given types to use. Returns the path, which always has the
+    /// extension of the type that the user chose, or <see langword="null"/> if the user cancels. If the file exists,
+    /// the user has agreed to replace it. Canceling the call doesn't close a dialog that is already open.
     /// </summary>
-    Task<string?> PickSaveFileAsync(FileType fileType, string suggestedName, CancellationToken cancellationToken);
+    /// <param name="fileTypes">The types that the user can choose from. The first one is the default.</param>
+    /// <param name="suggestedName">The name that the dialog suggests, without an extension.</param>
+    /// <param name="validate">
+    /// Checks the path that the user chose. If it returns an error, the dialog shows its message and stays open.
+    /// </param>
+    /// <param name="cancellationToken">A token to cancel the call.</param>
+    Task<string?> PickSaveFileAsync(
+        IReadOnlyList<FileType> fileTypes,
+        string suggestedName,
+        Func<string, Result> validate,
+        CancellationToken cancellationToken);
 }

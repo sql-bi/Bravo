@@ -74,7 +74,11 @@ internal static class AnalyzeModelEndpoints
             return fileName.Error.ToBadRequest();
         }
 
-        var path = await filePicker.PickSaveFileAsync(FileType.Vpax, fileName.Value, cancellationToken);
+        var path = await filePicker.PickSaveFileAsync(
+            VpaxFile.FileTypes,
+            fileName.Value,
+            VpaxFile.ValidatePath,
+            cancellationToken);
 
         return path is null
             ? TypedResults.NoContent()
@@ -91,7 +95,7 @@ internal static class AnalyzeModelEndpoints
         DesktopReportProvider reportProvider,
         CancellationToken cancellationToken)
     {
-        var path = pickedFiles.Take(fileId, FileType.Vpax);
+        var path = pickedFiles.Take(fileId, VpaxFile.FileTypes);
         if (path is null)
         {
             return TypedResults.NotFound();
