@@ -44,6 +44,7 @@ public sealed class DesktopReportPageTests : IAsyncLifetime
 
         Assert.False(await webView.HasStateAsync(SyncButton, "hidden"));
         Assert.True(await webView.HasStateAsync(BadgeOfClosedReport, "hidden"));
+        Assert.True(await webView.HasStateAsync(".analyze-model .readonly.badge", "hidden"));
     });
 
     [Fact]

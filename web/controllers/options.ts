@@ -83,8 +83,6 @@ export interface FormatDaxOptions {
     lineBreakStyle: DaxLineBreakStyle
     autoLineBreakStyle: DaxLineBreakStyle
     spacingStyle: DaxFormatterSpacingStyle
-    listSeparator?: string
-    decimalSeparator?: string
     includeTimeIntelligence?: boolean
 }
 

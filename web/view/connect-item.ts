@@ -7,6 +7,7 @@ import { Utils, _ } from '../helpers/utils';
 import { i18n } from '../model/i18n'; 
 import { strings } from '../model/strings';
 import { Connect } from './connect';
+import { CopyError } from './copy-error';
 
 export class ConnectMenuItem {
 
@@ -32,7 +33,7 @@ export class ConnectMenuItem {
                 <div>
                     <p>${message}</p>
                     ${ copy ? `
-                        <p><span class="copy-error link">${i18n(strings.copyErrorDetails)}</span></p>
+                        <p>${CopyError.html()}</p>
                     ` : ""}
                     ${ retry ? `
                         <div id="${retryId}" class="button button-alt">${i18n(strings.errorRetry)}</div>
@@ -48,16 +49,7 @@ export class ConnectMenuItem {
             }); 
         }
         if (copy) {
-            _(".copy-error", element).addEventListener("click", e =>{
-                e.preventDefault();
-                navigator.clipboard.writeText(message);
-
-                let ctrl = <HTMLElement>e.currentTarget;
-                ctrl.innerText = i18n(strings.copiedErrorDetails);
-                window.setTimeout(() => {
-                    ctrl.innerText = i18n(strings.copyErrorDetails);
-                }, 1500);
-            });
+            CopyError.listen(element, message);
         }
         this.dialog.okButton.toggleAttr("disabled", true);
     }

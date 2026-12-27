@@ -9,6 +9,7 @@ import { app } from '../main';
 import { AppError, AppErrorType } from '../model/exceptions';
 import { i18n } from '../model/i18n'; 
 import { strings } from '../model/strings';
+import { CopyError } from './copy-error';
 import { Dialog } from './dialog';
 
 
@@ -42,7 +43,7 @@ export class ErrorAlert extends Dialog {
                 ${this.error.traceId ? `<br> ${i18n(strings.traceId)}: ${this.error.traceId}` : ""}
             </p>
 
-            <p><span class="copy-error link">${i18n(strings.copyErrorDetails)}</span></p>
+            <p>${CopyError.html()}</p>
         `;
         this.body.insertAdjacentHTML("beforeend", html);
 
@@ -50,16 +51,7 @@ export class ErrorAlert extends Dialog {
         if (Utils.Obj.isString(this.error.details))
             _(".details-text", this.body).textContent = this.error.details;
 
-        _(".copy-error", this.element).addEventListener("click", e =>{
-            e.preventDefault();
-            navigator.clipboard.writeText(this.error.toString(true, true, true, true));
-
-            let ctrl = <HTMLElement>e.currentTarget;
-            ctrl.innerText = i18n(strings.copiedErrorDetails);
-            window.setTimeout(() => {
-                ctrl.innerText = i18n(strings.copyErrorDetails);
-            }, 1500);
-        });
+        CopyError.listen(this.element, this.error.toString(true, true, true, true));
 
         return super.show();
     }

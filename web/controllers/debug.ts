@@ -45,7 +45,7 @@ export class Debug {
         let genericError = AppError.InitFromResponseStatus(Utils.ResponseStatusCode.InternalError, null, false);
 
         switch (action) {
-            case "#api/FormatDax":
+            case "#api/dax/format":
                 return new Promise((resolve, reject) => {
                     setTimeout(() => {
                         reject(genericError);

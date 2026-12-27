@@ -22,6 +22,10 @@ export const settingsReadFailedProblem = "https://docs.sqlbi.com/bravo/problems/
 
 // The localized message for each type of problem that the API reports.
 const problemMessages: Dic<strings> = {
+    "https://docs.sqlbi.com/bravo/problems/format-dax/not-connected": strings.errorFormatDaxNotConnected,
+    "https://docs.sqlbi.com/bravo/problems/format-dax/not-responding": strings.errorFormatDaxNotResponding,
+    "https://docs.sqlbi.com/bravo/problems/format-dax/proxy-authentication-required": strings.errorFormatDaxProxyAuthenticationRequired,
+    "https://docs.sqlbi.com/bravo/problems/format-dax/service-unavailable": strings.errorFormatDaxServiceUnavailable,
     "https://docs.sqlbi.com/bravo/problems/links/open-failed": strings.errorLinkOpenFailed,
     "https://docs.sqlbi.com/bravo/problems/links/untrusted-site": strings.errorLinkUntrustedSite,
     "https://docs.sqlbi.com/bravo/problems/policies/read-failed": strings.errorPoliciesReadFailed,

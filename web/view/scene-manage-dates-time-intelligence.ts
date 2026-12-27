@@ -106,7 +106,7 @@ export class ManageDatesSceneTimeIntelligence extends ManageDatesScenePane {
         this.doc.measures
             .sort((a, b) => a.name.localeCompare(b.name))
             .forEach(measure => {
-                if (measure.tableName in branches && !measure.isManageDatesTimeIntelligence) {
+                if (measure.tableName in branches && !measure.isCreatedByManageDates) {
                     branches[measure.tableName]._children.push({
                         id: measure.name,
                         name: measure.name,

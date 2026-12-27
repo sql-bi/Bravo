@@ -70,6 +70,7 @@ export enum strings {
     daxFormatterFormat,
     daxFormatterFormatDisabled,
     daxFormatterFormattedCode,
+    daxFormatterMeasureTooLong,
     daxFormatterOriginalCode,
     daxFormatterPreviewAllButton,
     daxFormatterPreviewButton,
@@ -130,6 +131,10 @@ export enum strings {
     errorExportDataFileError,
     errorFileNotReadable,
     errorFileTooLarge,
+    errorFormatDaxNotConnected,
+    errorFormatDaxNotResponding,
+    errorFormatDaxProxyAuthenticationRequired,
+    errorFormatDaxServiceUnavailable,
     
     errorGetEnvironments,
     errorLinkOpenFailed,

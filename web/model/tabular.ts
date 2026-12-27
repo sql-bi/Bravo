@@ -4,6 +4,8 @@
  * https://www.sqlbi.com
 */
 
+import { FormatOptions } from '../controllers/host';
+
 export interface TabularDatabase {
     model: TabularDatabaseInfo
     measures: TabularMeasure[]
@@ -15,17 +17,8 @@ export interface TabularDatabaseModel {
     columns: TabularColumn[]
     tables: TabularTable[]
 }
-export interface TabularDatabaseServer {
-    compatibilityLevel?: number
-    serverName?: string
-    serverVersion?: string
-    serverEdition?: number
-    serverMode?: number 
-    serverLocation?: number
-}
-export interface TabularDatabaseInfo extends TabularDatabaseServer, TabularDatabaseModel {
+export interface TabularDatabaseInfo extends TabularDatabaseModel {
     etag?:	string
-    name?: string
     culture?: string
     tablesCount?: number
     columnsCount: number
@@ -65,7 +58,7 @@ export interface TabularMeasure {
     displayFolder?: string
     lineBreakStyle?: DaxLineBreakStyle
     isHidden?: boolean
-    isManageDatesTimeIntelligence?: boolean
+    isCreatedByManageDates?: boolean
 }
 
 export interface DaxError {
@@ -83,6 +76,7 @@ export enum DaxLineBreakStyle {
 
 export interface FormattedMeasure extends TabularMeasure {
     errors?: DaxError[]
+    options: FormatOptions // The ones that the service used
 }
 
 export function daxName(tableName: string, columnName: string) {

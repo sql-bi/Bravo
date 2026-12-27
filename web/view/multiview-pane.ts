@@ -93,6 +93,12 @@ export class MultiViewPane extends View {
         this.updateSplit();
     }
 
+    // Brings a pane to the front when only one is visible.
+    showPane(id: string) {
+        if (this.mode == MultiViewPaneMode.Tabs)
+            this.menu.select(id);
+    }
+
     updateSplit() {
         this.destroySplit();
         if (this.mode != MultiViewPaneMode.Tabs) {

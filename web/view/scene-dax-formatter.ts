@@ -3,7 +3,7 @@
  * Copyright (c) SQLBI corp. - All rights reserved.
  * https://www.sqlbi.com
 */
-import { host, optionsController, telemetry, themeController } from '../main';
+import { app, host, optionsController, telemetry, themeController } from '../main';
 import { i18n } from '../model/i18n'; 
 import { Tabulator  } from 'tabulator-tables';
 import { Dic, Utils, _, __ } from '../helpers/utils';
@@ -17,7 +17,7 @@ import * as sanitizeHtml from 'sanitize-html';
 import { DocScene } from './scene-doc';
 import { LoaderScene } from './scene-loader';
 import { ErrorScene } from './scene-error';
-import { FormatDaxRequest, FormatDaxRequestOptions, UpdatePBICloudDatasetRequest, UpdatePBIDesktopReportRequest } from '../controllers/host';
+import { FormatOptions, UpdatePBICloudDatasetRequest, UpdatePBIDesktopReportRequest } from '../controllers/host';
 import { SuccessScene } from './scene-success';
 import { AppError, AppProblem } from '../model/exceptions';
 import { ClientOptionsFormattingRegion, DaxFormatterLineStyle, DaxFormatterSpacingStyle } from '../controllers/options';
@@ -25,9 +25,21 @@ import { PageType } from '../controllers/page';
 import { MultiViewPane, MultiViewPaneMode, ViewPane } from './multiview-pane';
 import { DaxEditor } from './dax-editor';
 import { Confirm } from './confirm';
+import { CopyError } from './copy-error';
 import { DialogResponse } from './dialog';
 
 export class DaxFormatterScene extends DocScene {
+
+    // www.daxformatter.com refuses an address of about 8,130 characters.
+    static MAX_ADDRESS_LENGTH = 8000;
+
+    // The options that need new previews. The style of the line breaks changes only what Bravo writes to a model.
+    static PREVIEW_OPTION_EVENTS = [
+        "customOptions.formatting.preview.change",
+        "customOptions.formatting.region.change",
+        "customOptions.formatting.daxFormatter.lineStyle.change",
+        "customOptions.formatting.daxFormatter.spacingStyle.change"
+    ];
 
     table: Tabulator;
     
@@ -41,14 +53,21 @@ export class DaxFormatterScene extends DocScene {
     formatButton: HTMLElement;
     activeMeasure: TabularMeasure;
     previewing: Dic<boolean> = {};
+    // Why the last request for previews failed, until the next one.
+    previewFailure: { error: AppError, measures: TabularMeasure[] } | null = null;
 
     showMeasuresWithErrorsOnly = false;
 
     get formattableMeasures(): TabularMeasure[] {
         if (!optionsController.options.customOptions.formatting.daxFormatter.includeTimeIntelligence) {
-            return this.doc.measures.filter(measure => !measure.isManageDatesTimeIntelligence);
+            return this.doc.measures.filter(measure => !measure.isCreatedByManageDates);
         }
         return this.doc.measures;
+    }
+
+    // Closing a tab removes its pages from the document, but doesn't destroy them.
+    get isTabClosed(): boolean {
+        return !this.element.isConnected;
     }
 
     get canFormat(): boolean {
@@ -146,23 +165,7 @@ export class DaxFormatterScene extends DocScene {
                         }
                     ]);
                 },
-                onChange: element => {
-                    if (this.formattedEditor) {
-                        if (this.activeMeasure) {
-                            const key = daxName(this.activeMeasure.tableName, this.activeMeasure.name);
-                            if (key in this.doc.formattedMeasures) {
-                                this.togglePreviewOverlay(false);
-                                this.updateEditor(this.formattedEditor, this.doc.formattedMeasures[key]);
-                            } else if (key in this.previewing) {
-                                this.updateEditor(this.formattedEditor);
-                                this.renderPreviewLoading();
-                            } else {
-                                this.updateEditor(this.formattedEditor);
-                                this.renderPreviewOverlay();
-                            }
-                        } 
-                    }
-                }
+                onChange: () => this.renderPreview()
             }
         }, optionsController.options.customOptions.formatting.previewLayout, optionsController.options.customOptions.sizes.formatDax);
 
@@ -179,7 +182,38 @@ export class DaxFormatterScene extends DocScene {
         this.listen();
     }
 
+    show() {
+        super.show();
+
+        // The measures may have changed while the user was on another page.
+        if (this.table)
+            this.maybeAutoGenerateFormattedPreview();
+    }
+
+    // Shows what there is about the open measure: its preview, or why there isn't one.
+    renderPreview() {
+        if (!this.activeMeasure) return;
+
+        const key = daxName(this.activeMeasure.tableName, this.activeMeasure.name);
+        if (key in this.doc.formattedMeasures) {
+            this.togglePreviewOverlay(false);
+            this.updateEditor(this.formattedEditor, this.doc.formattedMeasures[key]);
+            return;
+        }
+
+        this.updateEditor(this.formattedEditor);
+        if (key in this.previewing)
+            this.renderPreviewLoading();
+        else if (this.previewFailure?.measures.includes(this.activeMeasure))
+            this.renderPreviewError();
+        else
+            this.renderPreviewOverlay();
+    }
+
     renderPreviewOverlay() {
+        // Another tab may show the same switch, and a label would turn on the first one in the document.
+        const switchId = Utils.DOM.uniqueId();
+
         let html = `
             <div class="gen-preview-action">
                 ${i18n(strings.daxFormatterPreviewDesc)} 
@@ -190,48 +224,38 @@ export class DaxFormatterScene extends DocScene {
                     <span class="gen-preview-all button button-alt">${i18n(strings.daxFormatterPreviewAllButton)}</span>
                 </div>
                 
-                <label class="switch"><input type="checkbox" id="gen-preview-auto-option" ${optionsController.options.customOptions.formatting.preview ? "checked" : ""}><span class="slider"></span></label> <label for="gen-preview-auto-option">${i18n(strings.daxFormatterAutoPreviewOption)}</label>
+                <label class="switch"><input type="checkbox" id="${switchId}" class="automatic-preview" ${optionsController.options.customOptions.formatting.preview ? "checked" : ""}><span class="slider"></span></label> <label for="${switchId}">${i18n(strings.daxFormatterAutoPreviewOption)}</label>
             </div>
         `;
         this.previewOverlay.innerHTML = html;
         this.togglePreviewOverlay(true);
     }
 
-    renderPreviewError(error: AppError, retry?: () => void) {
+    renderPreviewError() {
 
-        this.previewing = {};
-        const retryId = Utils.DOM.uniqueId();
+        const { error, measures } = this.previewFailure;
 
         this.previewOverlay.innerHTML = `
             <div class="notice">
                 <div>
-                    <p>${error.toString()}</p>
-                    <p><span class="copy-error link">${i18n(strings.copyErrorDetails)}</span></p>
-                    ${ retry ? `
-                        <div id="${retryId}" class="button button-alt">${i18n(strings.errorRetry)}</div>
-                    ` : ""}
+                    <p>${error.message}</p>
+                    <p class="details-text"></p>
+                    <p>${CopyError.html()}</p>
+                    <div class="retry-preview button button-alt">${i18n(strings.errorRetry)}</div>
                 </div>
             </div>
         `;
         this.togglePreviewOverlay(true);
 
-        _(".copy-error", this.element).addEventListener("click", e =>{
+        // The details are the technical message of the error's cause, so they're shown as text, never as markup.
+        _(".details-text", this.previewOverlay).textContent = error.details ?? "";
+
+        CopyError.listen(this.previewOverlay, error.toString(true, true, true, true));
+
+        _(".retry-preview", this.previewOverlay).addEventListener("click", e => {
             e.preventDefault();
-            navigator.clipboard.writeText(error.toString(true, true, true));
-
-            let ctrl = <HTMLElement>e.currentTarget;
-            ctrl.innerText = i18n(strings.copiedErrorDetails);
-            window.setTimeout(() => {
-                ctrl.innerText = i18n(strings.copyErrorDetails);
-            }, 1500);
+            this.generateFormattedPreview(measures);
         });
-
-        if (retry) {
-            _(`#${retryId}`, this.element).addEventListener("click", e => {
-                e.preventDefault();
-                retry();
-            }); 
-        }
     }
 
     togglePreviewOverlay(toggle: boolean) {
@@ -245,49 +269,87 @@ export class DaxFormatterScene extends DocScene {
         this.togglePreviewOverlay(true);
     }
 
+    // Sends the measures without a click only while the user is on this page, and only if a preview is missing or out of
+    // date.
     maybeAutoGenerateFormattedPreview() {
-        if (optionsController.options.customOptions.formatting.preview) {
-            this.generateFormattedPreview(this.formattableMeasures);
-        }
+        // "Close others" shows some tabs for an instant before it closes them, so wait until it has finished.
+        window.setTimeout(() => {
+            if (this.needsAutomaticPreview())
+                this.generateFormattedPreview(this.formattableMeasures);
+        }, 0);
     }
 
-    generateFormattedPreview(measures: TabularMeasure[]) {
+    needsAutomaticPreview(): boolean {
+        if (!optionsController.options.customOptions.formatting.preview) return false;
+
+        const isVisible = (this.element.getClientRects().length > 0);
+        if (!isVisible || !Utils.Obj.isEmpty(this.previewing)) return false;
+
+        const measures = this.formattableMeasures;
+        if (!measures.length) return false;
+
+        const options = this.getFormatOptions(measures);
+        return measures.some(measure => !this.doc.hasPreview(measure, options));
+    }
+
+    async generateFormattedPreview(measures: TabularMeasure[]) {
 
         if (!measures.length || !measures[0]) return;
 
-        this.renderPreviewLoading();
-
-        measures.forEach(measure => {
-            this.previewing[daxName(measure.tableName, measure.name)] = true;
+        const docMeasures = this.doc.measures;
+        const keys = measures.map(measure => daxName(measure.tableName, measure.name));
+        keys.forEach(key => {
+            this.previewing[key] = true;
         });
+        this.previewFailure = null;
 
+        if (this.activeMeasure)
+            this.renderPreviewLoading();
+        else
+            this.togglePreview(false);
         this.updateMeasuresStatus();
 
-        host.formatDax(this.getFormatDaxRequest(measures))
-            .then(formattedMeasures => {
-                
-                formattedMeasures.forEach(measure => {
-                    let measureKey = daxName(measure.tableName, measure.name);
-                    this.doc.formattedMeasures[measureKey] = measure;
-                    delete this.previewing[measureKey];
+        let formattedMeasures: FormattedMeasure[] = [];
+        let failure: AppError = null;
+        try {
+            formattedMeasures = await host.formatDax(measures, this.getFormatOptions(measures), this.doc.source);
+        } catch (error) {
+            failure = error;
+        }
 
-                    if (this.activeMeasure && measureKey == daxName(this.activeMeasure.tableName, this.activeMeasure.name)) {
-                        this.togglePreviewOverlay(false);
-                        this.updateEditor(this.formattedEditor, measure);
-                    }
-                });
-                this.togglePreviewOverlay(false);
-            })
-            .catch((error: AppError) => {
+        if (this.isTabClosed) return;
 
-                this.renderPreviewError(error, ()=>{
-                    this.generateFormattedPreview(measures);
-                });
-            })
-            .finally(() => {
-                this.updateMeasuresStatus();
-                this.updateSummary();
+        keys.forEach(key => {
+            delete this.previewing[key];
+        });
+
+        // If a synchronization has replaced the measures in the meantime, this outcome is about the old ones.
+        if (this.doc.measures === docMeasures) {
+            // An option may have removed some of the measures from the list, and "Retry" must not send them.
+            const listedMeasures = new Set(this.formattableMeasures);
+            const measuresToRetry = measures.filter(measure => listedMeasures.has(measure));
+            const canRetry = (failure !== null && measuresToRetry.length > 0);
+            this.previewFailure = (canRetry ? { error: failure, measures: measuresToRetry } : null);
+            formattedMeasures.forEach((measure, index) => {
+                this.doc.formattedMeasures[keys[index]] = measure;
             });
+        }
+        this.updateMeasuresStatus();
+        this.updateSummary();
+
+        if (this.previewFailure) {
+            this.showPreviewFailure();
+        } else {
+            this.renderPreview();
+            // An option or a measure may have changed in the meantime.
+            this.maybeAutoGenerateFormattedPreview();
+        }
+    }
+
+    showPreviewFailure() {
+        this.togglePreview(true);
+        this.previewPane.showPane("formatted");
+        this.renderPreviewError();
     }
 
     togglePreview(toggle: boolean) {
@@ -305,7 +367,10 @@ export class DaxFormatterScene extends DocScene {
         }
 
         this.activeMeasure = null;
-        this.togglePreview(false);
+        if (this.previewFailure)
+            this.showPreviewFailure();
+        else
+            this.togglePreview(false);
 
         this.formatButton.toggleAttr("disabled", true);
     }
@@ -320,13 +385,6 @@ export class DaxFormatterScene extends DocScene {
             try {
                 this.table.redraw(true);
             } catch(ignore) {};
-
-            let rows = this.table.getRows("active");
-            rows.forEach(row => { 
-                if ("reformat" in row) { // This is a bug has been reported here: https://github.com/olifolkerd/tabulator/issues/3580
-                    row.reformat();
-                }
-            });
 
             if (!Utils.Obj.isEmpty(this.doc.formattedMeasures))
                 canFilter = true;
@@ -391,11 +449,7 @@ export class DaxFormatterScene extends DocScene {
                     } else if (status == MeasureStatus.Formatted) {
                         return `<div class="icon icon-completed" title="${i18n(strings.columnMeasureFormatted)}"></div>`;
                     } else {
-                        if (optionsController.options.customOptions.formatting.preview) {
-                            return `<div class="loader"></div>`;
-                        } else {
-                            return "";
-                        }
+                        return "";
                     }
                 }, 
                 sorter: (a, b, aRow, bRow, column, dir, sorterParams) => {
@@ -493,6 +547,7 @@ export class DaxFormatterScene extends DocScene {
     update() {
         if (!super.update()) return false;
 
+        this.previewFailure = null;
         this.updateTable(false);
         this.maybeAutoGenerateFormattedPreview();
 
@@ -521,7 +576,7 @@ export class DaxFormatterScene extends DocScene {
         _(".summary p", this.element).innerHTML = i18n(summary.analyzable ? strings.daxFormatterSummary : strings.daxFormatterSummaryNoAnalysis, summary);
     }
 
-    getFormatDaxRequest(measures: TabularMeasure[]): FormatDaxRequest {
+    getFormatOptions(measures: TabularMeasure[]): FormatOptions {
 
         // Set separators according to the region
         const separators: {[key: string]: string[]}  = {
@@ -544,22 +599,13 @@ export class DaxFormatterScene extends DocScene {
             region = lastR;
         }
 
-        let formatOptions = <FormatDaxRequestOptions>Utils.Obj.clone(optionsController.options.customOptions.formatting.daxFormatter);
-        formatOptions.listSeparator = separators[region][0];
-        formatOptions.decimalSeparator = separators[region][1];
-        formatOptions.autoLineBreakStyle = this.doc.model.autoLineBreakStyle;
-
-        formatOptions.databaseName = this.doc.model.name;
-        formatOptions.compatibilityLevel = this.doc.model.compatibilityLevel;
-        formatOptions.serverName = this.doc.model.serverName;
-        formatOptions.serverVersion = this.doc.model.serverVersion;
-        formatOptions.serverEdition = this.doc.model.serverEdition;
-        formatOptions.serverMode = this.doc.model.serverMode;
-        formatOptions.serverLocation = this.doc.model.serverLocation;
+        const daxFormatterOptions = optionsController.options.customOptions.formatting.daxFormatter;
 
         return {
-            options: formatOptions,
-            measures: measures
+            useShortLines: (daxFormatterOptions.lineStyle == DaxFormatterLineStyle.ShortLine),
+            skipSpaceAfterFunctions: (daxFormatterOptions.spacingStyle == DaxFormatterSpacingStyle.NoSpaceAfterFunction),
+            listSeparator: separators[region][0],
+            decimalSeparator: separators[region][1]
         };
     }
 
@@ -588,7 +634,7 @@ export class DaxFormatterScene extends DocScene {
             this.splice(errorScene);
         };
 
-        host.formatDax(this.getFormatDaxRequest(measures))
+        host.formatDax(measures, this.getFormatOptions(measures), this.doc.source)
             .then(formattedMeasures => {
 
                 // Update model's formatted measures
@@ -781,33 +827,19 @@ export class DaxFormatterScene extends DocScene {
             telemetry.track("Format DAX: Preview All");
         });
 
-        this.element.addLiveEventListener("change", "#gen-preview-auto-option", (e, element) => {
+        this.element.addLiveEventListener("change", ".automatic-preview", (e, element) => {
             e.preventDefault();
             optionsController.update("customOptions.formatting.preview", (<HTMLInputElement>element).checked);
+            // Leave the user a moment to turn it off again.
             window.setTimeout(() => {
-                this.generateFormattedPreview(this.formattableMeasures);
+                this.maybeAutoGenerateFormattedPreview();
             }, 300);
         });
 
-        optionsController.on("customOptions.formatting.preview.change", (changedOptions: any) => {
-            this.maybeAutoGenerateFormattedPreview();
-        });
-        optionsController.on("customOptions.formatting.region.change", (changedOptions: any) => {
-            this.maybeAutoGenerateFormattedPreview();
-        });
-        optionsController.on("customOptions.formatting.daxFormatter.spacingStyle.change", (changedOptions: any) => {
-            this.maybeAutoGenerateFormattedPreview();
-        });
-        optionsController.on("customOptions.formatting.daxFormatter.lineStyle.change", (changedOptions: any) => {
-            this.maybeAutoGenerateFormattedPreview();
-        });
-        optionsController.on("customOptions.formatting.daxFormatter.lineBreakStyle.change", (changedOptions: any) => {
-            this.maybeAutoGenerateFormattedPreview();
-        });
-        optionsController.on("customOptions.formatting.daxFormatter.includeTimeIntelligence.change", (changedOptions: any) => {
-            this.updateTable(false);
-            this.updateSummary();
-            this.maybeAutoGenerateFormattedPreview();
+        optionsController.on(DaxFormatterScene.PREVIEW_OPTION_EVENTS, () => this.maybeAutoGenerateFormattedPreview());
+        optionsController.on("customOptions.formatting.daxFormatter.includeTimeIntelligence.change", () => {
+            if (!this.isTabClosed)
+                this.update();
         });
     }
 
@@ -824,14 +856,15 @@ export class DaxFormatterScene extends DocScene {
     }
     
     applyFilters() {
-        if (this.table) {
-            this.table.clearFilter();
+        if (!this.table) return;
 
-            this.table.addFilter(data => this.measuresFilter(data));
-
-            if (this.searchBox.value)
-                this.table.addFilter("name", "like", sanitizeHtml(this.searchBox.value, { allowedTags: [], allowedAttributes: {}}));
+        // Set the filters together, because the table sorts and draws its rows again each time that they change.
+        const filters: any[] = [{ field: (measure: TabularMeasure) => this.measuresFilter(measure) }];
+        if (this.searchBox.value) {
+            const text = sanitizeHtml(this.searchBox.value, { allowedTags: [], allowedAttributes: {} });
+            filters.push({ field: "name", type: "like", value: text });
         }
+        this.table.setFilter(filters);
     }
 
     measuresFilter(measure: TabularMeasure): boolean {
@@ -857,8 +890,11 @@ export class DaxFormatterScene extends DocScene {
 
         let queryString = `fx=${encodeURIComponent(fx)}&r=${formatRegion}&s=${formatSpacing}&l=${formatLine}${themeController.isDark ? "&dark=1" : ""}&cache=${new Date().getTime()}`;
 
-        host.navigateTo(`https://www.daxformatter.com/?${queryString}`);
-
+        const address = `https://www.daxformatter.com/?${queryString}`;
+        if (address.length <= DaxFormatterScene.MAX_ADDRESS_LENGTH)
+            app.openLink(address);
+        else
+            new Alert("measure-too-long", i18n(strings.openWithDaxFormatterCtrlTitle)).show(i18n(strings.daxFormatterMeasureTooLong));
 
         telemetry.track("Format with DAX Formatter");
     }

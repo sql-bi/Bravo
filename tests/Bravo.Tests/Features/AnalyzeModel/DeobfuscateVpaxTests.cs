@@ -79,16 +79,12 @@ public sealed class DeobfuscateVpaxTests(MainFormFixture fixture) : IClassFixtur
 
         await webView.DropFileAsync(SampleVpaxFile.CreateObfuscated().File, "Other.ovpax");
         await webView.WaitUntilAsync($"{OpenTable}?.innerText.includes('Sales') === false");
-        // The tabs react to the pointer, not to a click.
-        await webView.ExecuteScriptAsync(
-            "document.querySelector('.chrome-tab .chrome-tab-drag-handle')"
-                + ".dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))");
+        await webView.ClickTabAsync("Model.ovpax");
 
         await webView.WaitUntilAsync($"{OpenTable}?.innerText.includes('Sales') === true");
     });
 
     [Theory]
-    [InlineData("DaxFormatter")]
     [InlineData("ExportData")]
     [InlineData("ManageDates")]
     public Task OtherPage_OffersNoSync(string page) => RunAsync(async webView =>
@@ -243,10 +239,8 @@ public sealed class DeobfuscateVpaxTests(MainFormFixture fixture) : IClassFixtur
             "document.querySelector('.analyze-model .tabulator-table').innerText.includes('Sales')");
     }
 
-    private Task RunAsync(Func<WebViewControl, Task> test) => UIThread.RunAsync(async () =>
+    private Task RunAsync(Func<WebViewControl, Task> test)
     {
-        using var window = _fixture.CreateWindow();
-
-        await test(await window.ShowHomePageAsync());
-    });
+        return _fixture.RunOnHomePageAsync(test);
+    }
 }

@@ -109,7 +109,7 @@ internal static class WebViewControlExtensions
     /// </summary>
     public static async Task<string?> ReadTextAsync(this WebViewControl webView, string selector)
     {
-        await webView.WaitUntilAsync($"document.querySelector('{selector}') !== null");
+        await webView.WaitForElementAsync(selector);
 
         return await webView.EvaluateAsync($"document.querySelector('{selector}').innerText");
     }
@@ -126,6 +126,16 @@ internal static class WebViewControlExtensions
         var completed = await webView.NavigateAsync(webView.Reload);
 
         Assert.True(completed.IsSuccess);
+    }
+
+    public static Task WaitForElementAsync(this WebViewControl webView, string selector)
+    {
+        return webView.WaitUntilAsync($"document.querySelector('{selector}') !== null");
+    }
+
+    public static Task WaitForRemovalAsync(this WebViewControl webView, string selector)
+    {
+        return webView.WaitUntilAsync($"document.querySelector('{selector}') === null");
     }
 
     public static Task WaitUntilAsync(this WebViewControl webView, string condition)

@@ -5,7 +5,7 @@
 */
 
 import { host } from "../main";
-import { ModelInfo } from '../controllers/host';
+import { FormatOptions, ModelInfo, ModelSource } from '../controllers/host';
 import { Dic, Utils } from '../helpers/utils';
 import { daxName, FormattedMeasure, TabularDatabase, TabularDatabaseFeature, TabularDatabaseFeatureUnsupportedReason, TabularDatabaseInfo, TabularMeasure } from './tabular';
 import { deepEqual } from 'fast-equals';
@@ -35,6 +35,7 @@ export class Doc {
     type: DocType;
     sourceData: File | PBICloudDataset | PBIDesktopReport;
     model: TabularDatabaseInfo;
+    source: ModelSource;
     measures: TabularMeasure[];
     features: [TabularDatabaseFeature, TabularDatabaseFeatureUnsupportedReason];
     formattedMeasures: Dic<FormattedMeasure>;
@@ -91,12 +92,8 @@ export class Doc {
 
             if (response && response.model) {
 
-                // Empty the formatted measures the returned model has some different measures
-                if (!this.formattedMeasures || !this.measures || !deepEqual(response.measures, this.measures))
-                    this.formattedMeasures = {};
-
                 this.model = response.model;
-                this.measures = response.measures;
+                this.setMeasures(response.measures);
                 this.features = [response.features, response.featureUnsupportedReasons];
                 this.loaded = true;
                 this.lastSync = Date.now();
@@ -147,11 +144,39 @@ export class Doc {
 
     private loadModel(model: ModelInfo) {
         this.model = Doc.toTabularDatabaseInfo(model);
-        this.measures = [];
-        this.formattedMeasures = {};
+        this.source = model.source;
+        this.setMeasures(model.measures);
         this.isObfuscated = model.isObfuscated;
+        this.features = this.getFeatures();
         this.loaded = true;
         this.lastSync = Date.now();
+    }
+
+    // Removes the previews only if a measure has changed: other changes, such as a data refresh, leave them valid. If
+    // nothing has changed, the array stays the same too, and that's how a page can tell.
+    private setMeasures(measures: TabularMeasure[]) {
+        if (deepEqual(measures, this.measures)) return;
+
+        this.measures = measures;
+        this.formattedMeasures = {};
+    }
+
+    // What the pages can do with a report or with a VPAX file, and why they can't do the rest.
+    private getFeatures(): [TabularDatabaseFeature, TabularDatabaseFeatureUnsupportedReason] {
+        if (this.type == DocType.pbix) {
+            // Bravo can't write to a model yet, so Format DAX looks as it does for a model that nobody can change.
+            const features = TabularDatabaseFeature.AnalyzeModelAll
+                | TabularDatabaseFeature.FormatDaxPage
+                | TabularDatabaseFeature.FormatDaxSynchronize;
+
+            return [features, TabularDatabaseFeatureUnsupportedReason.None];
+        }
+
+        let features = TabularDatabaseFeature.AnalyzeModelPage | TabularDatabaseFeature.FormatDaxPage;
+        if (this.isObfuscated)
+            features |= TabularDatabaseFeature.AnalyzeModelDeobfuscateVpax | TabularDatabaseFeature.FormatDaxDeobfuscateVpax;
+
+        return [features, TabularDatabaseFeatureUnsupportedReason.MetadataOnly];
     }
 
     // Turns what the API returns into the model that the pages read.
@@ -201,11 +226,16 @@ export class Doc {
         return MeasureStatus.NotAnalyzed;
     }
 
+    // Whether a measure has a preview made with these options.
+    hasPreview(measure: TabularMeasure, options: FormatOptions): boolean {
+        const key = daxName(measure.tableName, measure.name);
+
+        return deepEqual(this.formattedMeasures[key]?.options, options);
+    }
+
     featureSupported(feature: string, pageType?: PageType): [boolean, string] {
 
         if (!this.loaded) return [false, null];
-
-        if (this.type == DocType.vpax || this.type == DocType.pbix) return this.modelFeatureSupported(feature, pageType);
 
         let pageFeaturesPrefixes = {
             [PageType.AnalyzeModel]: "AnalyzeModel",
@@ -257,24 +287,5 @@ export class Doc {
         }
 
         return [supported, reasonMessage];
-    }
-
-    // The API returns only what Analyze Model shows, so the other pages don't support these documents yet.
-    private modelFeatureSupported(feature: string, pageType?: PageType): [boolean, string] {
-        const isReport = (this.type == DocType.pbix);
-
-        switch (pageType) {
-            case PageType.AnalyzeModel:
-                const isSupported = (feature == "Page"
-                    || (feature == "DeobfuscateVpax" && this.isObfuscated)
-                    || (isReport && (feature == "ExportVpax" || feature == "Synchronize")));
-                return [isSupported, ""];
-            case PageType.ManageDates:
-            case PageType.ExportData:
-                // These pages need a live model. Without a reason they show their generic message.
-                return [false, isReport ? "" : i18n(strings.sceneUnsupportedReasonMetadataOnly)];
-            default:
-                return [false, ""];
-        }
     }
 }

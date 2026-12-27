@@ -9,9 +9,9 @@ import { auth, debug, logger } from '../main';
 import { DocType } from '../model/doc';
 import { AppError, AppErrorType, AppProblem } from '../model/exceptions';
 import { PBICloudDataset, PBICloudDatasetConnectionMode } from '../model/pbi-dataset';
-import { FormattedMeasure, TabularDatabase, TabularDatabaseServer, TabularMeasure, TabularTable } from '../model/tabular';
+import { DaxError, FormattedMeasure, TabularDatabase, TabularMeasure, TabularTable } from '../model/tabular';
 import { Account, SignInRequest } from './auth';
-import { DiagnosticLevelType, FormatDaxOptions, Options, Policies } from './options';
+import { DiagnosticLevelType, Options, Policies } from './options';
 import { PBIDesktopReport } from '../model/pbi-report';
 import { ThemeType } from './theme';
 import { i18n } from '../model/i18n';
@@ -56,13 +56,11 @@ export interface HostGetEnvironmentsResponse {
 export interface HostSignInResponse {
     account: Account
 }
-export interface FormatDaxRequest {
-    options: FormatDaxRequestOptions
-    measures: TabularMeasure[]
-}
-
-export interface FormatDaxRequestOptions extends TabularDatabaseServer, FormatDaxOptions {
-    databaseName?: string
+export interface FormatOptions {
+    useShortLines: boolean
+    skipSpaceAfterFunctions: boolean
+    listSeparator: string
+    decimalSeparator: string
 }
 
 export interface UpdatePBIDesktopReportRequest{
@@ -203,6 +201,8 @@ export interface ModelInfo {
     unreferencedColumnCount: number
     isObfuscated: boolean
     tables: TableInfo[]
+    measures: TabularMeasure[]
+    source: ModelSource
 }
 
 export interface TableInfo {
@@ -218,6 +218,17 @@ export interface ColumnInfo {
     totalSize: number
     weight: number
     isReferenced: boolean
+}
+
+// The server and the database that a model comes from. The page only sends it back when it asks to format DAX.
+export interface ModelSource {
+    compatibilityLevel: number
+    serverName?: string
+    serverVersion?: string
+    serverEdition?: string
+    serverMode?: string
+    serverLocation?: string
+    databaseName?: string
 }
 
 // The report to open when the user starts Bravo and the problem to display, if any.
@@ -569,13 +580,21 @@ export class Host {
 
     /* Format DAX */
 
-    formatDax(request: FormatDaxRequest) {
+    // Sends only the expressions, because the service must never get the names of the measures.
+    async formatDax(measures: TabularMeasure[], options: FormatOptions, source: ModelSource) {
         const logSettings: ApiLogSettings = {};
+        const request = {
+            expressions: measures.map(measure => measure.expression),
+            options: options,
+            source: source
+        };
 
-        return <Promise<FormattedMeasure[]>>this.apiCall("api/FormatDax", request, { method: "POST" }, true, logSettings);
+        const results: { expression: string, errors: DaxError[] }[] = await this.apiCall("api/dax/format", request, { method: "POST" }, false, logSettings);
+
+        return results.map((result, index) => <FormattedMeasure>{ ...measures[index], ...result, options: options });
     }
     abortFormatDax(type: DocType) {
-        this.apiAbortByAction(["api/FormatDax", `api/Update${type == DocType.dataset ? "Dataset" : "Report"}`]);
+        this.apiAbortByAction(["api/dax/format", `api/Update${type == DocType.dataset ? "Dataset" : "Report"}`]);
     }
 
     updateModel(request: UpdatePBIDesktopReportRequest | UpdatePBICloudDatasetRequest, type: DocType) {
