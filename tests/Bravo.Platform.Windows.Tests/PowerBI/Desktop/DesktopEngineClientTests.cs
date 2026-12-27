@@ -35,37 +35,37 @@ public sealed class DesktopEngineClientTests : IDisposable
     }
 
     [Fact]
-    public async Task GetDaxModelAsync_ReturnsErrorWhenConnectionFails()
+    public async Task GetVpaxContentAsync_ReturnsErrorWhenConnectionFails()
     {
-        var daxModel = await _engineClient.GetDaxModelAsync(
+        var content = await _engineClient.GetVpaxContentAsync(
             s_unreachableInstance,
             TestContext.Current.CancellationToken);
 
-        Assert.Equal("power-bi/desktop/connection-failed", daxModel.Error?.Code);
-        Assert.NotNull(daxModel.Error?.Exception);
+        Assert.Equal("power-bi/desktop/connection-failed", content.Error?.Code);
+        Assert.NotNull(content.Error?.Exception);
     }
 
     [Fact]
-    public async Task GetDaxModelAsync_StopsWaitingForEngineThatDoesNotAnswer()
+    public async Task GetVpaxContentAsync_StopsWaitingForEngineThatDoesNotAnswer()
     {
         var engineClient = new DesktopEngineClient
         {
             ExtractionTimeout = TimeSpan.FromMilliseconds(500),
         };
 
-        var daxModel = await engineClient
-            .GetDaxModelAsync(_frozenInstance, TestContext.Current.CancellationToken)
+        var content = await engineClient
+            .GetVpaxContentAsync(_frozenInstance, TestContext.Current.CancellationToken)
             .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
-        Assert.Equal("power-bi/desktop/not-responding", daxModel.Error?.Code);
+        Assert.Equal("power-bi/desktop/not-responding", content.Error?.Code);
     }
 
     [Fact]
-    public async Task GetDaxModelAsync_ClosesConnectionWhenCanceled()
+    public async Task GetVpaxContentAsync_ClosesConnectionWhenCanceled()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var cancellation = new CancellationTokenSource();
-        var extraction = _engineClient.GetDaxModelAsync(_frozenInstance, cancellation.Token);
+        var extraction = _engineClient.GetVpaxContentAsync(_frozenInstance, cancellation.Token);
         using var connection = await _frozenEngine.AcceptTcpClientAsync(cancellationToken);
         var buffer = new byte[4096];
         // Cancel only once the client library waits for the answer to its first message.
@@ -78,7 +78,7 @@ public sealed class DesktopEngineClientTests : IDisposable
     }
 
     [Fact]
-    public async Task GetVpaxContentAsync_HasNoTimeLimit()
+    public async Task GetVpaxContentWithStatisticsAsync_HasNoTimeLimit()
     {
         var engineClient = new DesktopEngineClient
         {
@@ -86,7 +86,7 @@ public sealed class DesktopEngineClientTests : IDisposable
         };
         using var cancellation = new CancellationTokenSource();
 
-        var extraction = engineClient.GetVpaxContentAsync(_frozenInstance, cancellation.Token);
+        var extraction = engineClient.GetVpaxContentWithStatisticsAsync(_frozenInstance, cancellation.Token);
         // Longer than the time limits of the other methods.
         await Task.Delay(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
 
@@ -96,9 +96,9 @@ public sealed class DesktopEngineClientTests : IDisposable
     }
 
     [Fact]
-    public async Task GetVpaxContentAsync_ReturnsErrorWhenConnectionFails()
+    public async Task GetVpaxContentWithStatisticsAsync_ReturnsErrorWhenConnectionFails()
     {
-        var content = await _engineClient.GetVpaxContentAsync(
+        var content = await _engineClient.GetVpaxContentWithStatisticsAsync(
             s_unreachableInstance,
             TestContext.Current.CancellationToken);
 

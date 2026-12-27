@@ -1,5 +1,6 @@
 ﻿using System.IO;
 using Bravo.Core.DataModel;
+using Bravo.Tests.Shared;
 using Xunit;
 
 namespace Bravo.Core.Tests.DataModel;
@@ -104,6 +105,97 @@ public sealed class ModelTests
         Assert.Equal(2, model.UnreferencedColumnCount);
     }
 
+    [Theory]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, true)]
+    [InlineData(false, false, false)]
+    public void Measures_IncludesMeasuresOfEveryTable(
+        bool isPrivate,
+        bool isLocalDateTable,
+        bool isTemplateDateTable)
+    {
+        var daxModel = new Dax.Metadata.Model();
+        AddMeasure(AddTable(daxModel, "Sales"), "Total Amount", "\nSUM ( Sales[Amount] )");
+        var daxTable = AddTable(daxModel, "Internal");
+        daxTable.IsHidden = true;
+        daxTable.IsPrivate = isPrivate;
+        daxTable.IsLocalDateTable = isLocalDateTable;
+        daxTable.IsTemplateDateTable = isTemplateDateTable;
+        AddMeasure(daxTable, "Rate", "0.22").IsHidden = true;
+
+        var model = new Model(daxModel);
+
+        Assert.Collection(
+            model.Measures,
+            measure =>
+            {
+                Assert.Equal("Total Amount", measure.Name);
+                Assert.Equal("Sales", measure.TableName);
+                Assert.Equal("SUM ( Sales[Amount] )", measure.Expression);
+                Assert.False(measure.IsHidden);
+            },
+            measure =>
+            {
+                Assert.Equal("Rate", measure.Name);
+                Assert.Equal("Internal", measure.TableName);
+                Assert.Equal("0.22", measure.Expression);
+                Assert.True(measure.IsHidden);
+            });
+    }
+
+    [Fact]
+    public void Measures_IncludesMeasureWithoutExpression()
+    {
+        var daxModel = new Dax.Metadata.Model();
+        AddMeasure(AddTable(daxModel, "Sales"), "Empty", expression: null);
+
+        var model = new Model(daxModel);
+
+        Assert.Equal("", Assert.Single(model.Measures).Expression);
+    }
+
+    [Fact]
+    public void Measures_ReportsMeasuresOfManageDatesOnlyWithTabularDatabase()
+    {
+        var content = SampleVpaxFile.CreateContent();
+
+        var model = new Model(content.DaxModel, content.TomDatabase);
+        var modelOfVpaxFile = new Model(content.DaxModel);
+
+        var measure = Assert.Single(model.Measures, measure => measure.IsCreatedByManageDates);
+        Assert.Equal("YTD Amount", measure.Name);
+        Assert.DoesNotContain(modelOfVpaxFile.Measures, measure => measure.IsCreatedByManageDates);
+    }
+
+    [Fact]
+    public void Constructor_ThrowsForMeasureWithoutName()
+    {
+        var daxModel = new Dax.Metadata.Model();
+        AddMeasure(AddTable(daxModel, "Sales"), "Total Amount", "1").MeasureName = null;
+
+        Assert.Throws<InvalidDataException>(() => new Model(daxModel));
+    }
+
+    [Fact]
+    public void Source_HasOnlyNamesAndCompatibilityLevelForVpaxFile()
+    {
+        var daxModel = new Dax.Metadata.Model
+        {
+            CompatibilityLevel = 1600,
+            ModelName = new Dax.Metadata.DaxName("Contoso"),
+            ServerLocation = "OnPremise",
+            ServerMode = "SharePoint",
+            ServerName = new Dax.Metadata.DaxName("localhost:50000"),
+            ServerVersion = "17.0.0.1",
+        };
+
+        var source = new Model(daxModel).Source;
+
+        var expected = new ModelSource(1600, ServerName: "localhost:50000", DatabaseName: "Contoso");
+        Assert.Equal(expected, source);
+    }
+
     [Fact]
     public void Weight_IsShareOfModelSize()
     {
@@ -164,6 +256,19 @@ public sealed class ModelTests
         AddColumn(AddTable(daxModel, "Sales"), "Amount").ColumnName = null;
 
         Assert.Throws<InvalidDataException>(() => new Model(daxModel));
+    }
+
+    private static Dax.Metadata.Measure AddMeasure(Dax.Metadata.Table daxTable, string name, string? expression)
+    {
+        var daxMeasure = new Dax.Metadata.Measure
+        {
+            Table = daxTable,
+            MeasureName = new Dax.Metadata.DaxName(name),
+            MeasureExpression = Dax.Metadata.DaxExpression.GetExpression(expression),
+        };
+        daxTable.Measures.Add(daxMeasure);
+
+        return daxMeasure;
     }
 
     private static Dax.Metadata.Table AddTable(Dax.Metadata.Model daxModel, string name, long rowCount = 0)

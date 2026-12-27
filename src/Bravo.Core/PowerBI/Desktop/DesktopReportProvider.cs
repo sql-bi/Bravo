@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Bravo.Core.DataModel;
 using Dax.Vpax.Tools;
 
 namespace Bravo.Core.PowerBI.Desktop;
@@ -30,11 +31,6 @@ internal sealed class DesktopReportProvider(
         return await GetReportAsync(instance, cancellationToken);
     }
 
-    public Task<Result<Dax.Metadata.Model>> GetDaxModelAsync(string reportId, CancellationToken cancellationToken)
-    {
-        return ReadAsync(reportId, instance => _engineClient.GetDaxModelAsync(instance, cancellationToken));
-    }
-
     /// <summary>
     /// Returns the name of the report's file without its extension, or an empty string if Power BI Desktop doesn't show
     /// the name.
@@ -46,6 +42,17 @@ internal sealed class DesktopReportProvider(
         return instance is null ? DesktopReportErrors.ReportClosed : instance.Title.NameWithoutMarker;
     }
 
+    public async Task<Result<Model>> GetModelAsync(string reportId, CancellationToken cancellationToken)
+    {
+        var content = await ReadAsync(
+            reportId,
+            instance => _engineClient.GetVpaxContentAsync(instance, cancellationToken));
+
+        return content.IsSuccess
+            ? new Model(content.Value.DaxModel, content.Value.TomDatabase)
+            : content.Error;
+    }
+
     public async Task<IReadOnlyList<DesktopReport>> GetReportsAsync(CancellationToken cancellationToken)
     {
         var instances = _instanceDiscovery.GetInstances();
@@ -54,11 +61,17 @@ internal sealed class DesktopReportProvider(
         return await Task.WhenAll(instances.Select(instance => GetReportAsync(instance, cancellationToken)));
     }
 
+    /// <summary>
+    /// Extracts what a VPAX file holds, including the statistics that come from querying the data. This can take
+    /// minutes.
+    /// </summary>
     public Task<Result<VpaxTools.VpaxContent>> GetVpaxContentAsync(
         string reportId,
         CancellationToken cancellationToken)
     {
-        return ReadAsync(reportId, instance => _engineClient.GetVpaxContentAsync(instance, cancellationToken));
+        return ReadAsync(
+            reportId,
+            instance => _engineClient.GetVpaxContentWithStatisticsAsync(instance, cancellationToken));
     }
 
     private DesktopInstance? FindInstance(string reportId)

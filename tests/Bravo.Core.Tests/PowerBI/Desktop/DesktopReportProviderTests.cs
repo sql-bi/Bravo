@@ -69,22 +69,24 @@ public sealed class DesktopReportProviderTests
     }
 
     [Fact]
-    public async Task GetDaxModelAsync_ReturnsModelOfReport()
+    public async Task GetModelAsync_ReturnsModelOfReport()
     {
-        var daxModel = await _provider.GetDaxModelAsync("1000-50000", TestContext.Current.CancellationToken);
+        var model = await _provider.GetModelAsync("1000-50000", TestContext.Current.CancellationToken);
 
-        Assert.Same(_engineClient.DaxModel.Value, daxModel.Value);
+        Assert.Equal("Sales", Assert.Single(model.Value.Tables).Name);
+        // Only the Tabular database says which measures Manage Dates created.
+        Assert.Single(model.Value.Measures, measure => measure.IsCreatedByManageDates);
     }
 
     [Theory]
     [InlineData("1000-50001")]
     [InlineData("1001-50000")]
     [InlineData("localhost:50000")]
-    public async Task GetDaxModelAsync_ReturnsReportClosedForUnknownReport(string reportId)
+    public async Task GetModelAsync_ReturnsReportClosedForUnknownReport(string reportId)
     {
-        var daxModel = await _provider.GetDaxModelAsync(reportId, TestContext.Current.CancellationToken);
+        var model = await _provider.GetModelAsync(reportId, TestContext.Current.CancellationToken);
 
-        Assert.Same(DesktopReportErrors.ReportClosed, daxModel.Error);
+        Assert.Same(DesktopReportErrors.ReportClosed, model.Error);
         Assert.False(_engineClient.ExtractionStarted.IsCompleted);
     }
 
@@ -185,14 +187,14 @@ public sealed class DesktopReportProviderTests
         private readonly int _expectedCalls = expectedCalls;
         private int _calls;
 
-        public Task<Result<Dax.Metadata.Model>> GetDaxModelAsync(
+        public Task<Result<VpaxTools.VpaxContent>> GetVpaxContentAsync(
             DesktopInstance instance,
             CancellationToken cancellationToken)
         {
             throw new NotSupportedException();
         }
 
-        public Task<Result<VpaxTools.VpaxContent>> GetVpaxContentAsync(
+        public Task<Result<VpaxTools.VpaxContent>> GetVpaxContentWithStatisticsAsync(
             DesktopInstance instance,
             CancellationToken cancellationToken)
         {

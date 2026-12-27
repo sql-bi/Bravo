@@ -10,15 +10,18 @@ namespace Bravo.Core.PowerBI.Desktop;
 internal interface IDesktopEngineClient
 {
     /// <summary>
-    /// Extracts the VertiPaq Analyzer model of the open report, which is the same model that a VPAX file holds.
-    /// </summary>
-    Task<Result<Dax.Metadata.Model>> GetDaxModelAsync(DesktopInstance instance, CancellationToken cancellationToken);
-
-    /// <summary>
-    /// Extracts what a VPAX file holds: the VertiPaq Analyzer model, including the statistics that come from querying
-    /// the data, and the Tabular database. This can take minutes and has no time limit, so let the user cancel it.
+    /// Extracts the VertiPaq Analyzer model of the open report and its Tabular database, which are what a VPAX file
+    /// holds. The model lacks the statistics that come from querying the data.
     /// </summary>
     Task<Result<VpaxTools.VpaxContent>> GetVpaxContentAsync(
+        DesktopInstance instance,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Extracts the same content as <see cref="GetVpaxContentAsync"/>, including the statistics. This can take minutes
+    /// and has no time limit, so let the user cancel it.
+    /// </summary>
+    Task<Result<VpaxTools.VpaxContent>> GetVpaxContentWithStatisticsAsync(
         DesktopInstance instance,
         CancellationToken cancellationToken);
 

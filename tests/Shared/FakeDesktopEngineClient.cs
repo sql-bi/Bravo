@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Bravo.Core;
 using Bravo.Core.PowerBI.Desktop;
 using Dax.Vpax.Tools;
+using Microsoft.AnalysisServices.Tabular;
 
 namespace Bravo.Tests.Shared;
 
@@ -22,12 +23,17 @@ internal sealed class FakeDesktopEngineClient : IDesktopEngineClient
         new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>
-    /// What an extraction returns. A test can replace it, as if the user changed the report.
+    /// What the extraction without the statistics returns. A test can replace it, as if the user changed the report.
     /// </summary>
     public Result<Dax.Metadata.Model> DaxModel { get; set; } = SampleDaxModel.Create();
 
     /// <summary>
-    /// What the extraction for a VPAX file returns.
+    /// The Tabular database that goes with <see cref="DaxModel"/>.
+    /// </summary>
+    public Database TomDatabase { get; } = SampleVpaxFile.CreateDatabase();
+
+    /// <summary>
+    /// What the extraction with the statistics returns.
     /// </summary>
     public Result<VpaxTools.VpaxContent> VpaxContent { get; set; } = SampleVpaxFile.CreateContent();
 
@@ -52,7 +58,7 @@ internal sealed class FakeDesktopEngineClient : IDesktopEngineClient
     /// </summary>
     public bool IsReadingStatistics { get; set; }
 
-    public async Task<Result<Dax.Metadata.Model>> GetDaxModelAsync(
+    public async Task<Result<VpaxTools.VpaxContent>> GetVpaxContentAsync(
         DesktopInstance instance,
         CancellationToken cancellationToken)
     {
@@ -60,10 +66,19 @@ internal sealed class FakeDesktopEngineClient : IDesktopEngineClient
         using var registration = cancellationToken.Register(() => _extractionCanceled.TrySetResult());
         await WaitWhileAsync(() => FrozenInstances.Contains(instance), cancellationToken);
 
-        return DaxModel;
+        if (!DaxModel.IsSuccess)
+        {
+            return DaxModel.Error;
+        }
+
+        return new VpaxTools.VpaxContent
+        {
+            DaxModel = DaxModel.Value,
+            TomDatabase = TomDatabase,
+        };
     }
 
-    public async Task<Result<VpaxTools.VpaxContent>> GetVpaxContentAsync(
+    public async Task<Result<VpaxTools.VpaxContent>> GetVpaxContentWithStatisticsAsync(
         DesktopInstance instance,
         CancellationToken cancellationToken)
     {

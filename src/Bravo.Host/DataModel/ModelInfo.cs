@@ -9,7 +9,9 @@ internal sealed record ModelInfo(
     int ColumnCount,
     int UnreferencedColumnCount,
     bool IsObfuscated,
-    IReadOnlyList<TableInfo> Tables)
+    IReadOnlyList<TableInfo> Tables,
+    IReadOnlyList<MeasureInfo> Measures,
+    ModelSourceInfo Source)
 {
     public ModelInfo(Model model)
         : this(
@@ -17,7 +19,9 @@ internal sealed record ModelInfo(
             model.ColumnCount,
             model.UnreferencedColumnCount,
             model.IsObfuscated,
-            [.. model.Tables.Select(table => new TableInfo(table))])
+            [.. model.Tables.Select(table => new TableInfo(table))],
+            [.. model.Measures.Select(measure => new MeasureInfo(measure))],
+            new ModelSourceInfo(model.Source))
     {
     }
 }

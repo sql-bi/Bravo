@@ -1,6 +1,5 @@
 ﻿using System.Threading;
 using System.Threading.Tasks;
-using Bravo.Core.DataModel;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Core.Vpax;
 using Bravo.Host.Diagnostics;
@@ -45,9 +44,9 @@ internal static class ModelEndpoints
         DesktopReportProvider reportProvider,
         CancellationToken cancellationToken)
     {
-        var result = await reportProvider.GetDaxModelAsync(reportId, cancellationToken);
+        var result = await reportProvider.GetModelAsync(reportId, cancellationToken);
 
-        return result.ToHttpResult(daxModel => new ModelInfo(new Model(daxModel)));
+        return result.ToHttpResult(model => new ModelInfo(model));
     }
 
     private static Results<Ok<ModelInfo>, ProblemHttpResult> AnalyzeVpax(IFormFile file, IFormFile? dictionary)

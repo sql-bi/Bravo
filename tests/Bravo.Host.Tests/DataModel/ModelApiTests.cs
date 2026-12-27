@@ -34,7 +34,7 @@ public sealed class ModelApiTests(BravoHostFixture fixture)
         using var response = await AnalyzeReportAsync(fixture);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        await AssertSampleModelAsync(response);
+        await AssertSampleModelAsync(response, isReport: true);
     }
 
     [Fact]
@@ -365,11 +365,12 @@ public sealed class ModelApiTests(BravoHostFixture fixture)
         return content;
     }
 
-    private static async Task AssertSampleModelAsync(HttpResponseMessage response)
+    private static async Task AssertSampleModelAsync(HttpResponseMessage response, bool isReport = false)
     {
         var content = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         var model = JsonNode.Parse(content);
-        var expected = JsonNode.Parse("""
+        // A VPAX file doesn't say which measures Manage Dates created.
+        var expected = JsonNode.Parse($$"""
             {
               "totalSize": 4000,
               "columnCount": 2,
@@ -398,7 +399,35 @@ public sealed class ModelApiTests(BravoHostFixture fixture)
                     }
                   ]
                 }
-              ]
+              ],
+              "measures": [
+                {
+                  "name": "Total Amount",
+                  "tableName": "Sales",
+                  "expression": "SUM(Sales[Amount])",
+                  "isHidden": false,
+                  "isCreatedByManageDates": false
+                },
+                {
+                  "name": "Average Amount",
+                  "tableName": "Sales",
+                  "expression": "AVERAGE ( Sales[Amount] )",
+                  "isHidden": true,
+                  "isCreatedByManageDates": false
+                },
+                {
+                  "name": "YTD Amount",
+                  "tableName": "Sales",
+                  "expression": "TOTALYTD([Total Amount],Sales[Order Date])",
+                  "isHidden": false,
+                  "isCreatedByManageDates": {{(isReport ? "true" : "false")}}
+                }
+              ],
+              "source": {
+                "compatibilityLevel": 1600,
+                "serverName": "localhost:50000",
+                "databaseName": "Contoso"
+              }
             }
             """);
         Assert.True(JsonNode.DeepEquals(expected, model), content);

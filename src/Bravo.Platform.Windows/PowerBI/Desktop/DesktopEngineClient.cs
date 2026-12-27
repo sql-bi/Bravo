@@ -28,20 +28,20 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
     /// </summary>
     public TimeSpan ExtractionTimeout { get; init; } = TimeSpan.FromMinutes(2);
 
-    public Task<Result<Dax.Metadata.Model>> GetDaxModelAsync(
+    public Task<Result<VpaxTools.VpaxContent>> GetVpaxContentAsync(
         DesktopInstance instance,
         CancellationToken cancellationToken)
     {
-        return RunAsync(instance, ExtractDaxModel, ExtractionTimeout, cancellationToken);
+        return RunAsync(instance, ExtractVpaxContent, ExtractionTimeout, cancellationToken);
     }
 
-    public Task<Result<VpaxTools.VpaxContent>> GetVpaxContentAsync(
+    public Task<Result<VpaxTools.VpaxContent>> GetVpaxContentWithStatisticsAsync(
         DesktopInstance instance,
         CancellationToken cancellationToken)
     {
         // Bravo 1.x once had a time limit here, and large models exceeded it:
         // https://github.com/sql-bi/Bravo/issues/517
-        return RunAsync(instance, ExtractVpaxContent, Timeout.InfiniteTimeSpan, cancellationToken);
+        return RunAsync(instance, ExtractVpaxContentWithStatistics, Timeout.InfiniteTimeSpan, cancellationToken);
     }
 
     public async Task<bool> HasModelAsync(DesktopInstance instance, CancellationToken cancellationToken)
@@ -51,7 +51,7 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
         return database.IsSuccess;
     }
 
-    private static Dax.Metadata.Model ExtractDaxModel(Database database)
+    private static VpaxTools.VpaxContent ExtractVpaxContent(Database database)
     {
         // The first call reads the structure of the model, and the second one adds the sizes and the cardinalities.
         var daxModel = TomExtractor.GetDaxModel(database.Model, ExtractorName, ExtractorVersion);
@@ -64,29 +64,29 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
             ExtractorName,
             ExtractorVersion);
 
-        return daxModel;
+        return new VpaxTools.VpaxContent
+        {
+            DaxModel = daxModel,
+            TomDatabase = database,
+        };
     }
 
-    private static VpaxTools.VpaxContent ExtractVpaxContent(Database database)
+    private static VpaxTools.VpaxContent ExtractVpaxContentWithStatistics(Database database)
     {
-        var daxModel = ExtractDaxModel(database);
+        var content = ExtractVpaxContent(database);
         using var connection = new TomConnection(database.Server, database.Name);
         // Bravo 1.x adds the statistics with this method too. Its replacement opens its own connections, so canceling
         // the extraction wouldn't stop it. The method is obsolete because of Direct Lake tables, which the engine of
         // Power BI Desktop doesn't support.
 #pragma warning disable CS0618
         StatExtractor.UpdateStatisticsModel(
-            daxModel,
+            content.DaxModel,
             connection,
             analyzeDirectQuery: true,
             analyzeDirectLake: Dax.Metadata.DirectLakeExtractionMode.Full);
 #pragma warning restore CS0618
 
-        return new VpaxTools.VpaxContent
-        {
-            DaxModel = daxModel,
-            TomDatabase = database,
-        };
+        return content;
     }
 
     /// <summary>

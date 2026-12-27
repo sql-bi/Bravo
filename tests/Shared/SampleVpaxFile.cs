@@ -40,10 +40,45 @@ internal static class SampleVpaxFile
         return new VpaxTools.VpaxContent
         {
             DaxModel = SampleDaxModel.Create(),
-            TomDatabase = new Database("Sales")
+            TomDatabase = CreateDatabase(),
+        };
+    }
+
+    /// <summary>
+    /// Creates a database that has only what the other model leaves out: the annotation of Manage Dates.
+    /// </summary>
+    public static Database CreateDatabase()
+    {
+        var measure = new Measure
+        {
+            Name = "YTD Amount",
+            Annotations =
             {
-                CompatibilityLevel = 1600,
-                Model = new Model(),
+                new Annotation
+                {
+                    Name = "SQLBI_Template",
+                    Value = "TimeIntelligence",
+                },
+            },
+        };
+        var table = new Table
+        {
+            Name = "Sales",
+            Measures =
+            {
+                measure,
+            },
+        };
+
+        return new Database("Sales")
+        {
+            CompatibilityLevel = 1600,
+            Model = new Model
+            {
+                Tables =
+                {
+                    table,
+                },
             },
         };
     }
