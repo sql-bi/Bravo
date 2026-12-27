@@ -3,6 +3,8 @@
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
+    <!-- UI Automation, which reads the task dialogs, is part of WPF. -->
+    <UseWPF>true</UseWPF>
     <OutputType>Exe</OutputType>
     <!-- CI also builds the solution on Linux, where a project that targets Windows needs this to build. -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>

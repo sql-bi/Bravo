@@ -19,7 +19,6 @@ internal sealed class FileDialogWindow
 {
     private const string DialogClassName = "#32770";
     private const int CancelButtonId = 2;
-    private const int MessageTextId = 0xFFFF;
     private const int OpenButtonId = 1;
     private const int OpenFileNameBoxId = 1148;
     private const int SaveFileNameBoxId = 1001;
@@ -80,15 +79,13 @@ internal sealed class FileDialogWindow
     }
 
     /// <summary>
-    /// Waits until the dialog asks whether to replace a file, and answers.
+    /// Waits until Windows asks whether to replace a file, and answers.
     /// </summary>
     public async Task AnswerAsync(bool replace)
     {
         var button = (nuint)(replace ? MESSAGEBOX_RESULT.IDYES : MESSAGEBOX_RESULT.IDNO);
         var question = await WaitForDialogAsync(_dialog);
-        // Windows asks with a task dialog and Bravo with a message box. Each ignores the message meant for the other.
         TestPInvoke.PostMessage(question, (uint)TASKDIALOG_MESSAGES.TDM_CLICK_BUTTON, button, lParam: 0);
-        TestPInvoke.PostMessage(question, TestPInvoke.WM_COMMAND, button, lParam: 0);
         await Wait.UntilAsync(() => !TestPInvoke.IsWindow(question));
     }
 
@@ -103,15 +100,11 @@ internal sealed class FileDialogWindow
     }
 
     /// <summary>
-    /// Waits until the dialog shows a message, and returns its text. This doesn't work for the messages of Windows.
+    /// Waits until Bravo shows a dialog that belongs to this one.
     /// </summary>
-    public async Task<string> ReadMessageAsync()
+    public async Task<TaskDialogWindow> WaitForTaskDialogAsync()
     {
-        var message = await WaitForDialogAsync(_dialog);
-        var text = "";
-        await Wait.UntilAsync(() => (text = GetText(TestPInvoke.GetDlgItem(message, MessageTextId))).Length > 0);
-
-        return text;
+        return new TaskDialogWindow(await WaitForDialogAsync(_dialog));
     }
 
     /// <summary>

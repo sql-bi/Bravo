@@ -1,4 +1,5 @@
 ﻿using System;
+using System.IO;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Bravo.Core.Files;
@@ -7,6 +8,7 @@ using Bravo.Dialogs;
 using Bravo.Platform.Windows.SingleInstance;
 using Bravo.Shell;
 using Bravo.Tests.Dialogs;
+using Bravo.Tests.Shared;
 using Microsoft.Extensions.Logging.Abstractions;
 using Windows.Win32;
 using Windows.Win32.Foundation;
@@ -52,7 +54,8 @@ public sealed class MainFormContextTests(MainFormFixture fixture) : IClassFixtur
         using var context = await CreateContextAsync(window);
         window.Show();
         var handle = window.Handle;
-        var picking = new FilePicker(window).PickFileAsync(FileType.Pbix, TestContext.Current.CancellationToken);
+        var filePicker = new FilePicker(window, new TaskDialogService());
+        var picking = filePicker.PickFileAsync(FileType.Pbix, TestContext.Current.CancellationToken);
         var dialog = await Task.Run(() => FileDialogWindow.WaitAsync(handle));
 
         var hasReplaced = await StartOtherAsync(["--server=localhost:50000", "--database=Sales"]);
@@ -61,6 +64,32 @@ public sealed class MainFormContextTests(MainFormFixture fixture) : IClassFixtur
         await _startups.DequeueAsync(TestContext.Current.CancellationToken).AsTask().WithTimeout();
         // Bravo comes to the foreground with this popup in front of its window.
         Assert.Equal(dialog.Handle, (nint)PInvoke.GetLastActivePopup((HWND)handle));
+        await Task.Run(dialog.CancelAsync);
+        await picking.WithTimeout();
+    });
+
+    [Fact]
+    public Task Show_HandlesLaterStartWhileMessageIsOpenOverFileDialog() => UIThread.RunAsync(async () =>
+    {
+        using var folder = new TemporaryFolder();
+        var notes = Path.Combine(folder.Path, "notes.txt");
+        File.WriteAllText(notes, "");
+        using var window = _fixture.CreateWindow();
+        using var context = await CreateContextAsync(window);
+        window.Show();
+        var handle = window.Handle;
+        var filePicker = new FilePicker(window, new TaskDialogService());
+        var picking = filePicker.PickFileAsync(FileType.Pbix, TestContext.Current.CancellationToken);
+        var dialog = await Task.Run(() => FileDialogWindow.WaitAsync(handle));
+        await Task.Run(() => dialog.ConfirmAsync(notes));
+        var message = await Task.Run(dialog.WaitForTaskDialogAsync);
+
+        var hasReplaced = await StartOtherAsync(["--server=localhost:50000", "--database=Sales"]);
+
+        Assert.False(hasReplaced);
+        await _startups.DequeueAsync(TestContext.Current.CancellationToken).AsTask().WithTimeout();
+        Assert.Equal(message.Handle, (nint)PInvoke.GetLastActivePopup((HWND)handle));
+        await Task.Run(() => message.ClickAsync("Close"));
         await Task.Run(dialog.CancelAsync);
         await picking.WithTimeout();
     });

@@ -92,7 +92,7 @@ internal sealed class MainForm : Form
 
         var error = e.InitializationException is WebView2RuntimeNotFoundException
             ? MainFormErrors.RuntimeNotFound
-            : MainFormErrors.BrowserStartFailed;
+            : MainFormErrors.BrowserStartFailed(e.InitializationException);
         ShowFatalError(error);
     }
 
@@ -110,7 +110,7 @@ internal sealed class MainForm : Form
         // Navigations that OnNavigationStarting cancels also end up here. The current page is unaffected.
         else if (e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled)
         {
-            ShowFatalError(MainFormErrors.PageNotLoaded);
+            ShowFatalError(MainFormErrors.PageNotLoaded(e));
         }
     }
 
@@ -136,7 +136,7 @@ internal sealed class MainForm : Form
 
     private void OnProcessTerminated(object? sender, CoreWebView2ProcessFailedEventArgs e)
     {
-        ShowFatalError(MainFormErrors.BrowserTerminated);
+        ShowFatalError(MainFormErrors.BrowserTerminated(e));
     }
 
     private void ShowFatalError(FatalError error)

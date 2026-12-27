@@ -48,8 +48,12 @@ public sealed class FilePickerTests(MainFormFixture fixture) : IClassFixture<Mai
             async dialog =>
             {
                 await dialog.ConfirmAsync(notes);
-                Assert.Equal("notes.txt isn't a PBIX file.", await dialog.ReadMessageAsync());
-                await dialog.CloseMessageAsync();
+                var message = await dialog.WaitForTaskDialogAsync();
+                Assert.Equal("Bravo cannot open this file", message.Heading);
+                Assert.Equal(
+                    "\"notes.txt\" is not a PBIX file. Choose a file with the .pbix extension.",
+                    message.Text);
+                await message.ClickAsync("Close");
                 await dialog.ConfirmAsync(sales);
             },
             expected: sales);
@@ -101,7 +105,6 @@ public sealed class FilePickerTests(MainFormFixture fixture) : IClassFixture<Mai
     [Theory]
     [InlineData("Sales", "Sales.vpax")]
     [InlineData("Sales.2024", "Sales.2024.vpax")]
-    [InlineData("Sales.txt", "Sales.txt.vpax")] // Here the question is Bravo's own
     public Task PickSaveFileAsync_AsksBeforeReplacingFile(string typedName, string fileName)
     {
         var existingFile = CreateFile(fileName);
@@ -118,18 +121,25 @@ public sealed class FilePickerTests(MainFormFixture fixture) : IClassFixture<Mai
             expected: existingFile);
     }
 
-    [Fact]
-    public Task PickSaveFileAsync_AsksBeforeReplacingFileOfQuotedName()
+    [Theory]
+    [InlineData("Sales.txt", "", "Sales.txt.vpax")]
+    [InlineData("Sales", "\"", "Sales.vpax")]
+    public Task PickSaveFileAsync_AsksBeforeReplacingFileThatWindowsMisses(string name, string quote, string fileName)
     {
-        var existingFile = CreateFile("Sales.vpax");
-        // Windows adds no extension to a name in quotation marks, so the question is Bravo's own.
-        var typedPath = $"\"{Path.Combine(_folder.Path, "Sales")}\"";
+        var existingFile = CreateFile(fileName);
+        // Windows adds no extension to these names, so the question is Bravo's own.
+        var typedPath = $"{quote}{Path.Combine(_folder.Path, name)}{quote}";
 
         return RunSaveAsync(
             async dialog =>
             {
                 await dialog.ConfirmAsync(typedPath);
-                await dialog.AnswerAsync(replace: true);
+                var question = await dialog.WaitForTaskDialogAsync();
+                Assert.Equal($"Do you want to replace \"{fileName}\"?", question.Heading);
+                await question.ClickAsync("Cancel");
+                await dialog.ConfirmAsync(typedPath);
+                question = await dialog.WaitForTaskDialogAsync();
+                await question.ClickAsync("Replace");
             },
             expected: existingFile);
     }
@@ -181,8 +191,10 @@ public sealed class FilePickerTests(MainFormFixture fixture) : IClassFixture<Mai
                 await dialog.ConfirmAsync(Path.Combine(_folder.Path, "Refused"));
                 // Windows asks its own question before Bravo can check the name.
                 await dialog.AnswerAsync(replace: true);
-                Assert.Equal("Choose another name.", await dialog.ReadMessageAsync());
-                await dialog.CloseMessageAsync();
+                var message = await dialog.WaitForTaskDialogAsync();
+                Assert.Equal("This name is taken", message.Heading);
+                Assert.Equal("Choose another name.", message.Text);
+                await message.ClickAsync("Close");
                 Assert.Equal("Obfuscated VPAX file (*.ovpax)", dialog.FileType);
                 await dialog.ConfirmAsync(Path.Combine(_folder.Path, "Sales"));
             },
@@ -216,7 +228,7 @@ public sealed class FilePickerTests(MainFormFixture fixture) : IClassFixture<Mai
         using var window = fixture.CreateWindow();
         var webView = await window.ShowHomePageAsync();
         var handle = window.Handle;
-        var picking = pick(new FilePicker(window), TestContext.Current.CancellationToken);
+        var picking = pick(new FilePicker(window, new TaskDialogService()), TestContext.Current.CancellationToken);
         var dialog = await Task.Run(() => FileDialogWindow.WaitAsync(handle));
 
         fixture.Start(new CommandLineArguments(sales.Server, "Sales"));
@@ -258,7 +270,7 @@ public sealed class FilePickerTests(MainFormFixture fixture) : IClassFixture<Mai
     private static Result Validate(string path)
     {
         return Path.GetFileName(path) == "Refused.ovpax"
-            ? new Error("test/refused-name", "Choose another name.")
+            ? new Error("test/refused-name", "This name is taken") { Detail = "Choose another name." }
             : Result.Success;
     }
 
@@ -280,7 +292,7 @@ public sealed class FilePickerTests(MainFormFixture fixture) : IClassFixture<Mai
         window.Show();
         var handle = window.Handle;
 
-        var picking = pick(new FilePicker(window), TestContext.Current.CancellationToken);
+        var picking = pick(new FilePicker(window, new TaskDialogService()), TestContext.Current.CancellationToken);
         var dialog = await Task.Run(() => FileDialogWindow.WaitAsync(handle));
         await Task.Run(() => test(dialog));
 

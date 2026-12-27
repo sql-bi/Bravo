@@ -22,7 +22,7 @@ internal sealed class BravoInstance(IDialogService dialogService) : ApplicationI
         var result = RegisterOrRedirectAsync(arguments.Args, timeout).GetAwaiter().GetResult();
         if (!result.IsSuccess)
         {
-            _dialogService.ShowError(result.Error);
+            _dialogService.ShowError(owner: null, result.Error);
         }
 
         return IsCurrent;

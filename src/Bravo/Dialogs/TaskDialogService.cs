@@ -1,45 +1,131 @@
 ﻿using System;
 using System.Diagnostics;
+using System.Drawing;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Bravo.Core;
+using Windows.Win32;
+using Windows.Win32.Foundation;
 
 namespace Bravo.Dialogs;
 
 internal sealed class TaskDialogService : IDialogService
 {
-    public void ShowError(Error error)
+    // Keep the icon in a field: a task dialog holds only its handle, which is released with the icon.
+    private static readonly Icon s_footnoteIcon = CreateFootnoteIcon();
+
+    public bool Confirm(IWin32Window owner, Confirmation confirmation)
     {
-        TaskDialog.ShowDialog(CreatePage(error));
+        var page = CreateConfirmationPage(confirmation);
+
+        // The first button is the action.
+        return ShowDialog(owner, page) == page.Buttons[0];
+    }
+
+    public void ShowError(IWin32Window? owner, Error error)
+    {
+        ShowDialog(owner, CreateErrorPage(error));
     }
 
     public void ShowFatalError(IWin32Window owner, FatalError error)
     {
-        TaskDialog.ShowDialog(owner, CreatePage(error));
+        ShowDialog(owner, CreateErrorPage(error));
     }
 
-    internal static TaskDialogPage CreatePage(Error error)
+    public void ShowWarning(IWin32Window owner, Error error)
     {
-        var page = CreateErrorPage(error.Message, error.Detail);
+        ShowDialog(owner, CreateWarningPage(error));
+    }
+
+    internal static TaskDialogPage CreateConfirmationPage(Confirmation confirmation)
+    {
+        var page = CreatePage(TaskDialogIcon.ShieldBlueBar, confirmation.Heading, confirmation.Text);
+        page.Buttons.Add(new TaskDialogButton(confirmation.Action));
+        page.Buttons.Add(TaskDialogButton.Cancel);
+        page.DefaultButton = TaskDialogButton.Cancel;
+
+        return page;
+    }
+
+    internal static TaskDialogPage CreateErrorPage(Error error)
+    {
+        var cause = error.Exception is null ? error.Code : $"{error.Code}, {error.Exception.Message}";
+        var page = CreatePage(TaskDialogIcon.ShieldErrorRedBar, error.Message, error.Detail);
+        AddDetails(page, cause);
+        page.Buttons.Add(TaskDialogButton.Close);
+        page.DefaultButton = TaskDialogButton.Close;
+
+        return page;
+    }
+
+    internal static TaskDialogPage CreateErrorPage(FatalError error)
+    {
+        // Windows' guidelines ask for this button instead of Close when an error ends the program.
+        var exitButton = new TaskDialogButton("Exit Bravo");
+        var linkButton = error.Link is null ? null : CreateLinkButton(error.Link);
+        var page = CreatePage(TaskDialogIcon.ShieldErrorRedBar, error.Heading, error.Text);
+        if (linkButton is not null)
+        {
+            page.Buttons.Add(linkButton);
+        }
+
+        AddDetails(page, error.Cause);
+        page.Buttons.Add(exitButton);
+        page.DefaultButton = linkButton ?? exitButton;
+
+        return page;
+    }
+
+    internal static TaskDialogPage CreateWarningPage(Error error)
+    {
+        var page = CreatePage(TaskDialogIcon.ShieldWarningYellowBar, error.Message, error.Detail);
         page.Buttons.Add(TaskDialogButton.Close);
 
         return page;
     }
 
-    internal static TaskDialogPage CreatePage(FatalError error)
+    /// <summary>
+    /// Adds the technical details of an error, which are hidden at first, and a button that copies them.
+    /// </summary>
+    private static void AddDetails(TaskDialogPage page, string cause)
     {
-        var page = CreateErrorPage(error.Heading, error.Text);
-        if (error.Link is not null)
+        var details = ErrorDetails.Create(cause);
+        page.Expander = new TaskDialogExpander(details)
         {
-            page.Buttons.Add(CreateLinkButton(error.Link));
-        }
+            CollapsedButtonText = "Show details",
+            ExpandedButtonText = "Hide details",
+        };
 
-        // Windows' guidelines ask for this button instead of Close when an error ends the program.
-        page.Buttons.Add(new TaskDialogButton("Exit Bravo"));
-
-        return page;
+        var copyButton = new TaskDialogButton("&Copy details", allowCloseDialog: false);
+        copyButton.Click += (_, _) => CopyDetails(page, details);
+        page.Buttons.Add(copyButton);
     }
 
-    private static TaskDialogPage CreateErrorPage(string heading, string? text)
+    private static void CopyDetails(TaskDialogPage page, string details)
+    {
+        try
+        {
+            Clipboard.SetText(details);
+            page.Footnote!.Text = "The details have been copied to the clipboard.";
+        }
+        catch (ExternalException)
+        {
+            page.Footnote!.Text = "The details cannot be copied, because another program is using the clipboard.";
+        }
+    }
+
+    private static Icon CreateFootnoteIcon()
+    {
+        using var icon = new Icon(typeof(Program), "Assets.bravo.ico");
+
+        return new Icon(icon, SystemInformation.SmallIconSize);
+    }
+
+    /// <summary>
+    /// Creates a page with the look that all of Bravo's dialogs share: a colored bar with the heading, and Bravo's name
+    /// at the bottom. A task dialog can't show the bar together with Bravo's own icon.
+    /// </summary>
+    private static TaskDialogPage CreatePage(TaskDialogIcon bar, string heading, string? text)
     {
         return new TaskDialogPage
         {
@@ -47,8 +133,14 @@ internal sealed class TaskDialogService : IDialogService
             AllowCancel = true,
             // Without a caption, the dialog shows the executable's file name.
             Caption = Application.ProductName,
+            Footnote = new TaskDialogFootnote($"{Application.ProductName} {ThisAssembly.NuGetPackageVersion}")
+            {
+                Icon = new TaskDialogIcon(s_footnoteIcon),
+            },
             Heading = heading,
-            Icon = TaskDialogIcon.Error,
+            Icon = bar,
+            // Without this, the dialog is narrow, whatever the length of the text.
+            SizeToContent = true,
             Text = text,
         };
     }
@@ -70,5 +162,19 @@ internal sealed class TaskDialogService : IDialogService
         };
 
         Process.Start(startInfo)?.Dispose();
+    }
+
+    private static TaskDialogButton ShowDialog(IWin32Window? owner, TaskDialogPage page)
+    {
+        if (owner is null)
+        {
+            return TaskDialog.ShowDialog(page);
+        }
+
+        // If the owner has a file dialog open, that one must own the new dialog. Otherwise, the user could keep using
+        // the file dialog.
+        var activeDialog = PInvoke.GetLastActivePopup((HWND)owner.Handle);
+
+        return TaskDialog.ShowDialog(activeDialog, page);
     }
 }

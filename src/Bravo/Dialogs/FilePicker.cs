@@ -11,8 +11,9 @@ using Bravo.Shell;
 
 namespace Bravo.Dialogs;
 
-internal sealed class FilePicker(MainForm mainForm) : IFilePicker
+internal sealed class FilePicker(MainForm mainForm, IDialogService dialogService) : IFilePicker
 {
+    private readonly IDialogService _dialogService = dialogService;
     private readonly MainForm _mainForm = mainForm;
 
     public Task<string?> PickFileAsync(FileType fileType, CancellationToken cancellationToken)
@@ -44,7 +45,7 @@ internal sealed class FilePicker(MainForm mainForm) : IFilePicker
             if (!fileType.Matches(dialog.FileName))
             {
                 e.Cancel = true;
-                ShowWarning(dialog, $"{Path.GetFileName(dialog.FileName)} isn't a {fileType.Name} file.");
+                _dialogService.ShowWarning(_mainForm, FilePickerErrors.WrongFileType(dialog.FileName, fileType));
             }
         };
 
@@ -74,7 +75,8 @@ internal sealed class FilePicker(MainForm mainForm) : IFilePicker
             if (!validation.IsSuccess)
             {
                 e.Cancel = true;
-                ShowWarning(dialog, validation.Error.Message);
+                _dialogService.ShowWarning(_mainForm, validation.Error);
+
                 return;
             }
 
@@ -95,22 +97,13 @@ internal sealed class FilePicker(MainForm mainForm) : IFilePicker
         }
     }
 
-    private static bool ConfirmReplace(string path)
+    private bool ConfirmReplace(string path)
     {
-        // The same question that Windows asks.
-        var answer = MessageBox.Show(
-            $"{Path.GetFileName(path)} already exists.\nDo you want to replace it?",
-            "Confirm Save As",
-            MessageBoxButtons.YesNo,
-            MessageBoxIcon.Warning,
-            MessageBoxDefaultButton.Button2);
+        var confirmation = new Confirmation(
+            $"Do you want to replace \"{Path.GetFileName(path)}\"?",
+            "A file with this name already exists in this folder. Replacing it will overwrite its current contents.",
+            "&Replace");
 
-        return answer == DialogResult.Yes;
-    }
-
-    private static void ShowWarning(FileDialog dialog, string message)
-    {
-        // Without an owner, a message box belongs to the active window, which here is the file dialog.
-        MessageBox.Show(message, dialog.Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        return _dialogService.Confirm(_mainForm, confirmation);
     }
 }

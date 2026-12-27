@@ -9,8 +9,11 @@ internal static class AnalyzeModelErrors
     /// </summary>
     public static Error DictionaryExists { get; } = new(
         "analyze-model/dictionary-exists",
-        "A dictionary (.dict) already exists for a file with this name. Bravo does not overwrite existing dictionaries, "
-            + "as doing so would make the associated file impossible to deobfuscate. Choose a different name.");
+        "A dictionary (.dict) already exists for a file with this name")
+    {
+        Detail = "Bravo does not overwrite existing dictionaries, as doing so would make the associated file impossible "
+            + "to deobfuscate. Choose a different name.",
+    };
 
     public static Error DeobfuscationFailed(Exception exception)
     {

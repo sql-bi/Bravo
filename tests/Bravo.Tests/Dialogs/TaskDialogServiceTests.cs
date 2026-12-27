@@ -11,48 +11,88 @@ namespace Bravo.Tests.Dialogs;
 public sealed class TaskDialogServiceTests
 {
     [Fact]
-    public Task CreatePage_OffersOnlyToCloseErrorWithoutWindow() => UIThread.RunAsync(() =>
+    public Task CreateConfirmationPage_OffersActionBeforeCancel() => UIThread.RunAsync(() =>
+    {
+        var confirmation = new Confirmation("Heading", "Text", "Go ahead");
+
+        var page = TaskDialogService.CreateConfirmationPage(confirmation);
+        ShowAndClose(page);
+
+        Assert.Equal("Go ahead", page.Buttons[0].Text);
+        Assert.Equal(TaskDialogButton.Cancel, page.Buttons[1]);
+        Assert.Equal(TaskDialogButton.Cancel, page.DefaultButton);
+
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task CreateErrorPage_OffersToCopyDetailsAndClose() => UIThread.RunAsync(() =>
     {
         var error = new Error("code", "Message")
         {
             Detail = "Detail",
         };
 
-        var page = TaskDialogService.CreatePage(error);
+        var page = TaskDialogService.CreateErrorPage(error);
+        ShowAndClose(page);
+
+        Assert.Equal("Message", page.Heading);
+        Assert.Equal("Detail", page.Text);
+        Assert.Equal("&Copy details", page.Buttons[0].Text);
+        Assert.Equal(TaskDialogButton.Close, page.Buttons[1]);
+        Assert.Equal(TaskDialogButton.Close, page.DefaultButton);
+        Assert.EndsWith("Error: code", page.Expander?.Text);
+
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task CreateErrorPage_OffersToCopyDetailsAndExitForFatalError() => UIThread.RunAsync(() =>
+    {
+        var error = new FatalError("Heading", "Text", "Cause");
+
+        var page = TaskDialogService.CreateErrorPage(error);
+        ShowAndClose(page);
+
+        Assert.Equal(["&Copy details", "Exit Bravo"], page.Buttons.Select(button => button.Text));
+        Assert.Equal("Exit Bravo", page.DefaultButton?.Text);
+        Assert.EndsWith("Error: Cause", page.Expander?.Text);
+
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task CreateErrorPage_OffersLinkFirst() => UIThread.RunAsync(() =>
+    {
+        var error = new FatalError("Heading", "Text", "Cause")
+        {
+            Link = new DialogLink("Open the link", new Uri("https://example.com/")),
+        };
+
+        var page = TaskDialogService.CreateErrorPage(error);
+        ShowAndClose(page);
+
+        Assert.Equal(["Open the link", "&Copy details", "Exit Bravo"], page.Buttons.Select(button => button.Text));
+        Assert.Equal("Open the link", page.DefaultButton?.Text);
+
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task CreateWarningPage_OffersOnlyToClose() => UIThread.RunAsync(() =>
+    {
+        var error = new Error("code", "Message")
+        {
+            Detail = "Detail",
+        };
+
+        var page = TaskDialogService.CreateWarningPage(error);
         ShowAndClose(page);
 
         Assert.Equal("Message", page.Heading);
         Assert.Equal("Detail", page.Text);
         Assert.Equal([TaskDialogButton.Close], page.Buttons);
-
-        return Task.CompletedTask;
-    });
-
-    [Fact]
-    public Task CreatePage_OffersOnlyToExitForErrorWithoutLink() => UIThread.RunAsync(() =>
-    {
-        var error = new FatalError("Heading", "Text");
-
-        var page = TaskDialogService.CreatePage(error);
-        ShowAndClose(page);
-
-        Assert.Equal(["Exit Bravo"], page.Buttons.Select(button => button.Text));
-
-        return Task.CompletedTask;
-    });
-
-    [Fact]
-    public Task CreatePage_OffersLinkBeforeExit() => UIThread.RunAsync(() =>
-    {
-        var error = new FatalError("Heading", "Text")
-        {
-            Link = new DialogLink("Open the link", new Uri("https://example.com/")),
-        };
-
-        var page = TaskDialogService.CreatePage(error);
-        ShowAndClose(page);
-
-        Assert.Equal(["Open the link", "Exit Bravo"], page.Buttons.Select(button => button.Text));
+        Assert.Null(page.Expander?.Text);
 
         return Task.CompletedTask;
     });

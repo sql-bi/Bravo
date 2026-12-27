@@ -6,7 +6,6 @@ EnumChildWindows
 EnumWindows
 GetClassName
 GetDlgCtrlID
-GetDlgItem
 GetParent
 GetWindow
 GetWindowText

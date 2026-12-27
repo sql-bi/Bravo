@@ -222,7 +222,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
                     "NoRuntimeHere");
             });
 
-            await AssertShowsErrorAndClosesAsync(window, window.Show, MainFormErrors.RuntimeNotFound);
+            await AssertShowsErrorAndClosesAsync(window, window.Show, "WebView2 Runtime not found");
         });
 
     [Fact]
@@ -241,7 +241,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
                 options.CreationProperties.Language = "it";
             });
 
-            await AssertShowsErrorAndClosesAsync(window, window.Show, MainFormErrors.BrowserStartFailed);
+            await AssertShowsErrorAndClosesAsync(window, window.Show, "browser start failed, 0x");
         });
 
     [Fact]
@@ -254,23 +254,24 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
         await host.StartAsync(cancellationToken);
         using var window = CreateWindow(options => options.PageAddress = new Uri(host.Urls.Single()));
 
-        await AssertShowsErrorAndClosesAsync(window, window.Show, MainFormErrors.PageNotLoaded);
+        await AssertShowsErrorAndClosesAsync(window, window.Show, "page not loaded, ");
         await host.StopAsync(cancellationToken);
     });
 
     [Theory]
-    [InlineData(CoreWebView2ProcessKind.Browser)]
-    [InlineData(CoreWebView2ProcessKind.Renderer)]
-    public Task ProcessTerminated_ShowsErrorAndCloses(CoreWebView2ProcessKind kind) => UIThread.RunAsync(async () =>
-    {
-        using var window = CreateWindow();
-        var webView = await window.ShowPageAsync();
+    [InlineData(CoreWebView2ProcessKind.Browser, "BrowserProcessExited, ")]
+    [InlineData(CoreWebView2ProcessKind.Renderer, "RenderProcessExited, ")]
+    public Task ProcessTerminated_ShowsErrorAndCloses(CoreWebView2ProcessKind kind, string cause) =>
+        UIThread.RunAsync(async () =>
+        {
+            using var window = CreateWindow();
+            var webView = await window.ShowPageAsync();
 
-        await AssertShowsErrorAndClosesAsync(
-            window,
-            () => webView.KillProcesses(kind),
-            MainFormErrors.BrowserTerminated);
-    });
+            await AssertShowsErrorAndClosesAsync(
+                window,
+                () => webView.KillProcesses(kind),
+                cause);
+        });
 
     [Fact]
     public Task ProcessTerminated_ShowsNoSecondErrorWhileFirstIsOpen() => UIThread.RunAsync(async () =>
@@ -297,7 +298,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
         await AssertShowsErrorAndClosesAsync(
             window,
             () => webView.KillProcesses(CoreWebView2ProcessKind.Renderer),
-            MainFormErrors.BrowserTerminated);
+            "RenderProcessExited, ");
     });
 
     [Fact]
@@ -361,7 +362,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
         }
     }
 
-    private async Task AssertShowsErrorAndClosesAsync(MainForm window, Action action, FatalError expected)
+    private async Task AssertShowsErrorAndClosesAsync(MainForm window, Action action, string expectedCause)
     {
         var closed = new TaskCompletionSource();
         window.FormClosed += (_, _) => closed.TrySetResult();
@@ -371,7 +372,7 @@ public sealed class MainFormTests(MainFormFixture fixture) : IClassFixture<MainF
 
         var (owner, error) = Assert.Single(_dialogService.FatalErrors);
         Assert.Same(window, owner);
-        Assert.Same(expected, error);
+        Assert.StartsWith(expectedCause, error.Cause);
     }
 
     private async Task AssertShowsNoErrorAsync()
