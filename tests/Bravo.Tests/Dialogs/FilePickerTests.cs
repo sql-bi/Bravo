@@ -75,16 +75,19 @@ public sealed class FilePickerTests(MainFormFixture fixture) : IClassFixture<Mai
     }
 
     [Theory]
-    [InlineData("Sales", "Sales.vpax")]
-    [InlineData("Sales.2024", "Sales.2024.vpax")]
-    public Task PickSaveFileAsync_SuggestsName(string suggestedName, string fileName)
+    [InlineData("Sales")]
+    [InlineData("Sales.2024")]
+    public Task PickSaveFileAsync_SuggestsName(string suggestedName)
     {
+        // The dialog shows the extension only if File Explorer does.
+        string[] shownNames = [suggestedName, $"{suggestedName}.vpax"];
+
         return RunSaveAsync(
             async dialog =>
             {
                 Assert.Equal("Save VPAX", dialog.Title);
                 Assert.Equal("VPAX file (*.vpax)", dialog.FileType);
-                Assert.Equal(fileName, dialog.FileName);
+                Assert.Contains(dialog.FileName, shownNames);
                 await dialog.CancelAsync();
             },
             expected: null,
