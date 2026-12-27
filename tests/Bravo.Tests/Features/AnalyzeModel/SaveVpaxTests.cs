@@ -298,6 +298,7 @@ public sealed class SaveVpaxTests : IAsyncLifetime
         await _filePicker.Opened.WithTimeout();
         _engineClient.FrozenInstances = [s_sales];
         await webView.ClickAsync("#item-DaxFormatter");
+        Assert.False(await webView.HasStateAsync(".unsupported-scene .ctrl-sync", "hidden"));
         await webView.ClickAsync(".unsupported-scene .ctrl-sync");
         await webView.WaitUntilAsync("document.querySelector('.sheet.syncing') !== null");
 

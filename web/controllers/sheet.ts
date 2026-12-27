@@ -59,7 +59,7 @@ export class Sheet extends View {
                 this.sync(false);
             });
             page.on("deobfuscate", (dictionaryFile: File)=> {
-                this.deobfuscate(dictionaryFile);
+                this.sync(false, () => this.doc.deobfuscate(dictionaryFile));
             });
         }
 
@@ -109,7 +109,7 @@ export class Sheet extends View {
         this.trigger("sync");
     }
 
-    sync(initial: boolean) {
+    sync(initial: boolean, load: () => Promise<unknown> = () => this.doc.sync()) {
         if (this.syncing || this.loading) return;
 
         this.loading = initial;
@@ -126,7 +126,7 @@ export class Sheet extends View {
             div.toggleAttr("disabled", true);
         });
         
-        this.doc.sync()
+        load()
             .then(() => {
                 if (this.destroyed) return;
 
@@ -152,7 +152,7 @@ export class Sheet extends View {
                     );
 
                 } else if (error.type != AppErrorType.Abort) {
-                    // Keep the data of the last sync that worked.
+                    // Keep the data that the page already shows.
                     app.showError(error);
 
                     // If the report was closed, show it at once.
@@ -163,38 +163,6 @@ export class Sheet extends View {
             .finally(() => {
                 this.syncing = false;
                 this.loading = false;
-                this.element.classList.remove(action);
-                __(`.disable-on-${action}`, this.element).forEach((div: HTMLElement) => {
-                    let disabledBeforeAction = div.dataset[`disabledBefore${Utils.Text.ucfirst(action)}`];
-                    div.toggleAttr("disabled", disabledBeforeAction == "true");
-                });
-            });
-    }
-
-    deobfuscate(dictionaryFile: File) {
-        if (this.syncing || this.loading) return;
-
-        this.syncing = true;
-        const action = "syncing";
-
-        this.element.classList.add(action);
-        __(`.disable-on-${action}`, this.element).forEach((div: HTMLElement) => {
-            div.dataset[`disabledBefore${Utils.Text.ucfirst(action)}`] = String(div.hasAttribute("disabled"));
-            div.toggleAttr("disabled", true);
-        });
-
-        this.doc.deobfuscate(dictionaryFile)
-            .then(() => {
-                this.update();
-            })
-            .catch((error: AppError) => {
-                if (error.type != AppErrorType.Abort) {
-                    const errorSceneId = `${this.id}_error-${error.type}`;
-                    this.showBlockingScene(new ErrorScene(errorSceneId, this.element, error));
-                }
-            })
-            .finally(() => {
-                this.syncing = false;
                 this.element.classList.remove(action);
                 __(`.disable-on-${action}`, this.element).forEach((div: HTMLElement) => {
                     let disabledBeforeAction = div.dataset[`disabledBefore${Utils.Text.ucfirst(action)}`];

@@ -22,6 +22,7 @@ export const settingsReadFailedProblem = "https://docs.sqlbi.com/bravo/problems/
 
 // The localized message for each type of problem that the API reports.
 const problemMessages: Dic<strings> = {
+    "https://docs.sqlbi.com/bravo/problems/analyze-model/deobfuscation-failed": strings.errorVpaxDeobfuscationError,
     "https://docs.sqlbi.com/bravo/problems/analyze-model/invalid-vpax-file": strings.errorVpaxFileImportError,
     "https://docs.sqlbi.com/bravo/problems/analyze-model/obfuscation-failed": strings.errorVpaxObfuscationError,
     "https://docs.sqlbi.com/bravo/problems/analyze-model/save-failed": strings.errorVpaxFileExportError,
@@ -121,7 +122,7 @@ export class AppError {
         } else if (problem.status == Utils.ResponseStatusCode.ContentTooLarge) {
             errorType = AppErrorType.Response;
             // No decimals: "100 MB" rather than "100.00 MB".
-            const limit = Utils.Format.bytes(Host.MAX_VPAX_FILE_SIZE, I18n.instance.locale.locale, 0);
+            const limit = Utils.Format.bytes(Host.MAX_FILE_SIZE, I18n.instance.locale.locale, 0);
             errorMessage = i18n(strings.errorFileTooLarge, { limit });
 
         // Aborted

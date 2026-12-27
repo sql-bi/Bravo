@@ -29,7 +29,7 @@ export class UnsupportedScene extends Scene {
         let html = `
             <header>
                 <div class="toolbar">
-                    <div class="ctrl-sync ctrl icon-sync" ${this.parent.doc.orphan ? "hidden" : ""} title="${i18n(strings.syncCtrlTitle)}"></div>
+                    <div class="ctrl-sync ctrl icon-sync" ${this.parent.doc.canSync ? "" : "hidden"} title="${i18n(strings.syncCtrlTitle)}"></div>
                 </div>
             </header>
             <div class="error">
@@ -55,7 +55,7 @@ export class UnsupportedScene extends Scene {
             this.parent.reload();
             this.pop();
         } else {
-            _(".ctrl-sync", this.element).toggle(!this.parent.doc.orphan);
+            _(".ctrl-sync", this.element).toggle(this.parent.doc.canSync);
         }
     } 
 

@@ -16,6 +16,40 @@ internal static class WebViewControlExtensions
         return webView.ExecuteScriptAsync($"document.querySelector('{selector}').click()");
     }
 
+    /// <summary>
+    /// Drops a file on the window, which opens it, or on an element of the page.
+    /// </summary>
+    public static Task DropFileAsync(
+        this WebViewControl webView,
+        byte[] file,
+        string fileName,
+        string target = "window")
+    {
+        var content = JsonSerializer.Serialize(Convert.ToBase64String(file));
+
+        return webView.DropFileAsync($"Uint8Array.from(atob({content}), c => c.charCodeAt(0))", fileName, target);
+    }
+
+    /// <summary>
+    /// Drops a file whose content is the result of a script.
+    /// </summary>
+    public static Task DropFileAsync(
+        this WebViewControl webView,
+        string contentScript,
+        string fileName,
+        string target)
+    {
+        var name = JsonSerializer.Serialize(fileName);
+
+        return webView.ExecuteScriptAsync($$"""
+            {
+                const transfer = new DataTransfer();
+                transfer.items.add(new File([{{contentScript}}], {{name}}));
+                {{target}}.dispatchEvent(new DragEvent('drop', { dataTransfer: transfer, cancelable: true }));
+            }
+            """);
+    }
+
     public static async Task<string?> EvaluateAsync(this WebViewControl webView, string script)
     {
         var json = await webView.ExecuteScriptAsync(script);

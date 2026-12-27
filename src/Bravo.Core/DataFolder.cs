@@ -20,7 +20,8 @@ internal sealed class DataFolder(string path)
     /// <summary>
     /// Gets the folder of the current user, or the one in the <c>BRAVO_DATA_FOLDER</c> environment variable.
     /// </summary>
-    public static DataFolder Default => new(Environment.GetEnvironmentVariable("BRAVO_DATA_FOLDER") ?? GetDefaultPath());
+    public static DataFolder Default =>
+        new(Environment.GetEnvironmentVariable("BRAVO_DATA_FOLDER") ?? GetDefaultPath());
 
     public void Create()
     {

@@ -128,6 +128,7 @@ export enum strings {
     errorDatasetsListing,
     errorDetails,
     errorExportDataFileError,
+    errorFileNotReadable,
     errorFileTooLarge,
     
     errorGetEnvironments,

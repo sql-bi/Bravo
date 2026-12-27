@@ -137,6 +137,7 @@ const locale: Locale = {
         [_.errorDatasetsListing]: "Unable to retrieve the list of datasets of Power BI Service.",
         [_.errorDetails]: "Details",
         [_.errorExportDataFileError]: "Something wrong happened while exporting data. Please try again.",
+        [_.errorFileNotReadable]: "The file cannot be read. It may have been moved, deleted, or modified since it was selected.",
         [_.errorFileTooLarge]: "The file is too large. Bravo can open files of up to {limit}.",
         [_.errorGetEnvironments]: "Please enter a valid Power BI account.",
         [_.errorManageDateNoTemplates]: "There are no enough date templates in the system. Check whether the administrator has disabled them.",

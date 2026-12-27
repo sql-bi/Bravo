@@ -201,6 +201,7 @@ export interface ModelInfo {
     totalSize: number
     columnCount: number
     unreferencedColumnCount: number
+    isObfuscated: boolean
     tables: TableInfo[]
 }
 
@@ -246,9 +247,9 @@ export class Host {
 
     static DEFAULT_TIMEOUT = 0;
 
-    // The host's limit for a VPAX file, which File Explorer shows as 100 MB. The page checks it before it sends a file,
-    // because a browser can report a closed connection instead of the host's 413.
-    static MAX_VPAX_FILE_SIZE = 100 * 1024 * 1024;
+    // The host's limit for a VPAX file or a dictionary, which File Explorer shows as 100 MB. The page checks it before
+    // it sends a file, because a browser can report a closed connection instead of the host's response.
+    static MAX_FILE_SIZE = 100 * 1024 * 1024;
 
     address: string;
     apiKey: string | null;
@@ -459,27 +460,36 @@ export class Host {
 
     /* Analyze Model */
 
-    analyzeVpax(file: File) {
-        if (file.size > Host.MAX_VPAX_FILE_SIZE)
-            return Promise.reject(AppError.InitFromProblem({ status: Utils.ResponseStatusCode.ContentTooLarge }));
+    async analyzeVpax(file: File, dictionaryFile?: File) {
+        await this.checkFile(file);
 
         const logSettings: ApiLogSettings = {};
 
         const formData = new FormData();
         formData.append("file", file, file.name);
+        if (dictionaryFile) {
+            await this.checkFile(dictionaryFile);
+            formData.append("dictionary", dictionaryFile, dictionaryFile.name);
+        }
 
         return <Promise<ModelInfo>>this.apiCall("api/vpax/analyze", {}, { method: "POST", body: formData, headers: { /* IMPORTANT: empty so browser sets multipart boundary */ } }, false, logSettings);
     }
 
-    getModelFromVpax(file: File, dictionaryFile?: File) {
-        const logSettings: ApiLogSettings = {};
+    private async checkFile(file: File) {
+        if (file.size > Host.MAX_FILE_SIZE)
+            throw AppError.InitFromProblem({ status: Utils.ResponseStatusCode.ContentTooLarge });
 
-        const formData = new FormData();
-        formData.append("files", file, file.name);
-        if (dictionaryFile)
-            formData.append("files", dictionaryFile, dictionaryFile.name);
-
-        return <Promise<TabularDatabase>>this.apiCall("api/GetModelFromVpax", {}, { method: "POST", body: formData, headers: { /* IMPORTANT: empty so browser sets multipart boundary */ } }, true, logSettings);
+        try {
+            await file.slice(0, 1).arrayBuffer();
+        } catch {
+            // The browser refuses to read a file that has changed since the user chose it. If the page sent it anyway,
+            // the error would only say "Failed to fetch".
+            throw AppError.InitFromProblem({
+                status: Utils.ResponseStatusCode.InternalError,
+                title: i18n(strings.errorFileNotReadable),
+                detail: file.name
+            });
+        }
     }
 
     analyzeReport(report: PBIDesktopReport) {

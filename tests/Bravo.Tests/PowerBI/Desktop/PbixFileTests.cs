@@ -152,12 +152,12 @@ public sealed class PbixFileTests
         Assert.Equal("Sales [Read-Only]", await webView.ReadTextAsync(".chrome-tab"));
     });
 
-    [Fact]
-    public Task Drop_IgnoresPbixFile() => RunAsync(async webView =>
+    [Theory]
+    [InlineData("Sales.pbix")]
+    [InlineData("Sales.dict")]
+    public Task Drop_IgnoresOtherFiles(string fileName) => RunAsync(async webView =>
     {
-        await webView.ExecuteScriptAsync(
-            "const data = new DataTransfer(); data.items.add(new File(['content'], 'Sales.pbix')); "
-                + "window.dispatchEvent(new DragEvent('drop', { dataTransfer: data, cancelable: true }));");
+        await webView.DropFileAsync("The content"u8.ToArray(), fileName);
         await Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
 
         Assert.False(await webView.ExistsAsync(".chrome-tab"));

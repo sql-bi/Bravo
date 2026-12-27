@@ -38,6 +38,7 @@ export class Doc {
     measures: TabularMeasure[];
     features: [TabularDatabaseFeature, TabularDatabaseFeatureUnsupportedReason];
     formattedMeasures: Dic<FormattedMeasure>;
+    isObfuscated = false;
     lastSync: number;
 
     isDirty = false;
@@ -47,6 +48,11 @@ export class Doc {
 
     get empty(): boolean {
         return (!this.model || (!this.model.columns.length && !this.measures.length));
+    }
+
+    // The browser refuses to read a VPAX file that has changed, so there's never anything new to load.
+    get canSync(): boolean {
+        return this.type != DocType.vpax && !this.orphan;
     }
 
     constructor(name: string, type: DocType, sourceData: File | PBICloudDataset | PBIDesktopReport) {
@@ -143,6 +149,7 @@ export class Doc {
         this.model = Doc.toTabularDatabaseInfo(model);
         this.measures = [];
         this.formattedMeasures = {};
+        this.isObfuscated = model.isObfuscated;
         this.loaded = true;
         this.lastSync = Date.now();
     }
@@ -170,24 +177,10 @@ export class Doc {
         };
     }
 
+    // Replaces the obfuscated names with the real ones, which stay until the user closes the tab.
     deobfuscate(dictionaryFile: File) {
-
-        if (this.type != DocType.vpax)
-            return Promise.reject(AppError.InitFromResponseStatus(Utils.ResponseStatusCode.InternalError));
-
-        return host.getModelFromVpax(<File>this.sourceData, dictionaryFile)
-            .then(response => {
-                if (response && response.model) {
-                    this.formattedMeasures = {};
-                    this.model = response.model;
-                    this.measures = response.measures;
-                    this.features = [response.features, response.featureUnsupportedReasons];
-                    this.loaded = true;
-                    this.lastSync = Date.now();
-                } else {
-                    return Promise.reject();
-                }
-            });
+        return host.analyzeVpax(<File>this.sourceData, dictionaryFile)
+            .then(model => this.loadModel(model));
     }
 
     analizeMeasure(measure: TabularMeasure): MeasureStatus  {
@@ -272,7 +265,10 @@ export class Doc {
 
         switch (pageType) {
             case PageType.AnalyzeModel:
-                return [feature == "Page" || (isReport && (feature == "ExportVpax" || feature == "Synchronize")), ""];
+                const isSupported = (feature == "Page"
+                    || (feature == "DeobfuscateVpax" && this.isObfuscated)
+                    || (isReport && (feature == "ExportVpax" || feature == "Synchronize")));
+                return [isSupported, ""];
             case PageType.ManageDates:
             case PageType.ExportData:
                 // These pages need a live model. Without a reason they show their generic message.
