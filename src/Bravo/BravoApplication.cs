@@ -6,6 +6,7 @@ using Bravo.Host;
 using Bravo.Platform.Windows;
 using Bravo.Platform.Windows.SingleInstance;
 using Bravo.Shell;
+using Dax.Formatter;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -65,6 +66,7 @@ internal sealed class BravoApplication : IDisposable
         builder.Services.AddDialogs();
         builder.Services.AddShell();
         builder.Services.AddSingleton<ApplicationInstance>(_instance);
+        builder.Services.AddSingleton<IDaxFormatterClient, DaxFormatterClient>();
         builder.Services.AddWindowsPlatform();
         builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = s_shutdownTimeout);
 

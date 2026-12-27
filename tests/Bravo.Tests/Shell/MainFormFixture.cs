@@ -13,6 +13,8 @@ using Bravo.Dialogs;
 using Bravo.Host;
 using Bravo.Shell;
 using Bravo.Tests.Fakes;
+using Bravo.Tests.Shared;
+using Dax.Formatter;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -37,6 +39,7 @@ public sealed class MainFormFixture : IAsyncLifetime
         IDesktopEngineClient? engineClient = null,
         IFilePicker? filePicker = null,
         IDesktopLauncher? launcher = null,
+        IDaxFormatterClient? daxFormatterClient = null,
         CommandLineArguments? arguments = null)
     {
         _dataFolder = _userDataFolders.Create();
@@ -45,6 +48,7 @@ public sealed class MainFormFixture : IAsyncLifetime
             DataFolder = new DataFolder(_dataFolder),
         });
         builder.Services.AddShell();
+        builder.Services.AddSingleton(daxFormatterClient ?? new FakeDaxFormatterClient());
         builder.Services.AddSingleton(engineClient ?? new NullDesktopEngineClient());
         builder.Services.AddSingleton(filePicker ?? new NullFilePicker());
         builder.Services.AddSingleton(launcher ?? new NullDesktopLauncher());
@@ -79,6 +83,7 @@ public sealed class MainFormFixture : IAsyncLifetime
         IDesktopEngineClient? engineClient = null,
         IFilePicker? filePicker = null,
         IDesktopLauncher? launcher = null,
+        IDaxFormatterClient? daxFormatterClient = null,
         CommandLineArguments? arguments = null)
     {
         var fixture = new MainFormFixture(
@@ -87,6 +92,7 @@ public sealed class MainFormFixture : IAsyncLifetime
             engineClient,
             filePicker,
             launcher,
+            daxFormatterClient,
             arguments);
         await fixture.InitializeAsync();
 

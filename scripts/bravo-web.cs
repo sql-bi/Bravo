@@ -16,6 +16,7 @@ using Bravo.Core.Settings;
 using Bravo.Core.Telemetry;
 using Bravo.Host;
 using Bravo.Host.WebUI;
+using Dax.Formatter;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Http;
@@ -56,6 +57,7 @@ internal static class Program
         builder.Services.AddSingleton<IFilePicker, NullFilePicker>();
         builder.Services.AddSingleton<IInstallationSettings, NullInstallationSettings>();
         builder.Services.AddSingleton<IPolicyReader, NullPolicyReader>();
+        builder.Services.AddSingleton<IDaxFormatterClient, DaxFormatterClient>();
         // Shows what goes wrong, such as the exception behind a 500 response, without a line for every request.
         builder.Services.AddLogging(logging =>
         {
