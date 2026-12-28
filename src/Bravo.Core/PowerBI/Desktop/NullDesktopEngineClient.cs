@@ -31,6 +31,15 @@ internal sealed class NullDesktopEngineClient : IDesktopEngineClient
         return Task.FromResult(false);
     }
 
+    public Task<Result<T>> ReadTablesAsync<T>(
+        DesktopInstance instance,
+        Func<IDesktopTableReader, Result<T>> read,
+        CancellationToken cancellationToken)
+        where T : notnull
+    {
+        return Task.FromResult<Result<T>>(DesktopReportErrors.ReportClosed);
+    }
+
     public Task<Result<T>> UpdateModelAsync<T>(
         DesktopInstance instance,
         Func<Model, Result<T>> update,

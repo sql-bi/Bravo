@@ -179,6 +179,17 @@ public sealed class DesktopReportProviderTests
     }
 
     [Fact]
+    public async Task ReadTablesAsync_ReadsTablesOfReport()
+    {
+        var tableNames = await _provider.ReadTablesAsync<string[]>(
+            "1000-50000",
+            tables => tables.TableNames.ToArray(),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(["Sales"], tableNames.Value);
+    }
+
+    [Fact]
     public async Task UpdateModelAsync_UpdatesModelOfReport()
     {
         var name = await _provider.UpdateModelAsync("1000-50000", Rename, TestContext.Current.CancellationToken);
@@ -250,6 +261,15 @@ public sealed class DesktopReportProviderTests
             await _allCallsArrived.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
 
             return true;
+        }
+
+        public Task<Result<T>> ReadTablesAsync<T>(
+            DesktopInstance instance,
+            Func<IDesktopTableReader, Result<T>> read,
+            CancellationToken cancellationToken)
+            where T : notnull
+        {
+            throw new NotSupportedException();
         }
 
         public Task<Result<T>> UpdateModelAsync<T>(

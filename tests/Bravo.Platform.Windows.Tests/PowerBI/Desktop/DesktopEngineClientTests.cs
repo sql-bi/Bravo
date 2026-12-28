@@ -116,6 +116,41 @@ public sealed class DesktopEngineClientTests : IDisposable
     }
 
     [Fact]
+    public async Task ReadTablesAsync_ReturnsErrorWhenConnectionFails()
+    {
+        var name = await _engineClient.ReadTablesAsync<string>(
+            s_unreachableInstance,
+            tables => tables.TableNames[0],
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal("power-bi/desktop/connection-failed", name.Error?.Code);
+    }
+
+    [Fact]
+    public async Task ReadTablesAsync_HasNoTimeLimitAndClosesConnectionWhenCanceled()
+    {
+        var engineClient = new DesktopEngineClient
+        {
+            ExtractionTimeout = TimeSpan.FromMilliseconds(100),
+        };
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var cancellation = new CancellationTokenSource();
+
+        var reading = engineClient.ReadTablesAsync<string>(
+            _frozenInstance,
+            tables => tables.TableNames[0],
+            cancellation.Token);
+        using var connection = await _frozenEngine.AcceptTcpClientAsync(cancellationToken);
+        // Longer than the time limits of the other methods.
+        await Task.Delay(TimeSpan.FromSeconds(3), cancellationToken);
+
+        Assert.False(reading.IsCompleted);
+        await cancellation.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reading);
+        await WaitForCloseAsync(connection).WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
+    }
+
+    [Fact]
     public async Task UpdateModelAsync_ReturnsErrorWhenConnectionFails()
     {
         var name = await _engineClient.UpdateModelAsync<string>(

@@ -60,6 +60,42 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
         return database.IsSuccess;
     }
 
+    public async Task<Result<T>> ReadTablesAsync<T>(
+        DesktopInstance instance,
+        Func<IDesktopTableReader, Result<T>> read,
+        CancellationToken cancellationToken)
+        where T : notnull
+    {
+        // Held while the caller's function runs, so that a canceled call can wait for it to end.
+        var readLock = new SemaphoreSlim(initialCount: 1);
+
+        try
+        {
+            return await RunAsync(instance, Read, Timeout.InfiniteTimeSpan, cancellationToken);
+        }
+        finally
+        {
+            // RunAsync doesn't wait for a canceled operation, but the caller may have files to clean up. By now the
+            // connection is closed, so the operation can't read any more rows and is about to end.
+            await readLock.WaitAsync(CancellationToken.None);
+        }
+
+        Result<T> Read(Database database)
+        {
+            // After a cancellation this throws even if the lock is free, so the function never starts once the call has
+            // returned.
+            readLock.Wait(cancellationToken);
+            try
+            {
+                return read(new DesktopTableReader(database));
+            }
+            finally
+            {
+                readLock.Release();
+            }
+        }
+    }
+
     public Task<Result<T>> UpdateModelAsync<T>(
         DesktopInstance instance,
         Func<Model, Result<T>> update,

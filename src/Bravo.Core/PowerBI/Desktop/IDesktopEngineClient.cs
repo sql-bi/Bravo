@@ -33,6 +33,17 @@ internal interface IDesktopEngineClient
     Task<bool> HasModelAsync(DesktopInstance instance, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Reads the data of the open report over a single connection. Large tables can take minutes and there's no time
+    /// limit, so let the user cancel. Even then, the returned task completes only after <paramref name="read"/> has
+    /// ended, so the caller can rely on its cleanup.
+    /// </summary>
+    Task<Result<T>> ReadTablesAsync<T>(
+        DesktopInstance instance,
+        Func<IDesktopTableReader, Result<T>> read,
+        CancellationToken cancellationToken)
+        where T : notnull;
+
+    /// <summary>
     /// Updates the model of the open report and saves all the changes in one transaction. If the update returns an
     /// error, nothing is saved.
     /// </summary>

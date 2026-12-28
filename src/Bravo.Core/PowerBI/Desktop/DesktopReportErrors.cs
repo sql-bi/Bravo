@@ -32,6 +32,17 @@ internal static class DesktopReportErrors
         return new("power-bi/desktop/connection-failed", "Bravo can't connect to the report's model.", exception);
     }
 
+    /// <summary>
+    /// Creates the error for a table that was refreshed, or whose columns changed, while Bravo was reading the report.
+    /// </summary>
+    public static Error DataChanged(string tableName)
+    {
+        return new("power-bi/desktop/data-changed", "The report's data changed while Bravo was reading it.")
+        {
+            Detail = $"Table: {tableName}",
+        };
+    }
+
     public static Error NotResponding(Exception exception)
     {
         return new("power-bi/desktop/not-responding", "Power BI Desktop isn't responding.", exception);
@@ -43,6 +54,14 @@ internal static class DesktopReportErrors
         {
             // .NET adds the paths of the file and of the working directory to the message.
             Detail = Marshal.GetPInvokeErrorMessage(exception.NativeErrorCode),
+        };
+    }
+
+    public static Error QueryFailed(string tableName, Exception exception)
+    {
+        return new("power-bi/desktop/query-failed", "Power BI Desktop can't read the data of a table.", exception)
+        {
+            Detail = $"Table: {tableName}\n{exception.Message}",
         };
     }
 

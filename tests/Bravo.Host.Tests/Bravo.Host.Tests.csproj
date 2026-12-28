@@ -19,10 +19,12 @@
     <Compile Include="..\Shared\FakeDesktopEngineClient.cs" Link="Shared\FakeDesktopEngineClient.cs" />
     <Compile Include="..\Shared\FakeDesktopInstanceDiscovery.cs" Link="Shared\FakeDesktopInstanceDiscovery.cs" />
     <Compile Include="..\Shared\FakeDesktopLauncher.cs" Link="Shared\FakeDesktopLauncher.cs" />
+    <Compile Include="..\Shared\FakeDesktopTableReader.cs" Link="Shared\FakeDesktopTableReader.cs" />
     <Compile Include="..\Shared\FakeFilePicker.cs" Link="Shared\FakeFilePicker.cs" />
     <Compile Include="..\Shared\FakeInstallationSettings.cs" Link="Shared\FakeInstallationSettings.cs" />
     <Compile Include="..\Shared\FakePolicyReader.cs" Link="Shared\FakePolicyReader.cs" />
     <Compile Include="..\Shared\SampleDaxModel.cs" Link="Shared\SampleDaxModel.cs" />
+    <Compile Include="..\Shared\SampleTable.cs" Link="Shared\SampleTable.cs" />
     <Compile Include="..\Shared\SampleVpaxFile.cs" Link="Shared\SampleVpaxFile.cs" />
     <Compile Include="..\Shared\TemporaryFolder.cs" Link="Shared\TemporaryFolder.cs" />
     <Compile Include="..\Shared\TestDataFolder.cs" Link="Shared\TestDataFolder.cs" />

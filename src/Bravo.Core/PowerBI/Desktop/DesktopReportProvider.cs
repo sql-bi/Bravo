@@ -76,6 +76,20 @@ internal sealed class DesktopReportProvider(
     }
 
     /// <summary>
+    /// Reads the data of the report. Large tables can take minutes, so let the user cancel it.
+    /// </summary>
+    public Task<Result<T>> ReadTablesAsync<T>(
+        string reportId,
+        Func<IDesktopTableReader, Result<T>> read,
+        CancellationToken cancellationToken)
+        where T : notnull
+    {
+        return RunAsync(
+            reportId,
+            instance => _engineClient.ReadTablesAsync(instance, read, cancellationToken));
+    }
+
+    /// <summary>
     /// Updates the model of the report and saves all the changes in one transaction. If the update returns an error,
     /// nothing is saved. This can take as long as a data refresh, so let the user cancel it.
     /// </summary>
