@@ -8,7 +8,7 @@ using Bravo.Core.Files;
 namespace Bravo.Tests.Shared;
 
 /// <summary>
-/// Stands in for the native dialog. The dialog stays open until the test picks a file or cancels it.
+/// Stands in for the native dialogs. A dialog stays open until the test picks a file or a folder, or cancels it.
 /// </summary>
 internal sealed class FakeFilePicker : IFilePicker
 {
@@ -17,6 +17,11 @@ internal sealed class FakeFilePicker : IFilePicker
     private int _count;
 
     public int Count => _count;
+
+    /// <summary>
+    /// Gets the names of the files that the dialog for a folder asks about.
+    /// </summary>
+    public IReadOnlyList<string> FileNames { get; private set; } = [];
 
     public IReadOnlyList<FileType> FileTypes { get; private set; } = [];
 
@@ -46,8 +51,18 @@ internal sealed class FakeFilePicker : IFilePicker
         return PickAsync(fileTypes, cancellationToken);
     }
 
+    public async Task<SaveFolder?> PickSaveFolderAsync(
+        IReadOnlyList<string> fileNames,
+        CancellationToken cancellationToken)
+    {
+        FileNames = fileNames;
+        var path = await PickAsync([], cancellationToken);
+
+        return path is null ? null : new SaveFolder(path, []);
+    }
+
     /// <summary>
-    /// Closes the dialog, as if the user had picked a file or, if the path is <see langword="null"/>, canceled.
+    /// Closes the dialog, as if the user had picked that path or, if the path is <see langword="null"/>, canceled.
     /// </summary>
     public void Close(string? path)
     {

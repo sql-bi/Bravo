@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -223,6 +224,79 @@ public sealed class FilePickerTests(MainFormFixture fixture) : IClassFixture<Mai
     }
 
     [Fact]
+    public Task PickSaveFolderAsync_ReturnsFolderWithoutQuestionIfNothingIsReplaced()
+    {
+        CreateFile("Other.csv");
+
+        return RunFolderAsync(
+            (dialog, _) => dialog.ConfirmFolderAsync(_folder.Path),
+            folder =>
+            {
+                Assert.Equal(_folder.Path, folder?.Path);
+                Assert.Empty(folder!.FilesToReplace);
+            });
+    }
+
+    [Fact]
+    public Task PickSaveFolderAsync_AsksOnceBeforeReplacingFiles()
+    {
+        CreateFile("Sales.csv");
+        CreateFile("PRODUCTS.csv");
+
+        return RunFolderAsync(
+            async (dialog, window) =>
+            {
+                await dialog.ConfirmFolderAsync(_folder.Path);
+                var question = await TaskDialogWindow.WaitAsync(window);
+                Assert.Equal("Do you want to replace 2 files?", question.Heading);
+                await question.ClickAsync("Replace");
+            },
+            folder => Assert.Equal(["Sales.csv", "Products.csv"], folder?.FilesToReplace));
+    }
+
+    [Fact]
+    public Task PickSaveFolderAsync_ReturnsNullWhenUserKeepsFiles()
+    {
+        CreateFile("Sales.csv");
+
+        return RunFolderAsync(
+            async (dialog, window) =>
+            {
+                await dialog.ConfirmFolderAsync(_folder.Path);
+                var question = await TaskDialogWindow.WaitAsync(window);
+                Assert.Equal("Do you want to replace \"Sales.csv\"?", question.Heading);
+                await question.ClickAsync("Cancel");
+            },
+            Assert.Null);
+    }
+
+    [Fact]
+    public Task PickSaveFolderAsync_ReturnsNullWhenUserCancels()
+    {
+        return RunFolderAsync((dialog, _) => dialog.CancelAsync(), Assert.Null);
+    }
+
+    [Fact]
+    public void CreateReplaceConfirmation_ListsFiles()
+    {
+        var confirmation = FilePicker.CreateReplaceConfirmation(["Sales.csv", "Products.csv"]);
+
+        Assert.Equal("Do you want to replace 2 files?", confirmation.Heading);
+        Assert.EndsWith("their current contents.\n\nSales.csv\nProducts.csv", confirmation.Text);
+    }
+
+    [Fact]
+    public void CreateReplaceConfirmation_CountsFilesThatDoNotFit()
+    {
+        var fileNames = Enumerable.Range(1, 5000).Select(number => $"Table {number}.csv").ToArray();
+
+        var confirmation = FilePicker.CreateReplaceConfirmation(fileNames);
+
+        Assert.Equal("Do you want to replace 5000 files?", confirmation.Heading);
+        Assert.EndsWith("\nTable 500.csv\nand 4500 more", confirmation.Text);
+    }
+
+    [Fact]
     public Task PickFileAsync_KeepsWindowWorking()
     {
         return RunWithLaterStartAsync(
@@ -302,6 +376,28 @@ public sealed class FilePickerTests(MainFormFixture fixture) : IClassFixture<Mai
             test,
             expected);
     }
+
+    /// <summary>
+    /// Opens the dialog for a folder where to save "Sales.csv", "Products.csv" and "Customers.csv".
+    /// </summary>
+    private Task RunFolderAsync(
+        Func<FileDialogWindow, nint, Task> test,
+        Action<SaveFolder?> assert) => UIThread.RunAsync(async () =>
+    {
+        Application.EnableVisualStyles();
+        using var window = _fixture.CreateWindow();
+        window.Show();
+        var handle = window.Handle;
+        var filePicker = new FilePicker(window, new TaskDialogService());
+
+        var picking = filePicker.PickSaveFolderAsync(
+            ["Sales.csv", "Products.csv", "Customers.csv"],
+            TestContext.Current.CancellationToken);
+        var dialog = await Task.Run(() => FileDialogWindow.WaitForFolderDialogAsync(handle));
+        await Task.Run(() => test(dialog, handle));
+
+        assert(await picking.WithTimeout());
+    });
 
     private Task RunAsync(
         Func<FilePicker, CancellationToken, Task<string?>> pick,

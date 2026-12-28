@@ -40,6 +40,7 @@ public sealed class BravoHostFixture : IAsyncLifetime
         IDesktopLauncher? launcher = null,
         IDaxFormatterClient? daxFormatterClient = null,
         IBrowserLauncher? browserLauncher = null,
+        IFolderLauncher? folderLauncher = null,
         CommandLineArguments? arguments = null)
     {
         var options = new BravoHostOptions
@@ -51,6 +52,7 @@ public sealed class BravoHostFixture : IAsyncLifetime
         builder.Services.AddSingleton(daxFormatterClient ?? new FakeDaxFormatterClient());
         builder.Services.AddSingleton(engineClient ?? new NullDesktopEngineClient());
         builder.Services.AddSingleton(filePicker ?? new NullFilePicker());
+        builder.Services.AddSingleton(folderLauncher ?? new FakeFolderLauncher());
         builder.Services.AddSingleton(launcher ?? new NullDesktopLauncher());
         builder.Services.AddSingleton<IInstallationSettings, NullInstallationSettings>();
         builder.Services.AddSingleton(policyReader ?? new NullPolicyReader());
@@ -80,6 +82,7 @@ public sealed class BravoHostFixture : IAsyncLifetime
         IDesktopLauncher? launcher = null,
         IDaxFormatterClient? daxFormatterClient = null,
         IBrowserLauncher? browserLauncher = null,
+        IFolderLauncher? folderLauncher = null,
         CommandLineArguments? arguments = null)
     {
         var fixture = new BravoHostFixture(
@@ -90,6 +93,7 @@ public sealed class BravoHostFixture : IAsyncLifetime
             launcher,
             daxFormatterClient,
             browserLauncher,
+            folderLauncher,
             arguments);
         await fixture.InitializeAsync();
 

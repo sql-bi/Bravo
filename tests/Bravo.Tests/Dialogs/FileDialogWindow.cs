@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
@@ -11,13 +12,14 @@ using Windows.Win32.UI.WindowsAndMessaging;
 namespace Bravo.Tests.Dialogs;
 
 /// <summary>
-/// Controls a native file dialog with window messages, because UI Automation needs the dialog to have the focus. Don't
-/// use it on the UI thread, which has to handle the messages.
+/// Controls a native file or folder dialog with window messages, because UI Automation needs the dialog to have the
+/// focus. Don't use it on the UI thread, which has to handle the messages.
 /// </summary>
 internal sealed class FileDialogWindow
 {
     private const string DialogClassName = "#32770";
     private const int CancelButtonId = 2;
+    private const int FolderNameBoxId = 1152;
     private const int OpenButtonId = 1;
     private const int OpenFileNameBoxId = 1148;
     private const int SaveFileNameBoxId = 1001;
@@ -48,6 +50,17 @@ internal sealed class FileDialogWindow
         return dialog;
     }
 
+    /// <summary>
+    /// Waits until a window has a folder dialog open.
+    /// </summary>
+    public static async Task<FileDialogWindow> WaitForFolderDialogAsync(nint owner)
+    {
+        var dialog = new FileDialogWindow(await WaitForDialogAsync((HWND)owner));
+        await Wait.UntilAsync(() => FindChildren(dialog._dialog, "Edit").Exists(IsFileNameBox));
+
+        return dialog;
+    }
+
     public Task CancelAsync()
     {
         return RepeatUntilHandledAsync(() => Click(CancelButtonId));
@@ -63,6 +76,21 @@ internal sealed class FileDialogWindow
             TypeFileName(path);
             Click(OpenButtonId);
         });
+    }
+
+    /// <summary>
+    /// Selects a folder. If the user types a path, the first click only opens the folder in the dialog.
+    /// </summary>
+    public async Task ConfirmFolderAsync(string path)
+    {
+        await RepeatUntilAsync(
+            () =>
+            {
+                TypeFileName(path);
+                Click(OpenButtonId);
+            },
+            () => FileName == Path.GetFileName(path));
+        await RepeatUntilHandledAsync(() => Click(OpenButtonId));
     }
 
     /// <summary>
@@ -160,6 +188,11 @@ internal sealed class FileDialogWindow
         return dialog!.Value;
     }
 
+    private static bool IsFileNameBox(HWND box)
+    {
+        return TestPInvoke.GetDlgCtrlID(box) is OpenFileNameBoxId or SaveFileNameBoxId or FolderNameBoxId;
+    }
+
     private static bool IsFileType(string text)
     {
         return text.Contains("(*.", StringComparison.Ordinal);
@@ -167,8 +200,7 @@ internal sealed class FileDialogWindow
 
     private HWND FindFileNameBox()
     {
-        return FindChildren(_dialog, "Edit")
-            .Single(box => TestPInvoke.GetDlgCtrlID(box) is OpenFileNameBoxId or SaveFileNameBoxId);
+        return FindChildren(_dialog, "Edit").Single(IsFileNameBox);
     }
 
     /// <summary>
@@ -198,17 +230,25 @@ internal sealed class FileDialogWindow
     }
 
     /// <summary>
-    /// Repeats an action until the dialog has closed or shows a message. A dialog that is still starting ignores the
-    /// action, and there's no way to tell when it's ready.
+    /// Repeats an action until the dialog has closed or shows a message.
     /// </summary>
     private Task RepeatUntilHandledAsync(Action action)
+    {
+        return RepeatUntilAsync(action, () => !TestPInvoke.IsWindow(_dialog) || FindDialog(_dialog) is not null);
+    }
+
+    /// <summary>
+    /// Repeats an action until the dialog reacts to it. A dialog that is still starting ignores the action, and there's
+    /// no way to tell when it's ready.
+    /// </summary>
+    private static Task RepeatUntilAsync(Action action, Func<bool> condition)
     {
         action();
         var stopwatch = Stopwatch.StartNew();
 
         return Wait.UntilAsync(() =>
         {
-            var hasReacted = !TestPInvoke.IsWindow(_dialog) || FindDialog(_dialog) is not null;
+            var hasReacted = condition();
             // Don't repeat it too soon, because the dialog can also be slow to react.
             if (!hasReacted && stopwatch.Elapsed > TimeSpan.FromSeconds(5))
             {

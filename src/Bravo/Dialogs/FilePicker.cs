@@ -13,6 +13,9 @@ namespace Bravo.Dialogs;
 
 internal sealed class FilePicker(MainForm mainForm, IDialogService dialogService) : IFilePicker
 {
+    // With thousands of names, a task dialog is taller than Windows can draw, and its buttons end up off the screen.
+    private const int MaxListedNames = 500;
+
     private readonly IDialogService _dialogService = dialogService;
     private readonly MainForm _mainForm = mainForm;
 
@@ -29,6 +32,34 @@ internal sealed class FilePicker(MainForm mainForm, IDialogService dialogService
         CancellationToken cancellationToken)
     {
         return _mainForm.InvokeAsync(() => ShowSaveDialog(fileTypes, suggestedName, validate), cancellationToken);
+    }
+
+    public Task<SaveFolder?> PickSaveFolderAsync(IReadOnlyList<string> fileNames, CancellationToken cancellationToken)
+    {
+        return _mainForm.InvokeAsync(() => ShowFolderDialog(fileNames), cancellationToken);
+    }
+
+    internal static Confirmation CreateReplaceConfirmation(IReadOnlyList<string> fileNames)
+    {
+        if (fileNames.Count == 1)
+        {
+            return new Confirmation(
+                $"Do you want to replace \"{fileNames[0]}\"?",
+                "A file with this name already exists in this folder. Replacing it will overwrite its current contents.",
+                "&Replace");
+        }
+
+        var lines = fileNames.Take(MaxListedNames);
+        if (fileNames.Count > MaxListedNames)
+        {
+            lines = lines.Append($"and {fileNames.Count - MaxListedNames} more");
+        }
+
+        return new Confirmation(
+            $"Do you want to replace {fileNames.Count} files?",
+            "These files already exist in this folder. Replacing them will overwrite their current contents."
+                + $"\n\n{string.Join('\n', lines)}",
+            "&Replace");
     }
 
     private string? ShowOpenDialog(FileType fileType)
@@ -50,6 +81,22 @@ internal sealed class FilePicker(MainForm mainForm, IDialogService dialogService
         };
 
         return dialog.ShowDialog(_mainForm) == DialogResult.OK ? dialog.FileName : null;
+    }
+
+    private SaveFolder? ShowFolderDialog(IReadOnlyList<string> fileNames)
+    {
+        using var dialog = new FolderBrowserDialog();
+        if (dialog.ShowDialog(_mainForm) != DialogResult.OK)
+        {
+            return null;
+        }
+
+        var folder = dialog.SelectedPath;
+        var existingFiles = fileNames.Where(name => File.Exists(Path.Combine(folder, name))).ToArray();
+
+        var canSave = existingFiles.Length == 0 || ConfirmReplace(existingFiles);
+
+        return canSave ? new SaveFolder(folder, existingFiles) : null;
     }
 
     private string? ShowSaveDialog(
@@ -95,16 +142,11 @@ internal sealed class FilePicker(MainForm mainForm, IDialogService dialogService
             return false;
         }
 
-        return !File.Exists(path) || ConfirmReplace(path);
+        return !File.Exists(path) || ConfirmReplace([Path.GetFileName(path)]);
     }
 
-    private bool ConfirmReplace(string path)
+    private bool ConfirmReplace(IReadOnlyList<string> fileNames)
     {
-        var confirmation = new Confirmation(
-            $"Do you want to replace \"{Path.GetFileName(path)}\"?",
-            "A file with this name already exists in this folder. Replacing it will overwrite its current contents.",
-            "&Replace");
-
-        return _dialogService.Confirm(_mainForm, confirmation);
+        return _dialogService.Confirm(_mainForm, CreateReplaceConfirmation(fileNames));
     }
 }

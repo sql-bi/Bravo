@@ -24,4 +24,11 @@ internal sealed class NullFilePicker : IFilePicker
     {
         return Task.FromResult<string?>(null);
     }
+
+    public Task<SaveFolder?> PickSaveFolderAsync(
+        IReadOnlyList<string> fileNames,
+        CancellationToken cancellationToken)
+    {
+        return Task.FromResult<SaveFolder?>(null);
+    }
 }
