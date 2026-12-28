@@ -14,14 +14,18 @@ import { strings } from './strings';
 // The errors that the page raises itself. The API identifies its own errors by the type of their problem details.
 export enum AppProblem {
     TOMDatabaseUpdateErrorMeasure = 104,
-    ConnectionUnsupported = 200,
-    ExportDataFileError = 700
+    ConnectionUnsupported = 200
 }
 
 export const settingsReadFailedProblem = "https://docs.sqlbi.com/bravo/problems/settings/read-failed";
 
 // The localized message for each type of problem that the API reports.
 const problemMessages: Dic<strings> = {
+    "https://docs.sqlbi.com/bravo/problems/export-data/file-name-too-long": strings.errorExportDataFileNameTooLong,
+    "https://docs.sqlbi.com/bravo/problems/export-data/tables-not-found": strings.errorExportDataTablesNotFound,
+    "https://docs.sqlbi.com/bravo/problems/export-data/write-failed": strings.errorExportDataWriteFailed,
+    "https://docs.sqlbi.com/bravo/problems/files/folder-not-found": strings.errorPathNotFound,
+    "https://docs.sqlbi.com/bravo/problems/files/folder-open-failed": strings.errorFolderOpenFailed,
     "https://docs.sqlbi.com/bravo/problems/format-dax/measures-changed": strings.errorFormatDaxMeasuresChanged,
     "https://docs.sqlbi.com/bravo/problems/format-dax/not-connected": strings.errorFormatDaxNotConnected,
     "https://docs.sqlbi.com/bravo/problems/format-dax/not-responding": strings.errorFormatDaxNotResponding,
@@ -31,12 +35,14 @@ const problemMessages: Dic<strings> = {
     "https://docs.sqlbi.com/bravo/problems/links/untrusted-site": strings.errorLinkUntrustedSite,
     "https://docs.sqlbi.com/bravo/problems/policies/read-failed": strings.errorPoliciesReadFailed,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/connection-failed": strings.errorReportConnectionUnsupportedConnectionException,
+    "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/data-changed": strings.errorReportDataChanged,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/live-connection": strings.errorReportLiveConnection,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/not-installed": strings.errorReportNotInstalled,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/not-ready": strings.errorReportConnectionUnsupportedProcessNotReady,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/not-responding": strings.errorReportNotResponding,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/open-failed": strings.errorReportOpenFailed,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/open-timed-out": strings.errorReportOpenTimedOut,
+    "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/query-failed": strings.errorReportQueryFailed,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/read-failed": strings.errorReportReadFailed,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/report-closed": strings.errorReportClosed,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/update-failed": strings.errorTOMDatabaseUpdateFailed,

@@ -88,9 +88,12 @@ export class Doc {
         return Utils.Text.uuid();
     }
 
-    // Aborted when the user closes the tab.
-    get closeSignal(): AbortSignal {
-        return this.closing.signal;
+    // Creates the controller that cancels an operation. Closing the tab cancels it too.
+    createAbortController(): AbortController {
+        const abortController = new AbortController();
+        this.closing.signal.addEventListener("abort", () => abortController.abort());
+
+        return abortController;
     }
 
     close() {
@@ -183,7 +186,7 @@ export class Doc {
     // What the pages can do with a report or with a VPAX file, and why they can't do the rest.
     private getFeatures(): [TabularDatabaseFeature, TabularDatabaseFeatureUnsupportedReason] {
         if (this.type == DocType.pbix) {
-            const features = TabularDatabaseFeature.AnalyzeModelAll | TabularDatabaseFeature.FormatDaxAll;
+            const features = TabularDatabaseFeature.AnalyzeModelAll | TabularDatabaseFeature.FormatDaxAll | TabularDatabaseFeature.ExportDataAll;
 
             return [features, TabularDatabaseFeatureUnsupportedReason.None];
         }
@@ -203,7 +206,12 @@ export class Doc {
             unreferencedCount: model.unreferencedColumnCount,
             tables: model.tables.map(table => ({
                 name: table.name,
-                rowsCount: table.rowCount
+                rowsCount: table.rowCount,
+                size: table.totalSize,
+                isDateTable: table.isDateTable,
+                isHidden: table.isHidden,
+                hasColumns: (table.columns.length > 0),
+                isQueryable: table.isQueryable
             })),
             columns: model.tables.flatMap(table => table.columns.map(column => ({
                 name: daxName(table.name, column.name),

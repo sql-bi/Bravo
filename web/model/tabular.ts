@@ -33,8 +33,8 @@ export interface TabularTable {
     isManageDates?: boolean
     isDirectQuery?: boolean
     isHidden?: boolean
-    features?: TabularTableFeature
-    featureUnsupportedReasons?: TabularTableFeatureUnsupportedReason
+    hasColumns?: boolean // A table without columns has only measures
+    isQueryable?: boolean // The engine can return its rows
 }
 export interface TabularColumn {
     name?: string
@@ -86,19 +86,6 @@ export interface FormattedMeasure extends TabularMeasure {
 export function daxName(tableName: string, columnName: string) {
     return `'${tableName}'[${columnName}]`;
 }
-
-export enum TabularTableFeature {
-    None = 0,
-    ExportData = 1 << 400,
-    All = ExportData,
-}
-
-export enum TabularTableFeatureUnsupportedReason {
-    None = 0,
-    ExportDataNoColumns = 1 << 400,
-    ExportDataNotQueryable = 1 << 401,
-}
-
 
 export enum TabularDatabaseFeature {
     None = 0,

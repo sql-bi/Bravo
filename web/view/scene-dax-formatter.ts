@@ -644,8 +644,7 @@ export class DaxFormatterScene extends DocScene {
 
         // Canceling discards an update that the engine hasn't accepted yet, so the user can go back or close the tab at
         // any time.
-        const abortController = new AbortController();
-        this.doc.closeSignal.addEventListener("abort", () => abortController.abort());
+        const abortController = this.doc.createAbortController();
         this.push(new LoaderScene(Utils.DOM.uniqueId(), this.element.parentElement, i18n(strings.formattingMeasures), () => {
             abortController.abort();
         }));

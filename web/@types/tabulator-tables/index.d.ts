@@ -455,6 +455,12 @@ declare module "tabulator-tables" {
             /** You many want to exclude certain rows from being selected. The selectableCheck options allows you to pass a function to check if the current row should be selectable, returning true will allow row selection, false will result in nothing happening. The function should accept a RowComponent as its first argument. */
             selectableCheck?: ((row: RowComponent) => boolean) | undefined;
 
+            /** The name of "selectable" since version 6, which ignores the old one. */
+            selectableRows?: boolean | number | 'highlight' | undefined;
+
+            /** The name of "selectableCheck" since version 6, which ignores the old one. */
+            selectableRowsCheck?: ((row: RowComponent) => boolean) | undefined;
+
             /** To allow the user to move rows up and down the table, set the movableRows parameter in the options: */
             movableRows?: boolean | undefined;
 

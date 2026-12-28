@@ -9,7 +9,7 @@ import { auth, debug, logger } from '../main';
 import { DocType } from '../model/doc';
 import { AppError, AppErrorType, AppProblem } from '../model/exceptions';
 import { PBICloudDataset, PBICloudDatasetConnectionMode } from '../model/pbi-dataset';
-import { DaxError, TabularDatabase, TabularMeasure, TabularTable } from '../model/tabular';
+import { DaxError, TabularDatabase, TabularMeasure } from '../model/tabular';
 import { Account, SignInRequest } from './auth';
 import { DiagnosticLevelType, Options, Policies } from './options';
 import { PBIDesktopReport } from '../model/pbi-report';
@@ -119,59 +119,21 @@ export interface DiagnosticLogPage {
 }
 
 
-export enum ExportDataFormat {
-    Csv = "Csv",
-    Xlsx = "Xlsx"
-}
-
-export enum ExportDataStatus {
-    Unknown = 0, 
-    Running = 1, 
-    Completed = 2, 
-    Canceled = 3, 
-    Failed = 4, 
-    Truncated = 5
-}
-
-export interface ExportDataTable {
-    status: ExportDataStatus
-    name?: string
-    rows: number
-}
-export interface ExportDataJob {
-    status: ExportDataStatus
-    tables?: ExportDataTable[]
-    path?: string
-}
-
-export interface ExportDelimitedTextSettings {
-    tables: TabularTable[]
-    unicodeEncoding: boolean
+// Without a delimiter, the host uses the list separator of the user's regional format.
+export interface CsvOptions {
+    encoding: string
     delimiter?: string
-    quoteStringFields: boolean
+    quoteText: boolean
 }
 
-export interface ExportExcelSettings {
-    tables: TabularTable[]
-    createExportSummary: boolean
-}
-export interface ExportDelimitedTextFromPBIReportRequest{
-    settings: ExportDelimitedTextSettings
-    report: PBIDesktopReport
-}
-export interface ExportDelimitedTextFromPBICloudDatasetRequest{
-    settings: ExportDelimitedTextSettings
-    dataset: PBICloudDataset
+// An export to the folder that the user picked. The host identifies it by an ID instead of the path.
+export interface DataExport {
+    id: string
 }
 
-export interface ExportExcelFromPBIReportRequest{
-    settings: ExportExcelSettings
-    report:	PBIDesktopReport
-}
-
-export interface ExportExcelFromPBICloudDatasetRequest{
-    settings: ExportExcelSettings
-    dataset: PBICloudDataset
+export interface ExportedTable {
+    name: string
+    rowCount: number
 }
 
 export interface ManageDatesPBIDesktopReportConfigurationRequest {
@@ -215,6 +177,10 @@ export interface ModelInfo {
 export interface TableInfo {
     name: string
     rowCount: number
+    totalSize: number
+    isHidden: boolean
+    isDateTable: boolean
+    isQueryable: boolean
     columns: ColumnInfo[]
 }
 
@@ -413,9 +379,9 @@ export class Host {
         }
     }
 
-    apiAbortByAction(actions: string | string[], reason: Utils.RequestAbortReason = "user") {
+    apiAbortByAction(action: string, reason: Utils.RequestAbortReason = "user") {
         for (let requestId in this.requests) {
-            if (Utils.Obj.isArray(actions) ? actions.indexOf(this.requests[requestId].action) >= 0 : actions == this.requests[requestId].action) {
+            if (this.requests[requestId].action == action) {
                 this.apiAbortById(requestId, reason);
             }
         }
@@ -613,21 +579,25 @@ export class Host {
 
     /* Export Data */
 
-    exportData(request: ExportDelimitedTextFromPBIReportRequest | ExportDelimitedTextFromPBICloudDatasetRequest | ExportExcelFromPBIReportRequest | ExportExcelFromPBICloudDatasetRequest, format: ExportDataFormat, type: DocType) {
-        return <Promise<ExportDataJob>>this.apiCall(`api/Export${format}From${type == DocType.dataset ? "Dataset" : "Report"}`, request, { method: "POST" }, true, null, 0);
+    // Asks the user for a folder, and whether to replace the files that it already has. Returns null if the user cancels.
+    createExport(report: PBIDesktopReport, tableNames: string[], options: CsvOptions, signal: AbortSignal) {
+        const request = { tableNames: tableNames, options: options };
+
+        return <Promise<DataExport | null>>this.apiCall(`api/power-bi/desktop/reports/${report.id}/exports`, request, { method: "POST", signal: signal }, false);
     }
 
-    queryExportData(datasource: PBIDesktopReport | PBICloudDataset, type: DocType) {
-        return <Promise<ExportDataJob>>this.apiCall(`api/QueryExportFrom${type == DocType.dataset ? "Dataset" : "Report"}`, datasource, { method: "POST" });
+    // Can take minutes. Aborting it cancels the export.
+    runExport(dataExport: DataExport, signal: AbortSignal) {
+        return <Promise<ExportedTable[]>>this.apiCall(`api/exports/${dataExport.id}/run`, {}, { method: "POST", signal: signal }, false);
     }
 
-    abortExportData(type: DocType) {
+    // Returns the table that is being exported, or null before the first one.
+    getExportedTable(dataExport: DataExport) {
+        return <Promise<ExportedTable | null>>this.apiCall(`api/exports/${dataExport.id}`, {}, {}, false);
+    }
 
-        let actions: string[] = [];
-        Object.values(ExportDataFormat).forEach(format => {
-            actions.push(`api/Export${format}From${type == DocType.dataset ? "Dataset" : "Report"}`);
-        });
-        this.apiAbortByAction(actions);
+    openExportFolder(dataExport: DataExport) {
+        return <Promise<void>>this.apiCall(`api/exports/${dataExport.id}/open-folder`, {}, { method: "POST" }, false);
     }
 
     /* Manage Dates */

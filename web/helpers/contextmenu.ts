@@ -159,7 +159,8 @@ export class ContextMenu{
         if (element) 
             items.push({ label: i18n(strings.cut), cssIcon: "icon-cut", shortcut: `${ctrl}+X`, enabled: (selectedText != ""), onClick: () => { 
                 navigator.clipboard.writeText(selectedText);
-                element.value = text.substring(0, element.selectionStart) + text.substring(element.selectionEnd);
+                element.focus();
+                document.execCommand("delete");
             }});
 
         items.push({ label: i18n(strings.copy), cssIcon: "icon-copy", shortcut: `${ctrl}+C`, enabled: (text != ""), onClick: () => { 
@@ -168,7 +169,9 @@ export class ContextMenu{
 
         if (element) 
             items.push({ label: i18n(strings.paste), cssIcon: "icon-paste", shortcut: `${ctrl}+V`, enabled: (clipboardText != ""), onClick: () => { 
-                element.value = text.substring(0, element.selectionStart) + clipboardText + text.substring(element.selectionEnd);
+                // Unlike setting the value, this raises the same events as the keyboard, and respects maxlength.
+                element.focus();
+                document.execCommand("insertText", false, clipboardText);
             }});
 
         return new ContextMenu({ items: items }, event);

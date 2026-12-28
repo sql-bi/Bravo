@@ -39,7 +39,6 @@ export interface OptionStruct {
     onBeforeChange?: (e: Event, value: any) => Promise<boolean>
     onChange?: (e: Event, value: any) => void
     onClick?: (e: Event) => void
-    onKeydown?: (e: Event, value: string) => void
 }
 export interface OptionToggler {
     option: string
@@ -327,15 +326,6 @@ export module Renderer {
                 }
 
                 if (struct.type == OptionType.text || struct.type == OptionType.number || struct.type == OptionType.textarea) {
-
-                    if (Utils.Obj.isSet(struct.onKeydown)) {
-                        listener.addEventListener("keydown", e => {
-                            
-                            let el = <HTMLInputElement>e.currentTarget; 
-                            let newValue = el.value + e.key;
-                            struct.onKeydown(e, newValue);
-                        });
-                    }
 
                     listener.addEventListener("contextmenu", e => {
                         e.preventDefault();
