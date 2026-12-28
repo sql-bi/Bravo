@@ -70,6 +70,26 @@ public sealed class ModelTests
         Assert.Equal("Sales", table.Name);
     }
 
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("Ready", true)]
+    [InlineData("NoData", true)]
+    [InlineData("CalculationNeeded", false)]
+    [InlineData("SemanticError", false)]
+    [InlineData("EvaluationError", false)]
+    [InlineData("DependencyError", false)]
+    [InlineData("SyntaxError", false)]
+    public void IsQueryable_DependsOnStateOfEveryColumn(string? state, bool isQueryable)
+    {
+        var daxModel = SampleDaxModel.Create();
+        daxModel.Tables[0].Columns[0].State = "Ready";
+        daxModel.Tables[0].Columns[1].State = state;
+
+        var table = Assert.Single(new Model(daxModel).Tables);
+
+        Assert.Equal(isQueryable, table.IsQueryable);
+    }
+
     [Fact]
     public void Constructor_LeavesOutRowNumberColumns()
     {

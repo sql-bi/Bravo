@@ -380,6 +380,10 @@ public sealed class ModelApiTests(BravoHostFixture fixture)
                 {
                   "name": "Sales",
                   "rowCount": 1000,
+                  "totalSize": 4000,
+                  "isHidden": false,
+                  "isDateTable": false,
+                  "isQueryable": true,
                   "columns": [
                     {
                       "name": "Amount",

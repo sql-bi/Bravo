@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="CsvHelper" />
     <PackageReference Include="Dax.Formatter" />
     <PackageReference Include="Dax.Vpax" />
     <PackageReference Include="Dax.Vpax.Obfuscator" />

@@ -9,6 +9,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageVersion Include="CsvHelper" Version="33.1.0" />
     <PackageVersion Include="Dax.Formatter" Version="1.2.2" />
     <PackageVersion Include="Dax.Model.Extractor" Version="1.13.0" />
     <PackageVersion Include="Dax.Vpax" Version="1.13.0" />

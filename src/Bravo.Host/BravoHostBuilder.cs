@@ -7,6 +7,7 @@ using Bravo.Host.Authentication;
 using Bravo.Host.DataModel;
 using Bravo.Host.Diagnostics;
 using Bravo.Host.Features.AnalyzeModel;
+using Bravo.Host.Features.ExportData;
 using Bravo.Host.Features.FormatDax;
 using Bravo.Host.Files;
 using Bravo.Host.Links;
@@ -52,6 +53,7 @@ internal sealed class BravoHostBuilder
         Services.AddSingleton(Options.Create(options));
         Services.AddSingleton(options.DataFolder);
         Services.AddSingleton<PickedFiles>();
+        Services.AddExportData();
         Services.AddFormatDax();
         Services.AddPolicies();
         Services.AddPowerBIDesktop();
@@ -85,6 +87,7 @@ internal sealed class BravoHostBuilder
         api.MapDesktopReportEndpoints();
         api.MapModelEndpoints();
         api.MapAnalyzeModelEndpoints();
+        api.MapExportDataEndpoints();
         api.MapFormatDaxEndpoints();
 
         return app;
