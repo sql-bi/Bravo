@@ -81,6 +81,16 @@ internal static class ExportDataPageExtensions
                 + ".map(cell => cell.innerText.trim()).join('|')");
     }
 
+    /// <summary>
+    /// Returns the IDs of the options that the page shows, separated by a vertical bar.
+    /// </summary>
+    public static Task<string?> ReadVisibleExportOptionsAsync(this WebViewControl webView)
+    {
+        return webView.EvaluateAsync(
+            $"[...document.querySelectorAll('{Page} .options .option:not([hidden])')]"
+                + ".map(option => option.id).join('|')");
+    }
+
     public static Task SearchTableAsync(this WebViewControl webView, string text)
     {
         return webView.PasteAsync($"{Page} .search input", text);

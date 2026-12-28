@@ -5,7 +5,7 @@
 */
 
 import { Tabulator } from 'tabulator-tables';
-import { CsvOptions } from '../controllers/host';
+import { CsvOptions, ExportFormat } from '../controllers/host';
 import { OptionsStore } from '../controllers/options';
 import { PageType } from '../controllers/page';
 import { ContextMenu } from '../helpers/contextmenu';
@@ -23,6 +23,8 @@ import { ExportingScene } from './scene-exporting';
 import { DocScene } from './scene-doc';
 
 interface ExportSettings {
+    format: ExportFormat
+    createExportSummary: boolean
     encoding: string
     delimiter: string
     customDelimiter: string
@@ -31,6 +33,9 @@ interface ExportSettings {
 
 // The characters that can't be a custom delimiter, as in Bravo 1.x. "Tab" is an option of its own.
 const InvalidDelimiters = /[\s"\\]/;
+
+// The host exports only the first rows of a larger table to Excel.
+const MaxExcelRowCount = 1_000_000;
 
 export class ExportDataScene extends DocScene {
 
@@ -48,6 +53,8 @@ export class ExportDataScene extends DocScene {
 
         this.element.classList.add("export-data");
         this.config = new OptionsStore<ExportSettings>({
+            format: ExportFormat.excel,
+            createExportSummary: true,
             encoding: "utf8",
             delimiter: "",
             customDelimiter: "",
@@ -102,11 +109,43 @@ export class ExportDataScene extends DocScene {
 
         let optionsStruct: OptionStruct[] = [
             {
-                option: "encoding",
+                option: "format",
                 icon: "file",
+                name: i18n(strings.exportDataExportAs),
+                description: i18n(strings.exportDataExportAsDesc),
+                bold: true,
+                type: OptionType.select,
+                values: [
+                    [ExportFormat.excel, i18n(strings.exportDataTypeXLSX)],
+                    [ExportFormat.csv, i18n(strings.exportDataTypeCSV)]
+                ],
+                onChange: () => {
+                    this.updateCustomDelimiter();
+                    // Only an export to Excel warns about the tables with too many rows.
+                    this.table?.redraw(true);
+                }
+            },
+            {
+                option: "createExportSummary",
+                parent: "format",
+                name: i18n(strings.exportDataExcelCreateExportSummary),
+                description: i18n(strings.exportDataExcelCreateExportSummaryDesc),
+                type: OptionType.switch,
+                toggledBy: {
+                    option: "format",
+                    value: ExportFormat.excel
+                }
+            },
+            {
+                option: "encoding",
+                parent: "format",
                 name: i18n(strings.exportDataCSVEncoding),
                 description: i18n(strings.exportDataCSVEncodingDesc),
                 type: OptionType.select,
+                toggledBy: {
+                    option: "format",
+                    value: ExportFormat.csv
+                },
                 values: [
                     ["utf8", "UTF-8"],
                     ["utf16", "UTF-16"],
@@ -114,10 +153,14 @@ export class ExportDataScene extends DocScene {
             },
             {
                 option: "delimiter",
-                parent: "encoding",
+                parent: "format",
                 name: i18n(strings.exportDataCSVDelimiter),
                 description: i18n(strings.exportDataCSVDelimiterDesc),
                 type: OptionType.select,
+                toggledBy: {
+                    option: "format",
+                    value: ExportFormat.csv
+                },
                 values: [
                     ["", i18n(strings.exportDataCSVDelimiterSystem)],
                     [",", i18n(strings.exportDataCSVDelimiterComma)],
@@ -128,7 +171,7 @@ export class ExportDataScene extends DocScene {
             },
             {
                 option: "customDelimiter",
-                parent: "encoding",
+                parent: "format",
                 name: i18n(strings.exportDataCSVCustomDelimiter),
                 attributes: `placeholder="${i18n(strings.exportDataCSVDelimiterPlaceholder)}" maxlength="1"`,
                 toggledBy: {
@@ -139,10 +182,14 @@ export class ExportDataScene extends DocScene {
             },
             {
                 option: "quoteStringFields",
-                parent: "encoding",
+                parent: "format",
                 name: i18n(strings.exportDataCSVQuote),
                 description: i18n(strings.exportDataCSVQuoteDesc),
-                type: OptionType.switch
+                type: OptionType.switch,
+                toggledBy: {
+                    option: "format",
+                    value: ExportFormat.csv
+                }
             }
         ];
 
@@ -231,13 +278,10 @@ export class ExportDataScene extends DocScene {
             cssClass: "column-icon",
             formatter: (cell) => {
                 const table = <TabularTable>cell.getData();
-                let icon = (this.isExportable(table) ?
-                    (table.isDateTable ? "type-date-table" : "type-table") :
-                    "alert"
-                );
-                const tooltip = this.notExportableReason(table);
+                const warning = this.getWarning(table);
+                const icon = (warning ? "alert" : (table.isDateTable ? "type-date-table" : "type-table"));
 
-                return `<div class="icon-${icon}" title="${tooltip}"></div>`;
+                return `<div class="icon-${icon}" title="${warning}"></div>`;
             }, 
             sorter: (a, b, aRow, bRow, column, dir, sorterParams) => {
                 const tableA = <TabularTable>aRow.getData();
@@ -337,6 +381,13 @@ export class ExportDataScene extends DocScene {
         });
     }
 
+    // The renderer shows and hides an option that depends on one other option, but this one depends on two.
+    updateCustomDelimiter() {
+        const options = this.config.options;
+        const isVisible = (options.format == ExportFormat.csv && options.delimiter == "{custom}");
+        _("#customdelimiter", this.body).toggle(isVisible);
+    }
+
     updateExportButton() {
         this.toggleDisabled(this.exportButton, !this.canExport || !this.getSelectedData().length);
     }
@@ -349,11 +400,18 @@ export class ExportDataScene extends DocScene {
         return table.hasColumns && table.isQueryable;
     }
 
-    notExportableReason(table: TabularTable): string {
+    // Returns why a table can't be exported, or only in part. Returns an empty string if it can be exported completely.
+    getWarning(table: TabularTable): string {
         if (!table.hasColumns)
             return i18n(strings.exportDataNoColumns);
+        if (!table.isQueryable)
+            return i18n(strings.exportDataNotQueryable);
 
-        return (table.isQueryable ? "" : i18n(strings.exportDataNotQueryable));
+        return (table.rowsCount > this.maxRowCount ? i18n(strings.exportDataTruncated) : "");
+    }
+
+    get maxRowCount(): number {
+        return (this.config.options.format == ExportFormat.excel ? MaxExcelRowCount : Infinity);
     }
 
     get searchFilters(): Tabulator.Filter[] {
@@ -383,18 +441,17 @@ export class ExportDataScene extends DocScene {
         const tables = this.getSelectedData();
         if (!tables.length) return;
 
-        telemetry.track("Export", { "Count": tables.length, "Type": "Csv" });
+        const format = this.config.options.format;
+        telemetry.track("Export", { "Count": tables.length, "Type": format == ExportFormat.excel ? "Xlsx" : "Csv" });
 
         const abortController = this.doc.createAbortController();
-        const exportingScene = new ExportingScene(Utils.DOM.uniqueId(), this.element.parentElement, tables, () => {
+        const exportingScene = new ExportingScene(Utils.DOM.uniqueId(), this.element.parentElement, tables, this.maxRowCount, () => {
             abortController.abort();
         });
         this.push(exportingScene);
 
         try {
-            const report = <PBIDesktopReport>this.doc.sourceData;
-            const tableNames = tables.map(table => table.name);
-            const dataExport = await host.createExport(report, tableNames, this.csvOptions, abortController.signal);
+            const dataExport = await this.createExport(format, tables, abortController.signal);
             if (!dataExport) {
                 exportingScene.pop();
                 return;
@@ -402,7 +459,7 @@ export class ExportDataScene extends DocScene {
 
             exportingScene.follow(dataExport);
             const exportedTables = await host.runExport(dataExport, abortController.signal);
-            this.splice(new ExportedScene(Utils.DOM.uniqueId(), this.element.parentElement, dataExport, exportedTables));
+            this.splice(new ExportedScene(Utils.DOM.uniqueId(), this.element.parentElement, dataExport, format, exportedTables));
 
         } catch (error) {
             if (error.requestAborted) return;
@@ -412,6 +469,16 @@ export class ExportDataScene extends DocScene {
         } finally {
             exportingScene.unfollow();
         }
+    }
+
+    // Asks the user where to export the tables. Returns null if the user cancels.
+    createExport(format: ExportFormat, tables: TabularTable[], signal: AbortSignal) {
+        const report = <PBIDesktopReport>this.doc.sourceData;
+        const tableNames = tables.map(table => table.name);
+        if (format == ExportFormat.csv)
+            return host.createCsvExport(report, tableNames, this.csvOptions, signal);
+
+        return host.createExcelExport(report, tableNames, { includeSummary: this.config.options.createExportSummary }, signal);
     }
 
 }

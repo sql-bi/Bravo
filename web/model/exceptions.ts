@@ -24,6 +24,8 @@ const problemMessages: Dic<strings> = {
     "https://docs.sqlbi.com/bravo/problems/export-data/file-name-too-long": strings.errorExportDataFileNameTooLong,
     "https://docs.sqlbi.com/bravo/problems/export-data/tables-not-found": strings.errorExportDataTablesNotFound,
     "https://docs.sqlbi.com/bravo/problems/export-data/write-failed": strings.errorExportDataWriteFailed,
+    "https://docs.sqlbi.com/bravo/problems/files/file-not-found": strings.errorFileNotFound,
+    "https://docs.sqlbi.com/bravo/problems/files/file-open-failed": strings.errorFileOpenFailed,
     "https://docs.sqlbi.com/bravo/problems/files/folder-not-found": strings.errorPathNotFound,
     "https://docs.sqlbi.com/bravo/problems/files/folder-open-failed": strings.errorFolderOpenFailed,
     "https://docs.sqlbi.com/bravo/problems/format-dax/measures-changed": strings.errorFormatDaxMeasuresChanged,

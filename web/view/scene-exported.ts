@@ -5,7 +5,7 @@
 */
 
 import { Tabulator } from 'tabulator-tables';
-import { DataExport, ExportedTable } from '../controllers/host';
+import { DataExport, ExportedTable, ExportFormat } from '../controllers/host';
 import { Utils, _ } from '../helpers/utils';
 import { host } from '../main';
 import { AppError } from '../model/exceptions';
@@ -17,13 +17,15 @@ import { Scene } from './scene';
 export class ExportedScene extends Scene {
 
     dataExport: DataExport;
+    format: ExportFormat;
     tables: ExportedTable[];
 
-    constructor(id: string, container: HTMLElement, dataExport: DataExport, tables: ExportedTable[]) {
+    constructor(id: string, container: HTMLElement, dataExport: DataExport, format: ExportFormat, tables: ExportedTable[]) {
         super(id, container, "");
         this.element.classList.add("exported-data");
 
         this.dataExport = dataExport;
+        this.format = format;
         this.tables = tables;
         this.render();
     }
@@ -33,15 +35,17 @@ export class ExportedScene extends Scene {
 
         // An export stops at the first error, so this scene appears only when all the tables have been exported.
         const count = this.tables.length;
+        const openText = (this.format == ExportFormat.excel ? strings.exportDataOpenFile : strings.exportDataOpenFolder);
+        const hasTruncatedTables = this.tables.some(table => this.isTruncated(table));
         let html = `
             <div class="success">
                 <div class="success-message">
 
                     <div class="job-message">
-                        <div class="icon big icon-completed"></div>
+                        <div class="icon big icon-${hasTruncatedTables ? "alert" : "completed"}"></div>
                         <p>${i18n(strings.exportDataSuccessSceneMessage, { count: count, total: count })}</p>
                         <p>
-                            <span class="open-path link">${i18n(strings.exportDataOpenFolder)}</span>
+                            <span class="open-path link">${i18n(openText)}</span>
                         </p>
                     </div>
 
@@ -63,7 +67,7 @@ export class ExportedScene extends Scene {
         _(".open-path", this.element).addEventListener("click", e => {
             e.preventDefault();
 
-            host.openExportFolder(this.dataExport)
+            host.openExport(this.dataExport)
                 .catch((error: AppError) => {
                     new ErrorAlert(error).show();
                 });
@@ -81,8 +85,19 @@ export class ExportedScene extends Scene {
                 resizable: false,
                 width: 40,
                 cssClass: "job-status",
-                headerSort: false,
-                formatter: () => `<div class="icon icon-completed" title="${i18n(strings.columnExportedCompleted)}"></div>`
+                sorter: (a, b, aRow, bRow) => {
+                    const getKey = (row: Tabulator.RowComponent) => {
+                        const table = <ExportedTable>row.getData();
+                        return `${this.isTruncated(table) ? 1 : 0}_${table.name}`.toLowerCase();
+                    };
+                    return getKey(aRow).localeCompare(getKey(bRow));
+                },
+                formatter: cell => {
+                    const table = <ExportedTable>cell.getData();
+                    const icon = (this.isTruncated(table) ? "alert" : "completed");
+
+                    return `<div class="icon icon-${icon}" title="${this.getStatus(table)}"></div>`;
+                }
             },
             {
                 field: "name",
@@ -109,11 +124,32 @@ export class ExportedScene extends Scene {
             initialSort: [
                 { column: "name", dir: "asc" },
             ],
+            rowFormatter: row => {
+                if (this.isTruncated(row.getData()))
+                    row.getElement().classList.add("row-highlighted");
+            },
             columns: columns,
             data: this.tables
         };
 
         new Tabulator(`#${this.element.id} .table`, tableConfig);
+    }
+
+    isTruncated(table: ExportedTable): boolean {
+        return table.rowsTruncated || table.textTruncated;
+    }
+
+    getStatus(table: ExportedTable): string {
+        if (!this.isTruncated(table))
+            return i18n(strings.columnExportedCompleted);
+
+        const reasons = [];
+        if (table.rowsTruncated)
+            reasons.push(i18n(strings.columnExportedTruncated));
+        if (table.textTruncated)
+            reasons.push(i18n(strings.columnExportedTextTruncated));
+
+        return reasons.join(" ");
     }
 
 }

@@ -17,12 +17,14 @@ export class ExportingScene extends LoaderScene {
 
     pollingInterval: number;
     tables: TabularTable[];
+    maxRowCount: number;
 
-    // The tables are in the order in which the host exports them.
-    constructor(id: string, container: HTMLElement, tables: TabularTable[], onBack: () => void) {
+    // The tables are in the order in which the host exports them. The host stops at maxRowCount rows for each one.
+    constructor(id: string, container: HTMLElement, tables: TabularTable[], maxRowCount: number, onBack: () => void) {
         super(id, container, i18n(strings.exportDataStartExporting), onBack, true);
 
         this.tables = tables;
+        this.maxRowCount = maxRowCount;
     }
 
     // Shows the progress of an export until unfollow is called.
@@ -53,11 +55,12 @@ export class ExportingScene extends LoaderScene {
     // DirectQuery table has, so the progress stays the same while the host exports one.
     getProgress(currentTable: ExportedTable): number {
         const index = this.tables.findIndex(table => table.name == currentTable.name);
-        const countRows = (tables: TabularTable[]) => tables.reduce((count, table) => count + table.rowsCount, 0);
-        const total = countRows(this.tables);
+        const rowCounts = this.tables.map(table => Math.min(table.rowsCount, this.maxRowCount));
+        const sum = (counts: number[]) => counts.reduce((total, count) => total + count, 0);
+        const total = sum(rowCounts);
         if (!total) return 0;
 
-        const currentRows = Math.min(currentTable.rowCount, this.tables[index].rowsCount);
-        return (countRows(this.tables.slice(0, index)) + currentRows) / total;
+        const currentRows = Math.min(currentTable.rowCount, rowCounts[index]);
+        return (sum(rowCounts.slice(0, index)) + currentRows) / total;
     }
 }

@@ -126,7 +126,16 @@ export interface CsvOptions {
     quoteText: boolean
 }
 
-// An export to the folder that the user picked. The host identifies it by an ID instead of the path.
+export enum ExportFormat {
+    csv = "csv",
+    excel = "excel"
+}
+
+export interface ExcelOptions {
+    includeSummary: boolean
+}
+
+// An export to the folder or the workbook that the user picked. The host identifies it by an ID instead of the path.
 export interface DataExport {
     id: string
 }
@@ -134,6 +143,8 @@ export interface DataExport {
 export interface ExportedTable {
     name: string
     rowCount: number
+    rowsTruncated: boolean
+    textTruncated: boolean
 }
 
 export interface ManageDatesPBIDesktopReportConfigurationRequest {
@@ -580,10 +591,17 @@ export class Host {
     /* Export Data */
 
     // Asks the user for a folder, and whether to replace the files that it already has. Returns null if the user cancels.
-    createExport(report: PBIDesktopReport, tableNames: string[], options: CsvOptions, signal: AbortSignal) {
+    createCsvExport(report: PBIDesktopReport, tableNames: string[], options: CsvOptions, signal: AbortSignal) {
         const request = { tableNames: tableNames, options: options };
 
-        return <Promise<DataExport | null>>this.apiCall(`api/power-bi/desktop/reports/${report.id}/exports`, request, { method: "POST", signal: signal }, false);
+        return <Promise<DataExport | null>>this.apiCall(`api/power-bi/desktop/reports/${report.id}/csv-exports`, request, { method: "POST", signal: signal }, false);
+    }
+
+    // Asks the user for a workbook, and whether to replace it if it exists. Returns null if the user cancels.
+    createExcelExport(report: PBIDesktopReport, tableNames: string[], options: ExcelOptions, signal: AbortSignal) {
+        const request = { tableNames: tableNames, options: options };
+
+        return <Promise<DataExport | null>>this.apiCall(`api/power-bi/desktop/reports/${report.id}/excel-exports`, request, { method: "POST", signal: signal }, false);
     }
 
     // Can take minutes. Aborting it cancels the export.
@@ -596,8 +614,9 @@ export class Host {
         return <Promise<ExportedTable | null>>this.apiCall(`api/exports/${dataExport.id}`, {}, {}, false);
     }
 
-    openExportFolder(dataExport: DataExport) {
-        return <Promise<void>>this.apiCall(`api/exports/${dataExport.id}/open-folder`, {}, { method: "POST" }, false);
+    // Opens the workbook, or the folder of the CSV files.
+    openExport(dataExport: DataExport) {
+        return <Promise<void>>this.apiCall(`api/exports/${dataExport.id}/open`, {}, { method: "POST" }, false);
     }
 
     /* Manage Dates */
