@@ -32,9 +32,9 @@ public sealed class ExportDataPageTests : IAsyncLifetime
     private static readonly DesktopInstance s_sales = new(100, 1000, 50000, "Sales");
 
     private readonly FakeDesktopEngineClient _engineClient = new();
+    private readonly FakeFileLauncher _fileLauncher = new();
     private readonly FakeFilePicker _filePicker = new();
     private readonly TemporaryFolder _folder = new();
-    private readonly FakeFolderLauncher _folderLauncher = new();
     private readonly FakeDesktopInstanceDiscovery _instanceDiscovery = new(s_sales);
     private MainFormFixture _fixture = null!;
 
@@ -51,7 +51,7 @@ public sealed class ExportDataPageTests : IAsyncLifetime
             instanceDiscovery: _instanceDiscovery,
             engineClient: _engineClient,
             filePicker: _filePicker,
-            folderLauncher: _folderLauncher);
+            fileLauncher: _fileLauncher);
     }
 
     public async ValueTask DisposeAsync()
@@ -140,8 +140,8 @@ public sealed class ExportDataPageTests : IAsyncLifetime
             "Amount|Order Date\r\n1|2024-01-02 00:00:00.000\r\n",
             _folder.ReadFile("R&D.csv"));
         await webView.ClickAsync(OpenFolderLink);
-        await Wait.UntilAsync(() => _folderLauncher.Paths.Count == 1);
-        Assert.Equal([_folder.Path], _folderLauncher.Paths);
+        await Wait.UntilAsync(() => _fileLauncher.Folders.Count == 1);
+        Assert.Equal([_folder.Path], _fileLauncher.Folders);
 
         await webView.ClickAsync($"{ResultPage} .dismiss");
 
@@ -295,7 +295,7 @@ public sealed class ExportDataPageTests : IAsyncLifetime
     [Fact]
     public Task Export_ShowsWhyFolderCannotBeOpened() => RunAsync(async webView =>
     {
-        _folderLauncher.Result = FileErrors.FolderNotFound;
+        _fileLauncher.Result = FileErrors.FolderNotFound;
         await webView.ClickTableAsync("Sales");
         await ExportAsync(webView);
         await webView.WaitForElementAsync(ResultPage);

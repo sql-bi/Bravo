@@ -1,12 +1,18 @@
-﻿using System.ComponentModel;
+﻿using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 
 namespace Bravo.Core.Files;
 
-internal sealed class FolderLauncher : IFolderLauncher
+internal sealed class FileLauncher : IFileLauncher
 {
-    public Result Launch(string path)
+    public Result LaunchFile(string path)
+    {
+        return File.Exists(path) ? Launch(path, FileErrors.FileOpenFailed) : FileErrors.FileNotFound;
+    }
+
+    public Result LaunchFolder(string path)
     {
         // Windows would open or run a file with the same name.
         if (!Directory.Exists(path))
@@ -16,7 +22,13 @@ internal sealed class FolderLauncher : IFolderLauncher
 
         // Without the separator, Windows looks for a program first: for the folder "Reports", it can run "Reports.exe".
         var folderPath = Path.EndsInDirectorySeparator(path) ? path : path + Path.DirectorySeparatorChar;
-        var startInfo = new ProcessStartInfo(folderPath)
+
+        return Launch(folderPath, FileErrors.FolderOpenFailed);
+    }
+
+    private static Result Launch(string path, Func<Win32Exception, Error> createError)
+    {
+        var startInfo = new ProcessStartInfo(path)
         {
             UseShellExecute = true,
         };
@@ -29,7 +41,7 @@ internal sealed class FolderLauncher : IFolderLauncher
         }
         catch (Win32Exception exception)
         {
-            return FileErrors.FolderOpenFailed(exception);
+            return createError(exception);
         }
     }
 }

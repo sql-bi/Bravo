@@ -107,7 +107,7 @@ internal static class ExportDataEndpoints
     private static Results<NoContent, NotFound, ProblemHttpResult> OpenFolder(
         Guid exportId,
         Exports exports,
-        IFolderLauncher folderLauncher)
+        IFileLauncher fileLauncher)
     {
         var export = exports.Find(exportId);
         if (export is null)
@@ -115,7 +115,7 @@ internal static class ExportDataEndpoints
             return TypedResults.NotFound();
         }
 
-        var result = folderLauncher.Launch(export.FolderPath);
+        var result = fileLauncher.LaunchFolder(export.FolderPath);
 
         return result.IsSuccess ? TypedResults.NoContent() : result.Error.ToBadRequest();
     }

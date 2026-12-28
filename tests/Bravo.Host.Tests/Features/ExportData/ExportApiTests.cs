@@ -21,9 +21,9 @@ public sealed class ExportApiTests : IAsyncLifetime
     private static readonly DesktopInstance s_sales = new(100, 1000, 50000, "Sales");
 
     private readonly FakeDesktopEngineClient _engineClient = new();
+    private readonly FakeFileLauncher _fileLauncher = new();
     private readonly FakeFilePicker _filePicker = new();
     private readonly TemporaryFolder _folder = new();
-    private readonly FakeFolderLauncher _folderLauncher = new();
     private readonly FakeDesktopInstanceDiscovery _instanceDiscovery = new(s_sales);
     private BravoHostFixture _fixture = null!;
 
@@ -34,7 +34,7 @@ public sealed class ExportApiTests : IAsyncLifetime
             instanceDiscovery: _instanceDiscovery,
             engineClient: _engineClient,
             filePicker: _filePicker,
-            folderLauncher: _folderLauncher);
+            fileLauncher: _fileLauncher);
     }
 
     public async ValueTask DisposeAsync()
@@ -156,7 +156,7 @@ public sealed class ExportApiTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.NotFound, earlyResponse.StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        Assert.Equal([_folder.Path], _folderLauncher.Paths);
+        Assert.Equal([_folder.Path], _fileLauncher.Folders);
     }
 
     [Fact]
@@ -164,7 +164,7 @@ public sealed class ExportApiTests : IAsyncLifetime
     {
         var export = await CreateExportAsync("Sales");
         using var runResponse = await PostAsync($"/api/exports/{export["id"]}/run");
-        _folderLauncher.Result = FileErrors.FolderNotFound;
+        _fileLauncher.Result = FileErrors.FolderNotFound;
 
         using var response = await PostAsync($"/api/exports/{export["id"]}/open-folder");
 
@@ -180,7 +180,7 @@ public sealed class ExportApiTests : IAsyncLifetime
         using var response = await PostAsync($"/api/exports/{Guid.NewGuid()}/{action}");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.Empty(_folderLauncher.Paths);
+        Assert.Empty(_fileLauncher.Folders);
     }
 
     private async Task<JsonObject> CreateExportAsync(params string[] tableNames)

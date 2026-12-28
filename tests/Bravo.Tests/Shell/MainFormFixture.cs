@@ -43,7 +43,7 @@ public sealed class MainFormFixture : IAsyncLifetime
         IDesktopLauncher? launcher = null,
         IDaxFormatterClient? daxFormatterClient = null,
         IBrowserLauncher? browserLauncher = null,
-        IFolderLauncher? folderLauncher = null,
+        IFileLauncher? fileLauncher = null,
         CommandLineArguments? arguments = null)
     {
         _dataFolder = _userDataFolders.Create();
@@ -55,8 +55,8 @@ public sealed class MainFormFixture : IAsyncLifetime
         builder.Services.AddSingleton(browserLauncher ?? new FakeBrowserLauncher());
         builder.Services.AddSingleton(daxFormatterClient ?? new FakeDaxFormatterClient());
         builder.Services.AddSingleton(engineClient ?? new NullDesktopEngineClient());
+        builder.Services.AddSingleton(fileLauncher ?? new FakeFileLauncher());
         builder.Services.AddSingleton(filePicker ?? new NullFilePicker());
-        builder.Services.AddSingleton(folderLauncher ?? new FakeFolderLauncher());
         builder.Services.AddSingleton(launcher ?? new NullDesktopLauncher());
         builder.Services.AddSingleton<IInstallationSettings, NullInstallationSettings>();
         builder.Services.AddSingleton(policyReader ?? new NullPolicyReader());
@@ -91,7 +91,7 @@ public sealed class MainFormFixture : IAsyncLifetime
         IDesktopLauncher? launcher = null,
         IDaxFormatterClient? daxFormatterClient = null,
         IBrowserLauncher? browserLauncher = null,
-        IFolderLauncher? folderLauncher = null,
+        IFileLauncher? fileLauncher = null,
         CommandLineArguments? arguments = null)
     {
         var fixture = new MainFormFixture(
@@ -102,7 +102,7 @@ public sealed class MainFormFixture : IAsyncLifetime
             launcher,
             daxFormatterClient,
             browserLauncher,
-            folderLauncher,
+            fileLauncher,
             arguments);
         await fixture.InitializeAsync();
 
