@@ -3,7 +3,6 @@ using System.Data;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.Linq;
 using System.Text;
 using CsvHelper;
 using CsvHelper.Configuration;
@@ -16,6 +15,11 @@ namespace Bravo.Core.Features.ExportData;
 /// </summary>
 internal sealed class CsvTableWriter : IDisposable
 {
+    /// <summary>
+    /// The date format, whatever the user's regional format is. Workbooks use it for dates that Excel doesn't support.
+    /// </summary>
+    public const string DateFormat = "yyyy-MM-dd HH:mm:ss.fff";
+
     private readonly string _tableName;
     private readonly CsvWriter _writer;
     private Type[]? _columnTypes;
@@ -26,7 +30,7 @@ internal sealed class CsvTableWriter : IDisposable
         var textWriter = new StreamWriter(stream, GetEncoding(options.Encoding), leaveOpen: true);
         _writer = new CsvWriter(textWriter, CreateConfiguration(options));
         // The library's own format depends on the culture.
-        _writer.Context.TypeConverterOptionsCache.GetOptions<DateTime>().Formats = ["yyyy-MM-dd HH:mm:ss.fff"];
+        _writer.Context.TypeConverterOptionsCache.GetOptions<DateTime>().Formats = [DateFormat];
     }
 
     public long RowCount { get; private set; }
@@ -43,7 +47,7 @@ internal sealed class CsvTableWriter : IDisposable
     {
         if (_columnTypes is null)
         {
-            _columnTypes = [.. Enumerable.Range(0, reader.FieldCount).Select(reader.GetFieldType)];
+            _columnTypes = reader.GetColumnTypes();
             WriteHeader(reader);
         }
 
@@ -91,12 +95,8 @@ internal sealed class CsvTableWriter : IDisposable
 
     private void WriteHeader(IDataReader reader)
     {
-        for (var index = 0; index < reader.FieldCount; index++)
+        foreach (var columnName in reader.GetColumnNames(_tableName))
         {
-            // The reader returns names such as Sales[Amount]. Both parts can contain brackets, so go by the length of
-            // the table's name instead of looking for a bracket.
-            var fullName = reader.GetName(index);
-            var columnName = fullName[(_tableName.Length + 1)..^1];
             _writer.WriteField(columnName);
         }
 

@@ -21,15 +21,23 @@ internal sealed class FakeDesktopTableReader(FakeDesktopEngineClient engineClien
 
     public IReadOnlyList<string> TableNames => [.. _engineClient.Tables.Select(table => table.TableName)];
 
+    public Result<long> CountRows(string tableName)
+    {
+        return _engineClient.RowCountFailure is { } error ? error : FindTable(tableName).Rows.Count;
+    }
+
     public string? FindRefreshedTable(IEnumerable<string> tableNames)
     {
+        _engineClient.OnRefreshCheck?.Invoke();
+
         return tableNames.FirstOrDefault(name => name == _engineClient.RefreshedTable);
     }
 
-    public Result ReadTable(string tableName, Func<IDataReader, int> readBatch)
+    public Result ReadTable(string tableName, long? maxRowCount, Func<IDataReader, int> readBatch)
     {
-        var table = _engineClient.Tables.Single(table => table.TableName == tableName);
-        var batches = table.Rows.Cast<DataRow>().Chunk(BatchSize).DefaultIfEmpty([]);
+        var table = FindTable(tableName);
+        var rowCount = (int)Math.Min(table.Rows.Count, maxRowCount ?? long.MaxValue);
+        var batches = table.Rows.Cast<DataRow>().Take(rowCount).Chunk(BatchSize).DefaultIfEmpty([]);
         foreach (var rows in batches)
         {
             using var batch = table.Clone();
@@ -44,5 +52,10 @@ internal sealed class FakeDesktopTableReader(FakeDesktopEngineClient engineClien
         }
 
         return _engineClient.QueryFailures.TryGetValue(tableName, out var error) ? error : Result.Success;
+    }
+
+    private DataTable FindTable(string tableName)
+    {
+        return _engineClient.Tables.Single(table => table.TableName == tableName);
     }
 }

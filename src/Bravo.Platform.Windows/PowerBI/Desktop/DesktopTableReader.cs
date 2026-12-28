@@ -24,6 +24,22 @@ internal sealed class DesktopTableReader(Database database) : IDesktopTableReade
 
     public IReadOnlyList<string> TableNames { get; } = [.. database.Model.Tables.Select(table => table.Name)];
 
+    public Result<long> CountRows(string tableName)
+    {
+        try
+        {
+            // COUNTROWS returns a blank for an empty table.
+            using var reader = RunQuery($"EVALUATE {{COUNTROWS({GetDaxName(tableName)}) + 0}}");
+            reader.Read();
+
+            return reader.GetInt64(0);
+        }
+        catch (AmoException exception)
+        {
+            return DesktopReportErrors.QueryFailed(tableName, exception);
+        }
+    }
+
     public string? FindRefreshedTable(IEnumerable<string> tableNames)
     {
         _database.Model.Sync();
@@ -31,7 +47,7 @@ internal sealed class DesktopTableReader(Database database) : IDesktopTableReade
         return tableNames.FirstOrDefault(IsRefreshed);
     }
 
-    public Result ReadTable(string tableName, Func<IDataReader, int> readBatch)
+    public Result ReadTable(string tableName, long? maxRowCount, Func<IDataReader, int> readBatch)
     {
         // The user can rename or delete a table while Bravo is reading another one.
         if (_database.Model.Tables.Find(tableName) is not { } table)
@@ -41,7 +57,9 @@ internal sealed class DesktopTableReader(Database database) : IDesktopTableReade
 
         try
         {
-            return SupportsBatches(table) ? ReadInBatches(tableName, readBatch) : ReadAtOnce(tableName, readBatch);
+            return SupportsBatches(table)
+                ? ReadInBatches(tableName, maxRowCount ?? long.MaxValue, readBatch)
+                : ReadAtOnce(tableName, maxRowCount, readBatch);
         }
         // The engine refused the query, or canceled it.
         catch (AmoException exception)
@@ -95,22 +113,26 @@ internal sealed class DesktopTableReader(Database database) : IDesktopTableReade
         return _database.Model.Tables.Find(tableName) is { } table && GetRefreshTime(table) != _refreshTimes[tableName];
     }
 
-    private Result ReadAtOnce(string tableName, Func<IDataReader, int> readBatch)
+    private Result ReadAtOnce(string tableName, long? maxRowCount, Func<IDataReader, int> readBatch)
     {
-        using var reader = RunQuery($"EVALUATE {GetDaxName(tableName)}");
+        var table = GetDaxName(tableName);
+        var query = maxRowCount is null ? $"EVALUATE {table}" : $"EVALUATE TOPN({maxRowCount}, {table})";
+        using var reader = RunQuery(query);
         readBatch(reader);
 
         return Result.Success;
     }
 
-    private Result ReadInBatches(string tableName, Func<IDataReader, int> readBatch)
+    private Result ReadInBatches(string tableName, long maxRowCount, Func<IDataReader, int> readBatch)
     {
         string[]? columnNames = null;
         var rowCount = 0L;
+        long batchSize;
         int batchRowCount;
         do
         {
-            using var reader = RunQuery($"EVALUATE TOPNSKIP({BatchSize}, {rowCount}, {GetDaxName(tableName)})");
+            batchSize = Math.Min(BatchSize, maxRowCount - rowCount);
+            using var reader = RunQuery($"EVALUATE TOPNSKIP({batchSize}, {rowCount}, {GetDaxName(tableName)})");
             // The user can delete a column at any time, and the times of the other columns stay the same.
             var batchColumnNames = GetColumnNames(reader);
             columnNames ??= batchColumnNames;
@@ -122,7 +144,7 @@ internal sealed class DesktopTableReader(Database database) : IDesktopTableReade
             batchRowCount = readBatch(reader);
             rowCount += batchRowCount;
         }
-        while (batchRowCount >= BatchSize);
+        while (batchRowCount >= batchSize && rowCount < maxRowCount);
 
         // A refresh matters only if it falls between two batches, and only a full batch has another one after it.
         var hasMultipleBatches = rowCount >= BatchSize;

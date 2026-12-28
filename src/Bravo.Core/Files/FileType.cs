@@ -11,6 +11,8 @@ internal sealed record FileType(string Name, string Extension)
 
     public static FileType Vpax { get; } = new("VPAX", ".vpax");
 
+    public static FileType Xlsx { get; } = new("XLSX", ".xlsx");
+
     /// <summary>
     /// Adds the extension to a path that doesn't have it. Any other extension stays, because it can be part of the
     /// name, as in "Sales.2024".

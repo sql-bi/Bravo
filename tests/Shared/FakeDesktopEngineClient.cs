@@ -58,6 +58,16 @@ internal sealed class FakeDesktopEngineClient : IDesktopEngineClient
     public string? RefreshedTable { get; set; }
 
     /// <summary>
+    /// What happens when the caller has read all the tables and looks for refreshed ones.
+    /// </summary>
+    public Action? OnRefreshCheck { get; set; }
+
+    /// <summary>
+    /// Why the engine can't count the rows of a table, if it can't.
+    /// </summary>
+    public Error? RowCountFailure { get; set; }
+
+    /// <summary>
     /// The data of the report. As in the engine, the name of each column includes the table.
     /// </summary>
     public IReadOnlyList<DataTable> Tables { get; set; } = [SampleTable.Create("Sales", rowCount: 2)];

@@ -20,49 +20,20 @@ internal sealed partial record TableFile(string TableName, string FileName)
         IReadOnlyCollection<string> tableNames,
         IReadOnlyCollection<string> allTableNames)
     {
-        var missingNames = tableNames.Except(allTableNames).ToList();
-        if (missingNames.Count > 0)
+        var check = TableExport.CheckTables(tableNames, allTableNames);
+        if (!check.IsSuccess)
         {
-            return ExportDataErrors.TablesNotFound(missingNames);
+            return check.Error;
         }
 
-        var fileNames = GetFileNames(allTableNames);
-        var files = tableNames.Select(name => new TableFile(name, fileNames[name])).ToArray();
+        var fileNames = new UniqueNames(StringComparer.OrdinalIgnoreCase).AddTables(allTableNames, GetValidName);
+        var files = tableNames.Select(name => new TableFile(name, $"{fileNames[name]}.csv")).ToArray();
         var longNames = files
             .Where(file => file.FileName.Length > MaxFileNameLength)
             .Select(file => file.TableName)
             .ToList();
 
         return longNames.Count > 0 ? ExportDataErrors.FileNameTooLong(longNames) : files;
-    }
-
-    private static Dictionary<string, string> GetFileNames(IReadOnlyCollection<string> tableNames)
-    {
-        var fileNames = new Dictionary<string, string>();
-        var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        // A table whose name doesn't have to change comes first, so it never gets a number.
-        var sortedNames = tableNames
-            .OrderBy(name => GetValidName(name) != name)
-            .ThenBy(name => name, StringComparer.Ordinal);
-        foreach (var tableName in sortedNames)
-        {
-            var uniqueName = GetUniqueName(GetValidName(tableName), usedNames);
-            usedNames.Add(uniqueName);
-            fileNames[tableName] = $"{uniqueName}.csv";
-        }
-
-        return fileNames;
-    }
-
-    private static string GetUniqueName(string name, HashSet<string> usedNames)
-    {
-        var uniqueName = name;
-        for (var number = 2; usedNames.Contains(uniqueName); number++)
-        {
-            uniqueName = $"{name} ({number})";
-        }
-
-        return uniqueName;
     }
 
     private static string GetValidName(string tableName)

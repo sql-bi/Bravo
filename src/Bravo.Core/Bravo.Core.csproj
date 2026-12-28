@@ -13,6 +13,7 @@
     <PackageReference Include="Dax.Formatter" />
     <PackageReference Include="Dax.Vpax" />
     <PackageReference Include="Dax.Vpax.Obfuscator" />
+    <PackageReference Include="LargeXlsx" />
     <PackageReference Include="System.CommandLine" />
   </ItemGroup>
 

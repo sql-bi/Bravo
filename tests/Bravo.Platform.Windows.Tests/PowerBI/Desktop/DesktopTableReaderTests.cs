@@ -30,7 +30,7 @@ public sealed class DesktopTableReaderTests
         var reader = new DesktopTableReader(database);
 
         table.Name = "Orders";
-        var result = reader.ReadTable("Sales", _ => 0);
+        var result = reader.ReadTable("Sales", maxRowCount: null, _ => 0);
 
         Assert.Equal("power-bi/desktop/data-changed", result.Error?.Code);
         Assert.Equal("Table: Sales", result.Error?.Detail);

@@ -16,7 +16,7 @@ namespace Bravo.Host.Tests.Features.ExportData;
 
 public sealed class ExportApiTests : IAsyncLifetime
 {
-    private const string CreatePath = "/api/power-bi/desktop/reports/1000-50000/exports";
+    private const string ReportPath = "/api/power-bi/desktop/reports/1000-50000";
 
     private static readonly DesktopInstance s_sales = new(100, 1000, 50000, "Sales");
 
@@ -26,6 +26,8 @@ public sealed class ExportApiTests : IAsyncLifetime
     private readonly TemporaryFolder _folder = new();
     private readonly FakeDesktopInstanceDiscovery _instanceDiscovery = new(s_sales);
     private BravoHostFixture _fixture = null!;
+
+    private string WorkbookPath => Path.Combine(_folder.Path, "Report.xlsx");
 
     public async ValueTask InitializeAsync()
     {
@@ -44,9 +46,9 @@ public sealed class ExportApiTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Export_WritesFilesToFolderThatUserPicked()
+    public async Task CsvExport_WritesFilesToFolderThatUserPicked()
     {
-        var export = await CreateExportAsync("Sales", "A/B");
+        var export = await CreateCsvExportAsync("Sales", "A/B");
         Assert.Equal(["id"], export.Select(member => member.Key));
         Assert.Equal(["Sales.csv", "A_B.csv"], _filePicker.FileNames);
 
@@ -55,38 +57,97 @@ public sealed class ExportApiTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var tables = await response.Content.ReadFromJsonAsync<JsonArray>(TestContext.Current.CancellationToken);
         Assert.Equal(
-            """[{"name":"Sales","rowCount":2},{"name":"A/B","rowCount":1}]""",
+            """[{"name":"Sales","rowCount":2,"rowsTruncated":false,"textTruncated":false},"""
+                + """{"name":"A/B","rowCount":1,"rowsTruncated":false,"textTruncated":false}]""",
             tables!.ToJsonString());
         Assert.Equal(["A_B.csv", "Sales.csv"], _folder.GetFileNames());
         Assert.StartsWith("Amount|Order Date\r\n1|2024-01-02", _folder.ReadFile("Sales.csv"), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ExcelExport_WritesWorkbookThatUserPicked(bool includeSummary)
+    {
+        var export = await CreateExcelExportAsync(includeSummary, "Sales", "A/B");
+        Assert.Equal(["id"], export.Select(member => member.Key));
+        Assert.Equal([FileType.Xlsx], _filePicker.FileTypes);
+        Assert.Equal("Sales", _filePicker.SuggestedName);
+
+        using var response = await PostAsync($"/api/exports/{export["id"]}/run");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var tables = await response.Content.ReadFromJsonAsync<JsonArray>(TestContext.Current.CancellationToken);
+        Assert.Equal(["Sales", "A/B"], tables!.Select(table => (string?)table!["name"]));
+        Assert.Equal(["Report.xlsx"], _folder.GetFileNames());
+        string[] sheetNames = includeSummary ? ["Sales", "A_B", "Bravo Export Summary"] : ["Sales", "A_B"];
+        Assert.Equal(sheetNames, SavedWorkbook.Open(WorkbookPath).Sheets.Select(sheet => sheet.Name));
+    }
+
+    [Theory]
+    [InlineData(true, HttpStatusCode.OK)]
+    [InlineData(false, HttpStatusCode.BadRequest)]
+    public async Task ExcelExport_ReplacesOnlyFileThatUserSaw(bool existsAtFirst, HttpStatusCode statusCode)
+    {
+        const string OldContent = "The old workbook";
+        if (existsAtFirst)
+        {
+            File.WriteAllText(WorkbookPath, OldContent);
+        }
+
+        var export = await CreateExcelExportAsync(includeSummary: true, "Sales");
+        File.WriteAllText(WorkbookPath, OldContent);
+
+        using var response = await PostAsync($"/api/exports/{export["id"]}/run");
+
+        Assert.Equal(statusCode, response.StatusCode);
+        Assert.Equal(!existsAtFirst, _folder.ReadFile("Report.xlsx") == OldContent);
+    }
+
     [Fact]
-    public async Task CreateExport_ReturnsNoContentWhenUserCancels()
+    public async Task CreateExcelExport_ChecksThatFileCanBeReplaced()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows locks an open file.");
+        await CreateExcelExportAsync(includeSummary: true, "Sales");
+        using var file = File.Create(WorkbookPath);
+
+        var result = _filePicker.Validate!(WorkbookPath);
+
+        Assert.Equal("export-data/file-not-replaceable", result.Error?.Code);
+    }
+
+    [Theory]
+    [InlineData("csv-exports")]
+    [InlineData("excel-exports")]
+    public async Task CreateExport_ReturnsNoContentWhenUserCancels(string exports)
     {
         _filePicker.Close(null);
 
-        using var response = await PostExportAsync("Sales");
+        using var response = await PostExportAsync(exports, "Sales");
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
     }
 
-    [Fact]
-    public async Task CreateExport_ShowsNoDialogForClosedReport()
+    [Theory]
+    [InlineData("csv-exports")]
+    [InlineData("excel-exports")]
+    public async Task CreateExport_ShowsNoDialogForClosedReport(string exports)
     {
         _instanceDiscovery.Instances = [];
 
-        using var response = await PostExportAsync("Sales");
+        using var response = await PostExportAsync(exports, "Sales");
 
         var problem = await response.ReadProblemAsync(HttpStatusCode.BadRequest);
         Assert.Equal("https://docs.sqlbi.com/bravo/problems/power-bi/desktop/report-closed", problem.Type);
         Assert.Equal(0, _filePicker.Count);
     }
 
-    [Fact]
-    public async Task CreateExport_ShowsNoDialogForTableThatIsGone()
+    [Theory]
+    [InlineData("csv-exports")]
+    [InlineData("excel-exports")]
+    public async Task CreateExport_ShowsNoDialogForTableThatIsGone(string exports)
     {
-        using var response = await PostExportAsync("Sales", "Old");
+        using var response = await PostExportAsync(exports, "Sales", "Old");
 
         var problem = await response.ReadProblemAsync(HttpStatusCode.BadRequest);
         Assert.Equal("https://docs.sqlbi.com/bravo/problems/export-data/tables-not-found", problem.Type);
@@ -98,9 +159,9 @@ public sealed class ExportApiTests : IAsyncLifetime
     [InlineData("\"")]
     [InlineData(" ")]
     [InlineData("\n")]
-    public async Task CreateExport_RefusesInvalidDelimiter(string delimiter)
+    public async Task CreateCsvExport_RefusesInvalidDelimiter(string delimiter)
     {
-        using var response = await PostExportAsync(["Sales"], delimiter);
+        using var response = await PostCsvExportAsync(["Sales"], delimiter);
 
         await response.ReadProblemAsync(HttpStatusCode.BadRequest);
         Assert.Equal(0, _filePicker.Count);
@@ -109,7 +170,7 @@ public sealed class ExportApiTests : IAsyncLifetime
     [Fact]
     public async Task RunExport_RunsOnlyOnce()
     {
-        var export = await CreateExportAsync("Sales");
+        var export = await CreateCsvExportAsync("Sales");
 
         using var response = await PostAsync($"/api/exports/{export["id"]}/run");
         using var secondResponse = await PostAsync($"/api/exports/{export["id"]}/run");
@@ -122,7 +183,7 @@ public sealed class ExportApiTests : IAsyncLifetime
     public async Task RunExport_ReportsProgressAndStopsWhenRequestIsAborted()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var export = await CreateExportAsync("Sales");
+        var export = await CreateCsvExportAsync("Sales");
         _engineClient.SlowTables = ["Sales"];
         using var requestCancellation = new CancellationTokenSource();
         var response = _fixture.Client.PostAsync(
@@ -133,7 +194,8 @@ public sealed class ExportApiTests : IAsyncLifetime
 
         using var progressResponse = await _fixture.Client.GetAsync($"/api/exports/{export["id"]}", cancellationToken);
         var progress = await progressResponse.ReadJsonAsync();
-        Assert.Equal("""{"name":"Sales","rowCount":2}""", progress.ToJsonString());
+        Assert.Equal("Sales", (string?)progress["name"]);
+        Assert.Equal(2, (int?)progress["rowCount"]);
         Assert.Single(_folder.GetFileNames());
 
         await requestCancellation.CancelAsync();
@@ -146,13 +208,13 @@ public sealed class ExportApiTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task OpenFolder_ShowsFolderOfExport()
+    public async Task OpenExport_ShowsFolderOfCsvExport()
     {
-        var export = await CreateExportAsync("Sales");
-        using var earlyResponse = await PostAsync($"/api/exports/{export["id"]}/open-folder");
+        var export = await CreateCsvExportAsync("Sales");
+        using var earlyResponse = await PostAsync($"/api/exports/{export["id"]}/open");
         using var runResponse = await PostAsync($"/api/exports/{export["id"]}/run");
 
-        using var response = await PostAsync($"/api/exports/{export["id"]}/open-folder");
+        using var response = await PostAsync($"/api/exports/{export["id"]}/open");
 
         Assert.Equal(HttpStatusCode.NotFound, earlyResponse.StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
@@ -160,33 +222,54 @@ public sealed class ExportApiTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task OpenFolder_ReturnsProblemIfFolderIsGone()
+    public async Task OpenExport_ShowsWorkbookOfExcelExport()
     {
-        var export = await CreateExportAsync("Sales");
+        var export = await CreateExcelExportAsync(includeSummary: true, "Sales");
         using var runResponse = await PostAsync($"/api/exports/{export["id"]}/run");
-        _fileLauncher.Result = FileErrors.FolderNotFound;
 
-        using var response = await PostAsync($"/api/exports/{export["id"]}/open-folder");
+        using var response = await PostAsync($"/api/exports/{export["id"]}/open");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal([WorkbookPath], _fileLauncher.Files);
+    }
+
+    [Fact]
+    public async Task OpenExport_ReturnsProblemIfFileIsGone()
+    {
+        var export = await CreateExcelExportAsync(includeSummary: true, "Sales");
+        using var runResponse = await PostAsync($"/api/exports/{export["id"]}/run");
+        _fileLauncher.Result = FileErrors.FileNotFound;
+
+        using var response = await PostAsync($"/api/exports/{export["id"]}/open");
 
         var problem = await response.ReadProblemAsync(HttpStatusCode.BadRequest);
-        Assert.Equal("https://docs.sqlbi.com/bravo/problems/files/folder-not-found", problem.Type);
+        Assert.Equal("https://docs.sqlbi.com/bravo/problems/files/file-not-found", problem.Type);
     }
 
     [Theory]
     [InlineData("run")]
-    [InlineData("open-folder")]
+    [InlineData("open")]
     public async Task Export_ReturnsNotFoundForUnknownId(string action)
     {
         using var response = await PostAsync($"/api/exports/{Guid.NewGuid()}/{action}");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Empty(_fileLauncher.Files);
         Assert.Empty(_fileLauncher.Folders);
     }
 
-    private async Task<JsonObject> CreateExportAsync(params string[] tableNames)
+    private async Task<JsonObject> CreateCsvExportAsync(params string[] tableNames)
     {
         _filePicker.Close(_folder.Path);
-        using var response = await PostExportAsync(tableNames);
+        using var response = await PostExportAsync("csv-exports", tableNames);
+
+        return await response.ReadJsonAsync();
+    }
+
+    private async Task<JsonObject> CreateExcelExportAsync(bool includeSummary, params string[] tableNames)
+    {
+        _filePicker.Close(WorkbookPath);
+        using var response = await PostExcelExportAsync(tableNames, includeSummary);
 
         return await response.ReadJsonAsync();
     }
@@ -196,12 +279,14 @@ public sealed class ExportApiTests : IAsyncLifetime
         return _fixture.Client.PostAsync(path, content: null, TestContext.Current.CancellationToken);
     }
 
-    private Task<HttpResponseMessage> PostExportAsync(params string[] tableNames)
+    private Task<HttpResponseMessage> PostExportAsync(string exports, params string[] tableNames)
     {
-        return PostExportAsync(tableNames, delimiter: "|");
+        return exports == "csv-exports"
+            ? PostCsvExportAsync(tableNames, delimiter: "|")
+            : PostExcelExportAsync(tableNames, includeSummary: true);
     }
 
-    private Task<HttpResponseMessage> PostExportAsync(string[] tableNames, string delimiter)
+    private Task<HttpResponseMessage> PostCsvExportAsync(string[] tableNames, string delimiter)
     {
         var request = new
         {
@@ -214,6 +299,26 @@ public sealed class ExportApiTests : IAsyncLifetime
             },
         };
 
-        return _fixture.Client.PostAsJsonAsync(CreatePath, request, TestContext.Current.CancellationToken);
+        return _fixture.Client.PostAsJsonAsync(
+            $"{ReportPath}/csv-exports",
+            request,
+            TestContext.Current.CancellationToken);
+    }
+
+    private Task<HttpResponseMessage> PostExcelExportAsync(string[] tableNames, bool includeSummary)
+    {
+        var request = new
+        {
+            tableNames,
+            options = new
+            {
+                includeSummary,
+            },
+        };
+
+        return _fixture.Client.PostAsJsonAsync(
+            $"{ReportPath}/excel-exports",
+            request,
+            TestContext.Current.CancellationToken);
     }
 }
