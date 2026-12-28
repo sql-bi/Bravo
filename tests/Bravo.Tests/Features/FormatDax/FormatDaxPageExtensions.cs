@@ -90,7 +90,7 @@ internal static class FormatDaxPageExtensions
         var searchBox = $"document.querySelector('{Page} .search input')";
 
         return webView.ExecuteScriptAsync(
-            $"{searchBox}.value = '{text}'; {searchBox}.dispatchEvent(new KeyboardEvent('keyup'))");
+            $"{searchBox}.value = '{text}'; {searchBox}.dispatchEvent(new Event('input'))");
     }
 
     public static async Task SyncFormatDaxAsync(this WebViewControl webView)

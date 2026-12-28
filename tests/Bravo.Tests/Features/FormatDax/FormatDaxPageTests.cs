@@ -10,6 +10,7 @@ using Bravo.Tests.Shell;
 using Bravo.Tests.WebView;
 using Bravo.WebView;
 using Dax.Formatter.Models;
+using Dax.Metadata;
 using Xunit;
 using static Bravo.Tests.Features.FormatDax.FormatDaxPageExtensions;
 
@@ -604,6 +605,19 @@ public sealed class FormatDaxPageTests : IAsyncLifetime
         await webView.ClickMeasureAsync("Total Amount");
         await webView.WaitForCodeAsync("current", "SUM(Sales[Amount])");
         await _daxFormatterClient.AssertNothingElseIsSentAsync(1);
+    });
+
+    [Fact]
+    public Task Search_FindsNamesWithSpecialCharacters() => RunAsync(async webView =>
+    {
+        var daxModel = SampleDaxModel.Create();
+        daxModel.Tables[0].Measures[0].MeasureName = new DaxName("R&D Total");
+        _engineClient.DaxModel = daxModel;
+        await webView.OpenFormatDaxOfReportAsync("Average Amount|R&D Total");
+
+        await webView.SearchAsync("r&d");
+
+        await webView.WaitForMeasuresAsync("R&D Total");
     });
 
     [Fact]

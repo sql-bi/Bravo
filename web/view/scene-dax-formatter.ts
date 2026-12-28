@@ -13,7 +13,6 @@ import { Alert } from './alert';
 import { DaxLineBreakStyle, FormattedMeasure, PreviewOptions, TabularMeasure, daxName } from '../model/tabular';
 import { ContextMenu } from '../helpers/contextmenu';
 import { Loader } from '../helpers/loader';
-import * as sanitizeHtml from 'sanitize-html';
 import { DocScene } from './scene-doc';
 import { LoaderScene } from './scene-loader';
 import { ErrorScene } from './scene-error';
@@ -712,11 +711,7 @@ export class DaxFormatterScene extends DocScene {
     }
 
     listen() {
-        ["keyup", "search", "paste"].forEach(listener => {
-            this.searchBox.addEventListener(listener, e => {
-              this.applyFilters();
-            });
-        });
+        this.searchBox.addEventListener("input", () => this.applyFilters());
         this.searchBox.addEventListener('contextmenu', e => {
             e.preventDefault();
 
@@ -862,10 +857,8 @@ export class DaxFormatterScene extends DocScene {
 
         // Set the filters together, because the table sorts and draws its rows again each time that they change.
         const filters: any[] = [{ field: (measure: TabularMeasure) => this.measuresFilter(measure) }];
-        if (this.searchBox.value) {
-            const text = sanitizeHtml(this.searchBox.value, { allowedTags: [], allowedAttributes: {} });
-            filters.push({ field: "name", type: "like", value: text });
-        }
+        if (this.searchBox.value)
+            filters.push({ field: "name", type: "like", value: this.searchBox.value });
         this.table.setFilter(filters);
     }
 
