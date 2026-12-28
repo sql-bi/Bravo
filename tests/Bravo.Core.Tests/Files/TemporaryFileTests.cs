@@ -1,4 +1,5 @@
-﻿using System.IO;
+﻿using System;
+using System.IO;
 using Bravo.Core.Files;
 using Bravo.Tests.Shared;
 using Xunit;
@@ -43,6 +44,7 @@ public sealed class TemporaryFileTests
     [Fact]
     public void Content_IsClosedToOtherPrograms()
     {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Linux doesn't lock an open file.");
         using var folder = new TemporaryFolder();
         using var file = TemporaryFile.Create(folder.Path);
         var path = Assert.Single(Directory.GetFiles(folder.Path));
