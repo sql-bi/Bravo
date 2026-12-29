@@ -30,4 +30,9 @@
     <Compile Include="..\Shared\TomDatabaseExtensions.cs" Link="Shared\TomDatabaseExtensions.cs" />
   </ItemGroup>
 
+  <!-- The files of users link to this folder on GitHub, so it can't move. -->
+  <ItemGroup>
+    <None Include="..\..\src\Assets\ManageDates\Schemas\*.json" LinkBase="Schemas" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

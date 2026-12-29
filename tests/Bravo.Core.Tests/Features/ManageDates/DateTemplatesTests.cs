@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Globalization;
+using System.IO;
 using System.Linq;
+using System.Text.Json.Nodes;
 using Bravo.Core.Features.ManageDates;
 using Bravo.Core.Policies;
 using Bravo.Tests.Shared;
@@ -126,6 +128,23 @@ public sealed class DateTemplatesTests
         Assert.Equal(
             s_ids.Select(id => $"file:///{id}.template.json"),
             configurations.Select(configuration => configuration.TemplateUri));
+    }
+
+    /// <summary>
+    /// The templates of users have the same links, and Visual Studio Code reads the schemas from there.
+    /// </summary>
+    [Fact]
+    public void Templates_LinkToSchemasOfRepository()
+    {
+        const string Address = "https://raw.githubusercontent.com/sql-bi/Bravo/main/src/Assets/ManageDates/Schemas/";
+        var schemas = Directory.EnumerateFiles(Path.Combine(AppContext.BaseDirectory, "Schemas"));
+        var files = Directory.EnumerateFiles(Path.Combine(AppContext.BaseDirectory, "DateTemplates"));
+
+        var links = files.Select(file => (string?)JsonNode.Parse(File.ReadAllText(file))!["$schema"]).OfType<string>();
+
+        Assert.Equal(
+            schemas.Select(schema => Address + Path.GetFileName(schema)).Order(),
+            links.Distinct().Order());
     }
 
     [Fact]
