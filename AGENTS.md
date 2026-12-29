@@ -96,8 +96,10 @@ toolkit and Bravo can be ported to other operating systems.
 Use the first row that applies. Project references point toward `Bravo.Core`, which doesn't reference any
 other Bravo project, ASP.NET Core or WinForms. Don't create a project until there's code to put in it.
 
-`src/Bravo.Core/Features/ManageDates/Assets/` holds the 1.x templates and schemas of Manage Dates. No code
-uses them yet: they're kept for when the feature is ported.
+`src/Bravo.Core/Features/ManageDates/Assets/` holds the 1.x templates of Manage Dates, which the build copies
+next to the program. No code uses their schemas, which are in `src/Assets/ManageDates/Schemas/`, outside the
+projects: the templates that users write link to that address on the `main` branch, so never move or rename
+them. Until its redesign, Manage Dates does what Bravo 1.x does, known defects included: don't correct them.
 
 ## Principles
 
@@ -134,11 +136,12 @@ change.
 9. Other programs, installed versions of Bravo and the users' own files depend on some of its
    behavior: the command-line options, the name of the pipe by which Bravo finds the one that is
    already running and the messages that it sends through it, the 1.x settings file, the policy keys
-   in the registry, the registration as a Power BI Desktop external tool, the date templates that
-   users write, the routes and files used by the published VS Code extension, the MSI upgrade code
-   and the registry values that the installer reads back, the names of stored credentials, the update
-   feed that installed versions read, and the names of telemetry events. Preserve all of these and
-   cover each one with a test. Everything else can change.
+   in the registry, the registration as a Power BI Desktop external tool, the options and the
+   annotations that Manage Dates stores in a model, the date templates that users write and the
+   address of their schemas, the routes and files used by the published VS Code extension, the MSI
+   upgrade code and the registry values that the installer reads back, the names of stored
+   credentials, the update feed that installed versions read, and the names of telemetry events.
+   Preserve all of these and cover each one with a test. Everything else can change.
 
 ## Code
 
