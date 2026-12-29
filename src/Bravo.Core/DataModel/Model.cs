@@ -1,23 +1,36 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
 using Bravo.Core.Vpax;
+using Dax.Template.Constants;
 using Microsoft.AnalysisServices.Tabular;
+using ReadWriteMode = Microsoft.AnalysisServices.ReadWriteMode;
+using ServerMode = Microsoft.AnalysisServices.ServerMode;
 
 namespace Bravo.Core.DataModel;
 
 internal sealed class Model
 {
     /// <summary>
+    /// The annotation that Manage Dates adds to every table and measure that it creates.
+    /// </summary>
+    internal const string ManageDatesAnnotation = Attributes.SQLBI_TEMPLATE_ATTRIBUTE;
+
+    /// <summary>
     /// Initializes the model from the one of VertiPaq Analyzer. A report also has its Tabular database, which holds
     /// what VertiPaq Analyzer leaves out.
     /// </summary>
     internal Model(Dax.Metadata.Model daxModel, Database? database = null)
     {
-        Tables = [.. daxModel.Tables.Where(IsAnalyzed).Select(CreateTable)];
+        Tables = [.. daxModel.Tables.Where(IsAnalyzed).Select(daxTable => new Table(this, daxTable, database))];
         var columns = Tables.SelectMany(table => table.Columns).ToList();
         TotalSize = columns.Sum(column => column.TotalSize);
         ColumnCount = columns.Count;
         UnreferencedColumnCount = columns.Count(column => !column.IsReferenced);
+        Culture = daxModel.Culture;
+        HasAutoDateTables = daxModel.Tables.Any(IsAutoDateTable);
+        IsReadOnly = database?.ReadWriteMode == ReadWriteMode.ReadOnly;
+        // The engine of the regular Power BI Desktop runs in SharePoint mode.
+        IsForReportServer = database?.Server is { ServerMode: not ServerMode.SharePoint };
         IsObfuscated = daxModel.IsObfuscated;
         var daxMeasures = daxModel.Tables.SelectMany(table => table.Measures);
         Measures = [.. daxMeasures.Select(measure => new Measure(measure, database))];
@@ -31,6 +44,24 @@ internal sealed class Model
     public int ColumnCount { get; }
 
     public int UnreferencedColumnCount { get; }
+
+    /// <summary>
+    /// Gets the name of the model's culture, such as <c>en-US</c>.
+    /// </summary>
+    public string? Culture { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the auto date/time option of Power BI Desktop has added its date tables to the
+    /// model.
+    /// </summary>
+    public bool HasAutoDateTables { get; }
+
+    public bool IsReadOnly { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the report is open in Power BI Desktop for Report Server.
+    /// </summary>
+    public bool IsForReportServer { get; }
 
     public bool IsObfuscated { get; }
 
@@ -47,11 +78,11 @@ internal sealed class Model
     /// </summary>
     private static bool IsAnalyzed(Dax.Metadata.Table daxTable)
     {
-        return !daxTable.IsPrivate && !daxTable.IsLocalDateTable && !daxTable.IsTemplateDateTable;
+        return !daxTable.IsPrivate && !IsAutoDateTable(daxTable);
     }
 
-    private Table CreateTable(Dax.Metadata.Table daxTable)
+    private static bool IsAutoDateTable(Dax.Metadata.Table daxTable)
     {
-        return new Table(this, daxTable);
+        return daxTable.IsLocalDateTable || daxTable.IsTemplateDateTable;
     }
 }

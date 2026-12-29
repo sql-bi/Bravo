@@ -12,6 +12,7 @@
     <PackageVersion Include="CsvHelper" Version="33.1.0" />
     <PackageVersion Include="Dax.Formatter" Version="1.2.2" />
     <PackageVersion Include="Dax.Model.Extractor" Version="1.13.0" />
+    <PackageVersion Include="Dax.Template" Version="0.2.1" />
     <PackageVersion Include="Dax.Vpax" Version="1.13.0" />
     <PackageVersion Include="Dax.Vpax.Obfuscator" Version="1.2.1" />
     <PackageVersion Include="LargeXlsx" Version="2.0.2" />

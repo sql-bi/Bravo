@@ -10,6 +10,7 @@ internal sealed record TableInfo(
     long TotalSize,
     bool IsHidden,
     bool IsDateTable,
+    bool IsCreatedByManageDates,
     bool IsQueryable,
     IReadOnlyList<ColumnInfo> Columns)
 {
@@ -20,6 +21,7 @@ internal sealed record TableInfo(
             table.TotalSize,
             table.IsHidden,
             table.IsDateTable,
+            table.IsCreatedByManageDates,
             table.IsQueryable,
             [.. table.Columns.Select(column => new ColumnInfo(column))])
     {

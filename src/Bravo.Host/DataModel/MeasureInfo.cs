@@ -6,6 +6,7 @@ internal sealed record MeasureInfo(
     string Name,
     string TableName,
     string Expression,
+    string DisplayFolder,
     bool IsHidden,
     bool IsCreatedByManageDates)
 {
@@ -14,6 +15,7 @@ internal sealed record MeasureInfo(
             measure.Name,
             measure.TableName,
             measure.Expression,
+            measure.DisplayFolder,
             measure.IsHidden,
             measure.IsCreatedByManageDates)
     {

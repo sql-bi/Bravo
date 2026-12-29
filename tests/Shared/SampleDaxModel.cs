@@ -13,6 +13,7 @@ internal static class SampleDaxModel
         var model = new Model
         {
             CompatibilityLevel = 1600,
+            Culture = "en-US",
             ModelName = new DaxName("Contoso"),
             ServerName = new DaxName("localhost:50000"),
         };
@@ -37,7 +38,9 @@ internal static class SampleDaxModel
             DictionarySize = 1000,
             IsReferenced = false,
         });
-        table.Measures.Add(CreateMeasure(table, "Total Amount", "SUM(Sales[Amount])"));
+        var totalAmount = CreateMeasure(table, "Total Amount", "SUM(Sales[Amount])");
+        totalAmount.DisplayFolder = new DaxNote("Totals");
+        table.Measures.Add(totalAmount);
         var hiddenMeasure = CreateMeasure(table, "Average Amount", "AVERAGE ( Sales[Amount] )");
         hiddenMeasure.IsHidden = true;
         table.Measures.Add(hiddenMeasure);

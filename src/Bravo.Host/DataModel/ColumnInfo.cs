@@ -8,10 +8,18 @@ internal sealed record ColumnInfo(
     long Cardinality,
     long TotalSize,
     double Weight,
+    bool IsHidden,
     bool IsReferenced)
 {
     public ColumnInfo(Column column)
-        : this(column.Name, column.DataType, column.Cardinality, column.TotalSize, column.Weight, column.IsReferenced)
+        : this(
+            column.Name,
+            column.DataType,
+            column.Cardinality,
+            column.TotalSize,
+            column.Weight,
+            column.IsHidden,
+            column.IsReferenced)
     {
     }
 }

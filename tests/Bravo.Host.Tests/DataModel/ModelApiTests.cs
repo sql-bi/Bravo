@@ -375,6 +375,10 @@ public sealed class ModelApiTests(BravoHostFixture fixture)
               "totalSize": 4000,
               "columnCount": 2,
               "unreferencedColumnCount": 1,
+              "culture": "en-US",
+              "hasAutoDateTables": false,
+              "isReadOnly": false,
+              "isForReportServer": false,
               "isObfuscated": false,
               "tables": [
                 {
@@ -383,6 +387,7 @@ public sealed class ModelApiTests(BravoHostFixture fixture)
                   "totalSize": 4000,
                   "isHidden": false,
                   "isDateTable": false,
+                  "isCreatedByManageDates": false,
                   "isQueryable": true,
                   "columns": [
                     {
@@ -391,6 +396,7 @@ public sealed class ModelApiTests(BravoHostFixture fixture)
                       "cardinality": 500,
                       "totalSize": 3000,
                       "weight": 0.75,
+                      "isHidden": false,
                       "isReferenced": true
                     },
                     {
@@ -399,6 +405,7 @@ public sealed class ModelApiTests(BravoHostFixture fixture)
                       "cardinality": 365,
                       "totalSize": 1000,
                       "weight": 0.25,
+                      "isHidden": false,
                       "isReferenced": false
                     }
                   ]
@@ -409,6 +416,7 @@ public sealed class ModelApiTests(BravoHostFixture fixture)
                   "name": "Total Amount",
                   "tableName": "Sales",
                   "expression": "SUM(Sales[Amount])",
+                  "displayFolder": "Totals",
                   "isHidden": false,
                   "isCreatedByManageDates": false
                 },
@@ -416,6 +424,7 @@ public sealed class ModelApiTests(BravoHostFixture fixture)
                   "name": "Average Amount",
                   "tableName": "Sales",
                   "expression": "AVERAGE ( Sales[Amount] )",
+                  "displayFolder": "",
                   "isHidden": true,
                   "isCreatedByManageDates": false
                 },
@@ -423,6 +432,7 @@ public sealed class ModelApiTests(BravoHostFixture fixture)
                   "name": "YTD Amount",
                   "tableName": "Sales",
                   "expression": "TOTALYTD([Total Amount],Sales[Order Date])",
+                  "displayFolder": "",
                   "isHidden": false,
                   "isCreatedByManageDates": {{(isReport ? "true" : "false")}}
                 }

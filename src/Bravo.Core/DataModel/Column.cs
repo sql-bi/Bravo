@@ -12,6 +12,7 @@ internal sealed class Column
         DataType = ParseDataType(daxColumn.DataType);
         Cardinality = daxColumn.ColumnCardinality;
         TotalSize = daxColumn.TotalSize;
+        IsHidden = daxColumn.IsHidden;
         IsReferenced = daxColumn.IsReferenced;
     }
 
@@ -24,6 +25,8 @@ internal sealed class Column
     public long Cardinality { get; }
 
     public long TotalSize { get; }
+
+    public bool IsHidden { get; }
 
     public bool IsReferenced { get; }
 

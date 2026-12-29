@@ -1,7 +1,11 @@
 ﻿using System.IO;
 using Bravo.Core.DataModel;
 using Bravo.Tests.Shared;
+using Microsoft.AnalysisServices.Tabular;
 using Xunit;
+using DataType = Bravo.Core.DataModel.DataType;
+using Model = Bravo.Core.DataModel.Model;
+using ReadWriteMode = Microsoft.AnalysisServices.ReadWriteMode;
 
 namespace Bravo.Core.Tests.DataModel;
 
@@ -15,6 +19,7 @@ public sealed class ModelTests
         var daxColumn = AddColumn(daxTable, "Amount", isReferenced: true);
         daxColumn.DataType = "Decimal";
         daxColumn.ColumnCardinality = 500;
+        daxColumn.IsHidden = true;
 
         var model = new Model(daxModel);
 
@@ -27,6 +32,7 @@ public sealed class ModelTests
         Assert.Equal("Amount", column.Name);
         Assert.Equal(DataType.Decimal, column.DataType);
         Assert.Equal(500, column.Cardinality);
+        Assert.True(column.IsHidden);
         Assert.True(column.IsReferenced);
     }
 
@@ -68,6 +74,8 @@ public sealed class ModelTests
 
         var table = Assert.Single(model.Tables);
         Assert.Equal("Sales", table.Name);
+        // Only the last two come from the auto date/time option.
+        Assert.Equal(isLocalDateTable || isTemplateDateTable, model.HasAutoDateTables);
     }
 
     [Theory]
@@ -136,7 +144,8 @@ public sealed class ModelTests
         bool isTemplateDateTable)
     {
         var daxModel = new Dax.Metadata.Model();
-        AddMeasure(AddTable(daxModel, "Sales"), "Total Amount", "\nSUM ( Sales[Amount] )");
+        var totalAmount = AddMeasure(AddTable(daxModel, "Sales"), "Total Amount", "\nSUM ( Sales[Amount] )");
+        totalAmount.DisplayFolder = new Dax.Metadata.DaxNote(@"Sales\Totals");
         var daxTable = AddTable(daxModel, "Internal");
         daxTable.IsHidden = true;
         daxTable.IsPrivate = isPrivate;
@@ -153,6 +162,7 @@ public sealed class ModelTests
                 Assert.Equal("Total Amount", measure.Name);
                 Assert.Equal("Sales", measure.TableName);
                 Assert.Equal("SUM ( Sales[Amount] )", measure.Expression);
+                Assert.Equal(@"Sales\Totals", measure.DisplayFolder);
                 Assert.False(measure.IsHidden);
             },
             measure =>
@@ -160,6 +170,7 @@ public sealed class ModelTests
                 Assert.Equal("Rate", measure.Name);
                 Assert.Equal("Internal", measure.TableName);
                 Assert.Equal("0.22", measure.Expression);
+                Assert.Equal("", measure.DisplayFolder);
                 Assert.True(measure.IsHidden);
             });
     }
@@ -189,12 +200,50 @@ public sealed class ModelTests
     }
 
     [Fact]
+    public void Tables_ReportsTablesOfManageDatesOnlyWithTabularDatabase()
+    {
+        var content = SampleVpaxFile.CreateContent();
+        content.TomDatabase.Model.Tables["Sales"].Annotations.Add(new Annotation
+        {
+            Name = "SQLBI_Template",
+            Value = "Dates",
+        });
+
+        var model = new Model(content.DaxModel, content.TomDatabase);
+        var modelOfVpaxFile = new Model(content.DaxModel);
+
+        Assert.True(Assert.Single(model.Tables).IsCreatedByManageDates);
+        Assert.False(Assert.Single(modelOfVpaxFile.Tables).IsCreatedByManageDates);
+    }
+
+    [Fact]
     public void Constructor_ThrowsForMeasureWithoutName()
     {
         var daxModel = new Dax.Metadata.Model();
         AddMeasure(AddTable(daxModel, "Sales"), "Total Amount", "1").MeasureName = null;
 
         Assert.Throws<InvalidDataException>(() => new Model(daxModel));
+    }
+
+    [Fact]
+    public void Constructor_ReadsKindOfReport()
+    {
+        var daxModel = new Dax.Metadata.Model();
+        var database = new Database("Sales");
+
+        var model = new Model(daxModel, database);
+
+        Assert.False(model.IsReadOnly);
+        Assert.False(model.IsForReportServer);
+
+        // A server that isn't connected isn't in the mode of the regular Power BI Desktop.
+        new Server().Databases.Add(database);
+        database.ReadWriteMode = ReadWriteMode.ReadOnly;
+
+        var otherModel = new Model(daxModel, database);
+
+        Assert.True(otherModel.IsReadOnly);
+        Assert.True(otherModel.IsForReportServer);
     }
 
     [Fact]
