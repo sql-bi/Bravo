@@ -153,6 +153,8 @@ export class ManageDatesScene extends DocScene {
                     "interval": {
                         name: i18n(strings.manageDatesMenuInterval),
                         onRender: element => intervalPane.render(element),
+                        // The list is created while its pane is hidden, and doesn't always notice when it comes into view.
+                        onChange: () => intervalPane.itemBrowser.redraw(),
                         onDestroy: () => intervalPane.destroy()
                     },
                     "dates": {
@@ -170,6 +172,7 @@ export class ManageDatesScene extends DocScene {
                         name: i18n(strings.manageDatesMenuTimeIntelligence),
                         disabled: !this.dateConfiguration.timeIntelligenceAvailable,
                         onRender: element => timeIntelligencePane.render(element),
+                        onChange: () => timeIntelligencePane.itemBrowser.redraw(),
                         onDestroy: () => timeIntelligencePane.destroy()
                     },
 
