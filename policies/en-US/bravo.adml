@@ -44,6 +44,17 @@
         If the policy is set for both the computer and the user, the computer's setting takes precedence.
       </string>
       
+      <string id="BuiltInTemplatesEnabled">Configure the built-in templates status</string>
+      <string id="BuiltInTemplatesEnabled_explanation">
+        Built-in templates are the date templates that are included with Bravo and appear on the Manage Dates page.
+
+        If the status is set to Not Configured or Enabled, the built-in templates are available.
+
+        If the status is set to Disabled, the built-in templates are hidden. Users can still update the date tables that they have already created with one of them.
+
+        If the policy is set for both the computer and the user, the computer's setting takes precedence.
+      </string>
+      
       <string id="CustomTemplatesEnabled">Configure the custom templates status</string>
       <string id="CustomTemplatesEnabled_explanation">
         If the status is set to Not Configured, this setting is configured according to user preferences.

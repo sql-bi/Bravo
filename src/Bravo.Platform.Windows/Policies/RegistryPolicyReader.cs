@@ -33,6 +33,7 @@ internal sealed class RegistryPolicyReader : IPolicyReader
                 UpdateCheckEnabled = ReadPolicy("UpdateCheckEnabled", computerKey, userKey),
                 UseSystemBrowserForAuthentication =
                     ReadPolicy("UseSystemBrowserForAuthentication", computerKey, userKey),
+                BuiltInTemplatesEnabled = ReadPolicy("BuiltInTemplatesEnabled", computerKey, userKey),
                 CustomTemplatesEnabled = ReadPolicy("CustomTemplatesEnabled", computerKey, userKey),
             };
         }

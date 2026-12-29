@@ -25,6 +25,7 @@ public sealed class RegistryPolicyReaderTests : IDisposable
         "TelemetryEnabled",
         "UpdateCheckEnabled",
         "UseSystemBrowserForAuthentication",
+        "BuiltInTemplatesEnabled",
         "CustomTemplatesEnabled",
     ];
 
@@ -129,6 +130,7 @@ public sealed class RegistryPolicyReaderTests : IDisposable
             "TelemetryEnabled" => new() { TelemetryEnabled = value },
             "UpdateCheckEnabled" => new() { UpdateCheckEnabled = value },
             "UseSystemBrowserForAuthentication" => new() { UseSystemBrowserForAuthentication = value },
+            "BuiltInTemplatesEnabled" => new() { BuiltInTemplatesEnabled = value },
             "CustomTemplatesEnabled" => new() { CustomTemplatesEnabled = value },
             _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
         };

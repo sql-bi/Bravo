@@ -18,5 +18,10 @@ internal sealed record ApplicationPolicies
 
     public bool? UseSystemBrowserForAuthentication { get; init; }
 
+    /// <summary>
+    /// Gets the policy for the date templates that come with Bravo. <see langword="false"/> hides them.
+    /// </summary>
+    public bool? BuiltInTemplatesEnabled { get; init; }
+
     public bool? CustomTemplatesEnabled { get; init; }
 }
