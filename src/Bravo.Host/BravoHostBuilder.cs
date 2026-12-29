@@ -9,6 +9,7 @@ using Bravo.Host.Diagnostics;
 using Bravo.Host.Features.AnalyzeModel;
 using Bravo.Host.Features.ExportData;
 using Bravo.Host.Features.FormatDax;
+using Bravo.Host.Features.ManageDates;
 using Bravo.Host.Files;
 using Bravo.Host.Links;
 using Bravo.Host.Policies;
@@ -55,6 +56,7 @@ internal sealed class BravoHostBuilder
         Services.AddSingleton<PickedFiles>();
         Services.AddExportData();
         Services.AddFormatDax();
+        Services.AddManageDates();
         Services.AddPolicies();
         Services.AddPowerBIDesktop();
         Services.AddSettings();
@@ -89,6 +91,7 @@ internal sealed class BravoHostBuilder
         api.MapAnalyzeModelEndpoints();
         api.MapExportDataEndpoints();
         api.MapFormatDaxEndpoints();
+        api.MapManageDatesEndpoints();
 
         return app;
     }

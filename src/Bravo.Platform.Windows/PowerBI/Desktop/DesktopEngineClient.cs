@@ -5,8 +5,10 @@ using Bravo.Core;
 using Bravo.Core.PowerBI.Desktop;
 using Dax.Model.Extractor;
 using Dax.Model.Extractor.Data;
+using Dax.Template.Model;
 using Dax.Vpax.Tools;
 using Microsoft.AnalysisServices;
+using Microsoft.AnalysisServices.AdomdClient;
 using Database = Microsoft.AnalysisServices.Tabular.Database;
 using Model = Microsoft.AnalysisServices.Tabular.Model;
 using Server = Microsoft.AnalysisServices.Tabular.Server;
@@ -25,7 +27,7 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
     private static readonly TimeSpan s_queryTimeout = TimeSpan.FromSeconds(2);
 
     /// <summary>
-    /// Gets the time limit for the extraction of a model. A model with tables of millions of rows takes about a second.
+    /// Gets the time limit for reading or extracting a model. One with tables of millions of rows takes about a second.
     /// </summary>
     public TimeSpan ExtractionTimeout { get; init; } = TimeSpan.FromMinutes(2);
 
@@ -58,6 +60,28 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
         var database = await RunAsync<Database>(instance, database => database, s_queryTimeout, cancellationToken);
 
         return database.IsSuccess;
+    }
+
+    public Task<Result<ModelChanges>> PreviewModelAsync(
+        DesktopInstance instance,
+        Func<Model, Result<ModelChanges>> change,
+        int rowCount,
+        CancellationToken cancellationToken)
+    {
+        return RunAsync(
+            instance,
+            database => PreviewModel(instance, database, change, rowCount, cancellationToken),
+            Timeout.InfiniteTimeSpan,
+            cancellationToken);
+    }
+
+    public Task<Result<T>> ReadModelAsync<T>(
+        DesktopInstance instance,
+        Func<Model, Result<T>> read,
+        CancellationToken cancellationToken)
+        where T : notnull
+    {
+        return RunAsync(instance, database => read(database.Model), ExtractionTimeout, cancellationToken);
     }
 
     public async Task<Result<T>> ReadTablesAsync<T>(
@@ -145,6 +169,58 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
 #pragma warning restore CS0618
 
         return content;
+    }
+
+    private static Result<ModelChanges> PreviewModel(
+        DesktopInstance instance,
+        Database database,
+        Func<Model, Result<ModelChanges>> change,
+        int rowCount,
+        CancellationToken cancellationToken)
+    {
+        // The changes stay in this copy of the model, because nothing saves them.
+        var changes = change(database.Model);
+        if (!changes.IsSuccess)
+        {
+            return changes;
+        }
+
+        using var connection = new AdomdConnection($"Data Source={instance.Server};Initial Catalog={database.Name}");
+        try
+        {
+            connection.Open();
+            var sessionId = connection.SessionID;
+            // The library checks the token only between two queries. The work goes to another thread because the code
+            // that cancels the token waits for this callback, and the engine can be slow to answer.
+            using var registration = cancellationToken.Register(
+                () => Task.Run(() => CancelSession(instance, sessionId)));
+
+            changes.Value.PopulatePreview(connection, database.Model, rowCount, cancellationToken);
+
+            return changes;
+        }
+        catch (AdomdException exception)
+        {
+            return DesktopReportErrors.PreviewFailed(exception);
+        }
+    }
+
+    /// <summary>
+    /// Stops the query that a session is running, and any other that it receives. Closing its connection isn't enough:
+    /// if the query has only just started, the engine sometimes doesn't notice and completes it.
+    /// </summary>
+    private static void CancelSession(DesktopInstance instance, string sessionId)
+    {
+        try
+        {
+            using var server = new Server();
+            server.Connect($"Data Source={instance.Server}");
+            server.CancelSession(sessionId);
+        }
+        catch (Exception)
+        {
+            // The caller is gone, so there's nobody to tell. The query just goes on.
+        }
     }
 
     private static Result<T> UpdateModel<T>(Model model, Func<Model, Result<T>> update)

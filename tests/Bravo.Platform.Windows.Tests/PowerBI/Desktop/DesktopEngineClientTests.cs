@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Platform.Windows.PowerBI.Desktop;
+using Dax.Template;
 using Xunit;
 
 namespace Bravo.Platform.Windows.Tests.PowerBI.Desktop;
@@ -113,6 +114,69 @@ public sealed class DesktopEngineClientTests : IDisposable
             .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
         Assert.False(hasModel);
+    }
+
+    [Fact]
+    public async Task PreviewModelAsync_ReturnsErrorWhenConnectionFails()
+    {
+        var changes = await _engineClient.PreviewModelAsync(
+            s_unreachableInstance,
+            model => Engine.GetModelChanges(model),
+            rowCount: 20,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal("power-bi/desktop/connection-failed", changes.Error?.Code);
+    }
+
+    [Fact]
+    public async Task PreviewModelAsync_HasNoTimeLimitAndClosesConnectionWhenCanceled()
+    {
+        var engineClient = new DesktopEngineClient
+        {
+            ExtractionTimeout = TimeSpan.FromMilliseconds(100),
+        };
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var cancellation = new CancellationTokenSource();
+
+        var preview = engineClient.PreviewModelAsync(
+            _frozenInstance,
+            model => Engine.GetModelChanges(model),
+            rowCount: 20,
+            cancellation.Token);
+        using var connection = await _frozenEngine.AcceptTcpClientAsync(cancellationToken);
+        // Longer than the time limits of the other methods.
+        await Task.Delay(TimeSpan.FromSeconds(3), cancellationToken);
+
+        Assert.False(preview.IsCompleted);
+        await cancellation.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => preview);
+        await WaitForCloseAsync(connection).WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
+    }
+
+    [Fact]
+    public async Task ReadModelAsync_ReturnsErrorWhenConnectionFails()
+    {
+        var name = await _engineClient.ReadModelAsync<string>(
+            s_unreachableInstance,
+            model => model.Name,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal("power-bi/desktop/connection-failed", name.Error?.Code);
+    }
+
+    [Fact]
+    public async Task ReadModelAsync_StopsWaitingForEngineThatDoesNotAnswer()
+    {
+        var engineClient = new DesktopEngineClient
+        {
+            ExtractionTimeout = TimeSpan.FromMilliseconds(500),
+        };
+
+        var name = await engineClient
+            .ReadModelAsync<string>(_frozenInstance, model => model.Name, TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        Assert.Equal("power-bi/desktop/not-responding", name.Error?.Code);
     }
 
     [Fact]

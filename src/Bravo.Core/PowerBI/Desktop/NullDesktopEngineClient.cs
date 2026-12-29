@@ -1,8 +1,9 @@
 ﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Dax.Template.Model;
 using Dax.Vpax.Tools;
-using Microsoft.AnalysisServices.Tabular;
+using Model = Microsoft.AnalysisServices.Tabular.Model;
 
 namespace Bravo.Core.PowerBI.Desktop;
 
@@ -29,6 +30,24 @@ internal sealed class NullDesktopEngineClient : IDesktopEngineClient
     public Task<bool> HasModelAsync(DesktopInstance instance, CancellationToken cancellationToken)
     {
         return Task.FromResult(false);
+    }
+
+    public Task<Result<ModelChanges>> PreviewModelAsync(
+        DesktopInstance instance,
+        Func<Model, Result<ModelChanges>> change,
+        int rowCount,
+        CancellationToken cancellationToken)
+    {
+        return Task.FromResult<Result<ModelChanges>>(DesktopReportErrors.ReportClosed);
+    }
+
+    public Task<Result<T>> ReadModelAsync<T>(
+        DesktopInstance instance,
+        Func<Model, Result<T>> read,
+        CancellationToken cancellationToken)
+        where T : notnull
+    {
+        return Task.FromResult<Result<T>>(DesktopReportErrors.ReportClosed);
     }
 
     public Task<Result<T>> ReadTablesAsync<T>(

@@ -1,8 +1,9 @@
 ﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Dax.Template.Model;
 using Dax.Vpax.Tools;
-using Microsoft.AnalysisServices.Tabular;
+using Model = Microsoft.AnalysisServices.Tabular.Model;
 
 namespace Bravo.Core.PowerBI.Desktop;
 
@@ -31,6 +32,29 @@ internal interface IDesktopEngineClient
     /// Determines whether the engine has a model. Returns <see langword="false"/> if the engine doesn't answer in time.
     /// </summary>
     Task<bool> HasModelAsync(DesktopInstance instance, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Lets the caller change a copy of the open report's model, and adds sample rows to the calculated tables that
+    /// have changed. Nothing is saved, so the report stays as it is.
+    /// </summary>
+    /// <remarks>
+    /// The engine calculates the tables to return their rows, which can take a long time. There's no time limit, so let
+    /// the user cancel, which also stops the engine.
+    /// </remarks>
+    Task<Result<ModelChanges>> PreviewModelAsync(
+        DesktopInstance instance,
+        Func<Model, Result<ModelChanges>> change,
+        int rowCount,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Reads something from the model of the open report. Returns an error if the engine doesn't answer in time.
+    /// </summary>
+    Task<Result<T>> ReadModelAsync<T>(
+        DesktopInstance instance,
+        Func<Model, Result<T>> read,
+        CancellationToken cancellationToken)
+        where T : notnull;
 
     /// <summary>
     /// Reads the data of the open report over a single connection. Large tables can take minutes and there's no time

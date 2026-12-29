@@ -45,14 +45,30 @@ internal static class SampleVpaxFile
     }
 
     /// <summary>
-    /// Creates a database with the measures of <see cref="SampleDaxModel"/>. Unlike that model, it says which one Manage
-    /// Dates created.
+    /// Creates a database with the table of <see cref="SampleDaxModel"/>, which isn't a calculated one. Unlike that
+    /// model, it says which measure Manage Dates created.
     /// </summary>
     public static Database CreateDatabase()
     {
         var table = new Table
         {
             Name = "Sales",
+            Columns =
+            {
+                CreateColumn("Amount", DataType.Decimal),
+                CreateColumn("Order Date", DataType.DateTime),
+            },
+            Partitions =
+            {
+                new Partition
+                {
+                    Name = "Sales",
+                    Source = new MPartitionSource
+                    {
+                        Expression = "let Source = ... in Source",
+                    },
+                },
+            },
         };
         foreach (var measure in SampleDaxModel.Create().Tables[0].Measures)
         {
@@ -74,11 +90,22 @@ internal static class SampleVpaxFile
             CompatibilityLevel = 1600,
             Model = new Model
             {
+                Culture = "en-US",
                 Tables =
                 {
                     table,
                 },
             },
+        };
+    }
+
+    private static DataColumn CreateColumn(string name, DataType dataType)
+    {
+        return new DataColumn
+        {
+            Name = name,
+            DataType = dataType,
+            SourceColumn = name,
         };
     }
 }

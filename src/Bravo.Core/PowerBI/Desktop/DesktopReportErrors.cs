@@ -57,6 +57,11 @@ internal static class DesktopReportErrors
         };
     }
 
+    public static Error PreviewFailed(Exception exception)
+    {
+        return new("power-bi/desktop/preview-failed", "Power BI Desktop can't calculate the preview.", exception);
+    }
+
     public static Error QueryFailed(string tableName, Exception exception)
     {
         return new("power-bi/desktop/query-failed", "Power BI Desktop can't read the data of a table.", exception)

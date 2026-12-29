@@ -7,9 +7,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using Bravo.Core;
 using Bravo.Core.PowerBI.Desktop;
+using Dax.Template.Model;
 using Dax.Vpax.Tools;
 using Microsoft.AnalysisServices.Tabular;
 using DaxExpression = Dax.Metadata.DaxExpression;
+using Measure = Microsoft.AnalysisServices.Tabular.Measure;
 
 namespace Bravo.Tests.Shared;
 
@@ -20,6 +22,8 @@ internal sealed class FakeDesktopEngineClient : IDesktopEngineClient
 {
     private readonly TaskCompletionSource _extractionCanceled = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource _extractionStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _previewCanceled = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _previewStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource _tableReadCanceled =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource _tableReadStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -29,6 +33,7 @@ internal sealed class FakeDesktopEngineClient : IDesktopEngineClient
         new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource _vpaxExtractionStarted =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private int _runningPreviewCount;
 
     /// <summary>
     /// What the extraction without the statistics returns. A test can replace it, as if the user changed the report.
@@ -46,6 +51,11 @@ internal sealed class FakeDesktopEngineClient : IDesktopEngineClient
     /// The measures of <see cref="TomDatabase"/>.
     /// </summary>
     public MeasureCollection Measures => TomDatabase.Model.Tables["Sales"].Measures;
+
+    /// <summary>
+    /// Why the engine can't calculate the tables of a preview, if it can't.
+    /// </summary>
+    public Error? PreviewFailure { get; set; }
 
     /// <summary>
     /// The errors that the engine returns after the rows of a table, by the name of the table.
@@ -91,6 +101,10 @@ internal sealed class FakeDesktopEngineClient : IDesktopEngineClient
 
     public Task ExtractionStarted => _extractionStarted.Task;
 
+    public Task PreviewCanceled => _previewCanceled.Task;
+
+    public Task PreviewStarted => _previewStarted.Task;
+
     public Task TableReadCanceled => _tableReadCanceled.Task;
 
     public Task TableReadStarted => _tableReadStarted.Task;
@@ -109,6 +123,16 @@ internal sealed class FakeDesktopEngineClient : IDesktopEngineClient
     /// The instances whose engine doesn't answer until a test removes them from this list.
     /// </summary>
     public IReadOnlyList<DesktopInstance> FrozenInstances { get; set; } = [];
+
+    /// <summary>
+    /// Keeps the engines working on the tables of a preview until a test sets it to <see langword="false"/>.
+    /// </summary>
+    public bool IsCalculating { get; set; }
+
+    /// <summary>
+    /// The number of previews whose tables the engines are calculating.
+    /// </summary>
+    public int RunningPreviewCount => _runningPreviewCount;
 
     /// <summary>
     /// Makes the updates wait, as during a data refresh, until a test sets it to <see langword="false"/>.
@@ -174,6 +198,54 @@ internal sealed class FakeDesktopEngineClient : IDesktopEngineClient
         return HasModel;
     }
 
+    public async Task<Result<ModelChanges>> PreviewModelAsync(
+        DesktopInstance instance,
+        Func<Model, Result<ModelChanges>> change,
+        int rowCount,
+        CancellationToken cancellationToken)
+    {
+        _previewStarted.TrySetResult();
+        using var registration = cancellationToken.Register(() => _previewCanceled.TrySetResult());
+        Interlocked.Increment(ref _runningPreviewCount);
+        try
+        {
+            await WaitWhileAsync(() => IsCalculating, cancellationToken);
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _runningPreviewCount);
+        }
+
+        var changes = change(TomDatabase.CreateTrackedModel());
+        if (!changes.IsSuccess)
+        {
+            return changes;
+        }
+
+        if (PreviewFailure is not null)
+        {
+            return PreviewFailure;
+        }
+
+        foreach (var table in changes.Value.ModifiedObjects.Where(table => table.Columns.Count > 0))
+        {
+            table.Preview = CreateRows(table, rowCount);
+        }
+
+        return changes;
+    }
+
+    public async Task<Result<T>> ReadModelAsync<T>(
+        DesktopInstance instance,
+        Func<Model, Result<T>> read,
+        CancellationToken cancellationToken)
+        where T : notnull
+    {
+        await WaitWhileAsync(() => FrozenInstances.Contains(instance), cancellationToken);
+
+        return read(TomDatabase.Model);
+    }
+
     public Task<Result<T>> ReadTablesAsync<T>(
         DesktopInstance instance,
         Func<IDesktopTableReader, Result<T>> read,
@@ -225,6 +297,18 @@ internal sealed class FakeDesktopEngineClient : IDesktopEngineClient
                 cancellationToken.ThrowIfCancellationRequested();
             }
         }
+    }
+
+    /// <summary>
+    /// Creates rows with values such as "Year 1", in the same types as the library.
+    /// </summary>
+    private static List<object> CreateRows(ModelChanges.TableChanges table, int rowCount)
+    {
+        return
+        [
+            .. Enumerable.Range(1, rowCount).Select(
+                row => table.Columns.ToDictionary(column => column.Name, column => (object)$"{column.Name} {row}")),
+        ];
     }
 
     /// <summary>

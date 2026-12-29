@@ -1,0 +1,386 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using Bravo.Core.Features.ManageDates;
+using Bravo.Core.Policies;
+using Bravo.Tests.Shared;
+using Dax.Template.Enums;
+using Dax.Template.Model;
+using Microsoft.AnalysisServices.Tabular;
+using Xunit;
+using Model = Microsoft.AnalysisServices.Tabular.Model;
+
+namespace Bravo.Core.Tests.Features.ManageDates;
+
+public sealed class DateTablesUpdateTests
+{
+    private static readonly DateTemplates s_templates = new(ApplicationPolicies.None);
+
+    private readonly Model _model = SampleVpaxFile.CreateDatabase().CreateTrackedModel();
+
+    public DateTablesUpdateTests()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "The library can only load templates from Windows paths.");
+    }
+
+    /// <summary>
+    /// The model has two measures of the user. Manage Dates created the third one, and now it removes it.
+    /// </summary>
+    [Theory]
+    [InlineData("Config-01", 34 * 2, true)]
+    [InlineData("Config-02", 34 * 2, true)]
+    [InlineData("Config-03", 27 * 2, false)]
+    [InlineData("Config-04", 27 * 2, false)]
+    [InlineData("Config-05", 38 * 2, true)]
+    [InlineData("Config-06", 38 * 2, true)]
+    [InlineData("Config-07", 35 * 2, true)]
+    public void Apply_ReturnsTablesAndMeasuresOfEveryTemplate(string id, int measureCount, bool hasHiddenMeasure)
+    {
+        var changes = Apply(id, configuration => configuration with
+        {
+            // The page keeps the naming of the first template, so this is also what Weekly gets.
+            AutoNaming = AutoNamingEnum.Prefix,
+        });
+
+        Assert.Equal(["Date", "DateAutoTemplate", "Sales"], changes.ModifiedObjects.Select(table => table.Name));
+        var sales = GetTable(changes, "Sales");
+        Assert.Equal(measureCount, sales.Measures.Count);
+        Assert.Contains(sales.Measures, measure => measure.Name == "YTD Total Amount");
+        Assert.Empty(sales.Columns);
+        var hiddenMeasures = GetTable(changes, "Date").Measures.Select(measure => measure.Name);
+        Assert.Equal(hasHiddenMeasure ? ["_ShowValueForDates"] : [], hiddenMeasures);
+        var removedTable = Assert.Single(changes.RemovedObjects);
+        Assert.Equal("YTD Amount", Assert.Single(removedTable.Measures).Name);
+    }
+
+    [Theory]
+    [InlineData("Config-01")]
+    [InlineData("Config-07")]
+    public void PreviewTables_ReturnsSameTablesAsApply(string id)
+    {
+        var update = CreateUpdate(id, configuration => configuration with
+        {
+            HolidaysEnabled = true,
+        });
+        var otherModel = SampleVpaxFile.CreateDatabase().CreateTrackedModel();
+
+        var tables = update.PreviewTables(_model, CancellationToken.None).Value.ModifiedObjects;
+        var allTables = update.Apply(otherModel, CancellationToken.None).Value.ModifiedObjects;
+
+        string[] names = ["Date", "DateAutoTemplate", "Holidays", "HolidaysDefinition"];
+        Assert.Equal(names, tables.Select(table => table.Name));
+        Assert.All(tables, table =>
+        {
+            var sameTable = allTables.Single(other => other.Name == table.Name);
+            Assert.Equal(sameTable.Expression, table.Expression);
+            Assert.Equal(sameTable.Columns.Select(column => column.Name), table.Columns.Select(column => column.Name));
+            Assert.Empty(table.Measures);
+        });
+    }
+
+    [Fact]
+    public void PreviewTables_FailsIfMeasuresCannotBeCreated()
+    {
+        // The measures look for the date table among the visible ones.
+        Apply("Config-01");
+        _model.Tables["Date"].IsHidden = true;
+
+        var error = CreateUpdate("Config-01").PreviewTables(_model, CancellationToken.None).Error;
+
+        Assert.Equal("manage-dates/template-failed", error?.Code);
+        Assert.Equal("No target tables found for attribute SQLBI_CalendarType=Calendar", error?.Detail);
+    }
+
+    [Fact]
+    public void Apply_UsesChosenNames()
+    {
+        var changes = Apply("Config-01", configuration => configuration with
+        {
+            HolidaysEnabled = true,
+            DateTableName = "Calendar",
+            DateReferenceTableName = "Calendar Definition",
+            HolidaysTableName = "Days Off",
+            HolidaysDefinitionTableName = "DaysOffDefinition",
+        });
+
+        Assert.Equal(
+            ["Calendar", "Calendar Definition", "Days Off", "DaysOffDefinition", "Sales"],
+            changes.ModifiedObjects.Select(table => table.Name));
+        Assert.Contains("'DaysOffDefinition'", GetTable(changes, "Days Off").Expression);
+        Assert.Contains("'Days Off'", GetTable(changes, "Calendar Definition").Expression);
+    }
+
+    [Fact]
+    public void Apply_UsesOptionsOfTemplate()
+    {
+        var changes = Apply("Config-07", configuration => configuration with
+        {
+            Defaults = new DateDefaults
+            {
+                FirstFiscalMonth = 4,
+                FirstDayOfWeek = DayOfWeek.Saturday,
+                TypeStartFiscalYear = TypeStartFiscalYear.FirstDayOfFiscalYear,
+                QuarterWeekType = QuarterWeekType.Weekly544,
+                WeeklyType = WeeklyType.Nearest,
+            },
+        });
+
+        var expression = GetTable(changes, "DateAutoTemplate").Expression;
+        Assert.Matches(@"VAR __FirstFiscalMonth = 4\s", expression);
+        Assert.Matches(@"VAR __FirstDayOfWeek = 6\s", expression);
+        Assert.Matches(@"VAR __TypeStartFiscalYear = 0\s", expression);
+        Assert.Matches("""VAR __QuarterWeekType = "544"\s""", expression);
+        Assert.Matches("""VAR __WeeklyType = "Nearest"\s""", expression);
+    }
+
+    [Fact]
+    public void Apply_IgnoresOptionsThatTemplateDoesNotHave()
+    {
+        var changes = Apply("Config-01", configuration => configuration with
+        {
+            Defaults = s_templates.Find("Config-07")!.Configuration.Defaults,
+        });
+
+        Assert.DoesNotContain("__WeeklyType", GetTable(changes, "DateAutoTemplate").Expression);
+    }
+
+    [Fact]
+    public void Apply_ScansChosenColumnsOnly()
+    {
+        AddShipDate(_model);
+
+        var fullScan = Apply("Config-01");
+        var columnScan = Apply(
+            "Config-01",
+            configuration => configuration.WithScan(DateScanMode.SelectedColumns, ["'Sales'[Ship Date]"]));
+
+        Assert.Contains("MIN ( 'Sales'[Order Date] )", GetTable(fullScan, "DateAutoTemplate").Expression);
+        Assert.Contains("MIN ( 'Sales'[Ship Date] )", GetTable(fullScan, "DateAutoTemplate").Expression);
+        Assert.DoesNotContain("'Sales'[Order Date]", GetTable(columnScan, "DateAutoTemplate").Expression);
+        Assert.Contains("MIN ( 'Sales'[Ship Date] )", GetTable(columnScan, "DateAutoTemplate").Expression);
+    }
+
+    [Fact]
+    public void Apply_UsesFixedYearsWithoutScan()
+    {
+        var changes = Apply("Config-01", configuration =>
+        {
+            var fixedYears = configuration with
+            {
+                FirstYear = 2020,
+                LastYear = 2026,
+            };
+
+            return fixedYears.WithScan(DateScanMode.Full, []);
+        });
+
+        var expression = GetTable(changes, "DateAutoTemplate").Expression;
+        Assert.Matches(@"VAR __FirstYear = 2020\s", expression);
+        Assert.Matches(@"VAR __LastYear = 2026\s", expression);
+        Assert.DoesNotContain("'Sales'[Order Date]", expression);
+    }
+
+    [Theory]
+    [InlineData(null, "Month")]
+    [InlineData("it-IT", "Mese")]
+    [InlineData("it-CH", "Mese")]
+    [InlineData("ja-JP", "Month")]
+    public void Apply_TranslatesColumnsOfVisibleTable(string? culture, string columnName)
+    {
+        var changes = Apply("Config-01", configuration => configuration with
+        {
+            IsoFormat = culture,
+            IsoTranslation = culture,
+        });
+
+        Assert.Contains(GetTable(changes, "Date").Columns, column => column.Name == columnName);
+        Assert.Contains(GetTable(changes, "DateAutoTemplate").Columns, column => column.Name == "Month");
+    }
+
+    [Fact]
+    public void Apply_FormatsDatesInChosenCulture()
+    {
+        var changes = Apply("Config-01", configuration => configuration with
+        {
+            IsoFormat = "it-IT",
+        });
+
+        Assert.Contains(", \"it-IT\" )", GetTable(changes, "DateAutoTemplate").Expression);
+    }
+
+    [Fact]
+    public void Apply_AddsHolidaysOfChosenCountry()
+    {
+        var changes = Apply("Config-01", configuration => configuration with
+        {
+            HolidaysEnabled = true,
+            IsoCountry = "IT",
+        });
+
+        Assert.Contains("VAR __IsoCountryHolidays = \"IT\"", GetTable(changes, "Holidays").Expression);
+    }
+
+    [Fact]
+    public void Apply_CreatesMeasuresOnlyForChosenOnes()
+    {
+        var changes = Apply("Config-07", configuration => configuration with
+        {
+            AutoNaming = AutoNamingEnum.Prefix,
+            TargetMeasures = ["Total Amount"],
+        });
+
+        var names = GetTable(changes, "Sales").Measures.Select(measure => measure.Name).ToList();
+        Assert.Contains("YTD Total Amount", names);
+        Assert.All(names, name => Assert.EndsWith(" Total Amount", name));
+    }
+
+    [Fact]
+    public void Apply_RemovesMeasuresOfManageDatesWithoutTimeIntelligence()
+    {
+        var changes = Apply("Config-01", configuration => configuration with
+        {
+            TimeIntelligenceEnabled = false,
+        });
+
+        Assert.DoesNotContain(changes.ModifiedObjects, table => table.Measures.Count > 0);
+        Assert.Equal("YTD Amount", Assert.Single(Assert.Single(changes.RemovedObjects).Measures).Name);
+    }
+
+    /// <summary>
+    /// As in Bravo 1.x, the library goes by the names in the template, whoever created the tables.
+    /// </summary>
+    [Fact]
+    public void Apply_WithoutHolidaysRemovesTablesByNamesOfTemplate()
+    {
+        foreach (var name in new[] { "Holidays", "HolidaysDefinition", "Days Off" })
+        {
+            _model.Tables.Add(new Table { Name = name });
+        }
+
+        Apply("Config-01", configuration => configuration with
+        {
+            HolidaysTableName = "Days Off",
+        });
+
+        Assert.False(_model.Tables.Contains("Holidays"));
+        Assert.False(_model.Tables.Contains("HolidaysDefinition"));
+        Assert.True(_model.Tables.Contains("Days Off"));
+    }
+
+    [Theory]
+    [InlineData("sales", "DateAutoTemplate", "Holidays", false)]
+    [InlineData("Date", " ", "Holidays", false)]
+    [InlineData("Date", "DATE", "Holidays", false)]
+    [InlineData("Holidays", "DateAutoTemplate", "Days Off", false)]
+    [InlineData("Date", "DateAutoTemplate", "Sales", true)]
+    public void Apply_RefusesTableNamesThatCannotBeUsed(
+        string dateTableName,
+        string dateReferenceTableName,
+        string holidaysTableName,
+        bool holidaysEnabled)
+    {
+        var update = CreateUpdate("Config-01", configuration => configuration with
+        {
+            DateTableName = dateTableName,
+            DateReferenceTableName = dateReferenceTableName,
+            HolidaysTableName = holidaysTableName,
+            HolidaysEnabled = holidaysEnabled,
+        });
+
+        var result = update.Apply(_model, CancellationToken.None);
+
+        Assert.Equal("manage-dates/table-name-not-available", result.Error?.Code);
+        Assert.False(_model.HasLocalChanges);
+    }
+
+    [Fact]
+    public void Apply_LeavesCustomTemplateAsItIs()
+    {
+        SampleDateModel.ApplyTo(_model);
+        SampleDateModel.SetOption(_model, "isCustom", true);
+        var update = CreateUpdate("Config-01");
+
+        var error = update.Apply(_model, CancellationToken.None).Error;
+        var tablesError = update.PreviewTables(_model, CancellationToken.None).Error;
+
+        Assert.Equal(ManageDatesErrors.TemplateNotAvailable, error);
+        Assert.Equal(ManageDatesErrors.TemplateNotAvailable, tablesError);
+        Assert.True(_model.Tables.Contains("Holidays"));
+    }
+
+    /// <summary>
+    /// The calendar covers only the current year, and there are no measures to create time intelligence for.
+    /// </summary>
+    [Fact]
+    public void Apply_WorksWithoutDateColumnsAndMeasures()
+    {
+        var sales = _model.Tables["Sales"];
+        sales.Columns.Remove("Order Date");
+        sales.Measures.Clear();
+
+        var changes = Apply("Config-01");
+
+        Assert.Contains("YEAR ( TODAY() )", GetTable(changes, "DateAutoTemplate").Expression);
+        var measures = changes.ModifiedObjects.SelectMany(table => table.Measures);
+        Assert.Equal("_ShowValueForDates", Assert.Single(measures).Name);
+    }
+
+    [Fact]
+    public void Apply_StopsWhenCanceled()
+    {
+        var update = CreateUpdate("Config-01");
+        var canceledToken = new CancellationToken(canceled: true);
+
+        Assert.ThrowsAny<OperationCanceledException>(() => update.Apply(_model, canceledToken));
+        Assert.ThrowsAny<OperationCanceledException>(() => update.PreviewTables(_model, canceledToken));
+    }
+
+    [Fact]
+    public void GetDateTableRows_ReturnsRowsOfDateTable()
+    {
+        var update = CreateUpdate("Config-01", configuration => configuration with
+        {
+            DateTableName = "Calendar",
+        });
+        var changes = new ModelChanges();
+        changes.AddTable(new Table { Name = "CALENDAR" }, isRemoved: false);
+
+        Assert.Empty(update.GetDateTableRows(changes));
+
+        var rows = new List<object> { new Dictionary<string, object>() };
+        GetTable(changes, "CALENDAR").Preview = rows;
+
+        Assert.Same(rows, update.GetDateTableRows(changes));
+    }
+
+    private static void AddShipDate(Model model)
+    {
+        model.Tables["Sales"].Columns.Add(new DataColumn
+        {
+            Name = "Ship Date",
+            DataType = DataType.DateTime,
+            SourceColumn = "Ship Date",
+        });
+    }
+
+    private static DateTablesUpdate CreateUpdate(
+        string id,
+        Func<DateConfiguration, DateConfiguration>? configure = null)
+    {
+        var template = s_templates.Find(id)!;
+        var configuration = template.Configuration;
+
+        return new DateTablesUpdate(template, configure is null ? configuration : configure(configuration));
+    }
+
+    private static ModelChanges.TableChanges GetTable(ModelChanges changes, string name)
+    {
+        return changes.ModifiedObjects.Single(table => table.Name == name);
+    }
+
+    private ModelChanges Apply(string id, Func<DateConfiguration, DateConfiguration>? configure = null)
+    {
+        return CreateUpdate(id, configure).Apply(_model, CancellationToken.None).Value;
+    }
+}

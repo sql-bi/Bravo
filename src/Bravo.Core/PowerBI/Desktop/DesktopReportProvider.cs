@@ -3,8 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Bravo.Core.DataModel;
+using Dax.Template.Model;
 using Dax.Vpax.Tools;
+using Model = Bravo.Core.DataModel.Model;
 using TabularModel = Microsoft.AnalysisServices.Tabular.Model;
 
 namespace Bravo.Core.PowerBI.Desktop;
@@ -73,6 +74,32 @@ internal sealed class DesktopReportProvider(
         return RunAsync(
             reportId,
             instance => _engineClient.GetVpaxContentWithStatisticsAsync(instance, cancellationToken));
+    }
+
+    /// <summary>
+    /// Lets the caller change a copy of the report's model, and adds sample rows to the calculated tables among the
+    /// changes. Nothing is saved. This can take minutes, so let the user cancel it.
+    /// </summary>
+    public Task<Result<ModelChanges>> PreviewModelAsync(
+        string reportId,
+        Func<TabularModel, Result<ModelChanges>> change,
+        int rowCount,
+        CancellationToken cancellationToken)
+    {
+        return RunAsync(
+            reportId,
+            instance => _engineClient.PreviewModelAsync(instance, change, rowCount, cancellationToken));
+    }
+
+    public Task<Result<T>> ReadModelAsync<T>(
+        string reportId,
+        Func<TabularModel, Result<T>> read,
+        CancellationToken cancellationToken)
+        where T : notnull
+    {
+        return RunAsync(
+            reportId,
+            instance => _engineClient.ReadModelAsync(instance, read, cancellationToken));
     }
 
     /// <summary>

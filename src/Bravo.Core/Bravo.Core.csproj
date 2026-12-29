@@ -18,6 +18,11 @@
     <PackageReference Include="System.CommandLine" />
   </ItemGroup>
 
+  <!-- The library that applies the date templates reads them from files. -->
+  <ItemGroup>
+    <None Update="Features\ManageDates\Assets\Templates\*.json" Link="DateTemplates\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Bravo" />
     <InternalsVisibleTo Include="Bravo.Core.Tests" />

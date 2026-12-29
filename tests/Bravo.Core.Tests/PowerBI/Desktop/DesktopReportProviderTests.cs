@@ -1,12 +1,16 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Tests.Shared;
+using Dax.Template;
+using Dax.Template.Model;
 using Dax.Vpax.Tools;
 using Microsoft.AnalysisServices.Tabular;
 using Xunit;
+using Model = Microsoft.AnalysisServices.Tabular.Model;
 
 namespace Bravo.Core.Tests.PowerBI.Desktop;
 
@@ -179,6 +183,31 @@ public sealed class DesktopReportProviderTests
     }
 
     [Fact]
+    public async Task PreviewModelAsync_ReturnsChangesWithRows()
+    {
+        var changes = await _provider.PreviewModelAsync(
+            "1000-50000",
+            AddTable,
+            rowCount: 3,
+            TestContext.Current.CancellationToken);
+
+        var table = Assert.Single(changes.Value.ModifiedObjects);
+        Assert.Equal("Date", table.Name);
+        Assert.Equal(3, Assert.IsType<IReadOnlyList<object>>(table.Preview, exactMatch: false).Count);
+    }
+
+    [Fact]
+    public async Task ReadModelAsync_ReadsModelOfReport()
+    {
+        var culture = await _provider.ReadModelAsync<string>(
+            "1000-50000",
+            model => model.Culture,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal("en-US", culture.Value);
+    }
+
+    [Fact]
     public async Task ReadTablesAsync_ReadsTablesOfReport()
     {
         var tableNames = await _provider.ReadTablesAsync<string[]>(
@@ -218,6 +247,24 @@ public sealed class DesktopReportProviderTests
         _engineClient.IsRefreshing = false;
 
         Assert.Same(DesktopReportErrors.ReportClosed, (await update).Error);
+    }
+
+    private static Result<ModelChanges> AddTable(Model model)
+    {
+        model.Tables.Add(new Table
+        {
+            Name = "Date",
+            Columns =
+            {
+                new CalculatedTableColumn
+                {
+                    Name = "Date",
+                    DataType = DataType.DateTime,
+                },
+            },
+        });
+
+        return Engine.GetModelChanges(model);
     }
 
     private static Result<string> Rename(Model model)
@@ -261,6 +308,24 @@ public sealed class DesktopReportProviderTests
             await _allCallsArrived.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
 
             return true;
+        }
+
+        public Task<Result<ModelChanges>> PreviewModelAsync(
+            DesktopInstance instance,
+            Func<Model, Result<ModelChanges>> change,
+            int rowCount,
+            CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException();
+        }
+
+        public Task<Result<T>> ReadModelAsync<T>(
+            DesktopInstance instance,
+            Func<Model, Result<T>> read,
+            CancellationToken cancellationToken)
+            where T : notnull
+        {
+            throw new NotSupportedException();
         }
 
         public Task<Result<T>> ReadTablesAsync<T>(
