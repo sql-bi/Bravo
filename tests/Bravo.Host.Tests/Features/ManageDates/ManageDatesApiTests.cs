@@ -145,6 +145,55 @@ public sealed class ManageDatesApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Apply_ChangesReportAndStoresOptions()
+    {
+        var request = CreateRequest();
+        request["options"]!["dateTableName"] = "Calendar";
+
+        using var response = await PostAsync(_fixture.Client, "apply", request);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.True(_engineClient.TomDatabase.Model.Tables.Contains("Calendar"));
+        Assert.True(_engineClient.Measures.Contains("YTD Total Amount"));
+        var current = (await GetConfigurationsAsync(_fixture))[0]!;
+        Assert.True((bool)current["isCurrent"]!);
+        Assert.Equal("Config-01", (string?)current["templateId"]);
+        Assert.Equal("Calendar", (string?)current["options"]!["dateTableName"]);
+        Assert.Equal("prefix", (string?)current["options"]!["autoNaming"]);
+    }
+
+    [Fact]
+    public async Task Apply_ReturnsWhatEngineSays()
+    {
+        var exception = new InvalidOperationException("A circular dependency was detected.");
+        _engineClient.UpdateFailure = DesktopReportErrors.UpdateFailed(exception);
+
+        using var response = await PostAsync(_fixture.Client, "apply", CreateRequest());
+
+        var problem = await response.ReadProblemAsync(HttpStatusCode.BadRequest);
+        Assert.Equal("https://docs.sqlbi.com/bravo/problems/power-bi/desktop/update-failed", problem.Type);
+        Assert.Equal("A circular dependency was detected.", problem.Detail);
+        Assert.False(_engineClient.TomDatabase.Model.Tables.Contains("Date"));
+    }
+
+    [Fact]
+    public async Task Apply_StopsWhenPageCancels()
+    {
+        _engineClient.IsRefreshing = true;
+        using var cancellation = new CancellationTokenSource();
+        var response = _fixture.Client.PostAsJsonAsync(
+            $"{ConfigurationsPath}/apply",
+            CreateRequest(),
+            cancellation.Token);
+        await _engineClient.UpdateStarted.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => response);
+        await _engineClient.UpdateCanceled.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public async Task Preview_ReturnsChanges()
     {
         using var response = await PostAsync(_fixture.Client, "preview", CreateRequest());
@@ -184,9 +233,10 @@ public sealed class ManageDatesApiTests : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData("apply")]
     [InlineData("preview")]
     [InlineData("sample")]
-    public async Task PreviewAndSample_ReturnReasonForTemplateThatCannotBeApplied(string action)
+    public async Task Post_ReturnsReasonForTemplateThatCannotBeApplied(string action)
     {
         // The measures look for the date table among the visible ones.
         SampleDateModel.ApplyTo(_engineClient.TomDatabase.Model);
@@ -216,12 +266,14 @@ public sealed class ManageDatesApiTests : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData("apply", null)]
+    [InlineData("apply", "Company")]
     [InlineData("preview", null)]
     [InlineData("preview", "Company")]
     [InlineData("preview", "../Config-01")]
     [InlineData("sample", null)]
     [InlineData("sample", "Company")]
-    public async Task PreviewAndSample_RefuseOtherTemplates(string action, string? templateId)
+    public async Task Post_RefusesOtherTemplates(string action, string? templateId)
     {
         var request = CreateRequest();
         request["templateId"] = templateId;
@@ -231,20 +283,24 @@ public sealed class ManageDatesApiTests : IAsyncLifetime
         var problem = await response.ReadProblemAsync(HttpStatusCode.BadRequest);
         Assert.Equal("https://docs.sqlbi.com/bravo/problems/manage-dates/template-not-available", problem.Type);
         Assert.False(_engineClient.PreviewStarted.IsCompleted);
+        Assert.False(_engineClient.UpdateStarted.IsCompleted);
     }
 
     [Theory]
-    [InlineData("templateUri")]
-    [InlineData("exceptTablesColumns")]
-    public async Task Preview_RefusesOptionsThatUserCannotChoose(string name)
+    [InlineData("apply", "templateUri")]
+    [InlineData("apply", "exceptTablesColumns")]
+    [InlineData("preview", "templateUri")]
+    [InlineData("preview", "exceptTablesColumns")]
+    public async Task Post_RefusesOptionsThatUserCannotChoose(string action, string name)
     {
         var request = CreateRequest();
         request["options"]![name] = "Something";
 
-        using var response = await PostAsync(_fixture.Client, "preview", request);
+        using var response = await PostAsync(_fixture.Client, action, request);
 
         await response.ReadProblemAsync(HttpStatusCode.BadRequest);
         Assert.False(_engineClient.PreviewStarted.IsCompleted);
+        Assert.False(_engineClient.UpdateStarted.IsCompleted);
     }
 
     [Theory]
@@ -267,6 +323,7 @@ public sealed class ManageDatesApiTests : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData("apply")]
     [InlineData("check-table-names")]
     [InlineData("preview")]
     [InlineData("sample")]

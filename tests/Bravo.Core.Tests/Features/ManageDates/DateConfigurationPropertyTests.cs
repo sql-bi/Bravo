@@ -73,6 +73,14 @@ public sealed class DateConfigurationPropertyTests
     }
 
     [Fact]
+    public void Read_TurnsTimeIntelligenceOnIfModelDoesNotSay()
+    {
+        SampleDateModel.SetConfiguration(_model, """{"name":"Config-01"}""");
+
+        Assert.True(DateConfigurationProperty.Read(_model)!.TimeIntelligenceEnabled);
+    }
+
+    [Fact]
     public void Read_FollowsRenamedTables()
     {
         _model.Tables["Date"].Name = "Calendar";
@@ -131,6 +139,71 @@ public sealed class DateConfigurationPropertyTests
         _model.ExtendedProperties.Clear();
 
         Assert.Null(DateConfigurationProperty.Read(_model));
+    }
+
+    /// <summary>
+    /// Bravo 1.0.14 reads this text, so don't change it. Without <c>dateAvailable</c> and <c>dateEnabled</c>, it ignores
+    /// all the options.
+    /// </summary>
+    [Fact]
+    public void Write_StoresOptionsAsBravo1ReadsThem()
+    {
+        var configuration = DateConfigurationProperty.Read(_model)! with
+        {
+            TemplateUri = "file:///Config-07.template.json",
+            ExceptTablesColumns = ["Customers"],
+            TableSingleInstanceMeasures = "Sales",
+        };
+
+        DateConfigurationProperty.Write(_model, configuration);
+
+        var property = Assert.IsType<JsonExtendedProperty>(Assert.Single(_model.ExtendedProperties));
+        Assert.Equal("SQLBI_BRAVO_ManageDatesConfiguration", property.Name);
+        var expected = JsonNode.Parse("""
+            {
+              "templateUri": "file:///Config-07.template.json",
+              "isCustom": false,
+              "name": "Config-07",
+              "isoFormat": "it-IT",
+              "isoTranslation": "it-IT",
+              "autoScan": 1,
+              "onlyTablesColumns": ["Sales", "'Sales'[Order Date]"],
+              "exceptTablesColumns": ["Customers"],
+              "isoCountry": "IT",
+              "firstYear": 2020,
+              "autoNaming": 1,
+              "targetMeasures": ["Total Amount"],
+              "tableSingleInstanceMeasures": "Sales",
+              "defaults": {
+                "firstFiscalMonth": 7,
+                "firstDayOfWeek": 1,
+                "typeStartFiscalYear": 1,
+                "quarterWeekType": 454,
+                "weeklyType": 1
+              },
+              "dateAvailable": true,
+              "dateEnabled": true,
+              "dateTableName": "Date",
+              "dateReferenceTableName": "DateAutoTemplate",
+              "holidaysAvailable": true,
+              "holidaysEnabled": true,
+              "holidaysTableName": "Holidays",
+              "holidaysDefinitionTableName": "HolidaysDefinition",
+              "timeIntelligenceAvailable": true,
+              "timeIntelligenceEnabled": true
+            }
+            """);
+        Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(property.Value)), property.Value);
+    }
+
+    [Fact]
+    public void Write_AddsPropertyToNewModel()
+    {
+        _model.ExtendedProperties.Clear();
+
+        DateConfigurationProperty.Write(_model, new DateConfiguration { Name = "Config-01" });
+
+        Assert.Equal("Config-01", DateConfigurationProperty.Read(_model)?.Name);
     }
 
     [Theory]

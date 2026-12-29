@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Bravo.Core;
@@ -11,7 +10,6 @@ using Dax.Template.Model;
 using Dax.Vpax.Tools;
 using Microsoft.AnalysisServices.Tabular;
 using DaxExpression = Dax.Metadata.DaxExpression;
-using Measure = Microsoft.AnalysisServices.Tabular.Measure;
 
 namespace Bravo.Tests.Shared;
 
@@ -45,7 +43,7 @@ internal sealed class FakeDesktopEngineClient : IDesktopEngineClient
     /// The Tabular database that goes with <see cref="DaxModel"/>. The updates change it, and a test can change it too,
     /// as if the user changed the report.
     /// </summary>
-    public Database TomDatabase { get; } = SampleVpaxFile.CreateDatabase();
+    public Database TomDatabase { get; private set; } = SampleVpaxFile.CreateDatabase();
 
     /// <summary>
     /// The measures of <see cref="TomDatabase"/>.
@@ -117,6 +115,11 @@ internal sealed class FakeDesktopEngineClient : IDesktopEngineClient
 
     public Task VpaxExtractionStarted => _vpaxExtractionStarted.Task;
 
+    /// <summary>
+    /// The number of extractions without the statistics that have started.
+    /// </summary>
+    public int ExtractionCount { get; private set; }
+
     public bool HasModel { get; set; } = true;
 
     /// <summary>
@@ -154,6 +157,7 @@ internal sealed class FakeDesktopEngineClient : IDesktopEngineClient
         DesktopInstance instance,
         CancellationToken cancellationToken)
     {
+        ExtractionCount++;
         _extractionStarted.TrySetResult();
         using var registration = cancellationToken.Register(() => _extractionCanceled.TrySetResult());
         // An extraction reads the measures first, so it misses the updates that arrive while it goes on.
@@ -265,19 +269,24 @@ internal sealed class FakeDesktopEngineClient : IDesktopEngineClient
         using var registration = cancellationToken.Register(() => _updateCanceled.TrySetResult());
         await WaitWhileAsync(() => IsRefreshing, cancellationToken);
 
+        var model = TomDatabase.CreateTrackedModel();
+        var result = update(model);
+        if (!result.IsSuccess)
+        {
+            return result;
+        }
+
         if (UpdateFailure is not null)
         {
             return UpdateFailure;
         }
 
-        var result = update(TomDatabase.Model);
-        if (result.IsSuccess)
+        foreach (var measure in model.Tables["Sales"].Measures)
         {
-            foreach (var measure in Measures)
-            {
-                SetErrorMessage(measure, UpdateErrors.GetValueOrDefault(measure.Name, ""));
-            }
+            measure.SetErrorMessage(UpdateErrors.GetValueOrDefault(measure.Name, ""));
         }
+
+        TomDatabase = ((Database)model.Database).CloneWithErrors();
 
         return result;
     }
@@ -310,12 +319,6 @@ internal sealed class FakeDesktopEngineClient : IDesktopEngineClient
                 row => table.Columns.ToDictionary(column => column.Name, column => (object)$"{column.Name} {row}")),
         ];
     }
-
-    /// <summary>
-    /// Sets the error that the engine reports for a measure. Only the client library can set this property.
-    /// </summary>
-    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_ErrorMessage")]
-    private static extern void SetErrorMessage(Measure measure, string? value);
 
     private static async Task WaitWhileAsync(Func<bool> condition, CancellationToken cancellationToken)
     {

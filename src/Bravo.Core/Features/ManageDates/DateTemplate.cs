@@ -75,7 +75,6 @@ internal sealed class DateTemplate
             HolidaysTableName = template.HolidaysEntry?.Table,
             HolidaysDefinitionTableName = template.HolidaysDefinitionEntry?.Table,
             TimeIntelligenceAvailable = template.MeasuresEntry is not null,
-            TimeIntelligenceEnabled = true,
         };
     }
 
@@ -86,11 +85,18 @@ internal sealed class DateTemplate
         template.AutoScan = configuration.AutoScan ?? template.AutoScan;
         template.IsoCountry = configuration.IsoCountry ?? template.IsoCountry;
         template.AutoNaming = configuration.AutoNaming ?? template.AutoNaming;
+        template.TableSingleInstanceMeasures =
+            configuration.TableSingleInstanceMeasures ?? template.TableSingleInstanceMeasures;
         configuration.Defaults?.CopyTo(template.DefaultVariables);
 
         if (configuration.OnlyTablesColumns is { Count: > 0 } columns)
         {
             template.OnlyTablesColumns = [.. columns];
+        }
+
+        if (configuration.ExceptTablesColumns is { Count: > 0 } excludedColumns)
+        {
+            template.ExceptTablesColumns = [.. excludedColumns];
         }
 
         if (configuration.TargetMeasures is { Count: > 0 } measures)

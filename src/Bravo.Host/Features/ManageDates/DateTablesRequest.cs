@@ -6,7 +6,7 @@ namespace Bravo.Host.Features.ManageDates;
 /// <summary>
 /// Represents a template and the options to apply it with. The template has no ID if it doesn't come with Bravo.
 /// </summary>
-internal sealed record PreviewDatesRequest(DateOptionsInfo Options, string? TemplateId = null)
+internal sealed record DateTablesRequest(DateOptionsInfo Options, string? TemplateId = null)
 {
     public Result<DateTablesUpdate> CreateUpdate(DateTemplates templates)
     {

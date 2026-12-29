@@ -25,15 +25,32 @@ public sealed class DateConfigurationTests
     [Theory]
     [InlineData(nameof(DateScanMode.Full), false)]
     [InlineData(nameof(DateScanMode.SelectedColumns), true)]
-    [InlineData(nameof(DateScanMode.ActiveRelationships), false)]
-    [InlineData(nameof(DateScanMode.InactiveRelationships), false)]
-    public void WithScan_KeepsColumnsOnlyIfUserChoosesThem(string mode, bool keepsColumns)
+    [InlineData(nameof(DateScanMode.ActiveRelationships), true)]
+    [InlineData(nameof(DateScanMode.InactiveRelationships), true)]
+    [InlineData(nameof(DateScanMode.Combined), true)]
+    public void WithScan_DropsColumnsOnlyInFullScan(string mode, bool keepsColumns)
     {
         var configuration = new DateConfiguration().WithScan(
             Enum.Parse<DateScanMode>(mode),
             ["'Sales'[Order Date]"]);
 
         Assert.Equal(keepsColumns ? ["'Sales'[Order Date]"] : [], configuration.OnlyTablesColumns);
+    }
+
+    [Theory]
+    [InlineData(null, nameof(DateScanMode.Full))]
+    [InlineData(0, nameof(DateScanMode.Full))]
+    [InlineData(3, nameof(DateScanMode.Combined))]
+    [InlineData(6, nameof(DateScanMode.Combined))]
+    [InlineData(126, nameof(DateScanMode.Combined))]
+    public void ScanMode_DescribesNumbersThatPageDoesNotOffer(int? autoScan, string expectedMode)
+    {
+        var configuration = new DateConfiguration
+        {
+            AutoScan = (AutoScanEnum?)autoScan,
+        };
+
+        Assert.Equal(expectedMode, configuration.ScanMode.ToString());
     }
 
     [Fact]
@@ -45,10 +62,14 @@ public sealed class DateConfigurationTests
             LastYear = 2026,
         };
 
-        var withBothYears = configuration.WithScan(DateScanMode.Full, []);
-        var withFirstYear = (withBothYears with { LastYear = null }).WithScan(withBothYears.ScanMode, []);
+        string[] columns = ["'Sales'[Order Date]"];
+        var withBothYears = configuration.WithScan(DateScanMode.Full, columns);
+        var withFirstYear = (withBothYears with { LastYear = null }).WithScan(withBothYears.ScanMode, columns);
 
         Assert.Equal(AutoScanEnum.Disabled, withBothYears.AutoScan);
+        // The user chose them before fixing the years.
+        Assert.Equal(columns, withBothYears.OnlyTablesColumns);
         Assert.Equal(AutoScanEnum.Full, withFirstYear.AutoScan);
+        Assert.Empty(withFirstYear.OnlyTablesColumns!);
     }
 }

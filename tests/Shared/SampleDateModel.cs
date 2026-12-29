@@ -88,7 +88,8 @@ internal static class SampleDateModel
 
     public static void SetOption(Model model, string name, JsonNode value)
     {
-        var configuration = JsonNode.Parse(Configuration)!;
+        var property = (JsonExtendedProperty)model.ExtendedProperties[PropertyName];
+        var configuration = JsonNode.Parse(property.Value)!;
         configuration[name] = value;
         SetConfiguration(model, configuration.ToJsonString());
     }

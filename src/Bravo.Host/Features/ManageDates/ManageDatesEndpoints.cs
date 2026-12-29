@@ -19,9 +19,35 @@ internal static class ManageDatesEndpoints
     {
         var configurations = endpoints.MapGroup("/power-bi/desktop/reports/{reportId}/date-configurations");
         configurations.MapGet("", GetConfigurationsAsync);
+        configurations.MapPost("/apply", ApplyAsync);
         configurations.MapPost("/check-table-names", CheckTableNamesAsync);
         configurations.MapPost("/preview", PreviewAsync);
         configurations.MapPost("/sample", GetSampleAsync);
+    }
+
+    /// <summary>
+    /// Changes a report and stores the options in it. It applies the template to the report as it is now, which may
+    /// have changed since the preview.
+    /// </summary>
+    private static async Task<Results<NoContent, ProblemHttpResult>> ApplyAsync(
+        string reportId,
+        DateTablesRequest request,
+        DateTemplates templates,
+        DesktopReportProvider reportProvider,
+        CancellationToken cancellationToken)
+    {
+        var update = request.CreateUpdate(templates);
+        if (!update.IsSuccess)
+        {
+            return update.Error.ToBadRequest();
+        }
+
+        var result = await reportProvider.UpdateModelAsync(
+            reportId,
+            model => update.Value.Apply(model, cancellationToken),
+            cancellationToken);
+
+        return result.ToHttpResult();
     }
 
     /// <summary>
@@ -62,7 +88,7 @@ internal static class ManageDatesEndpoints
     /// </summary>
     private static async Task<Results<Ok<ModelChangesInfo>, ProblemHttpResult>> PreviewAsync(
         string reportId,
-        PreviewDatesRequest request,
+        DateTablesRequest request,
         DateTemplates templates,
         DesktopReportProvider reportProvider,
         CancellationToken cancellationToken)
@@ -75,7 +101,7 @@ internal static class ManageDatesEndpoints
 
         var result = await reportProvider.PreviewModelAsync(
             reportId,
-            model => update.Value.Apply(model, cancellationToken),
+            model => update.Value.Preview(model, cancellationToken),
             SampleRowCount,
             cancellationToken);
 
@@ -87,7 +113,7 @@ internal static class ManageDatesEndpoints
     /// </summary>
     private static async Task<Results<Ok<IReadOnlyList<object>>, ProblemHttpResult>> GetSampleAsync(
         string reportId,
-        PreviewDatesRequest request,
+        DateTablesRequest request,
         DateTemplates templates,
         DesktopReportProvider reportProvider,
         CancellationToken cancellationToken)

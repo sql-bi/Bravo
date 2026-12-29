@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using Dax.Template;
 using Dax.Template.Constants;
@@ -32,12 +33,26 @@ internal sealed class DateTablesUpdate(DateTemplate template, DateConfiguration 
     }
 
     /// <summary>
-    /// Changes the model and returns everything that has changed. With thousands of new measures this takes minutes,
-    /// because the library compares each one with all the others.
+    /// Changes the model and stores the options in it. Returns the stored options.
     /// </summary>
-    public Result<ModelChanges> Apply(Model model, CancellationToken cancellationToken)
+    public Result<DateConfiguration> Apply(Model model, CancellationToken cancellationToken)
     {
-        return RunEngine(model, engine =>
+        return RunEngine(model, (engine, configuration) =>
+        {
+            engine.ApplyTemplates(model, cancellationToken);
+            DateConfigurationProperty.Write(model, configuration);
+
+            return configuration;
+        });
+    }
+
+    /// <summary>
+    /// Changes the model like <see cref="Apply"/> and returns everything that has changed. With thousands of new
+    /// measures this takes minutes, because the library compares each one with all the others.
+    /// </summary>
+    public Result<ModelChanges> Preview(Model model, CancellationToken cancellationToken)
+    {
+        return RunEngine(model, (engine, _) =>
         {
             engine.ApplyTemplates(model, cancellationToken);
 
@@ -52,7 +67,7 @@ internal sealed class DateTablesUpdate(DateTemplate template, DateConfiguration 
     /// </summary>
     public Result<ModelChanges> PreviewTables(Model model, CancellationToken cancellationToken)
     {
-        return RunEngine(model, engine =>
+        return RunEngine(model, (engine, _) =>
         {
             var entries = engine.Configuration.Templates!;
             var tables = entries.Where(entry => !entry.IsMeasures);
@@ -104,13 +119,14 @@ internal sealed class DateTablesUpdate(DateTemplate template, DateConfiguration 
 
     /// <summary>
     /// Determines whether the library can use the names of the tables. It creates the tables of the parts that are on,
-    /// and deletes the ones that have the names of the parts that are off, so two names can't be the same.
+    /// and deletes the ones that have the names of the parts that are off, so two names can't be the same. The tables
+    /// of an existing calendar keep their names, even if the user has called the date table Holidays.
     /// </summary>
-    private static bool CanUseTableNames(Model model, TemplateConfiguration template)
+    private static bool CanUseTableNames(Model model, TemplateConfiguration template, bool hasCalendar)
     {
         var entries = template.Templates!;
-        var names = GetTableNames(entries);
         var newNames = GetTableNames(entries.Where(entry => entry.IsEnabled));
+        var names = hasCalendar ? newNames : GetTableNames(entries);
 
         return names.Distinct(StringComparer.OrdinalIgnoreCase).Count() == names.Count
             && newNames.All(name =>
@@ -122,22 +138,31 @@ internal sealed class DateTablesUpdate(DateTemplate template, DateConfiguration 
         return [.. entries.SelectMany(entry => new[] { entry.Table, entry.ReferenceTable }).OfType<string>()];
     }
 
-    private Result<ModelChanges> RunEngine(Model model, Func<Engine, ModelChanges> run)
+    private Result<T> RunEngine<T>(Model model, Func<Engine, DateConfiguration, T> run)
+        where T : notnull
     {
         try
         {
+            var current = DateConfigurationProperty.Read(model);
             // Another template would delete what the custom one has created, and Bravo couldn't bring it back.
-            if (DateConfigurationProperty.Read(model) is { IsCustom: true })
+            if (current is { IsCustom: true })
             {
                 return ManageDatesErrors.TemplateNotAvailable;
             }
 
-            var engine = _template.CreateEngine(_configuration);
+            var configuration = current is null ? _configuration : _configuration.WithHiddenOptions(current);
+            var engine = _template.CreateEngine(configuration);
 
-            // The page checks the names too, but the user can ask for a preview before it has finished.
-            return CanUseTableNames(model, engine.Configuration)
-                ? run(engine)
+            // The page checks the names too, but the user can ask for a preview before it has finished, and the model
+            // can change after the preview.
+            return CanUseTableNames(model, engine.Configuration, hasCalendar: current is not null)
+                ? run(engine, configuration)
                 : ManageDatesErrors.TableNameNotAvailable;
+        }
+        // Somebody can edit the options of the model while the page is open.
+        catch (JsonException exception)
+        {
+            return ManageDatesErrors.ConfigurationNotReadable(exception);
         }
         // The library doesn't document the exceptions that it throws.
         catch (Exception exception) when (exception is not OperationCanceledException)

@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Dax.Template.Constants;
 using Microsoft.AnalysisServices.Tabular;
 using JsonSerializer = System.Text.Json.JsonSerializer;
@@ -8,8 +9,8 @@ using JsonSerializer = System.Text.Json.JsonSerializer;
 namespace Bravo.Core.Features.ManageDates;
 
 /// <summary>
-/// Reads the extended property in which a model stores the options that were last applied to it. Bravo 1.x reads and
-/// writes the same property, so never change its name or its format.
+/// Reads and writes the extended property in which a model stores the options that were last applied to it. Bravo 1.x
+/// uses the same property, so never change its name or its format.
 /// </summary>
 internal static class DateConfigurationProperty
 {
@@ -17,6 +18,7 @@ internal static class DateConfigurationProperty
 
     private static readonly JsonSerializerOptions s_serializerOptions = new()
     {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
     };
 
@@ -42,6 +44,26 @@ internal static class DateConfigurationProperty
         {
             IsCurrent = true,
         };
+    }
+
+    /// <summary>
+    /// Stores the options that were applied to a model, in place of the earlier ones.
+    /// </summary>
+    public static void Write(Model model, DateConfiguration configuration)
+    {
+        var value = JsonSerializer.Serialize(configuration, s_serializerOptions);
+        if (model.ExtendedProperties.Find(Name) is JsonExtendedProperty property)
+        {
+            property.Value = value;
+        }
+        else
+        {
+            model.ExtendedProperties.Add(new JsonExtendedProperty
+            {
+                Name = Name,
+                Value = value,
+            });
+        }
     }
 
     /// <summary>

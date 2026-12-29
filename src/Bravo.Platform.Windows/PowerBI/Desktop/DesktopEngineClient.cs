@@ -128,7 +128,7 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
     {
         return RunAsync(
             instance,
-            database => UpdateModel(database.Model, update),
+            database => UpdateModel(database.Model, update, cancellationToken),
             Timeout.InfiniteTimeSpan,
             cancellationToken);
     }
@@ -223,7 +223,10 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
         }
     }
 
-    private static Result<T> UpdateModel<T>(Model model, Func<Model, Result<T>> update)
+    private static Result<T> UpdateModel<T>(
+        Model model,
+        Func<Model, Result<T>> update,
+        CancellationToken cancellationToken)
         where T : notnull
     {
         var result = update(model);
@@ -231,6 +234,9 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
         {
             return result;
         }
+
+        // After a cancellation nobody waits for this code any more, but it still runs.
+        cancellationToken.ThrowIfCancellationRequested();
 
         try
         {
@@ -240,8 +246,8 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
 
             return result;
         }
-        // The engine refused the changes, or the library couldn't send them.
-        catch (Exception exception) when (exception is OperationException or InvalidOperationException)
+        // The engine refused the changes, or the library did before it sent them.
+        catch (Exception exception) when (exception is AmoException or InvalidOperationException)
         {
             return DesktopReportErrors.UpdateFailed(exception);
         }
