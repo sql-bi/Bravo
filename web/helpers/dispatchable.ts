@@ -29,10 +29,11 @@ export class Dispatchable {
         delete this.queue[`${id}_${event}`];
     }
     trigger(event: string, args = {}) {
-        for (let id in this.queue) {
-            if (this.queue[id].event == event)
-                this.queue[id].callback(args);
-        };
+        // A callback can destroy this object, which empties the queue.
+        for (const item of Object.values(this.queue)) {
+            if (item.event == event)
+                item.callback(args);
+        }
     }
     destroy() {
         this.queue = {};

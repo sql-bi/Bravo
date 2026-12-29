@@ -113,6 +113,9 @@ export class Page extends View {
     }
 
     removeScene(scene: Scene) {
+        // Two clicks on a back arrow remove the same scene twice.
+        if (scene.destroyed) return;
+
         for (let i = 0; i < this.scenes.length; i++) {
             if (this.scenes[i].id == scene.id) {
                 this.scenes.splice(i, 1);
@@ -148,6 +151,9 @@ export class Page extends View {
             });
             scene.on("pop", ()=>{
                 this.popScene(this.lastScene);
+            });
+            scene.on("close", ()=>{
+                this.removeScene(scene);
             });
         });
     }

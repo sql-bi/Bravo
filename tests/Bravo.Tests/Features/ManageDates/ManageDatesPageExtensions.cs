@@ -9,6 +9,7 @@ namespace Bravo.Tests.Features.ManageDates;
 
 internal static class ManageDatesPageExtensions
 {
+    public const string ApplyButton = $"{PreviewPage} .do-proceed";
     public const string Page = ".sheet:not([hidden]) .manage-dates";
     public const string PreviewButton = $"{Page} .do-proceed";
     public const string PreviewPage = ".sheet:not([hidden]) .manage-dates-preview";
@@ -52,6 +53,15 @@ internal static class ManageDatesPageExtensions
         await webView.OpenReportAsync(report);
         await webView.WaitForModelAsync();
         await webView.ClickAsync("#item-ManageDates");
+    }
+
+    /// <summary>
+    /// Opens the preview and waits until it shows the changes.
+    /// </summary>
+    public static async Task OpenDatesPreviewAsync(this WebViewControl webView)
+    {
+        await webView.ClickAsync(PreviewButton);
+        await webView.WaitForElementAsync(ApplyButton);
     }
 
     /// <summary>

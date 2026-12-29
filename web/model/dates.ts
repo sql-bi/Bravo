@@ -63,7 +63,8 @@ export enum DateScanMode {
     Full = "full",
     SelectedColumns = "selectedColumns",
     ActiveRelationships = "activeRelationships",
-    InactiveRelationships = "inactiveRelationships"
+    InactiveRelationships = "inactiveRelationships",
+    Combined = "combined"                           // Set only by custom templates. The page's list doesn't have it, so the page shows Full
 }
 
 export enum AutoNaming {

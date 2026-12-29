@@ -663,7 +663,7 @@ export class DaxFormatterScene extends DocScene {
 
             const warnings = brokenMeasures.map(measure => `${daxName(measure.tableName, measure.name)}: ${measure.error}`);
             const message = i18n(warnings.length ? strings.daxFormatterMeasuresBroken : strings.daxFormatterSuccessSceneMessage, { count: measures.length });
-            this.splice(new SuccessScene(Utils.DOM.uniqueId(), this.element.parentElement, message, () => this.pop(), warnings));
+            this.splice(new SuccessScene(Utils.DOM.uniqueId(), this.element.parentElement, message, warnings));
 
         } catch (error) {
             if (error.requestAborted) return;

@@ -39,6 +39,11 @@ export class Scene extends View {
         this.trigger("splice", scene);
     }
 
+    // Removes this scene even if others are on top of it.
+    close() {
+        this.trigger("close");
+    }
+
     reload() {
         this.element.innerHTML = "";
         this.rendered = false;

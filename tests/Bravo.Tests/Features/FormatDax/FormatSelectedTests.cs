@@ -11,15 +11,12 @@ using Bravo.WebView;
 using Microsoft.AnalysisServices.Tabular;
 using Xunit;
 using static Bravo.Tests.Features.FormatDax.FormatDaxPageExtensions;
+using static Bravo.Tests.Shell.SceneExtensions;
 
 namespace Bravo.Tests.Features.FormatDax;
 
 public sealed class FormatSelectedTests : IAsyncLifetime
 {
-    private const string LoadingPage = ".loader-container";
-    private const string ErrorPage = ".error-scene";
-    private const string SuccessPage = ".success";
-
     // The measures before and after the fake service formats them with the default options.
     private const string FormattedAverage = "\nAVERAGE ( Sales[Amount] )";
     private const string FormattedTotal = "\nSUM ( Sales[Amount] )";
@@ -60,7 +57,7 @@ public sealed class FormatSelectedTests : IAsyncLifetime
         Assert.Equal(FormattedTotal, Measures["Total Amount"].Expression);
         Assert.Equal(OriginalAverage, Measures["Average Amount"].Expression);
         Assert.Equal([[OriginalTotal]], _daxFormatterClient.SentExpressions);
-        await DismissAsync(webView);
+        await webView.DismissAsync();
         await webView.WaitForStatusAsync("Total Amount", "icon-completed");
         await webView.WaitForSelectionAsync(0);
         await webView.WaitForSummaryAsync(
@@ -73,7 +70,7 @@ public sealed class FormatSelectedTests : IAsyncLifetime
     public Task Click_NeedsNoSyncAfterUpdate() => RunAsync(async webView =>
     {
         await FormatAsync(webView, "Total Amount");
-        await DismissAsync(webView);
+        await webView.DismissAsync();
 
         await webView.ClickAsync(HeaderCheckbox);
         await webView.WaitForSelectionAsync(2);
@@ -174,7 +171,7 @@ public sealed class FormatSelectedTests : IAsyncLifetime
         await webView.WaitForStatusAsync("Total Amount", "icon-unformatted");
 
         await FormatAsync(webView, "Total Amount");
-        await DismissAsync(webView);
+        await webView.DismissAsync();
         await webView.SyncFormatDaxAsync();
 
         await webView.WaitForStatusAsync("Total Amount", "icon-completed");
@@ -194,7 +191,7 @@ public sealed class FormatSelectedTests : IAsyncLifetime
         await webView.ClickCheckboxAsync("Average Amount");
         await webView.ClickAsync(FormatSelected);
         await webView.WaitForElementAsync(ErrorPage);
-        await GoBackAsync(webView, ErrorPage);
+        await webView.GoBackAsync(ErrorPage);
 
         await _daxFormatterClient.AssertNothingElseIsSentAsync(2);
         Assert.Equal(["1 *"], _daxFormatterClient.SentExpressions[1]);
@@ -210,7 +207,7 @@ public sealed class FormatSelectedTests : IAsyncLifetime
         await AssertErrorAsync(webView, "Synchronize, and then try again.", "'Sales'[Average Amount]");
         Assert.Equal(OriginalTotal, Measures["Total Amount"].Expression);
         Assert.Equal("1", Measures["Average Amount"].Expression);
-        await GoBackAsync(webView, ErrorPage);
+        await webView.GoBackAsync(ErrorPage);
         await webView.WaitForSelectionAsync(2);
     });
 
@@ -224,7 +221,7 @@ public sealed class FormatSelectedTests : IAsyncLifetime
 
         await AssertErrorAsync(webView, "one or more measures contain errors", "'Sales'[Average Amount]");
         Assert.False(_engineClient.UpdateStarted.IsCompleted);
-        await GoBackAsync(webView, ErrorPage);
+        await webView.GoBackAsync(ErrorPage);
         await webView.WaitForStatusAsync("Average Amount", "icon-alert");
         await webView.WaitForSelectionAsync(2);
         await webView.ClickCheckboxAsync("Average Amount");
@@ -272,7 +269,7 @@ public sealed class FormatSelectedTests : IAsyncLifetime
             webView,
             "one or more measures contain errors",
             "'Sales'[Average Amount], 'Sales'[Total Amount]");
-        await GoBackAsync(webView, ErrorPage);
+        await webView.GoBackAsync(ErrorPage);
 
         await webView.ClickCheckboxAsync("Average Amount");
         await webView.WaitForSelectionAsync(1);
@@ -313,7 +310,7 @@ public sealed class FormatSelectedTests : IAsyncLifetime
             webView,
             "The DAX Formatter service did not respond in time. Try again with fewer measures.");
         Assert.False(_engineClient.UpdateStarted.IsCompleted);
-        await GoBackAsync(webView, ErrorPage);
+        await webView.GoBackAsync(ErrorPage);
         await webView.WaitForSelectionAsync(1);
     });
 
@@ -393,7 +390,7 @@ public sealed class FormatSelectedTests : IAsyncLifetime
         await webView.ClickAsync(FormatSelected);
         await _daxFormatterClient.WaitForRequestsAsync(1);
 
-        await GoBackAsync(webView, LoadingPage);
+        await webView.GoBackAsync(LoadingPage);
         _daxFormatterClient.IsBusy = false;
 
         await webView.WaitForSelectionAsync(1);
@@ -408,7 +405,7 @@ public sealed class FormatSelectedTests : IAsyncLifetime
         await webView.ClickAsync(FormatSelected);
         await _engineClient.UpdateStarted.WithTimeout();
 
-        await GoBackAsync(webView, LoadingPage);
+        await webView.GoBackAsync(LoadingPage);
         await _engineClient.UpdateCanceled.WithTimeout();
         _engineClient.IsRefreshing = false;
 
@@ -428,7 +425,7 @@ public sealed class FormatSelectedTests : IAsyncLifetime
         await webView.ClickAsync(FormatSelected);
         await _daxFormatterClient.WaitForRequestsAsync(2);
 
-        await GoBackAsync(webView, LoadingPage);
+        await webView.GoBackAsync(LoadingPage);
         _daxFormatterClient.IsBusy = false;
 
         await webView.WaitForStatusAsync("Average Amount", "icon-completed");
@@ -506,7 +503,7 @@ public sealed class FormatSelectedTests : IAsyncLifetime
         await webView.ChangeOptionAsync("daxformatter-linebreakstyle", "'0'");
         await FormatAsync(webView, "Total Amount");
         Assert.Equal("SUM ( Sales[Amount] )", Measures["Total Amount"].Expression);
-        await DismissAsync(webView);
+        await webView.DismissAsync();
 
         Measures["YTD Amount"].Expression = "\n1";
         Measures["Average Amount"].Expression = "\n" + OriginalAverage;
@@ -555,7 +552,7 @@ public sealed class FormatSelectedTests : IAsyncLifetime
         _engineClient.FrozenInstances = [];
         await webView.WaitForRemovalAsync(".syncing");
 
-        await DismissAsync(webView);
+        await webView.DismissAsync();
         await webView.WaitForStatusAsync("Total Amount", "icon-completed");
         await webView.ClickMeasureAsync("Total Amount");
         await webView.WaitForCodeAsync("current", "SUM ( Sales[Amount] )");
@@ -587,7 +584,7 @@ public sealed class FormatSelectedTests : IAsyncLifetime
         await _daxFormatterClient.WaitForRequestsAsync(1);
         await webView.ChangeOptionAsync("daxformatter-linestyle", "'1'");
         await FormatAsync(webView, "Total Amount");
-        await DismissAsync(webView);
+        await webView.DismissAsync();
 
         _daxFormatterClient.IsFirstRequestSlow = false;
         await webView.WaitForStatusAsync("Average Amount", "icon-completed");
@@ -609,7 +606,7 @@ public sealed class FormatSelectedTests : IAsyncLifetime
         await webView.ClickAsync(PreviewAll);
         await _daxFormatterClient.WaitForRequestsAsync(1);
         await FormatAsync(webView, "Average Amount");
-        await DismissAsync(webView);
+        await webView.DismissAsync();
 
         _daxFormatterClient.IsFirstRequestSlow = false;
         await webView.WaitForStatusAsync("Total Amount", "icon-alert");
@@ -644,25 +641,12 @@ public sealed class FormatSelectedTests : IAsyncLifetime
         Assert.Equal(message, await webView.ReadTextAsync($"{SuccessPage} p"));
     }
 
-    private static async Task DismissAsync(WebViewControl webView)
-    {
-        await webView.ClickAsync($"{SuccessPage} .dismiss");
-        await webView.WaitForRemovalAsync(SuccessPage);
-    }
-
     private static async Task FormatAsync(WebViewControl webView, string measure)
     {
         await webView.ClickCheckboxAsync(measure);
         await webView.WaitForSelectionAsync(1);
         await webView.ClickAsync(FormatSelected);
         await webView.WaitForElementAsync(SuccessPage);
-    }
-
-    private static async Task GoBackAsync(WebViewControl webView, string page)
-    {
-        await webView.ExecuteScriptAsync(
-            $"document.querySelector('{page}').closest('.scene').querySelector('.go-back').click()");
-        await webView.WaitForRemovalAsync(page);
     }
 
     /// <summary>

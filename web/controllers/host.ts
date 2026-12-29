@@ -149,7 +149,7 @@ export interface ExportedTable {
 
 // A template that comes with Bravo, and the options to apply it with. Without an ID, the host answers that the template
 // isn't available.
-export interface PreviewDatesRequest {
+export interface DateTablesRequest {
     templateId?: string
     options: DateOptions
 }
@@ -631,12 +631,17 @@ export class Host {
         return <Promise<TableNameStatus[]>>this.apiCall(`${this.getDateConfigurationsPath(report)}/check-table-names`, { names }, { method: "POST", signal }, false);
     }
 
-    previewDates(report: PBIDesktopReport, request: PreviewDatesRequest, signal: AbortSignal) {
+    // Can take minutes. Aborting it cancels the changes, unless Power BI Desktop has already accepted them.
+    applyDates(report: PBIDesktopReport, request: DateTablesRequest, signal: AbortSignal) {
+        return <Promise<void>>this.apiCall(`${this.getDateConfigurationsPath(report)}/apply`, request, { method: "POST", signal }, false);
+    }
+
+    previewDates(report: PBIDesktopReport, request: DateTablesRequest, signal: AbortSignal) {
         return <Promise<ModelChanges>>this.apiCall(`${this.getDateConfigurationsPath(report)}/preview`, request, { method: "POST", signal }, false);
     }
 
     // Returns some rows of the date table. Faster than a complete preview, because it doesn't list the changes to the measures.
-    getDatesSample(report: PBIDesktopReport, request: PreviewDatesRequest, signal: AbortSignal) {
+    getDatesSample(report: PBIDesktopReport, request: DateTablesRequest, signal: AbortSignal) {
         return <Promise<SampleRow[]>>this.apiCall(`${this.getDateConfigurationsPath(report)}/sample`, request, { method: "POST", signal }, false);
     }
 

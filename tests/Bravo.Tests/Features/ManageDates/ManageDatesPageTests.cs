@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Threading.Tasks;
+using Bravo.Core.Features.ManageDates;
 using Bravo.Core.Policies;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Tests.PowerBI.Desktop;
@@ -10,6 +11,7 @@ using Bravo.WebView;
 using Dax.Metadata;
 using Xunit;
 using static Bravo.Tests.Features.ManageDates.ManageDatesPageExtensions;
+using static Bravo.Tests.Shell.SceneExtensions;
 using ReadWriteMode = Microsoft.AnalysisServices.ReadWriteMode;
 using Server = Microsoft.AnalysisServices.Tabular.Server;
 
@@ -18,7 +20,6 @@ namespace Bravo.Tests.Features.ManageDates;
 public sealed class ManageDatesPageTests : IAsyncLifetime
 {
     private const string Compatible = "This model is compatible with the Manage Dates feature.";
-    private const string ErrorPage = ".sheet:not([hidden]) .error-scene";
     private const string HasDateTables = "This model already contains some date tables compatible with Bravo.";
     private const string Incompatible =
         "This model contains some date tables that are not compatible with Bravo.";
@@ -323,7 +324,174 @@ public sealed class ManageDatesPageTests : IAsyncLifetime
         await webView.ExpandAsync(FindRow(Measures, "Sales"));
         await WaitForChangeAsync(webView, Measures, "Time intelligence", "Added");
         await WaitForChangeAsync(webView, Measures, "YTD Amount", "Deleted");
-        Assert.False(await webView.ExistsAsync($"{PreviewPage} .do-proceed"));
+        Assert.Contains(
+            "remember to backup your report",
+            await webView.ReadTextAsync($"{PreviewPage} .backup-reminder"));
+        Assert.False(_engineClient.UpdateStarted.IsCompleted);
+    });
+
+    [Fact]
+    public Task Apply_WritesPreviewedOptionsAndReturnsToThem() => RunAsync(async webView =>
+    {
+        await webView.WaitForModelCheckAsync(Compatible);
+        await webView.ChangeDateOptionAsync("datetablename", "Calendar");
+        await webView.WaitForModelCheckAsync(Compatible);
+        await webView.OpenDatesPreviewAsync();
+
+        await webView.ClickAsync(ApplyButton);
+
+        Assert.Equal(
+            "Congratulations, your model was updated successfully.",
+            await webView.ReadTextAsync($"{SuccessPage} p"));
+        Assert.True(Model.Tables.Contains("Calendar"));
+        await webView.DismissAsync();
+        await webView.WaitForModelCheckAsync(HasDateTables);
+        Assert.Equal("Standard (Current)", await webView.ReadDateOptionAsync("configurationindex"));
+        await webView.OpenPaneAsync(DatePane.Dates);
+        Assert.Equal("Calendar", await webView.ReadDateOptionAsync("datetablename"));
+        Assert.True(await webView.HasStateAsync($"{Page} #datetablename .listener", "disabled"));
+        // The preview would write the same options again.
+        Assert.False(await webView.ExistsAsync(PreviewPage));
+    });
+
+    [Fact]
+    public Task RefusedUpdate_ShowsReasonAndLeadsBackToOptions() => RunAsync(async webView =>
+    {
+        _engineClient.UpdateFailure = DesktopReportErrors.UpdateFailed(
+            new InvalidOperationException("A <b>circular</b> dependency was detected."));
+        await webView.WaitForModelCheckAsync(Compatible);
+        await webView.OpenDatesPreviewAsync();
+
+        await webView.ClickAsync(ApplyButton);
+
+        Assert.Equal(
+            "A <b>circular</b> dependency was detected.",
+            await webView.ReadTextAsync($"{ErrorPage} .details-text"));
+        await webView.GoBackAsync(ErrorPage);
+        Assert.False(await webView.ExistsAsync(PreviewPage));
+        Assert.False(await webView.ExistsAsync($"{PreviewButton}[disabled]"));
+        Assert.False(Model.Tables.Contains("Date"));
+    });
+
+    [Fact]
+    public Task Back_CancelsUpdateAndKeepsPreview() => RunAsync(async webView =>
+    {
+        _engineClient.IsRefreshing = true;
+        await webView.WaitForModelCheckAsync(Compatible);
+        await webView.OpenDatesPreviewAsync();
+        await webView.ClickAsync(ApplyButton);
+        await _engineClient.UpdateStarted.WithTimeout();
+
+        await webView.GoBackAsync(LoadingPage);
+
+        await _engineClient.UpdateCanceled.WithTimeout();
+        Assert.False(Model.Tables.Contains("Date"));
+        _engineClient.IsRefreshing = false;
+        await webView.ClickAsync(ApplyButton);
+        await webView.WaitForElementAsync(SuccessPage);
+        Assert.True(Model.Tables.Contains("Date"));
+    });
+
+    [Fact]
+    public Task Back_SynchronizesIfReportHasAlreadyChanged() => RunAsync(async webView =>
+    {
+        _engineClient.IsRefreshing = true;
+        await webView.WaitForModelCheckAsync(Compatible);
+        await webView.OpenDatesPreviewAsync();
+        await webView.ClickAsync(ApplyButton);
+        await _engineClient.UpdateStarted.WithTimeout();
+
+        // The engine accepts the changes just before the user cancels them.
+        SampleDateModel.ApplyTo(Model);
+        await webView.GoBackAsync(LoadingPage);
+
+        await webView.WaitForModelCheckAsync(HasDateTables);
+        Assert.Equal("Weekly (Current)", await webView.ReadDateOptionAsync("configurationindex"));
+        await webView.WaitForRemovalAsync(PreviewPage);
+    });
+
+    [Fact]
+    public Task Apply_RepeatsSyncThatIsRunning() => RunAsync(async webView =>
+    {
+        await webView.WaitForModelCheckAsync(Compatible);
+        await webView.OpenDatesPreviewAsync();
+        _engineClient.FrozenInstances = [s_sales];
+        await webView.ClickAsync(SyncButton);
+        await Wait.UntilAsync(() => _engineClient.ExtractionCount == 2);
+
+        await webView.ClickAsync(ApplyButton);
+        await webView.WaitForElementAsync(SuccessPage);
+        _engineClient.FrozenInstances = [];
+
+        // The second extraction read the model before the update.
+        await webView.WaitForModelCheckAsync(HasDateTables);
+        Assert.Equal(3, _engineClient.ExtractionCount);
+    });
+
+    [Fact]
+    public Task CloseTab_CancelsUpdate() => RunAsync(async webView =>
+    {
+        _engineClient.IsRefreshing = true;
+        await webView.WaitForModelCheckAsync(Compatible);
+        await webView.OpenDatesPreviewAsync();
+        await webView.ClickAsync(ApplyButton);
+        await _engineClient.UpdateStarted.WithTimeout();
+
+        await webView.CloseTabAsync();
+
+        await _engineClient.UpdateCanceled.WithTimeout();
+        Assert.False(Model.Tables.Contains("Date"));
+    });
+
+    [Fact]
+    public Task ClosedReport_DisablesApply() => RunAsync(async webView =>
+    {
+        await webView.WaitForModelCheckAsync(Compatible);
+        await webView.OpenDatesPreviewAsync();
+        Assert.False(await webView.ExistsAsync($"{ApplyButton}[disabled]"));
+
+        _instanceDiscovery.Instances = [];
+
+        // The page notices at once when it can't synchronize.
+        await webView.ClickAsync(SyncButton);
+
+        await webView.WaitForElementAsync($"{ApplyButton}[disabled]");
+    });
+
+    [Fact]
+    public Task CombinedScan_IsShownAsFullAndStaysInReport() => RunAsync(
+        async webView =>
+        {
+            await webView.WaitForModelCheckAsync(HasDateTables);
+            await webView.OpenPaneAsync(DatePane.Interval);
+            Assert.Equal("Full", await webView.ReadDateOptionAsync("scanmode"));
+            await webView.OpenDatesPreviewAsync();
+
+            await webView.ClickAsync(ApplyButton);
+
+            await webView.WaitForElementAsync(SuccessPage);
+            Assert.Equal(3, (int)DateConfigurationProperty.Read(Model)!.AutoScan!);
+        },
+        prepare: () =>
+        {
+            SampleDateModel.ApplyTo(Model);
+            SampleDateModel.SetOption(Model, "autoScan", 3);
+        });
+
+    [Fact]
+    public Task DoubleClickOnBack_LeavesPreviewWithoutErrors() => RunAsync(async webView =>
+    {
+        await webView.WaitForModelCheckAsync(Compatible);
+        await webView.OpenDatesPreviewAsync();
+        await webView.ExecuteScriptAsync(
+            "window.failures = []; addEventListener('error', e => failures.push(e.message))");
+
+        await webView.ExecuteScriptAsync(
+            $"for (const click of [1, 2]) document.querySelector('{PreviewPage} .go-back').click()");
+
+        await webView.WaitForRemovalAsync(PreviewPage);
+        await Task.Delay(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken);
+        Assert.Equal("", await webView.EvaluateAsync("failures.join()"));
     });
 
     [Fact]

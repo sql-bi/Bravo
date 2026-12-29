@@ -5,8 +5,8 @@
 */
 
 import { Dic, Utils, _, __ } from '../helpers/utils';
-import { host, optionsController } from '../main';
-import { PreviewDatesRequest } from '../controllers/host';
+import { host, optionsController, telemetry } from '../main';
+import { DateTablesRequest } from '../controllers/host';
 import { DateConfiguration } from '../model/dates';
 import { Doc } from '../model/doc';
 import { i18n } from '../model/i18n';
@@ -14,6 +14,8 @@ import { strings } from '../model/strings';
 import { PBIDesktopReport } from '../model/pbi-report';
 import { AppError } from '../model/exceptions';
 import { ErrorScene } from './scene-error';
+import { LoaderScene } from './scene-loader';
+import { SuccessScene } from './scene-success';
 import { ChangeType, ColumnChanges, ModelChanges, SampleRow, TableChanges } from '../model/model-changes';
 import { Loader } from '../helpers/loader';
 import { Branch, BranchType, PlainTreeFilter, TabularBrowser } from './tabular-browser';
@@ -33,7 +35,8 @@ interface PreviewData {
 export class ManageDatesPreviewScene extends DocScene {
 
     dateConfiguration: DateConfiguration;
-    request: PreviewDatesRequest;
+    request: DateTablesRequest;
+    onApplyCanceled: ()=>void;
     abortController: AbortController;
 
     previews: Dic<PreviewData> = {};
@@ -45,7 +48,7 @@ export class ManageDatesPreviewScene extends DocScene {
     expressionEditor: DaxEditor;
     sampleTable: Tabulator;
 
-    constructor(id: string, container: HTMLElement, path: string[], doc: Doc, type: PageType, dateConfiguration: DateConfiguration, request: PreviewDatesRequest) {
+    constructor(id: string, container: HTMLElement, path: string[], doc: Doc, type: PageType, dateConfiguration: DateConfiguration, request: DateTablesRequest, onApplyCanceled: ()=>void) {
         super(id, container, [...path, i18n(strings.manageDatesPreview)], doc, type, false, ()=>{
             this.abortController.abort();
         }); 
@@ -53,6 +56,7 @@ export class ManageDatesPreviewScene extends DocScene {
         this.element.classList.add("manage-dates-preview");
         this.dateConfiguration = dateConfiguration;
         this.request = request;
+        this.onApplyCanceled = onApplyCanceled;
         this.abortController = doc.createAbortController();
     }
 
@@ -346,8 +350,23 @@ export class ManageDatesPreviewScene extends DocScene {
                     <div class="preview-pane-content"></div>
                 </div>
             </div>
+            <div class="scene-action">
+                <div class="backup-reminder">
+                    <div class="icon icon-info"></div>
+                    <p>${i18n(strings.backupReminder)}</p>
+                </div>
+                <div class="do-proceed button enable-if-editable" ${this.canEdit ? "" : "disabled"}>${i18n(strings.manageDatesApplyCtrlTitle)}</div>
+            </div>
         `;
         this.body.insertAdjacentHTML("beforeend", html); 
+
+        _(".do-proceed", this.body).addEventListener("click", e => {
+            e.preventDefault();
+
+            if (!this.canEdit) return;
+
+            this.applyChanges();
+        });
 
         let treeMenuItems: Dic<MenuItem> = {
             "date-tree": {
@@ -427,6 +446,36 @@ export class ManageDatesPreviewScene extends DocScene {
                 optionsController.update("customOptions.sizes.manageDatesPreview", sizes);
             }
         });
+    }
+
+    async applyChanges() {
+
+        telemetry.track("Manage Dates: Apply");
+
+        const container = this.element.parentElement;
+        const abortController = this.doc.createAbortController();
+        this.push(new LoaderScene(Utils.DOM.uniqueId(), container, i18n(strings.manageDatesCreatingTables), () => {
+            abortController.abort();
+            this.onApplyCanceled();
+        }));
+
+        try {
+            await host.applyDates(<PBIDesktopReport>this.doc.sourceData, this.request, abortController.signal);
+
+            // A synchronization that is already running may have read the model before the update.
+            this.doc.updateCount++;
+            this.trigger("sync");
+            this.splice(new SuccessScene(Utils.DOM.uniqueId(), container, i18n(strings.manageDatesSuccessSceneMessage)));
+
+        } catch (error) {
+            // After a cancellation the preview is still valid.
+            if (error.requestAborted) return;
+
+            this.splice(new ErrorScene(Utils.DOM.uniqueId(), container, error, true));
+        }
+
+        // The success and error pages both go back to the options, not to this preview.
+        this.close();
     }
 
     hasHolidays(changes: ModelChanges): boolean {

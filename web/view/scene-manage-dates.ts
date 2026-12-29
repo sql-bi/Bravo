@@ -27,7 +27,7 @@ import { PageType } from '../controllers/page';
 import { ManageDatesScenePane } from './scene-manage-dates-pane';
 import Split, { SplitObject } from "split.js";
 import { Tabulator } from 'tabulator-tables';
-import { PreviewDatesRequest } from '../controllers/host';
+import { DateTablesRequest } from '../controllers/host';
 import { SampleRow } from '../model/model-changes';
 
 export const TableNameOptions = ["dateTableName", "dateReferenceTableName", "holidaysTableName", "holidaysDefinitionTableName"] as const;
@@ -46,6 +46,7 @@ export class ManageDatesScene extends DocScene {
     modelCheckElement: HTMLElement;
     config: OptionsStore<ManageDatesConfig>;
     dateConfigurations: DateConfiguration[] = [];
+    loadedConfiguration: string; // The first one as the report returned it, because the panes change its options
     previewButton: HTMLElement;
     panes: ManageDatesScenePane[] = [];
     scheduledUpdateTimeout: number;
@@ -207,6 +208,7 @@ export class ManageDatesScene extends DocScene {
 
         // If the report already has options, they come first.
         this.dateConfigurations = dateConfigurations;
+        this.loadedConfiguration = JSON.stringify(dateConfigurations[0]);
         this.config.options = {
             ...dateConfigurations[0].options,
             configurationIndex: 0
@@ -294,7 +296,7 @@ export class ManageDatesScene extends DocScene {
     }
 
     // Leaves out what only the page needs, because the host refuses the options that it doesn't know.
-    createRequest(): PreviewDatesRequest {
+    createRequest(): DateTablesRequest {
         const { configurationIndex, region, customRegion, targetMeasuresMode, ...options } = this.config.options;
 
         return Utils.Obj.clone({ templateId: this.dateConfiguration.templateId, options });
@@ -323,7 +325,7 @@ export class ManageDatesScene extends DocScene {
 
             telemetry.track("Manage Dates: Preview");
 
-            let previewScene = new ManageDatesPreviewScene(Utils.DOM.uniqueId(), this.element.parentElement, this.path, this.doc, this.type, this.dateConfiguration, this.createRequest());
+            const previewScene: ManageDatesPreviewScene = new ManageDatesPreviewScene(Utils.DOM.uniqueId(), this.element.parentElement, this.path, this.doc, this.type, this.dateConfiguration, this.createRequest(), () => this.syncIfReportHasChanged(previewScene));
             this.push(previewScene);
         }); 
 
@@ -385,6 +387,21 @@ export class ManageDatesScene extends DocScene {
         }
     }
 
+    // Power BI Desktop can accept the changes just before the user cancels them. The preview is then out of date.
+    async syncIfReportHasChanged(previewScene: ManageDatesPreviewScene) {
+        try {
+            const [configuration] = await host.getReportDateConfigurations(this.report, this.doc.createAbortController().signal);
+            if (this.destroyed || JSON.stringify(configuration) == this.loadedConfiguration) return;
+
+            this.doc.updateCount++;
+            this.trigger("sync");
+            previewScene.close();
+
+        } catch (error) {
+            // There's nothing to tell the user, who only wanted to go back. The next request shows its own error.
+        }
+    }
+
     updateAvailableFeatures() {
         this.menu.disable("holidays", !this.dateConfiguration.holidaysAvailable);
         this.menu.disable("timeIntelligence", !this.dateConfiguration.timeIntelligenceAvailable);
@@ -394,16 +411,18 @@ export class ManageDatesScene extends DocScene {
     async checkTableNames(signal: AbortSignal): Promise<TableNameStatus> {
 
         const { options } = this.config;
-        // Compare the names of the holidays tables even if holidays are off, because the library then deletes the tables
-        // that have the names in the template.
-        const names = TableNameOptions.map(option => options[option]).filter(name => name !== undefined);
-        if (names.some((name, index) => names.slice(index + 1).some(otherName => isSameTableName(name, otherName))))
-            return TableNameStatus.Invalid;
-
         const hasHolidays = (this.dateConfiguration.holidaysAvailable && options.holidaysEnabled);
         const newNames = TableNameOptions
             .filter(option => hasHolidays || !option.startsWith("holidays"))
             .map(option => options[option]);
+
+        // On a new report, compare the names of the holidays tables even if holidays are off, because the library then
+        // deletes the tables that have the names in the template. The tables of an existing calendar keep their names.
+        const hasCalendar = this.dateConfigurations[0].isCurrent;
+        const names = (hasCalendar ? newNames : TableNameOptions.map(option => options[option])).filter(name => name !== undefined);
+        if (names.some((name, index) => names.slice(index + 1).some(otherName => isSameTableName(name, otherName))))
+            return TableNameStatus.Invalid;
+
         const statuses = await host.checkDateTableNames(this.report, newNames, signal);
 
         const priorities = [TableNameStatus.Invalid, TableNameStatus.Taken, TableNameStatus.Replaceable, TableNameStatus.Available];

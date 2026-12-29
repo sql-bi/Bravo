@@ -11,14 +11,12 @@ import { Scene } from './scene';
 
 export class SuccessScene extends Scene {
     
-    onDismiss: ()=>void;
     message: string;
     warnings: string[]; // Problems that the operation has caused, if any
 
-    constructor(id: string, container: HTMLElement, message: string, onDismiss: ()=>void, warnings: string[] = []) {
+    constructor(id: string, container: HTMLElement, message: string, warnings: string[] = []) {
         super(id, container, "");
         this.message = message;
-        this.onDismiss = onDismiss;
         this.warnings = warnings;
         this.render();
     }
@@ -55,7 +53,7 @@ export class SuccessScene extends Scene {
             // This button can appear under the pointer in the middle of a double click on the one that led here.
             if (e.detail > 1) return;
 
-            this.onDismiss();
+            this.pop();
         });
     }
 }
