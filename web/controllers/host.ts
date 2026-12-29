@@ -17,8 +17,8 @@ import { ThemeType } from './theme';
 import { i18n } from '../model/i18n';
 import { strings } from '../model/strings';
 import { LogMessageObj } from './logger';
-import { DateConfiguration, DateTemplate, sanitizeTemplates, TableValidation } from '../model/dates';
-import { ModelChanges } from '../model/model-changes';
+import { DateConfiguration, DateOptions, DateTemplate, sanitizeTemplates, TableNameStatus } from '../model/dates';
+import { ModelChanges, SampleRow } from '../model/model-changes';
 import { CloudEnvironment } from '../model/pbi-cloud';
 import { PowerBISignin } from '../view/powerbi-signin';
 import { DialogResponse } from '../view/dialog';
@@ -147,16 +147,11 @@ export interface ExportedTable {
     textTruncated: boolean
 }
 
-export interface ManageDatesPBIDesktopReportConfigurationRequest {
-    configuration: DateConfiguration
-    report: PBIDesktopReport
-}
-export interface ManageDatesPreviewChangesFromPBIDesktopReportRequest {
-    settings: {
-        configuration: DateConfiguration
-        previewRows: number
-    }
-    report: PBIDesktopReport
+// A template that comes with Bravo, and the options to apply it with. Without an ID, the host answers that the template
+// isn't available.
+export interface PreviewDatesRequest {
+    templateId?: string
+    options: DateOptions
 }
 
 export interface CreateDateTemplateRequest {
@@ -179,6 +174,10 @@ export interface ModelInfo {
     totalSize: number
     columnCount: number
     unreferencedColumnCount: number
+    culture?: string
+    hasAutoDateTables: boolean
+    isReadOnly: boolean
+    isForReportServer: boolean
     isObfuscated: boolean
     tables: TableInfo[]
     measures: TabularMeasure[]
@@ -191,6 +190,7 @@ export interface TableInfo {
     totalSize: number
     isHidden: boolean
     isDateTable: boolean
+    isCreatedByManageDates: boolean
     isQueryable: boolean
     columns: ColumnInfo[]
 }
@@ -201,6 +201,7 @@ export interface ColumnInfo {
     cardinality: number
     totalSize: number
     weight: number
+    isHidden: boolean
     isReferenced: boolean
 }
 
@@ -620,28 +621,27 @@ export class Host {
     }
 
     /* Manage Dates */
-    manageDatesGetConfigurations(datasource: PBIDesktopReport) {
-        return <Promise<DateConfiguration[]>>this.apiCall("ManageDates/GetConfigurationsForReport", datasource, { method: "POST" });
+    // The options that were last applied to the report come first, if any. The others are the ones of each template.
+    getReportDateConfigurations(report: PBIDesktopReport, signal?: AbortSignal) {
+        return <Promise<DateConfiguration[]>>this.apiCall(this.getDateConfigurationsPath(report), {}, { signal }, false);
     }
 
-    manageDatesValidateTableNames(request: ManageDatesPBIDesktopReportConfigurationRequest) {
-        return <Promise<DateConfiguration>>this.apiCall("ManageDates/ValidateConfigurationForReport", request, { method: "POST" });
+    // Returns the statuses in the same order as the names.
+    checkDateTableNames(report: PBIDesktopReport, names: string[], signal?: AbortSignal) {
+        return <Promise<TableNameStatus[]>>this.apiCall(`${this.getDateConfigurationsPath(report)}/check-table-names`, { names }, { method: "POST", signal }, false);
     }
 
-    manageDatesPreviewChanges(request: ManageDatesPreviewChangesFromPBIDesktopReportRequest) {
-        return <Promise<ModelChanges>>this.apiCall("ManageDates/GetPreviewChangesFromReport", request, { method: "POST" });
+    previewDates(report: PBIDesktopReport, request: PreviewDatesRequest, signal: AbortSignal) {
+        return <Promise<ModelChanges>>this.apiCall(`${this.getDateConfigurationsPath(report)}/preview`, request, { method: "POST", signal }, false);
     }
 
-    abortManageDatesPreviewChanges() {
-        this.apiAbortByAction("ManageDates/GetPreviewChangesFromReport");
+    // Returns some rows of the date table. Faster than a complete preview, because it doesn't list the changes to the measures.
+    getDatesSample(report: PBIDesktopReport, request: PreviewDatesRequest, signal: AbortSignal) {
+        return <Promise<SampleRow[]>>this.apiCall(`${this.getDateConfigurationsPath(report)}/sample`, request, { method: "POST", signal }, false);
     }
 
-    manageDatesUpdate(request: ManageDatesPBIDesktopReportConfigurationRequest) {
-        return this.apiCall("ManageDates/UpdateReport", request, { method: "POST" });
-    }
-
-    abortManageDatesUpdate() {
-        this.apiAbortByAction("ManageDates/UpdateReport");
+    private getDateConfigurationsPath(report: PBIDesktopReport) {
+        return `api/power-bi/desktop/reports/${report.id}/date-configurations`;
     }
 
     /* Application */
@@ -713,10 +713,6 @@ export class Host {
 
     getDateConfigurations() {
         return <Promise<DateConfiguration[]>>this.apiCall("TemplateDevelopment/GetConfigurations");
-    }
-
-    getDateConfigurationFromPackage(path: string) {
-        return <Promise<DateConfiguration>>this.apiCall("TemplateDevelopment/GetPackageConfiguration", { path: path });
     }
 
     getOrganizationTemplates() {

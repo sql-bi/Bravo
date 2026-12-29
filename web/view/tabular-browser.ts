@@ -6,7 +6,6 @@
 
 import { Tabulator } from 'tabulator-tables';
 import { View } from './view';
-import * as sanitizeHtml from 'sanitize-html';
 import { TabularDatabaseModel } from '../model/tabular';
 import { Dic, Utils, _, __ } from '../helpers/utils';
 import { strings } from '../model/strings';
@@ -142,9 +141,10 @@ export class TabularBrowser extends View {
         this.table.on("tableBuilt", ()=>{
 
             if (this.config.initialSelected && this.config.initialSelected.length) {
+                const initialSelected = new Set(this.config.initialSelected);
                 this.table.selectRow(
                     tabulatorGetAllRows(this.table).filter(
-                        row => this.config.initialSelected.includes((<Branch>row.getData()).name)
+                        row => initialSelected.has((<Branch>row.getData()).id)
                     )
                 );
             }
@@ -210,7 +210,7 @@ export class TabularBrowser extends View {
 
             let tableConfig: Tabulator.Options = {
                 height: (this.config.search ? "calc(100% - 50px)" : "100%"),
-                selectable: this.config.selectable,
+                selectableRows: this.config.selectable === true,
                 headerVisible: this.config.selectable,
                 layout: "fitColumns",
                 placeholder: (this.config.placeholder ? this.config.placeholder : " "), // This fixes scrollbar appearing with empty tables
@@ -253,7 +253,7 @@ export class TabularBrowser extends View {
             };
 
             if (this.config.selectable) {
-               tableConfig.selectableCheck = (row => {
+               tableConfig.selectableRowsCheck = (row => {
                     let item = <Branch>row.getData();
                     return (item.isUnselectable !== true);
                });
@@ -325,7 +325,7 @@ export class TabularBrowser extends View {
     }
 
     filter(branch: Branch, params: TabularBrowserFilter): boolean {
-        let searchValue = (params.searchValue != "" ? sanitizeHtml(params.searchValue, { allowedTags: [], allowedAttributes: {}}) : "");
+        const searchValue = params.searchValue;
         if (searchValue != "") {
             if (params.viewAsTree) {
                 if (!tabulatorTreeChildrenFilter(branch, <TabulatorTreeChildrenFilterParams>{ 

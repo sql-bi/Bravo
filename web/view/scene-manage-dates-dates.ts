@@ -104,9 +104,9 @@ export class ManageDatesSceneDates extends ManageDatesScenePane {
                 description: i18n(strings.manageDatesDatesTableDesc),
                 icon: "table",
                 type: OptionType.text,
-                silentUpdate: true,
                 readonly: this.fieldReadonly("dateTableName"),
-                validation: (name, value, initial) => this.validateField(name, initial)
+                validation: () => this.validateField("dateTableName"),
+                onChange: () => this.recheckRefusedNames(optionsStruct)
             },
             {
                 option: "dateReferenceTableName",
@@ -114,9 +114,9 @@ export class ManageDatesSceneDates extends ManageDatesScenePane {
                 description: i18n(strings.manageDatesDatesTableReferenceDesc),
                 icon: "table-fx",
                 type: OptionType.text,
-                silentUpdate: true,
                 readonly: this.fieldReadonly("dateReferenceTableName"),
-                validation: (name, value, initial) => this.validateField(name, initial)
+                validation: () => this.validateField("dateReferenceTableName"),
+                onChange: () => this.recheckRefusedNames(optionsStruct)
             },
         ];
 
@@ -132,7 +132,7 @@ export class ManageDatesSceneDates extends ManageDatesScenePane {
 
         this.config.on(["region.change", "customRegion.change"], (changedOptions: any)=>{
             this.setRegion();
-        });
+        }, "dates-pane");
     }
 
     getRegion() {
@@ -148,7 +148,6 @@ export class ManageDatesSceneDates extends ManageDatesScenePane {
 
         this.config.options.region = region;
         this.config.options.customRegion = customRegion;
-        this.config.save();
     }
 
     setRegion() {
@@ -158,6 +157,5 @@ export class ManageDatesSceneDates extends ManageDatesScenePane {
 
         this.config.options.isoFormat = (region == this.doc.model.culture ? null : region); //Business logic needed by the library
         this.config.options.isoTranslation = region;
-        this.config.save();
     }
 }

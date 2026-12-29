@@ -18,6 +18,9 @@ export interface TabularDatabaseModel {
 export interface TabularDatabaseInfo extends TabularDatabaseModel {
     etag?:	string
     culture?: string
+    hasAutoDateTables?: boolean // Power BI Desktop has added the tables of its auto date/time option
+    isReadOnly?: boolean
+    isForReportServer?: boolean // The report is open in Power BI Desktop for Report Server
     tablesCount?: number
     columnsCount: number
     maxRows?: number
@@ -30,7 +33,7 @@ export interface TabularTable {
     rowsCount?: number
     size?: number
     isDateTable?: boolean
-    isManageDates?: boolean
+    isCreatedByManageDates?: boolean
     isDirectQuery?: boolean
     isHidden?: boolean
     hasColumns?: boolean // A table without columns has only measures

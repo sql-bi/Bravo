@@ -6,7 +6,7 @@
 
 import { OptionStruct, OptionType, Renderer } from '../helpers/renderer';
 import { Dic, Utils, _ } from '../helpers/utils';
-import { AutoScanEnum } from '../model/dates';
+import { DateScanMode } from '../model/dates';
 import { i18n } from '../model/i18n';
 import { strings } from '../model/strings';
 import { ManageDatesScenePane } from './scene-manage-dates-pane';
@@ -61,28 +61,26 @@ export class ManageDatesSceneInterval extends ManageDatesScenePane {
                 }
             },
             {
-                option: "autoScan",
+                option: "scanMode",
                 parent: i18n(strings.manageDatesYearRange),
                 //icon: "date-scan",
                 name: i18n(strings.manageDatesAutoScan),
                 description: i18n(strings.manageDatesAutoScanDesc),
                 type: OptionType.select,
-                valueType: "number",
                 values: [
-                    [AutoScanEnum.Full.toString(), i18n(strings.manageDatesAutoScanFull)],
-                    [AutoScanEnum.SelectedTablesColumns.toString(), i18n(strings.manageDatesAutoScanSelectedTablesColumns)],
-                    [AutoScanEnum.ScanActiveRelationships.toString(), i18n(strings.manageDatesAutoScanActiveRelationships)],
-                    [AutoScanEnum.ScanInactiveRelationships.toString(), i18n(strings.manageDatesAutoScanInactiveRelationships)],
-                    //[AutoScanEnum.Disabled.toString(), i18n(strings.manageDatesAutoScanDisabled)]
+                    [DateScanMode.Full, i18n(strings.manageDatesAutoScanFull)],
+                    [DateScanMode.SelectedColumns, i18n(strings.manageDatesAutoScanSelectedTablesColumns)],
+                    [DateScanMode.ActiveRelationships, i18n(strings.manageDatesAutoScanActiveRelationships)],
+                    [DateScanMode.InactiveRelationships, i18n(strings.manageDatesAutoScanInactiveRelationships)]
                 ]
             },
             {
-                option: "onlyTablesColumns",
+                option: "scanColumns",
                 cssClass: "contains-tabular-browser",
-                parent: "autoScan",
+                parent: "scanMode",
                 toggledBy: {
-                    option: "autoScan",
-                    value: AutoScanEnum.SelectedTablesColumns
+                    option: "scanMode",
+                    value: DateScanMode.SelectedColumns
                 },
                 type: OptionType.custom
             },
@@ -99,19 +97,19 @@ export class ManageDatesSceneInterval extends ManageDatesScenePane {
             Renderer.Options.render(struct, _(".options", element), this.config);
         });
 
-        let columnBrowser = new TabularBrowser(Utils.DOM.uniqueId(), _("#onlytablescolumns", element), this.modelToBranches(), {
+        this.itemBrowser = new TabularBrowser(Utils.DOM.uniqueId(), _("#scancolumns", element), this.modelToBranches(), {
             selectable: true, 
             search: true,
-            initialSelected: this.config.options.onlyTablesColumns
+            initialSelected: this.config.options.scanColumns
         });
         
-        columnBrowser.on("select", (columns: string[]) => {
-            this.config.update("onlyTablesColumns", columns, true);
+        this.itemBrowser.on("select", (columns: string[]) => {
+            this.config.update("scanColumns", columns, true);
         });
 
         this.firstYearElement = <HTMLInputElement>_("#firstyear .listener", this.element);
         this.lastYearElement = <HTMLInputElement>_("#lastyear .listener", this.element);
-        this.autoScanContainer = _("#autoscan", this.element);
+        this.autoScanContainer = _("#scanmode", this.element);
 
         this.toggleAutomaticScan();
     }
@@ -138,7 +136,7 @@ export class ManageDatesSceneInterval extends ManageDatesScenePane {
         this.doc.model.tables 
             .sort((a, b) => a.name.localeCompare(b.name))
             .forEach(table => {
-                if (!(table.name in branches) && !table.isDateTable && !table.isManageDates)
+                if (!(table.name in branches) && !table.isDateTable && !table.isCreatedByManageDates)
                     branches[table.name] = {
                         id: table.name,
                         name: table.name,
@@ -152,7 +150,7 @@ export class ManageDatesSceneInterval extends ManageDatesScenePane {
         this.doc.model.columns
             .sort((a, b) => a.name.localeCompare(b.name))
             .forEach(column => {
-                if (column.tableName in branches && column.dataType == "DateTime") {
+                if (column.tableName in branches && column.dataType == "dateTime") {
                     branches[column.tableName]._children.push({
                         id: column.name,
                         name: column.columnName,

@@ -9,112 +9,98 @@ import { Utils } from '../helpers/utils'
 import { i18n } from './i18n'
 import { strings } from './strings'
 
+// A template and the options to start from
 export interface DateConfiguration {
-    
-    // Template
-    templateUri?: string                            // Internal use only
+    templateId?: string                             // Not set for a template that doesn't come with Bravo
     template?: DateTemplate                         // Internal use only - set by client
-    isCurrent?: boolean                             // True if the template is currently applied to the model
-    isCustom?: boolean                              // True if the template is a custom developed template and not a predefined Bravo template
-    name?: string                                   // Template name
-    description?: string                            // English, not localized template description
-    defaults?: DateDefaults                         // Specific options of selected template
+    name?: string
+    isCurrent: boolean                              // True if the options were last applied to the model
+    holidaysAvailable: boolean                      // True if the template can add holidays
+    timeIntelligenceAvailable: boolean              // True if the template can add time intelligence
+    options: DateOptions
+}
+
+// What the user can choose. The API refuses any other option.
+export interface DateOptions {
+
+    defaults: DateDefaults                          // The options that only some templates have
 
     // Localization
     isoFormat?: string                              // Format of the dates: e.g. 2/21/2022 vs 21/02/2022
     isoTranslation?: string                         // Translation of periods: e.g. Month vs Mese
 
     // Date interval
-    autoScan?: AutoScanEnum                         // Dates interval auto detection mode
-    onlyTablesColumns?: string[]                    // Columns to look into - used if the autoScan is "SelectedTablesColumns"
-    exceptTablesColumns?: string[]                  // Similar to previous, you defined what to exclude
+    scanMode: DateScanMode
+    scanColumns: string[]                           // Tables and columns, used only if the user chooses them
     firstYear?: number                              // Force first year of the interval
     lastYear?: number                               // Force last year of the interval
 
     // Dates
-    dateAvailable: boolean                          // Date feature available
-    dateEnabled: boolean                            // Dates enabled
-    dateTableName: string                           // The name of the "Date" table    
-    dateTableValidation: TableValidation            // "Date" table name validity 
-    dateReferenceTableName: string                  // The name of the "DateTemple" table
-    dateReferenceTableValidation: TableValidation   // "DateTemple" table name validity
+    dateTableName?: string
+    dateReferenceTableName?: string
 
     // Holidays
-    holidaysAvailable: boolean                      // Holidays feature available
-    holidaysEnabled: boolean                        // Holidays enabled
-    holidaysTableName: string                       // The name of the "Holidays" table  
-    holidaysTableValidation: TableValidation        // "Holidays" table name validity
-    holidaysDefinitionTableName: string             // The name of the "HolidaysDefinition" table
-    holidaysDefinitionTableValidation: TableValidation // "HolidaysDefinition" table name validity
-
+    holidaysEnabled: boolean
+    holidaysTableName?: string
+    holidaysDefinitionTableName?: string
     isoCountry?: string                             // The country to use for holidays
 
     // Time Intelligence
-    timeIntelligenceAvailable: boolean              // Time Intelligence feature available
-    timeIntelligenceEnabled: boolean                // Time Intelligence enabled
-    
-    autoNaming?: AutoNamingEnum                     // Choose how to append the target measure name to the function
-    targetMeasures?: string[]                       // Measures to use for generating Time Intelligence functions
-    tableSingleInstanceMeasures?: string            // ?
-
+    timeIntelligenceEnabled: boolean
+    autoNaming?: AutoNaming                         // Where the name of a function goes: "YTD Amount" or "Amount YTD"
+    targetMeasures: string[]                        // Measures to use for generating Time Intelligence functions
 }
 
 export interface DateDefaults {
     firstFiscalMonth?: number
     firstDayOfWeek?: DayOfWeek
-    monthsInYear?: number
-    workingDayType?: string                         // ? 
-    nonWorkingDayType?: string                      // ?
     typeStartFiscalYear?: TypeStartFiscalYear
     quarterWeekType?: QuarterWeekType
     weeklyType?: WeeklyType
 }
 
-export enum AutoScanEnum {
-    Disabled = 0,                  // Don't use autoscan 
-    SelectedTablesColumns = 1,     // Look into the tables passed by the user
-    ScanActiveRelationships = 2,   // Look only in tables witn active relationships
-    ScanInactiveRelationships = 4, // As before, but the relationships must be inactive
-    Full = 127                     // Look into all tables
+export enum DateScanMode {
+    Full = "full",
+    SelectedColumns = "selectedColumns",
+    ActiveRelationships = "activeRelationships",
+    InactiveRelationships = "inactiveRelationships"
 }
 
-export enum AutoNamingEnum {
-    Suffix = 0,
-    Prefix = 1
+export enum AutoNaming {
+    Suffix = "suffix",
+    Prefix = "prefix"
 }
 
-export enum TableValidation {
-    Unknown = 0,
-    ValidNotExists = 1,
-    ValidAlterable = 2,
-    InvalidExists = 100,
-    InvalidNamingRequirements = 101,
+export enum TableNameStatus {
+    Available = "available",
+    Replaceable = "replaceable",                    // A calculated table has the name and will be replaced
+    Taken = "taken",
+    Invalid = "invalid"
 }
 
-export enum DayOfWeek {
-    Sunday = 0,
-    Monday = 1,
-    Tuesday = 2,
-    Wednesday = 3,
-    Thursday = 4,
-    Friday = 5,
-    Saturday = 6,
+// The engine ignores the case of the names.
+export function isSameTableName(name: string | undefined, otherName: string | undefined): boolean {
+    return (name?.toLowerCase() === otherName?.toLowerCase());
 }
+
+// In the order of the days in Date.getDay()
+export const DaysOfWeek = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] as const;
+export type DayOfWeek = typeof DaysOfWeek[number];
 
 export enum TypeStartFiscalYear {
-    FirstDayOfFiscalYear = 0,
-    LastDayOfFiscalYear = 1,
+    FirstDayOfFiscalYear = "firstDayOfFiscalYear",
+    LastDayOfFiscalYear = "lastDayOfFiscalYear"
 }
 
 export enum QuarterWeekType {
-    Weekly445 = 445,
-    Weekly454 = 454,
-    Weekly544 = 544,
+    Weekly445 = "weekly445",
+    Weekly454 = "weekly454",
+    Weekly544 = "weekly544"
 }
 
 export enum WeeklyType {
-    Last = 0,
-    Nearest = 1,
+    Last = "last",
+    Nearest = "nearest"
 }
 
 export let HolidaysCountries: string[][] = [

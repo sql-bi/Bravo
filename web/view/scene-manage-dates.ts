@@ -8,9 +8,9 @@ import { OptionsStore } from '../controllers/options';
 import { Loader } from '../helpers/loader';
 import { Dic, Utils, _ } from '../helpers/utils';
 import { host, logger, optionsController, telemetry } from '../main';
-import { AutoScanEnum, DateConfiguration, DateTemplateType, TableValidation } from '../model/dates';
+import { DateConfiguration, DateOptions, TableNameStatus, isSameTableName } from '../model/dates';
 import { Doc } from '../model/doc';
-import { AppError, AppErrorType } from '../model/exceptions';
+import { AppError } from '../model/exceptions';
 import { i18n } from '../model/i18n';
 import { PBIDesktopReport } from '../model/pbi-report';
 import { strings } from '../model/strings';
@@ -27,9 +27,14 @@ import { PageType } from '../controllers/page';
 import { ManageDatesScenePane } from './scene-manage-dates-pane';
 import Split, { SplitObject } from "split.js";
 import { Tabulator } from 'tabulator-tables';
-import { ManageDatesPreviewChangesFromPBIDesktopReportRequest } from '../controllers/host';
+import { PreviewDatesRequest } from '../controllers/host';
+import { SampleRow } from '../model/model-changes';
 
-export interface ManageDatesConfig extends DateConfiguration {
+export const TableNameOptions = ["dateTableName", "dateReferenceTableName", "holidaysTableName", "holidaysDefinitionTableName"] as const;
+export type TableNameOption = typeof TableNameOptions[number];
+
+export interface ManageDatesConfig extends DateOptions {
+    configurationIndex: number // The template that the user has chosen, in the list of the configurations
     region?: string
     customRegion?: string
     targetMeasuresMode?: string
@@ -40,13 +45,15 @@ export class ManageDatesScene extends DocScene {
     menu: Menu;
     modelCheckElement: HTMLElement;
     config: OptionsStore<ManageDatesConfig>;
+    dateConfigurations: DateConfiguration[] = [];
     previewButton: HTMLElement;
     panes: ManageDatesScenePane[] = [];
     scheduledUpdateTimeout: number;
     sampleDataTable: Tabulator;
     sampleDataSplit: SplitObject;
     toggleSampleDataButton: HTMLElement;
-    previewError: AppError;
+    configurationsRequest: AbortController | null = null; // The request that is running, or the last one
+    modelCheck: AbortController | null = null; // The check that is running, or the last one
     
     constructor(id: string, container: HTMLElement, doc: Doc, type: PageType) {
         super(id, container, [doc.name, i18n(strings.ManageDates)], doc, type, true); 
@@ -57,6 +64,14 @@ export class ManageDatesScene extends DocScene {
 
     get hasSampleData(): boolean {
         return (optionsController.options.customOptions.sizes.manageDates[0] < 100);
+    }
+
+    get report(): PBIDesktopReport {
+        return <PBIDesktopReport>this.doc.sourceData;
+    }
+
+    get dateConfiguration(): DateConfiguration {
+        return this.dateConfigurations[this.config.options.configurationIndex];
     }
 
     render() {
@@ -85,7 +100,7 @@ export class ManageDatesScene extends DocScene {
             </div>
 
             <div class="scene-action">
-                <div class="do-proceed button disable-on-syncing enable-if-editable" disabled>${i18n(strings.manageDatesPreviewCtrlTitle)}</div>
+                <div class="do-proceed button disable-on-syncing" disabled>${i18n(strings.manageDatesPreviewCtrlTitle)}</div>
             </div>
         `;
         this.body.insertAdjacentHTML("beforeend", html);
@@ -112,9 +127,12 @@ export class ManageDatesScene extends DocScene {
         });
 
         this.loadDateConfigurations()
-            .then(dateConfigurations => {
+            .then(() => {
+                if (this.destroyed) return;
+
                 loader.remove();
 
+                const dateConfigurations = this.dateConfigurations;
                 let calendarPane = new ManageDatesSceneCalendar(this.config, this.doc, dateConfigurations);
                 this.panes.push(calendarPane);
                 let intervalPane = new ManageDatesSceneInterval(this.config, this.doc, dateConfigurations);
@@ -144,13 +162,13 @@ export class ManageDatesScene extends DocScene {
                     },
                     "holidays": {
                         name: i18n(strings.manageDatesMenuHolidays),
-                        disabled: !this.config.options.holidaysAvailable,
+                        disabled: !this.dateConfiguration.holidaysAvailable,
                         onRender: element => holidaysPane.render(element),
                         onDestroy: () => holidaysPane.destroy()
                     },
                     "timeIntelligence": {
                         name: i18n(strings.manageDatesMenuTimeIntelligence),
-                        disabled: !this.config.options.timeIntelligenceAvailable,
+                        disabled: !this.dateConfiguration.timeIntelligenceAvailable,
                         onRender: element => timeIntelligencePane.render(element),
                         onDestroy: () => timeIntelligencePane.destroy()
                     },
@@ -158,147 +176,91 @@ export class ManageDatesScene extends DocScene {
                 }, false);
 
                 this.listen();
+                this.loadSampleData();
             })
             .catch((error: AppError) => {
-                let errorScene = new ErrorScene(Utils.DOM.uniqueId(), this.element.parentElement, error);
-                this.splice(errorScene);
-            });
+                if (this.destroyed || error.requestAborted) return;
 
-        optionsController.on("customOptions.templates.change", (changedOptions: any) => {
-            this.update();
-        });
-        optionsController.on("customTemplatesEnabled.change", (changedOptions: any) => {
-            this.update();
-        });
+                const errorScene = new ErrorScene(Utils.DOM.uniqueId(), this.element.parentElement, error, false, () => {
+                    this.pop();
+                    this.reload();
+                });
+                this.push(errorScene);
+            });
 
         // Do not call this.update() because we already got date config - but we need to call any update functions in parents
         super.update();
     }
 
     async loadDateConfigurations() {
+        // A synchronization can come before the answer to the previous request.
+        this.configurationsRequest?.abort();
+        this.configurationsRequest = this.doc.createAbortController();
 
-        let dateConfigurations: DateConfiguration[] = [];
-
-        // Builtin date configurations
-        try {
-            dateConfigurations = [...dateConfigurations, ...await host.manageDatesGetConfigurations(<PBIDesktopReport>this.doc.sourceData)];
-        } catch(error) {
-            try { logger.logError(error); } catch(ignore) {}
-        }
-
-        // User/Org templates
-        try {
-            const customTemplatesEnabled = optionsController.getOption("customTemplatesEnabled");
-            let customTemplates = [
-                ...(customTemplatesEnabled ? await host.getOrganizationTemplates() : []),
-                ...(customTemplatesEnabled ? optionsController.options.customOptions.templates : [])
-            ];
-
-            for (let i = 0; i < customTemplates.length; i++) {
-                const template = await host.verifyDateTemplate(customTemplates[i]);
-                if (template.hasPackage) {
-                    
-                    try {
-                        let dateConfiguration = await host.getDateConfigurationFromPackage(template.path);
-                        dateConfiguration.template = template;
-                        dateConfigurations.push(dateConfiguration);
-                    } catch(error) {
-                        try { logger.logError(error); } catch(ignore) {}
-                    }
-                }
-            };
-        } catch(error) {
-            try { logger.logError(error); } catch(ignore) {}
-        }
-
+        const dateConfigurations = await host.getReportDateConfigurations(this.report, this.configurationsRequest.signal);
         if (!dateConfigurations.length)
             throw AppError.InitFromString(i18n(strings.errorManageDateNoTemplates));
+        if (this.destroyed) return;
 
-        // Remove templates duplicates and assign current
-        let currentDateConfiguration: DateConfiguration;
-        let uniqueDateConfigurations: Dic<DateConfiguration> = {};
-        dateConfigurations.forEach(dateConfiguration => {
-
-            if (!currentDateConfiguration || dateConfiguration.isCurrent)
-                currentDateConfiguration = dateConfiguration;
-
-            if (dateConfiguration.templateUri in uniqueDateConfigurations) {
-                if (dateConfiguration.isCurrent)
-                    uniqueDateConfigurations[dateConfiguration.templateUri] = dateConfiguration;
-            } else {
-                uniqueDateConfigurations[dateConfiguration.templateUri] = dateConfiguration;
-            }
-        });
-
-        this.config.options = Utils.Obj.clone(currentDateConfiguration);
-        this.config.options.dateEnabled = true;
-        this.config.save();
-
-        return Object.values(uniqueDateConfigurations);
+        // If the report already has options, they come first.
+        this.dateConfigurations = dateConfigurations;
+        this.config.options = {
+            ...dateConfigurations[0].options,
+            configurationIndex: 0
+        };
     }
 
-    loadSampleData() {
-        
-        let renderSampleDataError = ()=> {
-            _(".sample-data .table", this.element).innerHTML = `<div class="error">${i18n(strings.manageDatesSampleDataError)}</div>`;
-        };
+    // Shows some rows of the date table and whether the options can be applied. Only the last call counts.
+    async loadSampleData() {
+        this.cancelModelCheck();
+        const modelCheck = this.doc.createAbortController();
+        this.modelCheck = modelCheck;
 
         if (this.doc.orphan) {
-            renderSampleDataError();
+            this.renderSampleDataError();
+            this.renderModelCheck("incompatible", "error", i18n(strings.manageDatesStatusNotAvailable));
             return;
         }
-        
-        this.checkTableNames().then(tableNamesValidity => {
-            if (tableNamesValidity == TableValidation.InvalidExists) {
-                renderSampleDataError();
-                this.updateModelCheck(tableNamesValidity);
 
-            } else {
-                
-                let request: ManageDatesPreviewChangesFromPBIDesktopReportRequest = {
-                    settings: {
-                        configuration: this.sanitizeConfig(this.config.options),
-                        previewRows: 20
-                    },
-                    report: <PBIDesktopReport>this.doc.sourceData
-                }
-
-                host.manageDatesPreviewChanges(request)
-                    .then(changes => {
-                        let preview = [];
-                        if ("modifiedObjects" in changes) {
-                            for (let i = 0; i < changes.modifiedObjects.length; i++) {
-                                let table = changes.modifiedObjects[i];
-                                if (table.name == this.config.options.dateTableName && table.preview) {
-                                    preview = table.preview;
-                                    break;
-                                }
-                            }
-                        }
-                        this.updateSampleData(preview);
-                    })
-                    .catch((error: AppError) => {
-
-                        if (error.type != AppErrorType.Managed) {
-                            let errorScene = new ErrorScene(Utils.DOM.uniqueId(), this.element.parentElement, error);
-                            this.push(errorScene);
-                        
-                        } else {
-                            renderSampleDataError();
-                            this.previewError = error;
-                            try { logger.logError(error); } catch(ignore) {}
-                        }
-                    })
-                    .finally(() => {
-                        this.updateModelCheck(tableNamesValidity);
-                    });
+        try {
+            const status = await this.checkTableNames(modelCheck.signal);
+            if (status != TableNameStatus.Available && status != TableNameStatus.Replaceable) {
+                this.renderSampleDataError();
+                this.renderModelCheck("incompatible", "alert", i18n(strings.manageDatesStatusIncompatible));
+                return;
             }
-        });
+
+            const rows = await host.getDatesSample(this.report, this.createRequest(), modelCheck.signal);
+            this.updateSampleData(rows);
+            if (status == TableNameStatus.Replaceable)
+                this.renderModelCheck("compatible", "updatable", i18n(strings.manageDatesStatusCompatible));
+            else
+                this.renderModelCheck("ok", "valid", i18n(strings.manageDatesStatusOk));
+
+        } catch (error) {
+            if (modelCheck.signal.aborted) return;
+
+            this.showModelCheckError(error);
+        }
     }
 
-    updateSampleData(data: any[]) {
+    showModelCheckError(error: AppError) {
+        this.renderSampleDataError();
+
+        // i18n removes whatever looks like a tag, so add the error as text.
+        this.renderModelCheck("incompatible", "error", i18n(strings.manageDatesStatusError));
+        _(".message", this.modelCheckElement).append(error.toString(false, false, false));
+
+        try { logger.logError(error); } catch(ignore) {}
+    }
+
+    renderSampleDataError() {
         this.clearSampleData();
-        this.previewError = null;
+        _(".sample-data .table", this.element).innerHTML = `<div class="error">${i18n(strings.manageDatesSampleDataError)}</div>`;
+    }
+
+    updateSampleData(data: SampleRow[]) {
+        this.clearSampleData();
         this.sampleDataTable = new Tabulator(`#${this.element.id} .sample-data .table`, {
             maxHeight: "100%",
             renderVerticalBuffer: 1000, 
@@ -328,15 +290,12 @@ export class ManageDatesScene extends DocScene {
         this.sampleDataSplit.setSizes(sizes);
     }
 
-    sanitizeConfig(config: DateConfiguration) {
-        let newConfig = <DateConfiguration>Utils.Obj.clone(config);
+    // Leaves out what only the page needs, because the host refuses the options that it doesn't know.
+    createRequest(): PreviewDatesRequest {
+        const { configurationIndex, region, customRegion, targetMeasuresMode, ...options } = this.config.options;
 
-        // Set auto scan disabled if both first and last year are set
-        if (Utils.Obj.isSet(newConfig.firstYear) && Utils.Obj.isSet(newConfig.lastYear))
-            newConfig.autoScan = AutoScanEnum.Disabled;
-
-        return newConfig;
-    }   
+        return Utils.Obj.clone({ templateId: this.dateConfiguration.templateId, options });
+    }
 
     clearSampleData() {
         if (this.sampleDataTable) {
@@ -361,7 +320,7 @@ export class ManageDatesScene extends DocScene {
 
             telemetry.track("Manage Dates: Preview");
 
-            let previewScene = new ManageDatesPreviewScene(Utils.DOM.uniqueId(), this.element.parentElement, this.path, this.doc, this.type, this.sanitizeConfig(this.config.options));
+            let previewScene = new ManageDatesPreviewScene(Utils.DOM.uniqueId(), this.element.parentElement, this.path, this.doc, this.type, this.dateConfiguration, this.createRequest());
             this.push(previewScene);
         }); 
 
@@ -373,95 +332,79 @@ export class ManageDatesScene extends DocScene {
     }
 
     scheduleUpdate() {
+        // What a running check finds is already out of date.
+        this.modelCheck?.abort();
+
         if (this.scheduledUpdateTimeout) return;
 
         this.scheduleLoadSampleData();
 
-        this.scheduledUpdateTimeout = window.setTimeout(()=> {
-            this.loadSampleData();
+        this.scheduledUpdateTimeout = window.setTimeout(() => this.loadSampleData(), 1500);
+    }
 
-            this.scheduledUpdateTimeout = null;
-        }, 1500);
+    // Drops the check that is scheduled or running, because what it finds is already out of date.
+    cancelModelCheck() {
+        window.clearTimeout(this.scheduledUpdateTimeout);
+        this.scheduledUpdateTimeout = null;
+        this.modelCheck?.abort();
     }
 
     update() {
         if (!super.update()) return false;
-        this.scheduleLoadSampleData();
 
-        this.loadDateConfigurations()
-            .then(dateConfigurations => {
+        this.cancelModelCheck();
+        // The first configurations haven't arrived yet, and render does the rest when they do.
+        if (!this.menu) return true;
+
+        this.scheduleLoadSampleData();
+        this.reloadDateConfigurations();
+
+        return true;
+    }
+
+    async reloadDateConfigurations() {
+        try {
+            if (!this.doc.orphan) {
+                await this.loadDateConfigurations();
+                if (this.destroyed) return;
 
                 this.updateAvailableFeatures();
-
                 this.panes.forEach(pane => {
-                    pane.dateConfigurations = dateConfigurations;
+                    pane.dateConfigurations = this.dateConfigurations;
                     pane.update();
                 });
-            })
-            .finally(()=>{
-                
-                this.loadSampleData(); 
-            })
+            }
+            this.loadSampleData();
+
+        } catch (error) {
+            if (!this.destroyed && !error.requestAborted)
+                this.showModelCheckError(error);
+        }
     }
 
     updateAvailableFeatures() {
-        this.menu.disable("holidays", !this.config.options.holidaysAvailable);
-        this.menu.disable("timeIntelligence", !this.config.options.timeIntelligenceAvailable);
+        this.menu.disable("holidays", !this.dateConfiguration.holidaysAvailable);
+        this.menu.disable("timeIntelligence", !this.dateConfiguration.timeIntelligenceAvailable);
     }
 
-    checkTableNames(retry = false): Promise<TableValidation> {
+    // Returns the worst status among the tables that the options would create.
+    async checkTableNames(signal: AbortSignal): Promise<TableNameStatus> {
 
-        let unknown = false;
-        let invalid = false;
-        let alterable = false;
+        const { options } = this.config;
+        // Compare the names of the holidays tables even if holidays are off, because the library then deletes the tables
+        // that have the names in the template.
+        const names = TableNameOptions.map(option => options[option]).filter(name => name !== undefined);
+        if (names.some((name, index) => names.slice(index + 1).some(otherName => isSameTableName(name, otherName))))
+            return TableNameStatus.Invalid;
 
-        //Check table names validation
+        const hasHolidays = (this.dateConfiguration.holidaysAvailable && options.holidaysEnabled);
+        const newNames = TableNameOptions
+            .filter(option => hasHolidays || !option.startsWith("holidays"))
+            .map(option => options[option]);
+        const statuses = await host.checkDateTableNames(this.report, newNames, signal);
 
-        let fields = ["dateTableValidation", "dateReferenceTableValidation"];
-        if (this.config.options.holidaysAvailable && this.config.options.holidaysEnabled)
-            fields = [...fields, ...["holidaysTableValidation", "holidaysDefinitionTableValidation"]];
-
-        fields.forEach(field => {
-            let value: TableValidation = (<any>this.config.options)[field];
-            if (value == TableValidation.Unknown) {
-                unknown = true;
-            } else if (value >= TableValidation.InvalidExists) {
-                invalid = true;
-            } else if (value == TableValidation.ValidAlterable) {
-                alterable = true;
-            }
-        });
-
-        if (unknown && !retry) {
-            
-            return host.manageDatesValidateTableNames({
-                report: <PBIDesktopReport>this.doc.sourceData,
-                configuration: this.config.options
-            }).then(response => {
-
-                fields.forEach(field => {
-                    (<any>this.config.options)[field] = (<any>response)[field];
-                });
-                this.config.save();
-
-                return this.checkTableNames(true);
-
-            }).catch(ignore => {
-                return TableValidation.InvalidExists;
-            });
-
-
-        } else {
-            return new Promise((resolve, reject) => {
-                resolve(invalid || unknown ? 
-                    TableValidation.InvalidExists : 
-                    (alterable ? 
-                        TableValidation.ValidAlterable : 
-                        TableValidation.ValidNotExists
-                    )
-                );
-            });
-        }
+        const priorities = [TableNameStatus.Invalid, TableNameStatus.Taken, TableNameStatus.Replaceable, TableNameStatus.Available];
+        return priorities.find(status => statuses.includes(status));
     }
 
     scheduleLoadSampleData() {
@@ -470,83 +413,25 @@ export class ManageDatesScene extends DocScene {
         new Loader(this.modelCheckElement, false, true);
     }
 
-    updateModelCheck(tableNamesValidity: TableValidation) {
-
-        let disabled = false;
-
-        let html = ``;
-        if (!this.canEdit) {
-
-            disabled = true;
-            html = `
-                <div class="status-incompatible">
-                    <div class="icon icon-error"></div>
-                    <div class="message">
-                        ${i18n(strings.manageDatesStatusNotAvailable)}
-                    </div>  
-                </div>
-            `;
-
-        } else {
-
-            if (tableNamesValidity == TableValidation.InvalidExists) {
-                disabled = true;
-                html = `
-                    <div class="status-incompatible">
-                        <div class="icon icon-alert"></div>
-                        <div class="message">
-                            ${i18n(strings.manageDatesStatusIncompatible)}
-                        </div>  
-                    </div>
-                `;
-            } else {
-
-                if (this.previewError) {
-                    disabled = true;
-        
-                    html = `
-                        <div class="status-incompatible">
-                            <div class="icon icon-error"></div>
-                            <div class="message">
-                                ${i18n(strings.manageDatesStatusError, { error: this.previewError.toString(false, false, false)})}
-                            </div>  
-                        </div>
-                    `;
-                } else if (tableNamesValidity == TableValidation.ValidAlterable) {
-                    html = `
-                        <div class="status-compatible">
-                            <div class="icon icon-updatable"></div>
-                            <div class="message">
-                                ${i18n(strings.manageDatesStatusCompatible)}
-                            </div>  
-                        </div>
-                    `;
-                } else {
-                    html = `
-                        <div class="status-ok">
-                            <div class="icon icon-valid"></div>
-                            <div class="message">
-                                ${i18n(strings.manageDatesStatusOk)}
-                            </div>  
-                        </div>
-                    `;
-                }
-            }
-
-        }
-
-        this.modelCheckElement.innerHTML = html;
-        this.previewButton.toggleAttribute("disabled", disabled);
-                    
+    renderModelCheck(status: "ok" | "compatible" | "incompatible", icon: string, message: string) {
+        this.modelCheckElement.innerHTML = `
+            <div class="status-${status}">
+                <div class="icon icon-${icon}"></div>
+                <div class="message">${message}</div>  
+            </div>
+        `;
+        this.toggleDisabled(this.previewButton, status == "incompatible" || !this.canEdit);
     }
 
     destroy() {
+        this.configurationsRequest?.abort();
+        this.cancelModelCheck();
         this.clearSampleData();
         if (this.sampleDataSplit) {
             this.sampleDataSplit.destroy();
             this.sampleDataSplit = null;
         }
-        this.menu.destroy();
+        this.menu?.destroy();
         this.menu = null;
         this.config = null;
         this.panes = null;

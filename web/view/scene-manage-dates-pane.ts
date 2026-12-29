@@ -5,14 +5,17 @@
 */
 
 import { OptionsStore } from '../controllers/options';
-import { OptionValidation } from '../helpers/renderer';
+import { OptionStruct, OptionValidation, Renderer } from '../helpers/renderer';
+import { Utils, _ } from '../helpers/utils';
 import { host } from '../main';
-import { DateConfiguration, TableValidation } from '../model/dates';
+import { DateConfiguration, TableNameStatus, isSameTableName } from '../model/dates';
 import { Doc } from '../model/doc';
+import { AppError } from '../model/exceptions';
 import { i18n } from '../model/i18n';
 import { PBIDesktopReport } from '../model/pbi-report';
 import { strings } from '../model/strings';
-import { ManageDatesConfig } from './scene-manage-dates';
+import { ManageDatesConfig, TableNameOption, TableNameOptions } from './scene-manage-dates';
+import { TabularBrowser } from './tabular-browser';
 
 export class ManageDatesScenePane {
 
@@ -20,6 +23,7 @@ export class ManageDatesScenePane {
     dateConfigurations: DateConfiguration[];
     element: HTMLElement;
     config: OptionsStore<ManageDatesConfig>;
+    itemBrowser: TabularBrowser; // The list of columns or measures, in the panes that have one
 
     constructor(config: OptionsStore<ManageDatesConfig>, doc: Doc, dateConfigurations: DateConfiguration[]) {
         this.config = config;
@@ -32,11 +36,13 @@ export class ManageDatesScenePane {
     }
 
     update() {
+        this.itemBrowser?.destroy();
         this.element.innerHTML = "";
         this.render(this.element);
     }
 
     destroy() {
+        this.itemBrowser?.destroy();
         this.config = null;
         this.doc = null;
         this.dateConfigurations = null;
@@ -49,7 +55,7 @@ export class ManageDatesScenePane {
             if (dateConfiguration.isCurrent) {
                 dateTablesReadonly = true;
 
-                if (dateConfiguration.holidaysAvailable && dateConfiguration.holidaysEnabled)
+                if (dateConfiguration.holidaysAvailable && dateConfiguration.options.holidaysEnabled)
                     holidaysTablesReadonly = true;
             }
         });
@@ -62,62 +68,40 @@ export class ManageDatesScenePane {
             return false;
     }
 
-    validateField(field: string, silentUpdate: boolean) {
+    // Checks the refused names of this pane again, because the user may have just changed the other field with the same name.
+    recheckRefusedNames(optionsStruct: OptionStruct[]) {
+        optionsStruct.filter(struct => struct.validation).forEach(struct => {
+            const listener = <HTMLElement>_(`#${Utils.Text.slugify(struct.option)} .listener`, this.element);
+            if (listener.closest(".validation-container").classList.contains("invalid"))
+                Renderer.Options.validateOption(listener, struct);
+        });
+    }
 
-        let validationFields = {
-            dateTableName: "dateTableValidation",
-            dateReferenceTableName: "dateReferenceTableValidation",
-            holidaysTableName: "holidaysTableValidation",
-            holidaysDefinitionTableName: "holidaysDefinitionTableValidation"
-        };
-        let validationField = (<any>validationFields)[field];
+    async validateField(field: TableNameOption): Promise<OptionValidation> {
 
-        //Check other field names
-        let tableNames: string[] = [];
-        for (let tableField in validationFields) {
-            if (tableField != field)
-                tableNames.push(this.config.getOption(tableField));
-        }
-        let fieldValue = this.config.getOption(field);
-        if (tableNames.includes(fieldValue)) {
-            this.config.update(validationField, TableValidation.InvalidNamingRequirements, !silentUpdate);
-            return new Promise<OptionValidation>((resolve, reject)=>{
-                resolve(<OptionValidation>{ 
-                    valid: false,
-                    message: i18n(strings.tableValidationInvalid) 
-                });
-            });
-        }
+        const name = this.config.options[field];
 
-        if (this.doc.orphan) {
-            return new Promise<OptionValidation>((resolve, reject)=>{
-                resolve(null);
-            });
+        const isSameName = (option: TableNameOption) => (option != field && isSameTableName(this.config.options[option], name));
+        if (TableNameOptions.some(isSameName))
+            return { valid: false, message: i18n(strings.tableValidationInvalid) };
 
-        } else {
+        if (this.doc.orphan) return null;
 
-            return host.manageDatesValidateTableNames({
-                report: <PBIDesktopReport>this.doc.sourceData,
-                configuration: this.config.options
-            }).then(response => {
+        try {
+            const { signal } = this.doc.createAbortController();
+            const [status] = await host.checkDateTableNames(<PBIDesktopReport>this.doc.sourceData, [name], signal);
+            // The user has typed another name in the meantime.
+            if (this.config.options[field] != name) return this.validateField(field);
 
-                let status = (<any>response)[validationField];
-                let valid = (status > TableValidation.Unknown && status < TableValidation.InvalidExists);
-                this.config.update(validationField, status, !silentUpdate);
+            const valid = (status == TableNameStatus.Available || status == TableNameStatus.Replaceable);
+            return { 
+                valid: valid,
+                message: i18n(valid ? strings.tableValidationValid : strings.tableValidationInvalid) 
+            };
 
-                return <OptionValidation>{ 
-                    valid: valid,
-                    message: i18n(valid ? strings.tableValidationValid : strings.tableValidationInvalid) 
-                };
-
-            }).catch(ignore => {
-                
-                this.config.update(validationField, TableValidation.InvalidNamingRequirements, !silentUpdate);
-                return <OptionValidation>{ 
-                    valid: false,
-                    message: i18n(strings.tableValidationInvalid) 
-                }
-            });
+        } catch (error) {
+            // The status of the name is unknown. The model check asks again, and shows the reason if that fails too.
+            return { valid: false, message: (<AppError>error).message };
         }
     }
 }

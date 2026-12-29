@@ -5,14 +5,10 @@
 */
 
 import { OptionStruct, OptionToggler, OptionType, Renderer } from '../helpers/renderer';
-import { Utils, _ } from '../helpers/utils';
-import { host, logger, optionsController, telemetry } from '../main';
-import { DateConfiguration, QuarterWeekType, TypeStartFiscalYear, WeeklyType, dateConfigurationName } from '../model/dates';
-import { AppError } from '../model/exceptions';
+import { Dic, Utils, _ } from '../helpers/utils';
+import { DateConfiguration, DaysOfWeek, QuarterWeekType, TypeStartFiscalYear, WeeklyType, dateConfigurationName } from '../model/dates';
 import { I18n, i18n } from '../model/i18n';
 import { strings } from '../model/strings';
-import { ErrorAlert } from './error-alert';
-import { OptionsDialog } from './options-dialog';
 import { ManageDatesScenePane } from './scene-manage-dates-pane';
 
 export class ManageDatesSceneCalendar extends ManageDatesScenePane {
@@ -22,38 +18,16 @@ export class ManageDatesSceneCalendar extends ManageDatesScenePane {
 
         let optionsStruct: OptionStruct[] = [
             {
-                option: "templateUri",
+                option: "configurationIndex",
                 icon: "calendar",
                 name: i18n(strings.manageDatesCalendarTemplateName),
-                description: `${i18n(strings.manageDatesCalendarTemplateNameDesc)} <span class="link manage-templates">${i18n(strings.manageDatesManageTemplates)}</span>`,
+                description: i18n(strings.manageDatesCalendarTemplateNameDesc),
                 bold: true,
                 type: OptionType.select,
-                values: [],
-                onBeforeChange: (e, value) => {
-                    if (value == "{browse}") {
-                        return this.browseUserTemplate()
-                            .then((dateConfiguration: DateConfiguration) => {
-   
-                                if (dateConfiguration) {
-                                    this.changeDateConfiguration(dateConfiguration);
-                                    this.updateDateConfigurationsSelect();
-
-                                    return true;
-                                }
-                                return false;
-                            })
-                    }
-                    return Promise.resolve(true);
-                },
-                onChange: (e, value: string) => {
-                    for (let i = 0; i < this.dateConfigurations.length; i++) {
-                        let dateConfiguration = this.dateConfigurations[i];
-                        if (dateConfiguration.templateUri == value) {
-                            this.changeDateConfiguration(dateConfiguration);
-
-                            break;
-                        }
-                    }
+                valueType: "number",
+                values: this.dateConfigurations.map((_dateConfiguration, index) => [String(index), ""]),
+                onChange: (e, value: number) => {
+                    this.changeDateConfiguration(this.dateConfigurations[value]);
                 }
             }
         ];
@@ -73,99 +47,44 @@ export class ManageDatesSceneCalendar extends ManageDatesScenePane {
         optionsStruct.forEach(struct => {
             Renderer.Options.render(struct, _(".options", element), this.config);
         });
-        this.updateDateConfigurationsSelect();
-        
-        _(".manage-templates", this.element).addEventListener("click", e => {
-            e.preventDefault();
-            let optionsDialog = new OptionsDialog();
-            optionsDialog.show("dev");
+
+        // The name of a template can come from the report, so add it as text.
+        const selectElement = <HTMLSelectElement>_("#configurationindex .listener", element);
+        this.dateConfigurations.forEach((dateConfiguration, index) => {
+            selectElement.options[index].text = dateConfigurationName(dateConfiguration);
         });
-
     }
 
-    updateDateConfigurationsSelect() {
-
-        const selectElement = _(`#templateuri .listener`, this.element);
-        if (!selectElement.empty) {
-            let values: string[][] = [];
-            this.dateConfigurations.forEach(dateConfiguration => {
-                values.push([dateConfiguration.templateUri, dateConfigurationName(dateConfiguration)]);
-            });
-            if (optionsController.getOption("customTemplatesEnabled"))
-                values.push(["{browse}", `(${i18n(strings.devTemplatesBrowse)}...)`]);
-
-            selectElement.innerHTML = `
-                ${values.map(value => `
-                    <option value="${value[0]}" ${this.config.options.templateUri == value[0] ? "selected" : ""}>${value[1]}</option>
-                `)}
-            `;
-            selectElement.dispatchEvent(new Event("change"));
-        }
-    }
-    
-    browseUserTemplate() {
-        return host.browseDateTemplate(false)
-            .then(template => {
-                if (template && template.hasPackage) {
-
-                    // Note that this template is not saved in settings
-                    return host.getDateConfigurationFromPackage(template.path)
-                        .then(dateConfiguration => {
-                            this.dateConfigurations.push(dateConfiguration);
-
-                            telemetry.track("Manage Dates: Load Custom Template");
-                            return dateConfiguration;
-                        })
-                        .catch(ignore => null);
-                }
-                return null;
-            })
-            .catch((error: AppError) => {
-                const alert = new ErrorAlert(error, i18n(strings.error));
-                alert.show();
-                try { logger.logError(error); } catch(ignore) {}
-
-                return null;
-            });
-    }
-
+    // Takes over only what belongs to the template. The other options, such as the names of the tables, stay the same.
     changeDateConfiguration(dateConfiguration: DateConfiguration) {
 
-        this.config.options.name = dateConfiguration.name;
-        this.config.options.description = dateConfiguration.description
-        this.config.options.templateUri = dateConfiguration.templateUri;
-        this.config.options.template = dateConfiguration.template;
-        this.config.options.dateAvailable = true; // template.dateAvailable;
-        this.config.options.holidaysAvailable = dateConfiguration.holidaysAvailable;
-        this.config.options.timeIntelligenceAvailable = dateConfiguration.timeIntelligenceAvailable;
-        this.config.options.defaults = dateConfiguration.defaults;
-        this.config.options.isCurrent = dateConfiguration.isCurrent;
-        this.config.options.isCustom = dateConfiguration.isCustom;
+        // What the user changes stays in the template, so it's still there when the user comes back to the template.
+        const defaults = <Dic<any>>dateConfiguration.options.defaults;
+        this.config.options.defaults = defaults;
 
-        for (let option in dateConfiguration.defaults) {
+        for (let option in defaults) {
             let optionName = `defaults.${option}`;
-            let optionValue = (<any>dateConfiguration.defaults)[option];
+            let optionValue = defaults[option];
 
             //TODO This works only with strings|numbers - for booleans specific conditions are needed
             (<HTMLInputElement|HTMLSelectElement>_(`#${Utils.Text.slugify(optionName)} .listener`, this.element)).value = optionValue;   
         }
 
-        this.config.save();
         this.config.trigger("availability.change");
     }
    
     conditionalOption(option: string): OptionStruct {
         
-        let parentOption = "templateUri";
+        let parentOption = "configurationIndex";
         let optionName = `defaults.${option}`;
         let toggledBy: OptionToggler = {
             option: parentOption,
             value: []
         };
         this.dateConfigurations
-            .forEach(dateConfiguration => {
-                if (dateConfiguration.defaults && option in dateConfiguration.defaults)
-                    (<string[]>toggledBy.value).push(dateConfiguration.templateUri);
+            .forEach((dateConfiguration, index) => {
+                if (option in dateConfiguration.options.defaults)
+                    (<string[]>toggledBy.value).push(String(index));
             });
 
         switch (option) {
@@ -190,9 +109,10 @@ export class ManageDatesSceneCalendar extends ManageDatesScenePane {
                 let weekFormatter = new Intl.DateTimeFormat(I18n.instance.locale.locale, { weekday: "long" });
                 let weekValues: string[][] = [];
                 
-                for (let i = 0; i < 7; i++) {
-                    weekValues.push([i.toString(), weekFormatter.format(new Date(1970, 0, i + 4))]);
-                }
+                DaysOfWeek.forEach((day, index) => {
+                    // January 4, 1970 was a Sunday.
+                    weekValues.push([day, weekFormatter.format(new Date(1970, 0, index + 4))]);
+                });
 
                 return {
                     name: i18n(strings.manageDatesTemplateFirstDayOfWeek),
@@ -200,7 +120,6 @@ export class ManageDatesSceneCalendar extends ManageDatesScenePane {
                     description: i18n(strings.manageDatesTemplateFirstDayOfWeekDesc),
                     option: optionName,
                     type: OptionType.select,
-                    valueType: "number",
                     values: weekValues,
                     toggledBy: toggledBy
                 };
@@ -223,11 +142,10 @@ export class ManageDatesSceneCalendar extends ManageDatesScenePane {
                     description: i18n(strings.manageDatesTemplateQuarterWeekTypeDesc),
                     option: optionName,
                     type: OptionType.select,
-                    valueType: "number",
                     values: [
-                        [QuarterWeekType.Weekly445.toString(), "4-4-5"],
-                        [QuarterWeekType.Weekly454.toString(), "4-5-4"],
-                        [QuarterWeekType.Weekly544.toString(), "5-4-4"],
+                        [QuarterWeekType.Weekly445, "4-4-5"],
+                        [QuarterWeekType.Weekly454, "4-5-4"],
+                        [QuarterWeekType.Weekly544, "5-4-4"],
                     ],
                     toggledBy: toggledBy
                 };
@@ -239,10 +157,9 @@ export class ManageDatesSceneCalendar extends ManageDatesScenePane {
                     description: i18n(strings.manageDatesTemplateWeeklyTypeDesc),
                     option: optionName,
                     type: OptionType.select,
-                    valueType: "number",
                     values: [
-                        [WeeklyType.Last.toString(), i18n(strings.manageDatesTemplateWeeklyTypeLast)],
-                        [WeeklyType.Nearest.toString(), i18n(strings.manageDatesTemplateWeeklyTypeNearest)],
+                        [WeeklyType.Last, i18n(strings.manageDatesTemplateWeeklyTypeLast)],
+                        [WeeklyType.Nearest, i18n(strings.manageDatesTemplateWeeklyTypeNearest)],
                     ],
                     toggledBy: toggledBy
                 };
@@ -254,10 +171,9 @@ export class ManageDatesSceneCalendar extends ManageDatesScenePane {
                     description: i18n(strings.manageDatesTemplateTypeStartFiscalYearDesc),
                     option: optionName,
                     type: OptionType.select,
-                    valueType: "number",
                     values: [
-                        [TypeStartFiscalYear.FirstDayOfFiscalYear.toString(), i18n(strings.manageDatesTemplateTypeStartFiscalYearFirst)],
-                        [TypeStartFiscalYear.LastDayOfFiscalYear.toString(), i18n(strings.manageDatesTemplateTypeStartFiscalYearLast)],
+                        [TypeStartFiscalYear.FirstDayOfFiscalYear, i18n(strings.manageDatesTemplateTypeStartFiscalYearFirst)],
+                        [TypeStartFiscalYear.LastDayOfFiscalYear, i18n(strings.manageDatesTemplateTypeStartFiscalYearLast)],
                     ],
                     toggledBy: toggledBy
                 };

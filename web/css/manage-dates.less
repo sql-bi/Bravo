@@ -76,6 +76,11 @@
                     margin-bottom: 20px;
                 }
 
+                // An error can have words that are longer than a line.
+                .message {
+                    overflow-wrap: anywhere;
+                }
+
                 .status-incompatible {
                     color: @bad-color;
                 }

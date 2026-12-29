@@ -5,8 +5,8 @@
 */
 
 import { Dic, Utils, _, __ } from '../helpers/utils';
-import { host, optionsController, telemetry } from '../main';
-import { ManageDatesPBIDesktopReportConfigurationRequest, ManageDatesPreviewChangesFromPBIDesktopReportRequest } from '../controllers/host';
+import { host, optionsController } from '../main';
+import { PreviewDatesRequest } from '../controllers/host';
 import { DateConfiguration } from '../model/dates';
 import { Doc } from '../model/doc';
 import { i18n } from '../model/i18n';
@@ -14,26 +14,27 @@ import { strings } from '../model/strings';
 import { PBIDesktopReport } from '../model/pbi-report';
 import { AppError } from '../model/exceptions';
 import { ErrorScene } from './scene-error';
-import { ChangeType, ColumnChanges, ModelChanges, TableChanges } from '../model/model-changes';
+import { ChangeType, ColumnChanges, ModelChanges, SampleRow, TableChanges } from '../model/model-changes';
 import { Loader } from '../helpers/loader';
 import { Branch, BranchType, PlainTreeFilter, TabularBrowser } from './tabular-browser';
 import { daxName } from '../model/tabular';
 import { Tabulator } from 'tabulator-tables';
 import { DocScene } from './scene-doc';
 import { PageType } from '../controllers/page';
-import { LoaderScene } from './scene-loader';
-import { SuccessScene } from './scene-success';
 import { DaxEditor } from './dax-editor';
 import { Menu, MenuItem } from './menu';
 import Split, { SplitObject } from "split.js";
 
 interface PreviewData {
-    table?: any[],
+    table?: SampleRow[],
     expression?: string
 }
+
 export class ManageDatesPreviewScene extends DocScene {
 
     dateConfiguration: DateConfiguration;
+    request: PreviewDatesRequest;
+    abortController: AbortController;
 
     previews: Dic<PreviewData> = {};
     activeBranches: Dic<Branch> = {};
@@ -43,17 +44,16 @@ export class ManageDatesPreviewScene extends DocScene {
     previewMenu: Menu;
     expressionEditor: DaxEditor;
     sampleTable: Tabulator;
-    
 
-    applyButton: HTMLElement;
-
-    constructor(id: string, container: HTMLElement, path: string[], doc: Doc, type: PageType, dateConfiguration: DateConfiguration) {
+    constructor(id: string, container: HTMLElement, path: string[], doc: Doc, type: PageType, dateConfiguration: DateConfiguration, request: PreviewDatesRequest) {
         super(id, container, [...path, i18n(strings.manageDatesPreview)], doc, type, false, ()=>{
-            host.abortManageDatesPreviewChanges();
+            this.abortController.abort();
         }); 
 
         this.element.classList.add("manage-dates-preview");
         this.dateConfiguration = dateConfiguration;
+        this.request = request;
+        this.abortController = doc.createAbortController();
     }
 
     render() {
@@ -66,16 +66,11 @@ export class ManageDatesPreviewScene extends DocScene {
 
     generatePreview() {
 
-        let request: ManageDatesPreviewChangesFromPBIDesktopReportRequest = {
-            settings: {
-                configuration: this.dateConfiguration,
-                previewRows: 20
-            },
-            report: <PBIDesktopReport>this.doc.sourceData
-        }
         let loader = new Loader(this.body, true, true);
-        host.manageDatesPreviewChanges(request)
+        host.previewDates(<PBIDesktopReport>this.doc.sourceData, this.request, this.abortController.signal)
             .then(changes => {
+                if (this.destroyed) return;
+
                 loader.remove();
 
                 this.loadSampleData(changes)
@@ -89,19 +84,23 @@ export class ManageDatesPreviewScene extends DocScene {
             });
     }
 
+    getGroups(changes: ModelChanges): [ChangeType, TableChanges[]][] {
+        return [
+            [ChangeType.Modified, changes.modifiedTables],
+            [ChangeType.Deleted, changes.removedTables]
+        ];
+    }
+
     convertTablesAndColumnsChangesToBranches(changes: ModelChanges): Branch[] {
 
         let branches: Dic<Branch> = {};
         
-        ["modified", "removed"].forEach(group => {
-
-            let groupAttribute: ChangeType = (group == "modified" ? ChangeType.Modified : ChangeType.Deleted);
-
-            (<any>changes)[`${group}Objects`].forEach((table: TableChanges) => {
+        this.getGroups(changes).forEach(([groupAttribute, tables]) => {
+            tables.forEach(table => {
 
                 let tableAttribute = groupAttribute;
 
-                if ((table.columns && table.columns.length) || (table.hierarchies && table.hierarchies.length)) {
+                if (table.columns.length || table.hierarchies.length) {
                     if (!(table.name in branches)) {
 
                         if (tableAttribute == ChangeType.Modified) {
@@ -124,66 +123,62 @@ export class ManageDatesPreviewScene extends DocScene {
                         branches[table.name].attributes = ChangeType.Modified; // If the table exists in both groups it must be labeled as modified
                     }
                     
-                    if (table.columns) {
-                        table.columns.forEach(column => {
+                    table.columns.forEach(column => {
 
-                            let id = daxName(table.name, column.name);
+                        let id = daxName(table.name, column.name);
 
-                            let columnAttribute = tableAttribute;
-                            if (columnAttribute == ChangeType.Modified) {
-                                if (this.doc.model.columns.findIndex(c => c.name === id) < 0)
-                                    columnAttribute = ChangeType.Added;
-                            }
+                        let columnAttribute = tableAttribute;
+                        if (columnAttribute == ChangeType.Modified) {
+                            if (this.doc.model.columns.findIndex(c => c.name === id) < 0)
+                                columnAttribute = ChangeType.Added;
+                        }
+                        
+                        branches[table.name]._children.push({
+                            id: id,
+                            name: column.name,
+                            type: BranchType.Column,
+                            isHidden: column.isHidden,
+                            dataType: (column.dataType ? column.dataType.toLowerCase() : ""),
+                            attributes: columnAttribute
+                        });
+                    });
+
+                    table.hierarchies.forEach(hierarchy => {
+
+                        let hierarchyAttribute = tableAttribute;
+                        let id = daxName(table.name, `Hierarchy[${hierarchy.name}]`);
+
+                        let hierarchyChildren: Branch[] = [];
+                        hierarchy.levels.forEach(level => {
+
+                            let hierarchyColumns = table.columns.filter(c => c.name == level);
+                            let column: ColumnChanges = (hierarchyColumns.length ? hierarchyColumns[0] : {
+                                name: level,
+                                isHidden: false
+                            });
                             
-                            branches[table.name]._children.push({
-                                id: id,
-                                name: column.name,
+                            hierarchyChildren.push({
+                                id: daxName(table.name, column.name),
+                                name: level,
                                 type: BranchType.Column,
                                 isHidden: column.isHidden,
-                                dataType: (column.dataType ? column.dataType.toLowerCase() : ""),
-                                attributes: columnAttribute
-                            });
-                        });
-                    }
-
-                    if (table.hierarchies) {
-                        table.hierarchies.forEach(hierarchy => {
-
-                            let hierarchyAttribute = tableAttribute;
-                            let id = daxName(table.name, `Hierarchy[${hierarchy.name}]`);
-
-                            let hierarchyChildren: Branch[] = [];
-                            hierarchy.levels.forEach(level => {
-
-                                let hierarchyColumns = table.columns.filter(c => c.name == level);
-                                let column: ColumnChanges = (hierarchyColumns.length ? hierarchyColumns[0] : {
-                                    name: level,
-                                    isHidden: false
-                                });
-                                
-                                hierarchyChildren.push({
-                                    id: daxName(table.name, column.name),
-                                    name: level,
-                                    type: BranchType.Column,
-                                    isHidden: column.isHidden,
-                                    isInactive: hierarchyColumns.length == 0,
-                                    attributes: hierarchyAttribute,
-                                    dataType: ""
-                                });
-                            });
-
-                            branches[table.name]._children.push({
-                                id: id,
-                                name: hierarchy.name,
-                                type: BranchType.Hierarchy,
-                                isHidden: hierarchy.isHidden,
-                                isInactive: true,
-                                dataType: "hierarchy",
+                                isInactive: hierarchyColumns.length == 0,
                                 attributes: hierarchyAttribute,
-                                _children: hierarchyChildren
+                                dataType: ""
                             });
                         });
-                    }
+
+                        branches[table.name]._children.push({
+                            id: id,
+                            name: hierarchy.name,
+                            type: BranchType.Hierarchy,
+                            isHidden: hierarchy.isHidden,
+                            isInactive: true,
+                            dataType: "hierarchy",
+                            attributes: hierarchyAttribute,
+                            _children: hierarchyChildren
+                        });
+                    });
                 }
             });
         });
@@ -194,14 +189,18 @@ export class ManageDatesPreviewScene extends DocScene {
     convertMeasuresChangesToBranches(changes: ModelChanges): Branch[] {
 
         let branches: Dic<Branch> = {};
+
+        // A model can have thousands of measures, and each one can get dozens of new ones, so look everything up by name.
+        const measureNames = new Set(this.doc.measures.map(measure => daxName(measure.tableName, measure.name)));
+        const folderBranches = new Map<string, Branch[]>();
         
-        ["modified", "removed"].forEach(group => {
+        this.getGroups(changes).forEach(([groupAttribute, tables]) => {
+            tables.forEach(table => {
 
-            let groupAttribute: ChangeType = (group == "modified" ? ChangeType.Modified : ChangeType.Deleted);
+                if (table.measures.length) {
+                    const existingMeasures = this.doc.measures.filter(measure => measure.tableName === table.name);
+                    const existingFolders = [...new Set(existingMeasures.map(measure => measure.displayFolder))];
 
-            (<any>changes)[`${group}Objects`].forEach((table: TableChanges) => {
-
-                if (table.measures && table.measures.length) {
                     if (!(table.name in branches)) {
 
                         branches[table.name] = {
@@ -224,9 +223,6 @@ export class ManageDatesPreviewScene extends DocScene {
 
                         let folders = (measure.displayFolder ? measure.displayFolder.split("\\") : []);
                 
-                        if (!("_children" in branches[table.name]))
-                            branches[table.name]._children = [];
-
                         let path = "";
                         let b = branches[table.name]._children;
                         folders.forEach(folder => {
@@ -236,20 +232,21 @@ export class ManageDatesPreviewScene extends DocScene {
 
                             if (folder.trim() == "" || !b) return;
                             
-                            let folderAttributes = groupAttribute;
-                            let pathExistsInOtherMeasures = (this.doc.measures.findIndex(m => m.tableName === table.name && m.displayFolder.startsWith(path)) >= 0);
-                            if (pathExistsInOtherMeasures) {
-                                if (folderAttributes == ChangeType.Deleted)
-                                    folderAttributes = ChangeType.Modified;
+                            const folderKey = daxName(table.name, path);
+                            const folderBranch = folderBranches.get(folderKey);
+                            if (folderBranch) {
+                                b = folderBranch;
                             } else {
-                                if (folderAttributes == ChangeType.Modified)
-                                    folderAttributes = ChangeType.Added;
-                            }
+                                let folderAttributes = groupAttribute;
+                                const pathExistsInOtherMeasures = existingFolders.some(folder => folder.startsWith(path));
+                                if (pathExistsInOtherMeasures) {
+                                    if (folderAttributes == ChangeType.Deleted)
+                                        folderAttributes = ChangeType.Modified;
+                                } else {
+                                    if (folderAttributes == ChangeType.Modified)
+                                        folderAttributes = ChangeType.Added;
+                                }
 
-                            let i = b.findIndex(n => n.name === folder);
-                            if (i >= 0) {
-                                b = b[i]._children;
-                            } else {
                                 b.push({
                                     id: daxName(table.name, `Folder[${folder}]`),
                                     name: folder,
@@ -261,13 +258,14 @@ export class ManageDatesPreviewScene extends DocScene {
                                     _children: []
                                 });
                                 b = b[b.length - 1]._children;
+                                folderBranches.set(folderKey, b);
                             }
                             
                         });
 
                         let measureAttributes = groupAttribute;
                         if (measureAttributes == ChangeType.Modified) {
-                            if (this.doc.measures.findIndex(m => m.tableName === table.name && m.name === measure.name) < 0)
+                            if (!measureNames.has(daxName(table.name, measure.name)))
                                 measureAttributes = ChangeType.Added;
                         }
 
@@ -296,28 +294,27 @@ export class ManageDatesPreviewScene extends DocScene {
 
         let previews: Dic<PreviewData> = {};
 
-        ["modified", "removed"].forEach(group => {
+        this.getGroups(changes).forEach(([, tables]) => {
+            tables.forEach(table => {
 
-            (<any>changes)[`${group}Objects`].forEach((table: TableChanges) => {
-
-                if (table.preview || table.expression) {
+                if (table.sampleRows || table.expression) {
                     let key = table.name;
                     if (!(key in previews))
                         previews[key] = {};
 
-                    if (table.preview) 
-                        previews[key].table = table.preview;
+                    if (table.sampleRows) 
+                        previews[key].table = table.sampleRows;
                     if (table.expression)
                         previews[key].expression = fixCrLn(table.expression);
                 }
                 
-                if (table.columns && table.preview) {
+                if (table.sampleRows) {
                     table.columns.forEach(column => {
                         let key = daxName(table.name, column.name);
                         if (!(key in previews))
                             previews[key] = {};
 
-                        previews[key].table = table.preview.map(row => ({ [column.name]: row[column.name] }));
+                        previews[key].table = table.sampleRows.map(row => ({ [column.name]: row[column.name] }));
                     });
                 }
 
@@ -348,13 +345,6 @@ export class ManageDatesPreviewScene extends DocScene {
                 <div class="colr preview-pane">
                     <div class="preview-pane-content"></div>
                 </div>
-            </div>
-            <div class="scene-action">
-                <div class="backup-reminder">
-                    <div class="icon icon-info"></div>
-                    <p>${i18n(strings.backupReminder)}</p>
-                </div>
-                <div class="do-proceed button enable-if-editable" disabled>${i18n(strings.manageDatesApplyCtrlTitle)}</div>
             </div>
         `;
         this.body.insertAdjacentHTML("beforeend", html); 
@@ -409,8 +399,6 @@ export class ManageDatesPreviewScene extends DocScene {
             }
         }, false);
 
-        this.applyButton = _(".do-proceed", this.body);
-
         this.expressionEditor.on("zoom.change", (zoom: number) => {
             optionsController.update("customOptions.editor.zoom", zoom);
         });
@@ -424,14 +412,6 @@ export class ManageDatesPreviewScene extends DocScene {
         this.renderBrowser(".columns-browser", this.convertTablesAndColumnsChangesToBranches(changes), PlainTreeFilter.ParentOnly);
         if (hasTimeIntelligence)
             this.renderBrowser(".measures-browser", this.convertMeasuresChangesToBranches(changes), PlainTreeFilter.LastChildrenOnly);
-
-        this.applyButton.addEventListener("click", e => {
-            e.preventDefault();
-
-            if (!this.canEdit || this.applyButton.hasAttribute("disabled")) return;
-
-            this.applyChanges();
-        }); 
 
         Split([`#${this.element.id} .browser-pane`, `#${this.element.id} .preview-pane`], {
             sizes: optionsController.options.customOptions.sizes.manageDatesPreview,  
@@ -450,66 +430,20 @@ export class ManageDatesPreviewScene extends DocScene {
     }
 
     hasHolidays(changes: ModelChanges): boolean {
-       
-        let available = (this.dateConfiguration.holidaysAvailable && this.dateConfiguration.holidaysEnabled);
-        ["modified", "removed"].forEach(group => {
-            if (available) return;
-            (<any>changes)[`${group}Objects`].forEach((table: TableChanges) => {
-                if (table.name == this.dateConfiguration.holidaysDefinitionTableName || table.name == this.dateConfiguration.holidaysTableName) {
-                    available = true;
-                    return;
-                }
-            });
-        });
-        return available;
+
+        const { holidaysEnabled, holidaysTableName, holidaysDefinitionTableName } = this.request.options;
+        const tables = [...changes.modifiedTables, ...changes.removedTables];
+
+        return (this.dateConfiguration.holidaysAvailable && holidaysEnabled) ||
+            tables.some(table => table.name == holidaysTableName || table.name == holidaysDefinitionTableName);
     }
 
     hasTimeIntelligence(changes: ModelChanges): boolean {
 
-        let available = (this.dateConfiguration.timeIntelligenceAvailable && this.dateConfiguration.timeIntelligenceEnabled);
-        ["modified", "removed"].forEach(group => {
-            if (available) return;
-            (<any>changes)[`${group}Objects`].forEach((table: TableChanges) => {
-                if (table.measures && table.measures.length) {
-                    available = true;
-                    return;
-                }
-            });
-        });
-        return available;
-    }
+        const tables = [...changes.modifiedTables, ...changes.removedTables];
 
-    applyChanges() {
-
-        telemetry.track("Manage Dates: Apply");
-        
-        let savingScene = new LoaderScene(Utils.DOM.uniqueId(), this.element.parentElement, i18n(strings.manageDatesCreatingTables));
-        this.push(savingScene);
-
-
-        let request: ManageDatesPBIDesktopReportConfigurationRequest = {
-            configuration: this.dateConfiguration,
-            report: <PBIDesktopReport>this.doc.sourceData
-        }
-        
-        host.manageDatesUpdate(request)
-            .then(()=>{
-                this.trigger("sync"); //Force a sync
-                
-                let successScene = new SuccessScene(Utils.DOM.uniqueId(), this.element.parentElement, i18n(strings.manageDatesSuccessSceneMessage), ()=>{
-                    this.pop();
-                });
-                this.splice(successScene);
-            })
-            .catch((error: AppError) => {
-                if (error.requestAborted) return;
-
-                let errorScene = new ErrorScene(Utils.DOM.uniqueId(), this.element.parentElement, error, true);
-                this.splice(errorScene);
-            })
-            .finally(()=>{
-                this.hide();
-            });
+        return (this.dateConfiguration.timeIntelligenceAvailable && this.request.options.timeIntelligenceEnabled) ||
+            tables.some(table => table.measures.length > 0);
     }
 
     renderBrowser(selector: string, data: Branch[], plainTree: PlainTreeFilter) {
@@ -549,11 +483,6 @@ export class ManageDatesPreviewScene extends DocScene {
 
         browser.on("click", (item: Branch)=>{
             this.select(item, selector);
-        });
-
-        browser.on("loaded", ()=>{
-            if (!this.canEdit) return;
-            this.applyButton.toggleAttr("disabled", false);
         });
 
         browser.on("deactivate", ()=>{
@@ -631,7 +560,10 @@ export class ManageDatesPreviewScene extends DocScene {
 
     destroy() {
 
+        this.abortController.abort();
         this.previews = null;
+        // The library of the lists keeps every list in memory until it's destroyed.
+        Object.values(this.browsers).forEach(browser => browser.destroy());
         this.browsers = null;
         if (this.treeMenu)
             this.treeMenu.destroy();

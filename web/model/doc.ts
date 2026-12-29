@@ -91,7 +91,12 @@ export class Doc {
     // Creates the controller that cancels an operation. Closing the tab cancels it too.
     createAbortController(): AbortController {
         const abortController = new AbortController();
-        this.closing.signal.addEventListener("abort", () => abortController.abort());
+        const { signal } = this.closing;
+        // A timer can start an operation after the tab has been closed.
+        if (signal.aborted)
+            abortController.abort();
+        else
+            signal.addEventListener("abort", () => abortController.abort(), { signal: abortController.signal });
 
         return abortController;
     }
@@ -185,22 +190,39 @@ export class Doc {
 
     // What the pages can do with a report or with a VPAX file, and why they can't do the rest.
     private getFeatures(): [TabularDatabaseFeature, TabularDatabaseFeatureUnsupportedReason] {
-        if (this.type == DocType.pbix) {
-            const features = TabularDatabaseFeature.AnalyzeModelAll | TabularDatabaseFeature.FormatDaxAll | TabularDatabaseFeature.ExportDataAll;
+        let manageDatesReason = TabularDatabaseFeatureUnsupportedReason.None;
+        if (this.model.hasAutoDateTables)
+            manageDatesReason = TabularDatabaseFeatureUnsupportedReason.ManageDatesAutoDateTimeEnabled;
+        else if (!this.model.tables.length)
+            manageDatesReason = TabularDatabaseFeatureUnsupportedReason.ManageDatesEmptyTableCollection;
+        else if (this.model.isForReportServer)
+            manageDatesReason = TabularDatabaseFeatureUnsupportedReason.ManageDatesPBIDesktopModelOnly;
 
-            return [features, TabularDatabaseFeatureUnsupportedReason.None];
+        if (this.type == DocType.pbix) {
+            let features = TabularDatabaseFeature.AnalyzeModelAll | TabularDatabaseFeature.FormatDaxAll | TabularDatabaseFeature.ExportDataAll;
+            if (!manageDatesReason)
+                features |= TabularDatabaseFeature.ManageDatesAll;
+
+            if (this.model.isReadOnly)
+                return [features & ~TabularDatabaseFeature.AllUpdateModel, manageDatesReason | TabularDatabaseFeatureUnsupportedReason.ReadOnly];
+
+            return [features, manageDatesReason];
         }
 
         let features = TabularDatabaseFeature.AnalyzeModelPage | TabularDatabaseFeature.FormatDaxPage;
         if (this.isObfuscated)
             features |= TabularDatabaseFeature.AnalyzeModelDeobfuscateVpax | TabularDatabaseFeature.FormatDaxDeobfuscateVpax;
 
-        return [features, TabularDatabaseFeatureUnsupportedReason.MetadataOnly];
+        return [features, TabularDatabaseFeatureUnsupportedReason.MetadataOnly | manageDatesReason];
     }
 
     // Turns what the API returns into the model that the pages read.
     private static toTabularDatabaseInfo(model: ModelInfo): TabularDatabaseInfo {
         return {
+            culture: model.culture,
+            hasAutoDateTables: model.hasAutoDateTables,
+            isReadOnly: model.isReadOnly,
+            isForReportServer: model.isForReportServer,
             size: model.totalSize,
             columnsCount: model.columnCount,
             unreferencedCount: model.unreferencedColumnCount,
@@ -209,6 +231,7 @@ export class Doc {
                 rowsCount: table.rowCount,
                 size: table.totalSize,
                 isDateTable: table.isDateTable,
+                isCreatedByManageDates: table.isCreatedByManageDates,
                 isHidden: table.isHidden,
                 hasColumns: (table.columns.length > 0),
                 isQueryable: table.isQueryable
@@ -220,6 +243,7 @@ export class Doc {
                 columnCardinality: column.cardinality,
                 size: column.totalSize,
                 weight: column.weight,
+                isHidden: column.isHidden,
                 isReferenced: column.isReferenced,
                 dataType: column.dataType
             })))

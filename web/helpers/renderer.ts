@@ -32,10 +32,9 @@ export interface OptionStruct {
     toggledBy?: OptionToggler
     validTooltip?: string
     invalidTooltip?: string
-    silentUpdate?: boolean
     reverse?: boolean
     customHtml?: ()=> string
-    validation?: (name: string, value: string, initial: boolean) => Promise<OptionValidation>
+    validation?: (name: string, value: string) => Promise<OptionValidation>
     onBeforeChange?: (e: Event, value: any) => Promise<boolean>
     onChange?: (e: Event, value: any) => void
     onClick?: (e: Event) => void
@@ -91,7 +90,7 @@ export module Renderer {
         export function render(struct: OptionStruct, element: HTMLElement, store: OptionsStore<any>) {
 
             let id = Utils.Text.slugify(struct.id ? struct.id : (struct.option ? struct.option : struct.name)); //Utils.DOM.uniqueId()
-            let value = (Utils.Obj.isSet(struct.value) ? struct.value : (struct.option ? store.getOption(struct.option) : ""));
+            const value = struct.value ?? (struct.option ? store.getOption(struct.option) : "") ?? "";
             let valid = (struct.option ? store.isValid(struct.option) : true);
             let valueType = (struct.valueType ? struct.valueType : 
                 (struct.type == OptionType.switch ? "boolean" : (
@@ -260,7 +259,7 @@ export module Renderer {
             const listener = _(`#${id} .listener`, element);
             
             if (!struct.readonly && ! struct.lockedByPolicy) {
-                Options.validateOption(listener, struct, true);
+                Options.validateOption(listener, struct);
 
                 if (struct.type == OptionType.switch || 
                     struct.type == OptionType.select || 
@@ -285,10 +284,7 @@ export module Renderer {
                         const applyValue = () => {
                             let newValue = getValue();
                             if (struct.option)
-                                store.update(struct.option, (struct.type == OptionType.switch && struct.reverse ? !newValue : newValue), (struct.silentUpdate ? false : true))
-                                    .then(ok => {
-                                        renderCtrlStatus(el, { valid: ok, message: ok ? "": i18n(strings.optionInvalidValue) });
-                                    });
+                                store.update(struct.option, (struct.type == OptionType.switch && struct.reverse ? !newValue : newValue), true);
                             
                             __(`.toggled-by-${id}`, element).forEach((div: HTMLElement) => {
                                 div.toggle(div.classList.contains(`toggle-if-${Utils.Text.slugify(newValue.toString())}`));
@@ -346,7 +342,7 @@ export module Renderer {
             }
         }
 
-        export function validateOption(element: HTMLElement, struct: OptionStruct, initial = false) {
+        export function validateOption(element: HTMLElement, struct: OptionStruct) {
             if ((struct.type == OptionType.text || struct.type == OptionType.textarea) && !struct.readonly && !struct.lockedByPolicy && Utils.Obj.isSet(struct.validation)) {
                 let validationContainer = element.closest(".validation-container");
                 validationContainer.classList.remove("valid", "invalid");
@@ -355,7 +351,7 @@ export module Renderer {
                 let validationDesc = _(".validation-desc", validationContainer);
                 validationDesc.innerText = i18n(strings.validating);
 
-                struct.validation((struct.option ? struct.option : struct.name), (<HTMLInputElement>element).value, initial)
+                struct.validation((struct.option ? struct.option : struct.name), (<HTMLInputElement>element).value)
                     .then(response => renderCtrlStatus(element, response));
             }
         }

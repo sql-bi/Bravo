@@ -70,20 +70,20 @@ export class ManageDatesSceneTimeIntelligence extends ManageDatesScenePane {
             Renderer.Options.render(struct, _(".options", element), this.config);
         });
 
-        let columnBrowser = new TabularBrowser(Utils.DOM.uniqueId(), _("#targetmeasures", element), this.modelToBranches(), {
+        this.itemBrowser = new TabularBrowser(Utils.DOM.uniqueId(), _("#targetmeasures", element), this.modelToBranches(), {
             selectable: true, 
             search: true,
             initialSelected: this.config.options.targetMeasures
         });
 
-        columnBrowser.on("select", (columns: string[]) => {
+        this.itemBrowser.on("select", (columns: string[]) => {
             this.config.update("targetMeasures", columns);
         });
 
         this.config.on("targetMeasuresMode.change", (changedOptions: any)=>{
             if (this.config.options.targetMeasuresMode == "")
                 this.config.options.targetMeasures = [];
-        });
+        }, "time-intelligence-pane");
     }
 
     modelToBranches(): Branch[] {
@@ -103,10 +103,12 @@ export class ManageDatesSceneTimeIntelligence extends ManageDatesScenePane {
                     };
             });
 
+        // Sort a copy: the document compares the order of the measures to find out whether they have changed.
         this.doc.measures
+            .filter(measure => !measure.isCreatedByManageDates)
             .sort((a, b) => a.name.localeCompare(b.name))
             .forEach(measure => {
-                if (measure.tableName in branches && !measure.isCreatedByManageDates) {
+                if (measure.tableName in branches) {
                     branches[measure.tableName]._children.push({
                         id: measure.name,
                         name: measure.name,

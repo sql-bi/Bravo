@@ -53,8 +53,8 @@ export class ManageDatesSceneHolidays extends ManageDatesScenePane {
                 },
                 type: OptionType.text,
                 readonly: this.fieldReadonly("holidaysTableName"),
-                silentUpdate: true,
-                validation: (name, value, initial) => this.validateField(name, initial)
+                validation: () => this.validateField("holidaysTableName"),
+                onChange: () => this.recheckRefusedNames(optionsStruct)
             },
             {
                 option: "holidaysDefinitionTableName",
@@ -67,8 +67,8 @@ export class ManageDatesSceneHolidays extends ManageDatesScenePane {
                 },
                 type: OptionType.text,
                 readonly: this.fieldReadonly("holidaysDefinitionTableName"),
-                silentUpdate: true,
-                validation: (name, value, initial) => this.validateField(name, initial)
+                validation: () => this.validateField("holidaysDefinitionTableName"),
+                onChange: () => this.recheckRefusedNames(optionsStruct)
             },
         ];
 
