@@ -237,7 +237,9 @@ export class ManageDatesScene extends DocScene {
 
             const rows = await host.getDatesSample(this.report, this.createRequest(), modelCheck.signal);
             this.updateSampleData(rows);
-            if (status == TableNameStatus.Replaceable)
+            if (!this.canEdit)
+                this.renderModelCheck("incompatible", "error", i18n(strings.manageDatesStatusNotAvailable));
+            else if (status == TableNameStatus.Replaceable)
                 this.renderModelCheck("compatible", "updatable", i18n(strings.manageDatesStatusCompatible));
             else
                 this.renderModelCheck("ok", "valid", i18n(strings.manageDatesStatusOk));

@@ -611,9 +611,10 @@ public sealed class ManageDatesPageTests : IAsyncLifetime
     public Task ReadOnlyModel_HasNoPreview() => RunAsync(
         async webView =>
         {
-            await webView.WaitForModelCheckAsync(Compatible);
+            await webView.WaitForModelCheckAsync("This model is no longer available.");
 
             Assert.True(await webView.ExistsAsync($"{PreviewButton}[disabled]"));
+            await webView.WaitForElementAsync($"{Page} .sample-data .tabulator-row");
         },
         prepare: () => _engineClient.TomDatabase.ReadWriteMode = ReadWriteMode.ReadOnly);
 

@@ -191,12 +191,12 @@ export class Doc {
     // What the pages can do with a report or with a VPAX file, and why they can't do the rest.
     private getFeatures(): [TabularDatabaseFeature, TabularDatabaseFeatureUnsupportedReason] {
         let manageDatesReason = TabularDatabaseFeatureUnsupportedReason.None;
-        if (this.model.hasAutoDateTables)
+        if (this.model.isForReportServer)
+            manageDatesReason = TabularDatabaseFeatureUnsupportedReason.ManageDatesPBIDesktopModelOnly;
+        else if (this.model.hasAutoDateTables)
             manageDatesReason = TabularDatabaseFeatureUnsupportedReason.ManageDatesAutoDateTimeEnabled;
         else if (!this.model.tables.length)
             manageDatesReason = TabularDatabaseFeatureUnsupportedReason.ManageDatesEmptyTableCollection;
-        else if (this.model.isForReportServer)
-            manageDatesReason = TabularDatabaseFeatureUnsupportedReason.ManageDatesPBIDesktopModelOnly;
 
         if (this.type == DocType.pbix) {
             let features = TabularDatabaseFeature.AnalyzeModelAll | TabularDatabaseFeature.FormatDaxAll | TabularDatabaseFeature.ExportDataAll;
