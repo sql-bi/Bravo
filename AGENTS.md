@@ -38,8 +38,9 @@ To open a report at startup, as Power BI Desktop does when the user clicks Bravo
 ribbon, run `dotnet run --project src/Bravo -- --server=localhost:<port> --database=<name>`. The port is the
 one that the report's `msmdsrv.exe` process listens on, and the name can be any text.
 
-"Format Selected" on the Format DAX page changes the open report, and Power BI Desktop can't undo it. Try it
-only on a report made for that, never on another one that is open: it may hold work that isn't saved.
+"Format Selected" on the Format DAX page and "Apply Changes" on the Manage Dates page change the open report,
+and Power BI Desktop can't undo it. Try them only on a report made for that, never on another one that is
+open: it may hold work that isn't saved.
 
 A Debug build keeps the user's settings and the browser's data in `%LOCALAPPDATA%\Bravo.Development`. A
 Release build keeps them in `%LOCALAPPDATA%\Bravo`, the folder of the Bravo that may be installed on the
