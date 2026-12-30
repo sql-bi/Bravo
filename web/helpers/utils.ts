@@ -587,7 +587,12 @@ export module Utils {
         
             // The same tags as SensitiveTags.cs in the host, which redacts them in telemetry; a test there checks both lists.
             const removePii = (value: string) => {
-                return value.replace(/<(pii|oii|euii|eupi|conn)>[\s\S]*?<\/\1>/gi, anonChar + anonChar + anonChar);
+                const hidden = anonChar + anonChar + anonChar;
+                return value.replace(/<(pii|oii|euii|eupi|conn)>[\s\S]*?<\/\1>/gi, hidden)
+                    // Microsoft's sign-in errors name the user and the organization without any tag. The stack trace
+                    // has them as JSON too, with escaped quotes.
+                    .replace(/[^\s'"<>()\[\]@]{1,64}@[^\s'"<>()\[\]@]{1,255}\.[^\s'"<>()\[\]@]+/g, hidden)
+                    .replace(/\b(tenant|directory) ('|\\u0027).*?\2/gi, `$1 $2${hidden}$2`);
             };
         
             const process = (source: any) => {

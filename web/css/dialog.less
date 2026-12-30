@@ -324,7 +324,10 @@
 #dialog-power-bi-signin {
 
 	.dialog-front {
-		max-height: 330px;
+		// Grows only to show why a sign-in failed.
+		height: auto;
+		min-height: ~"min(80%, 330px)";
+		max-height: 80%;
 		width: 400px;
 
 		input[type=email], select {
@@ -351,11 +354,17 @@
 
 		.env-list {
 			margin-top: 5px;
-			height: 25px;
+			min-height: 25px;
 
 			.status {
 				font-size: 0.9em;
 				color: @notice-color;
+				overflow-wrap: anywhere;
+
+				.details {
+					max-height: 100px;
+					overflow-y: auto;
+				}
 
                 .dark & { color: @notice-color-dark; }
             }

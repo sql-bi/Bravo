@@ -7,10 +7,10 @@
 import { Dic, Utils } from '../helpers/utils';
 import { auth, debug, logger } from '../main';
 import { DocType } from '../model/doc';
-import { AppError, AppErrorType, AppProblem } from '../model/exceptions';
+import { AppError, AppProblem, signInRequiredProblem } from '../model/exceptions';
 import { PBICloudDataset, PBICloudDatasetConnectionMode } from '../model/pbi-dataset';
 import { DaxError, TabularDatabase, TabularMeasure } from '../model/tabular';
-import { Account, SignInRequest } from './auth';
+import { Account } from './auth';
 import { DiagnosticLevelType, Options, Policies } from './options';
 import { PBIDesktopReport } from '../model/pbi-report';
 import { ThemeType } from './theme';
@@ -21,7 +21,6 @@ import { DateConfiguration, DateOptions, DateTemplate, sanitizeTemplates, TableN
 import { ModelChanges, SampleRow } from '../model/model-changes';
 import { CloudEnvironment } from '../model/pbi-cloud';
 import { PowerBISignin } from '../view/powerbi-signin';
-import { DialogResponse } from '../view/dialog';
 
 interface ApiRequest {
     action: string
@@ -46,16 +45,6 @@ export interface ExceptionDetails {
     stackTrace: string
 }
 
-export interface HostSignInRequest {
-    email: string
-    environment: CloudEnvironment
-}
-export interface HostGetEnvironmentsResponse {
-    environments: CloudEnvironment[]
-}
-export interface HostSignInResponse {
-    account: Account
-}
 export interface FormatOptions {
     useShortLines: boolean
     skipSpaceAfterFunctions: boolean
@@ -319,45 +308,16 @@ export class Host {
 
                 let error = AppError.InitFromProblem(problem);
 
-                if (error.type == AppErrorType.Auth && signinIfRequired) {
+                if (error.problemType == signInRequiredProblem && signinIfRequired) {
 
                     //Remove the timeout because the call will be re-executed
                     this.apiCallCompleted(requestId); 
 
-                    if (auth.account) {
-                        // Try automatic sign-in with saved account (if any)
-                        const signinRequest: SignInRequest = {
-                            email: auth.account.email,
-                            environmentName: auth.account.environmentName,
-                            environments: auth.account.environments
-                        };
-                        return auth.signIn(signinRequest)
-                            .then(()=>{
-                                return this.apiCall(action, data, options, false, null, timeout);
-                            })
-                            .catch(error => {
-                                throw error;
-                            });
-
-                    } else {
-
-                        // Show the sign-in dialog
-                        let signinDialog = new PowerBISignin();
-                        return signinDialog.show()
-                            .then((response: DialogResponse) => {
-                                if (response.action == "signin")
-                                    return this.apiCall(action, data, options, false, null, timeout);
-                                
-                                throw error;
-                            })
-                            .catch(error => {
-                                throw error;
-                            });
-                    }
-
-                } else {
-                    throw error;
+                    if (await PowerBISignin.open())
+                        return this.apiCall(action, data, options, false, null, timeout);
                 }
+
+                throw error;
             })
             .finally(()=>{
                 this.apiCallCompleted(requestId);
@@ -426,33 +386,36 @@ export class Host {
 
     /**** APIs ****/
 
-    /* Authentication */
-    getEnvironments(email: string) {
-        return (<Promise<HostGetEnvironmentsResponse>>this.apiCall("auth/GetEnvironments", { email: email }, {}, false))
-            .then(response => response.environments);
+    /* Power BI account */
+    discoverClouds(email: string, signal: AbortSignal) {
+        return <Promise<CloudEnvironment[]>>this.apiCall("api/power-bi/service/clouds/discover", { email }, { method: "POST", signal }, false);
     }
 
-    signIn(request?: HostSignInRequest) {
+    // Returns null if there's no account.
+    getAccount() {
         const logSettings: ApiLogSettings = {};
 
-        return (<Promise<HostSignInResponse>>this.apiCall("auth/SignIn", request || {}, { method: "POST" }, false, logSettings))
-            .then(response => response?.account);
+        return <Promise<Account | null>>this.apiCall("api/power-bi/service/account", {}, {}, false, logSettings);
     }
 
-    /*signIn(email?: string) {
+    // Returns the photo as a data URL, or null if there's none.
+    getAccountPhoto(): Promise<string | null> {
+        return this.apiCall("api/power-bi/service/account/photo", {}, {}, false)
+            .then((photo: { dataUrl: string } | null) => photo?.dataUrl ?? null);
+    }
+
+    // Can take minutes, because it waits for the user. Aborting it closes the sign-in window. Returns null if the user
+    // cancels.
+    signIn(email: string, cloudName: string, signal: AbortSignal) {
         const logSettings: ApiLogSettings = {};
 
-        return <Promise<Account>>this.apiCall("auth/SignIn", email ? { email: email } : {}, {}, false, logSettings);
-    }*/
+        return <Promise<Account | null>>this.apiCall("api/power-bi/service/account/sign-in", { email, cloudName }, { method: "POST", signal }, false, logSettings);
+    }
 
     signOut() {
         const logSettings: ApiLogSettings = {};
 
-        return this.apiCall("auth/SignOut", {}, {}, false, logSettings);
-    }
-
-    getUserAvatar() {
-        return <Promise<string>>this.apiCall("auth/GetUserAvatar", {}, {}, false);
+        return <Promise<void>>this.apiCall("api/power-bi/service/account", {}, { method: "DELETE" }, false, logSettings);
     }
 
 

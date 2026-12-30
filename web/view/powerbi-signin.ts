@@ -5,162 +5,184 @@
 */
 
 import { _ } from '../helpers/utils';
-import { auth, host, logger, optionsController } from '../main';
-import { strings } from '../model/strings';
-import { Dialog, DialogResponse } from './dialog';
+import { auth, host } from '../main';
+import { AppError, accountNotFoundProblem } from '../model/exceptions';
 import { i18n } from '../model/i18n';
-import { Loader } from '../helpers/loader';
-import { SignInRequest } from '../controllers/auth';
-import { AppError } from '../model/exceptions';
-
+import { CloudEnvironment } from '../model/pbi-cloud';
+import { strings } from '../model/strings';
+import { CopyError } from './copy-error';
+import { Dialog, DialogResponse } from './dialog';
 
 export class PowerBISignin extends Dialog {
 
-    data: SignInRequest;
+    // How long the user has to stop typing before the page checks the address.
+    static CHECK_DELAY = 1000;
 
-    emailInput: HTMLInputElement;
-    signInButton: HTMLElement;
-    envListContainer: HTMLElement;
-    lastCheckedEmail: string;
+    private static current: Promise<boolean> | null = null;
 
-    checkTimeout: number;
+    private readonly emailInput: HTMLInputElement;
+    private readonly signInButton: HTMLElement;
+    private readonly status: HTMLElement;
 
-    constructor() {
-        const cachedAccount = auth.getCachedAccount();
+    // The clouds of the address in the box. There are none until the check has succeeded.
+    private clouds: CloudEnvironment[] = [];
+    private cloudName: string;
 
+    private checkTimeout: number;
+    // The check or the sign-in that is in progress. They never overlap.
+    private request: AbortController | null = null;
+
+    // Asks the user to sign in, unless they already are. Concurrent callers share one dialog. Resolves to true if the
+    // user is signed in.
+    static open(): Promise<boolean> {
+        PowerBISignin.current ??= PowerBISignin.openDialog().finally(() => PowerBISignin.current = null);
+
+        return PowerBISignin.current;
+    }
+
+    private static async openDialog(): Promise<boolean> {
+        // Ask the host first: the sign-in may have expired, or the network may have come back since Bravo started.
+        await auth.restore();
+        if (auth.signedIn) return true;
+
+        const response = <DialogResponse>await new PowerBISignin().show();
+
+        return response.action == "signin";
+    }
+
+    private constructor() {
         super("power-bi-signin", document.body, i18n(strings.powerBiSigninTitle), [
-            { name: i18n(strings.signInCtrlTitle), action: "signin", disabled: (!cachedAccount), className: "signin-do" },
+            { name: i18n(strings.signInCtrlTitle), action: "signin", disabled: true, className: "signin-do" },
         ], "icon-powerbi");
 
-        let html = `
+        this.body.insertAdjacentHTML("beforeend", `
             <p>${i18n(strings.powerBiSigninDescription)}</p>
-            <input class="signin-email" type="email" placeholder="${i18n(strings.emailAddressPlaceholder)}" value="${cachedAccount ? cachedAccount.email : ""}">
+            <input class="signin-email" type="email" placeholder="${i18n(strings.emailAddressPlaceholder)}">
             <div class="env-list"></div>
-        `;
-        this.body.insertAdjacentHTML("beforeend", html);
-
+        `);
         this.emailInput = <HTMLInputElement>_(".signin-email", this.element);
-        if (!cachedAccount) this.emailInput.focus();
         this.signInButton = <HTMLElement>_(".signin-do", this.element);
+        this.status = <HTMLElement>_(".env-list", this.element);
 
-        this.envListContainer = <HTMLElement>_(".env-list", this.element);
+        this.emailInput.addEventListener("input", () => this.onEmailChanged());
 
-        if (cachedAccount) {
-            this.data = {
-                email: cachedAccount.email,
-                environments: cachedAccount.environments,
-                environmentName: cachedAccount.environmentName
-            };
-            this.renderEnvironments();
-        }
-        this.listen();
-    }
-
-    listen() {
-        ["keyup", "paste"].forEach(event => {
-            this.emailInput.addEventListener(event, e => {
-                this.getEnvironments(this.emailInput.validity.valid ? this.emailInput.value.trim() : "");
-            });
-        });
-
-        this.signInButton.addEventListener("click", e => {
-            if (this.signInButton.hasAttribute("disabled")) return;
-
-            this.element.classList.add("wait");
-            setTimeout(() => {
-                this.signInButton.toggleAttr("disabled", true);
-            }, 300);
-        })
-
-        this.element.addLiveEventListener("change", ".signin-env", (e, element: HTMLSelectElement)=> {
-            this.data.environmentName = element.value;
-        });
-
-    }
-
-    getEnvironments(email: string) {
-        if (this.lastCheckedEmail != email) {
-            this.lastCheckedEmail = email;
-            this.signInButton.toggleAttr("disabled", true);
-            this.data = null;
-
-            if (email != "") {
-                this.envListContainer.innerHTML = `<span class="status">${i18n(strings.checking)}</span>`;
-
-                window.clearTimeout(this.checkTimeout);
-                this.checkTimeout = window.setTimeout(() => {
-
-                    host.getEnvironments(email)
-                        .then(environments => {
-                            if (environments && environments.length) {
-
-                                this.data = {
-                                    email: email,
-                                    environments: environments,
-                                    environmentName: environments[0].name
-                                };
-
-                                this.renderEnvironments();
-
-                                this.signInButton.toggleAttr("disabled", false);
-
-                            } else {
-                                this.renderEnvironmentsError(i18n(strings.errorGetEnvironments));
-                            }
-                        })
-                        .catch((error: AppError) => {
-                            this.renderEnvironmentsError(i18n(strings.errorOperationFailedDetails));
-                            try { logger.logError(error); } catch(ignore) {}
-                        });
-
-                }, 1000);
-            } else {
-                this.envListContainer.innerHTML = "";
-            }   
+        if (auth.account) {
+            this.emailInput.value = auth.account.email;
+            this.showClouds(auth.account.clouds, auth.account.cloudName);
+        } else {
+            this.emailInput.focus();
         }
     }
 
-    renderEnvironments() {
-        let html = "";
-        if (this.data.environments && this.data.environments.length > 1) {
-            html = `    
-                <select class="signin-env">
-                    ${this.data.environments.map(environment => `
-                        <option value="${environment.name}" ${environment.name == this.data.environmentName ? " selected": ""}>${environment.description}</option>
-                    `).join("")}
-                </select>
-            `;
-        }
-
-        this.envListContainer.innerHTML = html;
-    }
-
-    renderEnvironmentsError(message: string) {
-        this.envListContainer.innerHTML = `
-            <span class="status">
-                ${message}
-            </span>
-        `;
+    // Empty until the address is valid.
+    private get email(): string {
+        return this.emailInput.validity.valid ? this.emailInput.value : "";
     }
 
     onAction(action: string, resolve: any, reject: any) {
         if (action == "signin") {
-            auth.signIn(this.data)
-                .then(() => {
-                    super.onAction(action, resolve, reject);
-                })
-                .catch(ignore => {
-                    this.signInButton.toggleAttr("disabled", false);
-                    this.element.classList.remove("wait");
-                });
+            this.runSignIn().then(isSignedIn => {
+                if (isSignedIn) super.onAction(action, resolve, reject);
+            });
         } else {
-            if (action == "cancel" && this.element.classList.contains("wait"))
-                host.apiAbortByAction("auth/SignIn");
+            window.clearTimeout(this.checkTimeout);
+            this.request?.abort();
 
             super.onAction(action, resolve, reject);
         }
     }
 
-    
+    private onEmailChanged() {
+        window.clearTimeout(this.checkTimeout);
+        this.request?.abort();
+        this.clouds = [];
+        this.signInButton.toggleAttr("disabled", true);
+        this.status.textContent = "";
 
+        if (this.email) {
+            this.showChecking();
+            this.checkTimeout = window.setTimeout(() => this.runCheck(), PowerBISignin.CHECK_DELAY);
+        }
+    }
+
+    // Finds the clouds of the address in the box. A change of the address stops it.
+    private async runCheck() {
+        const check = this.request = new AbortController();
+        this.showChecking();
+
+        try {
+            const clouds = await host.discoverClouds(this.email, check.signal);
+            if (!check.signal.aborted) this.showClouds(clouds, clouds[0].name);
+        } catch (error) {
+            if (check.signal.aborted) return;
+
+            this.showError(<AppError>error);
+            // Unless the address is wrong, "Sign In" tries again.
+            this.signInButton.toggleAttr("disabled", (<AppError>error).problemType == accountNotFoundProblem);
+        }
+    }
+
+    private async runSignIn(): Promise<boolean> {
+        this.signInButton.toggleAttr("disabled", true);
+        if (!this.clouds.length) {
+            await this.runCheck();
+            // With more than one cloud, the user chooses first.
+            if (this.clouds.length != 1) return false;
+        }
+
+        const signIn = this.request = new AbortController();
+        this.toggleWait(true);
+        // The error of the last attempt, if any. The list of clouds stays.
+        _(".status", this.status).remove();
+        try {
+            return await auth.signIn(this.email, this.cloudName, signIn.signal);
+        } catch (error) {
+            if (!signIn.signal.aborted) this.showError(<AppError>error);
+            return false;
+        } finally {
+            this.toggleWait(false);
+        }
+    }
+
+    private toggleWait(wait: boolean) {
+        this.element.classList.toggle("wait", wait);
+        this.emailInput.disabled = wait;
+        this.signInButton.toggleAttr("disabled", wait);
+        _(".signin-env", this.element).toggleAttr("disabled", wait);
+    }
+
+    private showChecking() {
+        this.status.innerHTML = `<span class="status">${i18n(strings.checking)}</span>`;
+    }
+
+    private showClouds(clouds: CloudEnvironment[], cloudName: string) {
+        this.clouds = clouds;
+        this.cloudName = cloudName;
+        this.status.textContent = "";
+        this.signInButton.toggleAttr("disabled", false);
+        if (clouds.length < 2) return;
+
+        const select = document.createElement("select");
+        select.className = "signin-env";
+        select.append(...clouds.map(cloud => new Option(cloud.description, cloud.name)));
+        select.value = cloudName;
+        select.addEventListener("change", () => this.cloudName = select.value);
+        this.status.append(select);
+    }
+
+    private showError(error: AppError) {
+        _(".status", this.status).remove();
+        this.status.insertAdjacentHTML("beforeend", `
+            <div class="status">
+                <div class="message"></div>
+                <div class="details"></div>
+                ${error.details ? CopyError.html() : ""}
+            </div>
+        `);
+        // The details are what Microsoft or the network says, so they're shown as text, never as markup.
+        _(".message", this.status).textContent = error.message;
+        _(".details", this.status).textContent = error.details ?? "";
+        if (error.details)
+            CopyError.listen(this.status, error.toString(true, true, true, true));
+    }
 }

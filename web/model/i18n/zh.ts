@@ -140,7 +140,6 @@ const locale: Locale = {
         [_.errorNotAuthorized]: "您没有权限查看指定的资源",
         [_.errorNotConnected]: "您没有连接到Power BI, 请登录后再试",
         [_.errorNotFound]: "不能连接到指定资源",
-        [_.errorOperationFailedDetails]: "发生错误。请查看诊断面板了解详情。",
         [_.errorPathNotFound]: "找不到路径，或者您没有打开它的权利。",
         [_.errorReportConnectionUnsupportedConnectionException]: "Power BI Desktop Analysis Services 实例连接异常",
         [_.errorReportConnectionUnsupportedProcessNotReady]: "Power BI Desktop进程正在打开, 或者Analysis Services实例尚未准备好。",

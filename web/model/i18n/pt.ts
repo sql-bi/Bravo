@@ -140,7 +140,6 @@ const locale: Locale = {
         [_.errorNotAuthorized]: "Não está autorizado a visualizar o recurso especificado.",
         [_.errorNotConnected]: "Não está ligado ao Power BI - por favor, inicie sessão para continuar.",
         [_.errorNotFound]: "Não foi possível estabelecer ligação com o recurso especificado.",
-        [_.errorOperationFailedDetails]: "Ocorreu um erro. Consulte o painel de diagnóstico para mais detalhes.",
         [_.errorPathNotFound]: "Caminho não encontrado ou você não tem os direitos de abri -lo.",
         [_.errorReportConnectionUnsupportedConnectionException]: "Foi encontrada uma exceção na ligação à instância de Power BI Desktop Analysis Services.",
         [_.errorReportConnectionUnsupportedProcessNotReady]: "Processo Power BI Desktop a abrir ou a instância de Analysis Services não está ainda pronta.", 

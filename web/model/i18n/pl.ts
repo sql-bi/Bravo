@@ -140,7 +140,6 @@ const locale: Locale = {
         [_.errorNotAuthorized]: "Nie masz uprawnień do wglądu w wybrane zasoby.",
         [_.errorNotConnected]: "Nie jesteś połączony z Power BI - zaloguj się aby kontynuować.",
         [_.errorNotFound]: "Nie możemy połączyć się z wybranym zasobem.",
-        [_.errorOperationFailedDetails]: "Wystąpił błąd. Szczegóły znajdziesz w panelu diagnostyka.",
         [_.errorPathNotFound]: "Ścieżka nie znaleziono lub nie masz praw do jej otwarcia.",
         [_.errorReportConnectionUnsupportedConnectionException]: "Połączenie z instancją Power BI Desktop Analysis Services uruchomiło wyjątek.",
         [_.errorReportConnectionUnsupportedProcessNotReady]: "Power BI Desktop uruchamia się lub instancja Analysis Services nie jest jeszcze gotowa.", 

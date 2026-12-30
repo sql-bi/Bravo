@@ -17,7 +17,6 @@ import { ConnectMenuItem } from './connect-item';
 import * as sanitizeHtml from 'sanitize-html';
 import { AppError } from '../model/exceptions';
 import { PowerBISignin } from './powerbi-signin';
-import { DialogResponse } from './dialog';
 
 export class ConnectRemote extends ConnectMenuItem {
     
@@ -51,13 +50,11 @@ export class ConnectRemote extends ConnectMenuItem {
                 let button = <HTMLHtmlElement>e.currentTarget;
                 button.toggleAttr("disabled", true);
 
-                let signinDialog = new PowerBISignin();
-                signinDialog.show()
-                    .then((response: DialogResponse) => {
-                        if (response.action == "signin")
+                PowerBISignin.open()
+                    .then(isSignedIn => {
+                        if (isSignedIn)
                             this.getRemoteDatasets();
                     })
-                    .catch(ignore => {})
                     .finally(()=>{
                         button.toggleAttr("disabled", false);
                     });

@@ -141,7 +141,6 @@ const locale: Locale = {
         [_.errorNotAuthorized]: "Ви не авторизовані для перегляду зазначеного ресурсу.",
         [_.errorNotConnected]: "Ви не підключені до Power BI - будь ласка, увійдіть, щоб продовжити.",
         [_.errorNotFound]: "Не вдається підключитися до вказаного ресурсу.",
-        [_.errorOperationFailedDetails]: "Сталася помилка. Подробиці дивіться в панелі діагностика.",
         [_.errorPathNotFound]: "Шлях не знайдено або у вас немає прав на його відкриття.",
         [_.errorReportConnectionUnsupportedConnectionException]: "Виникло виключення при підключенні до екземпляру Power BI Desktop Analysis Services.",
         [_.errorReportConnectionUnsupportedProcessNotReady]: "Запускається процес Power BI Desktop або екземпляр Analysis Services ще не готовий.", 

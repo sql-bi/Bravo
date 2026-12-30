@@ -140,7 +140,6 @@ const locale: Locale = {
         [_.errorNotAuthorized]: "Δεν έχεις την εξουσιοδότηση για να δείτε τη συγκεκριμένο πηγή.",
         [_.errorNotConnected]: "Δεν είσαι συνδεδεμένος στο Power BI - Συνδέσου για να συνεχίσεις.",
         [_.errorNotFound]: "Αδυναμία σύνδεσης στην συγκεκριμένη πηγή.",
-        [_.errorOperationFailedDetails]: "Παρουσιάστηκε σφάλμα. Δείτε τον πίνακα διαγνωστικών για λεπτομέρειες.",
         [_.errorPathNotFound]: "Το μονοπάτι δεν βρέθηκε ή δεν έχετε τα δικαιώματα να το ανοίξετε.",
         [_.errorReportConnectionUnsupportedConnectionException]: "Δημιουργήθηκε σφάλμα σύνδεσης με το Power BI Desktop Analysis Services instance.",
         [_.errorReportConnectionUnsupportedProcessNotReady]: "Το Power BI Desktop προσπαθεί να ανοίξει ή το Analysis Services instance ακόμα δεν είναι σε κατάσταση λειτουργίας.", 

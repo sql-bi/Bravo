@@ -17,7 +17,9 @@ export enum AppProblem {
     ConnectionUnsupported = 200
 }
 
+export const accountNotFoundProblem = "https://docs.sqlbi.com/bravo/problems/power-bi/service/account-not-found";
 export const settingsReadFailedProblem = "https://docs.sqlbi.com/bravo/problems/settings/read-failed";
+export const signInRequiredProblem = "https://docs.sqlbi.com/bravo/problems/power-bi/service/sign-in-required";
 
 // The localized message for each type of problem that the API reports.
 const problemMessages: Dic<strings> = {
@@ -39,6 +41,8 @@ const problemMessages: Dic<strings> = {
     "https://docs.sqlbi.com/bravo/problems/manage-dates/table-name-not-available": strings.errorManageDatesTableNameNotAvailable,
     "https://docs.sqlbi.com/bravo/problems/manage-dates/template-failed": strings.errorManageDateTemplateError,
     "https://docs.sqlbi.com/bravo/problems/manage-dates/template-not-available": strings.errorManageDatesTemplateNotAvailable,
+    "https://docs.sqlbi.com/bravo/problems/policies/discovery-address-read-failed": strings.errorPoliciesDiscoveryAddressReadFailed,
+    "https://docs.sqlbi.com/bravo/problems/policies/invalid-discovery-address": strings.errorPoliciesInvalidDiscoveryAddress,
     "https://docs.sqlbi.com/bravo/problems/policies/read-failed": strings.errorPoliciesReadFailed,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/connection-failed": strings.errorReportConnectionUnsupportedConnectionException,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/data-changed": strings.errorReportDataChanged,
@@ -53,6 +57,15 @@ const problemMessages: Dic<strings> = {
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/read-failed": strings.errorReportReadFailed,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/report-closed": strings.errorReportClosed,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/update-failed": strings.errorTOMDatabaseUpdateFailed,
+    "https://docs.sqlbi.com/bravo/problems/power-bi/service/account-not-deleted": strings.errorServiceAccountNotDeleted,
+    "https://docs.sqlbi.com/bravo/problems/power-bi/service/account-not-saved": strings.errorServiceAccountNotSaved,
+    "https://docs.sqlbi.com/bravo/problems/power-bi/service/not-connected": strings.errorServiceNotConnected,
+    "https://docs.sqlbi.com/bravo/problems/power-bi/service/not-responding": strings.errorServiceNotResponding,
+    "https://docs.sqlbi.com/bravo/problems/power-bi/service/proxy-authentication-required": strings.errorServiceProxyAuthenticationRequired,
+    "https://docs.sqlbi.com/bravo/problems/power-bi/service/service-unavailable": strings.errorServiceUnavailable,
+    "https://docs.sqlbi.com/bravo/problems/power-bi/service/sign-in-failed": strings.errorServiceSignInFailed,
+    "https://docs.sqlbi.com/bravo/problems/power-bi/service/sign-in-timed-out": strings.errorServiceSignInTimedOut,
+    "https://docs.sqlbi.com/bravo/problems/power-bi/service/sign-in-window-failed": strings.errorServiceSignInWindowFailed,
     "https://docs.sqlbi.com/bravo/problems/settings/invalid-file": strings.errorSettingsInvalidFile,
     "https://docs.sqlbi.com/bravo/problems/settings/invalid-values": strings.errorSettingsInvalidValues,
     "https://docs.sqlbi.com/bravo/problems/settings/save-failed": strings.errorUserSettingsSaveError,
@@ -61,14 +74,15 @@ const problemMessages: Dic<strings> = {
     "https://docs.sqlbi.com/bravo/problems/vpax/invalid-file": strings.errorVpaxFileImportError,
     "https://docs.sqlbi.com/bravo/problems/vpax/obfuscation-failed": strings.errorVpaxObfuscationError,
     "https://docs.sqlbi.com/bravo/problems/vpax/save-failed": strings.errorVpaxFileExportError,
-    [settingsReadFailedProblem]: strings.errorSettingsReadFailed
+    [accountNotFoundProblem]: strings.errorGetEnvironments,
+    [settingsReadFailedProblem]: strings.errorSettingsReadFailed,
+    [signInRequiredProblem]: strings.errorNotConnected
 };
 
 export enum AppErrorType {
     Managed,
     Response,
     Abort,
-    Auth,
     Generic
 }
 
@@ -80,6 +94,8 @@ export class AppError {
     details: string;
     traceId: string;
     exception: ExceptionDetails;
+    // The type of the problem that the API reported, if any.
+    problemType?: string;
     readonly requestAborted: boolean;
     readonly requestTimedout: boolean;
 
@@ -167,7 +183,9 @@ export class AppError {
 
         if (message) errorMessage = message;
 
-        return new AppError(errorType, errorMessage, problem.status, problem.traceId, errorDetails, problem.exception);
+        const error = new AppError(errorType, errorMessage, problem.status, problem.traceId, errorDetails, problem.exception);
+        error.problemType = problem.type;
+        return error;
     }
 
     static InitFromProblemCode(code: AppProblem, message?: string, details?: string) {

@@ -106,23 +106,21 @@ export class OptionsDialogGeneral {
         element.addLiveEventListener("click", ".signin", (e, _element) => {
             e.preventDefault();
             
-            let signinDialog = new PowerBISignin();
-            signinDialog.show()
-                .then((response: DialogResponse) => { 
-                    if (response.action == "signin")
+            PowerBISignin.open()
+                .then(isSignedIn => {
+                    if (isSignedIn)
                         _element.parentElement.innerHTML = `
                             ${i18n(strings.signedInCtrlTitle, {name: auth.account.username})} 
                             <span class="link signout">${i18n(strings.signOut)}</span>
                         `;
-                })
-                .catch(ignore => {});
+                });
         });
 
         element.addLiveEventListener("click", ".signout", (e, _element) => {
             e.preventDefault();
             auth.signOut()
-                .then(()=>{
-                    _element.parentElement.innerHTML = `
+                .then(isSignedOut => {
+                    if (isSignedOut) _element.parentElement.innerHTML = `
                         <div class="button signin">${i18n(strings.signIn)}</div>
                     `;
                 }); 

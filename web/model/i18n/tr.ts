@@ -142,7 +142,6 @@ const locale: Locale = {
         [_.errorNotAuthorized]: "Belirtilen kaynağı görüntüleme yetkiniz yok.",
         [_.errorNotConnected]: "Power BI'a bağlı değilsiniz - lütfen devam etmek için oturum açın.",
         [_.errorNotFound]: "Belirtilen kaynağa bağlanılamadı.",
-        [_.errorOperationFailedDetails]: "Bir hata oluştu. Ayrıntılar için tanılama paneline bakın.",
         [_.errorPathNotFound]: "Yol bulunamadı veya açma haklarınız yok.",
         [_.errorReportConnectionUnsupportedConnectionException]: "Power BI Desktop Analysis Services'e bağlanırken bir istisna oluştu.",
         [_.errorReportConnectionUnsupportedProcessNotReady]: "Power BI Desktop açılıyor veya Analysis Services henüz hazır değil.",

@@ -142,7 +142,6 @@ const locale: Locale = {
         [_.errorNotAuthorized]: "Vous n'êtes pas autorisé à voir la ressource spécifiée.",
         [_.errorNotConnected]: "Vous n'êtes pas connecté à Power BI - veuillez vous connecter avant de continuer.",
         [_.errorNotFound]: "Impossible de se connecter à la ressource spécifiée.",
-        [_.errorOperationFailedDetails]: "Une erreur s'est produite. Consultez le panneau diagnostics pour plus de détails.",
         [_.errorPathNotFound]: "Chemin non trouvé ou vous n'avez pas les droits de l'ouvrir.",
         [_.errorReportConnectionUnsupportedConnectionException]: "Une exception a été levée lors de la connexion à l'instance Analysis Services de Power BI Desktop.",
         [_.errorReportConnectionUnsupportedProcessNotReady]: "Power BI Desktop est en train de démarrer ou l'instance Analysis Services n'est pas encore prête.", 

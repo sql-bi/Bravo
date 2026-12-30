@@ -10,7 +10,6 @@ import { ThemeChangeArg, ThemeType } from '../controllers/theme';
 import { __, _, Dic } from '../helpers/utils';
 import { strings } from '../model/strings';
 import { View } from './view';
-import { Account } from '../controllers/auth';
 import { ContextMenu, ContextMenuItemType } from '../helpers/contextmenu';
 import { PowerBISignin } from './powerbi-signin';
 import { OptionsDialog } from './options-dialog';
@@ -105,17 +104,22 @@ export class Sidebar extends View {
                 }, e);
                 
             } else {
-                let signinDialog = new PowerBISignin();
-                signinDialog.show();
+                PowerBISignin.open();
             }
         });
 
-        auth.on(["signedIn", "avatarUpdated"], (account: Account) => {
-            this.changeProfilePicture(i18n(strings.signedInCtrlTitle, {name: account.username}), account.avatar);
+        auth.on(["signedIn", "avatarUpdated"], () => {
+            this.changeProfilePicture(i18n(strings.signedInCtrlTitle, {name: auth.account.username}), auth.avatar);
         });
 
         auth.on("signedOut", () => {
             this.changeProfilePicture(i18n(strings.signInCtrlTitle));
+        });
+
+        // The photo can be an image that the browser can't draw.
+        _("#ctrl-user", this.element).addEventListener("error", e => {
+            const picture = <HTMLImageElement>e.currentTarget;
+            if (picture.classList.contains("photo")) this.changeProfilePicture(picture.title);
         });
 
         _("#ctrl-options", this.element).addEventListener("click", e => {

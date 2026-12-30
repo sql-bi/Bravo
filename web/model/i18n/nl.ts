@@ -140,7 +140,6 @@ const locale: Locale = {
         [_.errorNotAuthorized]: "Je bent niet gemachtigd om deze resource te bekijken.",
         [_.errorNotConnected]: "Je bent niet verbonden met Power BI - Log in om door te gaan.",
         [_.errorNotFound]: "Kan geen verbinding maken met de opgegeven bron.",
-        [_.errorOperationFailedDetails]: "Er is een fout opgetreden. Zie het diagnostiekpaneel voor details.",
         [_.errorPathNotFound]: "Pad niet gevonden of u hebt niet de rechten om het te openen.",
         [_.errorReportConnectionUnsupportedConnectionException]: "Er is een fout opgetreden bij het verbinden naar de Power BI Desktop Analysis Services instance.",
         [_.errorReportConnectionUnsupportedProcessNotReady]: "Power BI Desktop proces opent of de Analysis Services instance is nog niet gereed.", 

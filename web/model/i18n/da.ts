@@ -140,7 +140,6 @@ const locale: Locale = {
         [_.errorNotAuthorized]: "Du har ikke adgang til den angivne ressource.",
         [_.errorNotConnected]: "Du er ikke forbundet til Power BI - log ind for at fortsætte.",
         [_.errorNotFound]: "Kan ikke forbinde til den angivne ressource.",
-        [_.errorOperationFailedDetails]: "Der opstod en fejl. Se panelet diagnostik for detaljer.",
         [_.errorPathNotFound]: "Sti ikke findes, eller du har ikke rettighederne til at åbne den.",
         [_.errorReportConnectionUnsupportedConnectionException]: "Der opstod en fejl under forbindelse til Power BI Desktop Analysis Services instansen.",
         [_.errorReportConnectionUnsupportedProcessNotReady]: "Power BI Desktop processen er ved at starte op eller Analysis Services instansen er endnu ikke klar.", 
