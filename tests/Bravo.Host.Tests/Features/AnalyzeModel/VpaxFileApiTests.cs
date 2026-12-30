@@ -17,6 +17,8 @@ namespace Bravo.Host.Tests.Features.AnalyzeModel;
 public sealed class VpaxFileApiTests : IAsyncLifetime
 {
     private const string FilesPath = "/api/power-bi/desktop/reports/1000-50000/vpax-files";
+    private const string SemanticModelFilesPath =
+        "/api/power-bi/service/semantic-models/11111111-0000-0000-0000-000000000000/vpax-files";
 
     private static readonly DesktopInstance s_sales = new(100, 1000, 50000, "Sales [Read-Only] - Power BI Desktop");
 
@@ -37,7 +39,8 @@ public sealed class VpaxFileApiTests : IAsyncLifetime
         _fixture = await BravoHostFixture.StartAsync(
             instanceDiscovery: _instanceDiscovery,
             engineClient: _engineClient,
-            filePicker: _filePicker);
+            filePicker: _filePicker,
+            serviceAuthenticator: new FakeServiceAuthenticator());
     }
 
     public async ValueTask DisposeAsync()
@@ -214,9 +217,33 @@ public sealed class VpaxFileApiTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NotFound, secondResponse.StatusCode);
     }
 
-    private static string GetSavePath(JsonObject file)
+    [Fact]
+    public async Task SaveFile_SavesSemanticModel()
     {
-        return $"{FilesPath}/{file["id"]}/save";
+        await _fixture.SignInAsync();
+        var file = await PickFileAsync(_path, SemanticModelFilesPath);
+
+        using var response = await PostAsync(GetSavePath(file, SemanticModelFilesPath));
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal("Sales", _filePicker.SuggestedName);
+        using var stream = File.OpenRead(_path);
+        Assert.Equal("Sales", Assert.Single(VpaxFile.Read(stream).Value.Tables).Name);
+    }
+
+    [Fact]
+    public async Task PickFile_ShowsNoDialogBeforeSignIn()
+    {
+        using var response = await PostAsync($"{SemanticModelFilesPath}/pick");
+
+        var problem = await response.ReadProblemAsync(HttpStatusCode.BadRequest);
+        Assert.Equal("https://docs.sqlbi.com/bravo/problems/power-bi/service/sign-in-required", problem.Type);
+        Assert.Equal(0, _filePicker.Count);
+    }
+
+    private static string GetSavePath(JsonObject file, string filesPath = FilesPath)
+    {
+        return $"{filesPath}/{file["id"]}/save";
     }
 
     private Task<HttpResponseMessage> PostAsync(string path)
@@ -224,10 +251,10 @@ public sealed class VpaxFileApiTests : IAsyncLifetime
         return _fixture.Client.PostAsync(path, content: null, TestContext.Current.CancellationToken);
     }
 
-    private async Task<JsonObject> PickFileAsync(string path)
+    private async Task<JsonObject> PickFileAsync(string path, string filesPath = FilesPath)
     {
         _filePicker.Close(path);
-        using var response = await PostAsync($"{FilesPath}/pick");
+        using var response = await PostAsync($"{filesPath}/pick");
 
         return await response.ReadJsonAsync();
     }

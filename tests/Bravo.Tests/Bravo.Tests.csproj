@@ -28,13 +28,14 @@
     <Compile Include="..\Shared\FakeDesktopEngineClient.cs" Link="Shared\FakeDesktopEngineClient.cs" />
     <Compile Include="..\Shared\FakeDesktopInstanceDiscovery.cs" Link="Shared\FakeDesktopInstanceDiscovery.cs" />
     <Compile Include="..\Shared\FakeDesktopLauncher.cs" Link="Shared\FakeDesktopLauncher.cs" />
-    <Compile Include="..\Shared\FakeDesktopTableReader.cs" Link="Shared\FakeDesktopTableReader.cs" />
+    <Compile Include="..\Shared\FakeEngineClient.cs" Link="Shared\FakeEngineClient.cs" />
     <Compile Include="..\Shared\FakeFileLauncher.cs" Link="Shared\FakeFileLauncher.cs" />
     <Compile Include="..\Shared\FakeFilePicker.cs" Link="Shared\FakeFilePicker.cs" />
     <Compile Include="..\Shared\FakePolicyReader.cs" Link="Shared\FakePolicyReader.cs" />
     <Compile Include="..\Shared\FakeServiceAuthenticator.cs" Link="Shared\FakeServiceAuthenticator.cs" />
     <Compile Include="..\Shared\FakeServiceEngineClient.cs" Link="Shared\FakeServiceEngineClient.cs" />
     <Compile Include="..\Shared\FakeServiceHandler.cs" Link="Shared\FakeServiceHandler.cs" />
+    <Compile Include="..\Shared\FakeTableReader.cs" Link="Shared\FakeTableReader.cs" />
     <Compile Include="..\Shared\SampleDateModel.cs" Link="Shared\SampleDateModel.cs" />
     <Compile Include="..\Shared\SampleDaxModel.cs" Link="Shared\SampleDaxModel.cs" />
     <Compile Include="..\Shared\SampleSemanticModel.cs" Link="Shared\SampleSemanticModel.cs" />

@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Bravo.Core.Features.ExportData;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Tests.Shared;
+using Microsoft.AnalysisServices;
 using Xunit;
 
 namespace Bravo.Core.Tests.Features.ExportData;
@@ -93,12 +94,12 @@ public sealed class ExcelExportTests : IDisposable
     [Fact]
     public async Task RunAsync_ReturnsErrorIfRowsCannotBeCounted()
     {
-        var cause = new InvalidOperationException("The source doesn't answer.");
-        _engineClient.RowCountFailure = DesktopReportErrors.QueryFailed("Sales", cause);
+        var cause = new AmoException("The source doesn't answer.");
+        _engineClient.RowCountFailure = cause;
 
         var tables = await RunAsync(CreateExport(["Sales"], maxRowCount: 2));
 
-        Assert.Equal("power-bi/desktop/query-failed", tables.Error?.Code);
+        Assert.Equal("analysis-services/query-failed", tables.Error?.Code);
         Assert.Empty(_folder.GetFileNames());
     }
 
@@ -123,7 +124,13 @@ public sealed class ExcelExportTests : IDisposable
     [Fact]
     public void MaxRowCount_IsOneMillion()
     {
-        var export = new ExcelExport("1000-50000", [], FilePath, overwrite: false, includeSummary: true);
+        var export = new ExcelExport(
+            CreateReportProvider(),
+            "1000-50000",
+            [],
+            FilePath,
+            overwrite: false,
+            includeSummary: true);
 
         Assert.Equal(1_000_000, export.MaxRowCount);
     }
@@ -217,15 +224,15 @@ public sealed class ExcelExportTests : IDisposable
     public async Task RunAsync_LeavesNoWorkbookAfterError()
     {
         File.WriteAllText(FilePath, OldContent);
-        var cause = new InvalidOperationException("The source doesn't answer.");
-        _engineClient.QueryFailures = new Dictionary<string, Error>
+        var cause = new AmoException("The source doesn't answer.");
+        _engineClient.QueryFailures = new Dictionary<string, Exception>
         {
-            ["Sales"] = DesktopReportErrors.QueryFailed("Sales", cause),
+            ["Sales"] = cause,
         };
 
         var tables = await RunAsync(CreateExport(["Products", "Sales"]));
 
-        Assert.Equal("power-bi/desktop/query-failed", tables.Error?.Code);
+        Assert.Equal("analysis-services/query-failed", tables.Error?.Code);
         Assert.Equal("Table: Sales\nThe source doesn't answer.\nNo tables were exported.", tables.Error?.Detail);
         AssertOldWorkbookIsUnchanged();
     }
@@ -237,7 +244,7 @@ public sealed class ExcelExportTests : IDisposable
 
         var tables = await RunAsync(CreateExport(["Products", "Sales"]));
 
-        Assert.Equal("power-bi/desktop/data-changed", tables.Error?.Code);
+        Assert.Equal("analysis-services/data-changed", tables.Error?.Code);
         Assert.Equal("Table: Products\nNo tables were exported.", tables.Error?.Detail);
         Assert.Empty(_folder.GetFileNames());
     }
@@ -261,7 +268,7 @@ public sealed class ExcelExportTests : IDisposable
         var export = CreateExport(["A/B", "Products"]);
         using var cancellation = new CancellationTokenSource();
         _engineClient.SlowTables = ["Products"];
-        var running = export.RunAsync(CreateReportProvider(), cancellation.Token);
+        var running = export.RunAsync(cancellation.Token);
         while (export.CurrentTable != new ExportedTable("Products", 1000))
         {
             await Task.Delay(TimeSpan.FromMilliseconds(10), TestContext.Current.CancellationToken);
@@ -281,7 +288,7 @@ public sealed class ExcelExportTests : IDisposable
         _engineClient.OnRefreshCheck = cancellation.Cancel;
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => CreateExport(["Sales"]).RunAsync(CreateReportProvider(), cancellation.Token));
+            () => CreateExport(["Sales"]).RunAsync(cancellation.Token));
 
         AssertOldWorkbookIsUnchanged();
     }
@@ -337,7 +344,13 @@ public sealed class ExcelExportTests : IDisposable
         var allTableNames = _engineClient.Tables.Select(table => table.TableName).ToArray();
         var sheets = TableSheet.Create(tableNames, allTableNames, includeSummary);
 
-        return new ExcelExport("1000-50000", sheets.Value, filePath, overwrite: File.Exists(filePath), includeSummary)
+        return new ExcelExport(
+            CreateReportProvider(),
+            "1000-50000",
+            sheets.Value,
+            filePath,
+            overwrite: File.Exists(filePath),
+            includeSummary)
         {
             MaxRowCount = maxRowCount,
         };
@@ -348,9 +361,9 @@ public sealed class ExcelExportTests : IDisposable
         return new DesktopReportProvider(_engineClient, _instanceDiscovery);
     }
 
-    private Task<Result<ExportedTable[]>> RunAsync(ExcelExport export)
+    private static Task<Result<ExportedTable[]>> RunAsync(ExcelExport export)
     {
-        return export.RunAsync(CreateReportProvider(), TestContext.Current.CancellationToken);
+        return export.RunAsync(TestContext.Current.CancellationToken);
     }
 
     private Task WaitForReadAsync()

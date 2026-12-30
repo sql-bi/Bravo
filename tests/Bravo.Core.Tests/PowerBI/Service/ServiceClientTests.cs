@@ -415,6 +415,7 @@ public sealed class ServiceClientTests : IDisposable
             "Sales",
             "Finance",
             ServiceMetadataAccess.Granted,
+            IsReadOnly: false,
             new Uri("https://globalcloud.example"));
         Assert.Equal(expected, details.Value);
         Assert.Equal("Bearer token", Assert.Single(_handler.Requests).Authorization);
@@ -465,6 +466,25 @@ public sealed class ServiceClientTests : IDisposable
         var details = await GetSemanticModelDetailsAsync("1");
 
         Assert.Equal(metadataAccess, details.Value.MetadataAccess.ToString());
+    }
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    public async Task GetSemanticModelDetails_ReportsReadOnlyEndpoint(int xmlaSettings, bool isReadOnly)
+    {
+        _handler.SemanticModels =
+        [
+            new("1", "Sales")
+            {
+                XmlaEndpointSettings = xmlaSettings,
+            },
+        ];
+
+        var details = await GetSemanticModelDetailsAsync("1");
+
+        Assert.Equal(ServiceMetadataAccess.Granted, details.Value.MetadataAccess);
+        Assert.Equal(isReadOnly, details.Value.IsReadOnly);
     }
 
     [Theory]

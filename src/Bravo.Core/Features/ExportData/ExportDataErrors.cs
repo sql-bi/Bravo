@@ -29,7 +29,7 @@ internal static class ExportDataErrors
 
     public static Error TablesNotFound(IEnumerable<string> tableNames)
     {
-        return new("export-data/tables-not-found", "These tables are no longer in the report.")
+        return new("export-data/tables-not-found", "These tables are no longer in the model.")
         {
             Detail = JoinNames(tableNames),
         };

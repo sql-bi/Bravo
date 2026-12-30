@@ -3,8 +3,11 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Bravo.Core.Features.FormatDax;
+using Bravo.Core.PowerBI;
 using Bravo.Core.PowerBI.Desktop;
+using Bravo.Core.PowerBI.Service;
 using Bravo.Host.Diagnostics;
+using Bravo.Host.PowerBI;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -21,7 +24,15 @@ internal static class FormatDaxEndpoints
         endpoints.MapPost("/dax/format", FormatAsync)
             .WithMetadata(new DisableRequestSizeLimitAttribute());
         endpoints.MapPost("/measure-updates/{updateId:guid}/cancel", CancelUpdateAsync);
-        endpoints.MapPatch("/power-bi/desktop/reports/{reportId}/measures", UpdateMeasuresAsync)
+        MapMeasures<DesktopReportProvider>(endpoints.MapGroup("/power-bi/desktop/reports/{modelId}"));
+        MapMeasures<ServiceSemanticModelProvider>(
+            endpoints.MapGroup("/power-bi/service/semantic-models/{modelId}"));
+    }
+
+    private static void MapMeasures<TProvider>(RouteGroupBuilder group)
+        where TProvider : IModelProvider
+    {
+        group.MapPatch("/measures", UpdateMeasuresAsync<TProvider>)
             .WithMetadata(new DisableRequestSizeLimitAttribute());
     }
 
@@ -54,23 +65,23 @@ internal static class FormatDaxEndpoints
     }
 
     /// <summary>
-    /// Writes formatted expressions to the measures of a report. Returns the measures that worked before but no longer
+    /// Writes formatted expressions to the measures of a model. Returns the measures that worked before but no longer
     /// do, or no content if the update was canceled and nothing was written.
     /// </summary>
     private static async Task<Results<Ok<BrokenMeasureInfo[]>, NoContent, ProblemHttpResult>>
-        UpdateMeasuresAsync(
-            string reportId,
+        UpdateMeasuresAsync<TProvider>(
+            [AsParameters] ModelRequest<TProvider> model,
             UpdateMeasuresRequest request,
-            DesktopReportProvider reportProvider,
             MeasureUpdates updates,
             CancellationToken cancellationToken)
+        where TProvider : IModelProvider
     {
         var update = request.ToMeasureUpdate();
         try
         {
             var measures = await updates.RunAsync(
                 request.Id,
-                token => reportProvider.UpdateModelAsync(reportId, update.Apply, token),
+                token => model.Provider.UpdateModelAsync(model.ModelId, update.Apply, token),
                 cancellationToken);
             if (!measures.IsSuccess)
             {

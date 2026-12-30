@@ -5,8 +5,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using Bravo.Core.Features.ExportData;
 using Bravo.Core.Files;
+using Bravo.Core.PowerBI;
 using Bravo.Core.PowerBI.Desktop;
+using Bravo.Core.PowerBI.Service;
 using Bravo.Host.Diagnostics;
+using Bravo.Host.PowerBI;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -19,25 +22,33 @@ internal static class ExportDataEndpoints
 {
     public static void MapExportDataEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/power-bi/desktop/reports/{reportId}/csv-exports", CreateCsvExportAsync);
-        endpoints.MapPost("/power-bi/desktop/reports/{reportId}/excel-exports", CreateExcelExportAsync);
+        MapExports<DesktopReportProvider>(endpoints.MapGroup("/power-bi/desktop/reports/{modelId}"));
+        MapExports<ServiceSemanticModelProvider>(endpoints.MapGroup("/power-bi/service/semantic-models/{modelId}"));
         endpoints.MapGet("/exports/{exportId:guid}", GetExport);
         endpoints.MapPost("/exports/{exportId:guid}/open", OpenExport);
         endpoints.MapPost("/exports/{exportId:guid}/run", RunExportAsync);
+    }
+
+    private static void MapExports<TProvider>(RouteGroupBuilder group)
+        where TProvider : IModelProvider
+    {
+        group.MapPost("/csv-exports", CreateCsvExportAsync<TProvider>);
+        group.MapPost("/excel-exports", CreateExcelExportAsync<TProvider>);
     }
 
     /// <summary>
     /// Asks the user to pick a folder, and creates an export of some tables to it. Returns no content if the user
     /// cancels.
     /// </summary>
-    private static async Task<Results<Ok<ExportInfo>, NoContent, BadRequest, ProblemHttpResult>> CreateCsvExportAsync(
-        string reportId,
-        CreateCsvExportRequest request,
-        DesktopReportProvider reportProvider,
-        // Without this attribute, a host whose program adds no file picker, as in some tests, doesn't start.
-        [FromServices] IFilePicker filePicker,
-        Exports exports,
-        CancellationToken cancellationToken)
+    private static async Task<Results<Ok<ExportInfo>, NoContent, BadRequest, ProblemHttpResult>>
+        CreateCsvExportAsync<TProvider>(
+            [AsParameters] ModelRequest<TProvider> model,
+            CreateCsvExportRequest request,
+            // Without this attribute, a host whose program adds no file picker, as in some tests, doesn't start.
+            [FromServices] IFilePicker filePicker,
+            Exports exports,
+            CancellationToken cancellationToken)
+        where TProvider : IModelProvider
     {
         // The page never sends such a delimiter.
         if (request.Options.Delimiter is { } delimiter && !CsvOptions.IsValidDelimiter(delimiter))
@@ -45,8 +56,8 @@ internal static class ExportDataEndpoints
             return TypedResults.BadRequest();
         }
 
-        var files = await reportProvider.ReadTablesAsync(
-            reportId,
+        var files = await model.Provider.ReadTablesAsync(
+            model.ModelId,
             reader => TableFile.Create(request.TableNames, reader.TableNames),
             cancellationToken);
         if (!files.IsSuccess)
@@ -61,7 +72,12 @@ internal static class ExportDataEndpoints
             return TypedResults.NoContent();
         }
 
-        var export = new CsvExport(reportId, files.Value, folder, request.Options.ToCsvOptions());
+        var export = new CsvExport(
+            model.Provider,
+            model.ModelId,
+            files.Value,
+            folder,
+            request.Options.ToCsvOptions());
 
         return TypedResults.Ok(new ExportInfo(exports.Add(export)));
     }
@@ -70,18 +86,18 @@ internal static class ExportDataEndpoints
     /// Asks the user to pick a workbook, and creates an export of some tables to it. Returns no content if the user
     /// cancels.
     /// </summary>
-    private static async Task<Results<Ok<ExportInfo>, NoContent, ProblemHttpResult>> CreateExcelExportAsync(
-        string reportId,
+    private static async Task<Results<Ok<ExportInfo>, NoContent, ProblemHttpResult>> CreateExcelExportAsync<TProvider>(
+        [AsParameters] ModelRequest<TProvider> model,
         CreateExcelExportRequest request,
-        DesktopReportProvider reportProvider,
         // Without this attribute, a host whose program adds no file picker, as in some tests, doesn't start.
         [FromServices] IFilePicker filePicker,
         Exports exports,
         CancellationToken cancellationToken)
+        where TProvider : IModelProvider
     {
         var includeSummary = request.Options.IncludeSummary;
-        var sheets = await reportProvider.ReadTablesAsync(
-            reportId,
+        var sheets = await model.Provider.ReadTablesAsync(
+            model.ModelId,
             reader => TableSheet.Create(request.TableNames, reader.TableNames, includeSummary),
             cancellationToken);
         if (!sheets.IsSuccess)
@@ -89,15 +105,15 @@ internal static class ExportDataEndpoints
             return sheets.Error.ToBadRequest();
         }
 
-        var reportName = reportProvider.GetFileName(reportId);
-        if (!reportName.IsSuccess)
+        var fileName = await model.Provider.GetFileNameAsync(model.ModelId, cancellationToken);
+        if (!fileName.IsSuccess)
         {
-            return reportName.Error.ToBadRequest();
+            return fileName.Error.ToBadRequest();
         }
 
         var path = await filePicker.PickSaveFileAsync(
             [FileType.Xlsx],
-            reportName.Value,
+            fileName.Value,
             ExcelExport.ValidatePath,
             cancellationToken);
         if (path is null)
@@ -106,7 +122,13 @@ internal static class ExportDataEndpoints
         }
 
         // If the file exists, the user has just agreed to replace it.
-        var export = new ExcelExport(reportId, sheets.Value, path, overwrite: File.Exists(path), includeSummary);
+        var export = new ExcelExport(
+            model.Provider,
+            model.ModelId,
+            sheets.Value,
+            path,
+            overwrite: File.Exists(path),
+            includeSummary);
 
         return TypedResults.Ok(new ExportInfo(exports.Add(export)));
     }
@@ -133,7 +155,6 @@ internal static class ExportDataEndpoints
     private static async Task<Results<Ok<ExportedTableInfo[]>, NotFound, ProblemHttpResult>> RunExportAsync(
         Guid exportId,
         Exports exports,
-        DesktopReportProvider reportProvider,
         CancellationToken cancellationToken)
     {
         var export = exports.Start(exportId);
@@ -142,7 +163,7 @@ internal static class ExportDataEndpoints
             return TypedResults.NotFound();
         }
 
-        var tables = await export.RunAsync(reportProvider, cancellationToken);
+        var tables = await export.RunAsync(cancellationToken);
 
         return tables.IsSuccess
             ? TypedResults.Ok(tables.Value.Select(table => new ExportedTableInfo(table)).ToArray())

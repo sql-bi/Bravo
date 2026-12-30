@@ -16,6 +16,7 @@ public sealed class ServiceSemanticModelDetailsTests
         "Sales",
         "Finance",
         ServiceMetadataAccess.Granted,
+        IsReadOnly: false,
         new Uri("https://api.example.invalid"));
 
     [Fact]

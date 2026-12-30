@@ -18,10 +18,13 @@ public sealed class FormatDaxApiTests : IAsyncLifetime
 {
     private const string FormatPath = "/api/dax/format";
     private const string MeasuresPath = "/api/power-bi/desktop/reports/1000-50000/measures";
+    private const string SemanticModelMeasuresPath =
+        "/api/power-bi/service/semantic-models/11111111-0000-0000-0000-000000000000/measures";
     private const string UpdateId = "33333333-0000-0000-0000-000000000000";
 
     private readonly FakeDaxFormatterClient _client = new();
     private readonly FakeDesktopEngineClient _engineClient = new();
+    private readonly FakeServiceEngineClient _serviceEngineClient = new();
     private BravoHostFixture _fixture = null!;
 
     public async ValueTask InitializeAsync()
@@ -29,7 +32,9 @@ public sealed class FormatDaxApiTests : IAsyncLifetime
         _fixture = await BravoHostFixture.StartAsync(
             instanceDiscovery: new FakeDesktopInstanceDiscovery(new DesktopInstance(100, 1000, 50000, "Sales")),
             engineClient: _engineClient,
-            daxFormatterClient: _client);
+            daxFormatterClient: _client,
+            serviceAuthenticator: new FakeServiceAuthenticator(),
+            serviceEngineClient: _serviceEngineClient);
     }
 
     public async ValueTask DisposeAsync()
@@ -236,18 +241,33 @@ public sealed class FormatDaxApiTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task CancelUpdate_DiscardsChanges()
+    public async Task UpdateMeasures_WritesToSemanticModel()
     {
-        _engineClient.IsRefreshing = true;
-        var update = PatchAsync(_fixture.Client, CreateUpdate());
-        await _engineClient.UpdateStarted.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await _fixture.SignInAsync();
+
+        using var response = await PatchAsync(_fixture.Client, CreateUpdate(), SemanticModelMeasuresPath);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("SUM ( Sales[Amount] )", _serviceEngineClient.Measures["Total Amount"].Expression);
+    }
+
+    [Theory]
+    [InlineData(MeasuresPath)]
+    [InlineData(SemanticModelMeasuresPath)]
+    public async Task CancelUpdate_DiscardsChanges(string path)
+    {
+        await _fixture.SignInAsync();
+        FakeEngineClient engineClient = path == MeasuresPath ? _engineClient : _serviceEngineClient;
+        engineClient.IsRefreshing = true;
+        var update = PatchAsync(_fixture.Client, CreateUpdate(), path);
+        await engineClient.UpdateStarted.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
         using var cancellation = await CancelAsync(_fixture.Client);
         using var response = await update;
 
         Assert.Equal(HttpStatusCode.NoContent, cancellation.StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        Assert.Equal("SUM(Sales[Amount])", GetExpressions().First());
+        Assert.Equal("SUM(Sales[Amount])", engineClient.Measures["Total Amount"].Expression);
     }
 
     [Fact]
@@ -378,9 +398,12 @@ public sealed class FormatDaxApiTests : IAsyncLifetime
             TestContext.Current.CancellationToken);
     }
 
-    private static Task<HttpResponseMessage> PatchAsync(HttpClient client, JsonNode? request)
+    private static Task<HttpResponseMessage> PatchAsync(
+        HttpClient client,
+        JsonNode? request,
+        string path = MeasuresPath)
     {
-        return client.PatchAsJsonAsync(MeasuresPath, request, TestContext.Current.CancellationToken);
+        return client.PatchAsJsonAsync(path, request, TestContext.Current.CancellationToken);
     }
 
     private static Task<HttpResponseMessage> PostAsync(HttpClient client, JsonNode? request)

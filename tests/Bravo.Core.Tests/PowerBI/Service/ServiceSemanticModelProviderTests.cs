@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using Bravo.Core.AnalysisServices;
 using Bravo.Core.Policies;
 using Bravo.Core.PowerBI.Service;
 using Bravo.Core.Settings;
@@ -162,7 +163,7 @@ public sealed class ServiceSemanticModelProviderTests : IDisposable
         await SignInAsync();
         var error = ServiceErrors.ReadFailed(new IOException("The connection was lost."));
         _engineClient.VpaxContent = error;
-        _engineClient.Tables = error;
+        _engineClient.TableList = error;
 
         var model = await _provider.GetContentAsync(_handler.SemanticModels[0].Id, CancellationToken);
         var tables = await _provider.GetContentAsync(_handler.SemanticModels[1].Id, CancellationToken);
@@ -191,6 +192,107 @@ public sealed class ServiceSemanticModelProviderTests : IDisposable
 
         Assert.Equal(ServiceErrors.OperationInProgress, refused.Error);
         Assert.True(accepted.IsSuccess);
+    }
+
+    [Fact]
+    public async Task GetFileName_ReplacesInvalidCharacters()
+    {
+        await SignInAsync();
+        _handler.SemanticModels = [new("1", "Sales: 2024/25")];
+
+        var fileName = await _provider.GetFileNameAsync("1", CancellationToken);
+
+        Assert.Equal("Sales_ 2024_25", fileName.Value);
+    }
+
+    [Fact]
+    public async Task GetFileName_RequiresSignIn()
+    {
+        var fileName = await _provider.GetFileNameAsync("1", CancellationToken);
+
+        Assert.Equal(ServiceErrors.SignInRequired, fileName.Error);
+    }
+
+    [Fact]
+    public async Task GetVpaxContent_IncludesStatistics()
+    {
+        await SignInAsync();
+
+        var content = await _provider.GetVpaxContentAsync(_handler.SemanticModels[0].Id, CancellationToken);
+
+        Assert.Same(_engineClient.VpaxContent.Value.DaxModel, content.Value.DaxModel);
+        Assert.Equal("GetVpaxContentWithStatisticsAsync", Assert.Single(_engineClient.Calls).Method);
+    }
+
+    [Theory]
+    [InlineData(0, "Granted")]
+    [InlineData(1, "XmlaNotSupported")]
+    public async Task ReadTables_UsesAccessOfUser(int index, string metadataAccess)
+    {
+        await SignInAsync();
+
+        var names = await ReadTableNamesAsync(_handler.SemanticModels[index].Id);
+
+        Assert.Equal(["Sales"], names.Value);
+        Assert.Equal(metadataAccess, Assert.Single(_engineClient.Calls).Model.MetadataAccess.ToString());
+    }
+
+    [Fact]
+    public async Task ReadTables_NeedsNoAccessToDefinition()
+    {
+        await SignInAsync();
+        _engineClient.VpaxContent = ServiceErrors.XmlaRefused();
+
+        var names = await ReadTableNamesAsync(_handler.SemanticModels[0].Id);
+
+        Assert.Equal(["Sales"], names.Value);
+        Assert.Equal(
+            [ServiceMetadataAccess.Granted, ServiceMetadataAccess.XmlaRefused],
+            _engineClient.Calls.Select(call => call.Model.MetadataAccess));
+    }
+
+    [Fact]
+    public async Task ReadTables_PreventsSignOutUntilItEnds()
+    {
+        await SignInAsync();
+        _engineClient.SlowTables = ["Sales"];
+        var id = _handler.SemanticModels[0].Id;
+        var reading = _provider.ReadTablesAsync<string>(id, ReadSales, CancellationToken);
+        await _engineClient.TableReadStarted.WaitAsync(TimeSpan.FromSeconds(10), CancellationToken);
+
+        var refused = await _signInManager.SignOutAsync(CancellationToken);
+        _engineClient.SlowTables = [];
+        await reading;
+        var accepted = await _signInManager.SignOutAsync(CancellationToken);
+
+        Assert.Equal(ServiceErrors.OperationInProgress, refused.Error);
+        Assert.True(accepted.IsSuccess);
+
+        static Result<string> ReadSales(TableReader reader)
+        {
+            var result = reader.ReadTable("Sales", maxRowCount: null, _ => 0);
+
+            return result.IsSuccess ? "Sales" : result.Error;
+        }
+    }
+
+    [Fact]
+    public async Task UpdateModel_ChangesModel()
+    {
+        await SignInAsync();
+
+        var name = await _provider.UpdateModelAsync<string>(
+            _handler.SemanticModels[0].Id,
+            model => model.Tables["Sales"].Measures["Total Amount"].Expression = "1",
+            CancellationToken);
+
+        Assert.Equal("1", name.Value);
+        Assert.Equal("1", _engineClient.Measures["Total Amount"].Expression);
+    }
+
+    private Task<Result<string[]>> ReadTableNamesAsync(string id)
+    {
+        return _provider.ReadTablesAsync<string[]>(id, tables => tables.TableNames.ToArray(), CancellationToken);
     }
 
     private async Task SignInAsync()

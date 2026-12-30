@@ -22,6 +22,8 @@ export const signInRequiredProblem = "https://docs.sqlbi.com/bravo/problems/powe
 
 // The localized message for each type of problem that the API reports.
 const problemMessages: Dic<strings> = {
+    "https://docs.sqlbi.com/bravo/problems/analysis-services/data-changed": strings.errorAnalysisServicesDataChanged,
+    "https://docs.sqlbi.com/bravo/problems/analysis-services/query-failed": strings.errorAnalysisServicesQueryFailed,
     "https://docs.sqlbi.com/bravo/problems/analysis-services/update-unconfirmed": strings.errorAnalysisServicesUpdateUnconfirmed,
     "https://docs.sqlbi.com/bravo/problems/export-data/file-name-too-long": strings.errorExportDataFileNameTooLong,
     "https://docs.sqlbi.com/bravo/problems/export-data/tables-not-found": strings.errorExportDataTablesNotFound,
@@ -45,7 +47,6 @@ const problemMessages: Dic<strings> = {
     "https://docs.sqlbi.com/bravo/problems/policies/invalid-discovery-address": strings.errorPoliciesInvalidDiscoveryAddress,
     "https://docs.sqlbi.com/bravo/problems/policies/read-failed": strings.errorPoliciesReadFailed,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/connection-failed": strings.errorReportConnectionUnsupportedConnectionException,
-    "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/data-changed": strings.errorReportDataChanged,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/live-connection": strings.errorReportLiveConnection,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/not-installed": strings.errorReportNotInstalled,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/not-ready": strings.errorReportConnectionUnsupportedProcessNotReady,
@@ -53,7 +54,6 @@ const problemMessages: Dic<strings> = {
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/open-failed": strings.errorReportOpenFailed,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/open-timed-out": strings.errorReportOpenTimedOut,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/preview-failed": strings.errorReportPreviewFailed,
-    "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/query-failed": strings.errorReportQueryFailed,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/read-failed": strings.errorReportReadFailed,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/report-closed": strings.errorReportClosed,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/update-failed": strings.errorTOMDatabaseUpdateFailed,

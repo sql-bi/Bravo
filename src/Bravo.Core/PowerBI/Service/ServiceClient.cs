@@ -301,6 +301,7 @@ internal sealed class ServiceClient(HttpClient httpClient, ApplicationPolicies p
                 Model.DisplayName,
                 Workspace.Name,
                 GetMetadataAccess(),
+                Workspace.IsXmlaEndpointReadOnly,
                 backendAddress);
         }
 
@@ -331,6 +332,8 @@ internal sealed class ServiceClient(HttpClient httpClient, ApplicationPolicies p
         public bool HasXmlaEndpoint => CapacitySkuTier != "SharedOnPremium" && Type != "MyFolder";
 
         public bool IsXmlaEndpointOff => XmlaEndpointSettings == 0;
+
+        public bool IsXmlaEndpointReadOnly => XmlaEndpointSettings == 1;
     }
 
     private sealed record WorkspaceModel(string DatabaseName, string DisplayName, int Permissions)

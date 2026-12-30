@@ -1,10 +1,10 @@
-﻿using Bravo.Platform.Windows.PowerBI.Desktop;
+﻿using Bravo.Core.AnalysisServices;
 using Microsoft.AnalysisServices.Tabular;
 using Xunit;
 
-namespace Bravo.Platform.Windows.Tests.PowerBI.Desktop;
+namespace Bravo.Core.Tests.AnalysisServices;
 
-public sealed class DesktopTableReaderTests
+public sealed class TabularTableReaderTests
 {
     [Fact]
     public void ReadTable_ReturnsErrorIfTableIsGone()
@@ -27,12 +27,12 @@ public sealed class DesktopTableReaderTests
                 },
             },
         };
-        var reader = new DesktopTableReader(database);
+        var reader = new TabularTableReader(database, batchSize: 1000);
 
         table.Name = "Orders";
         var result = reader.ReadTable("Sales", maxRowCount: null, _ => 0);
 
-        Assert.Equal("power-bi/desktop/data-changed", result.Error?.Code);
+        Assert.Equal("analysis-services/data-changed", result.Error?.Code);
         Assert.Equal("Table: Sales", result.Error?.Detail);
     }
 }

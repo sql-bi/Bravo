@@ -1,7 +1,11 @@
 ﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Bravo.Core.AnalysisServices;
 using Bravo.Core.DataModel;
+using Bravo.Core.Files;
+using Dax.Vpax.Tools;
+using TabularModel = Microsoft.AnalysisServices.Tabular.Model;
 
 namespace Bravo.Core.PowerBI.Service;
 
@@ -12,6 +16,7 @@ internal sealed class ServiceSemanticModelProvider(
     ServiceSignInManager signInManager,
     ServiceClient client,
     IServiceEngineClient engineClient)
+    : IModelProvider
 {
     private readonly ServiceClient _client = client;
     private readonly IServiceEngineClient _engineClient = engineClient;
@@ -32,25 +37,78 @@ internal sealed class ServiceSemanticModelProvider(
     /// </summary>
     public Task<Result<ServiceSemanticModelContent>> GetContentAsync(string id, CancellationToken cancellationToken)
     {
-        return RunAsync(operation => GetContentAsync(id, operation, cancellationToken), cancellationToken);
+        return RunAsync(
+            id,
+            (details, operation) => details.MetadataAccess == ServiceMetadataAccess.Granted
+                ? ReadDefinitionAsync(details, operation, cancellationToken)
+                : ReadTableListAsync(details, xmlaError: null, operation, cancellationToken),
+            cancellationToken);
     }
 
-    private async Task<Result<ServiceSemanticModelContent>> GetContentAsync(
-        string id,
-        ServiceOperation operation,
-        CancellationToken cancellationToken)
+    public Task<Result<string>> GetFileNameAsync(string id, CancellationToken cancellationToken)
     {
-        var details = await operation.CallAsync(
-            token => _client.GetSemanticModelDetailsAsync(id, operation.ClusterAddress, token, cancellationToken),
+        return RunAsync<string>(
+            id,
+            (details, _) => Task.FromResult<Result<string>>(FileName.Create(details.Name)),
             cancellationToken);
-        if (!details.IsSuccess)
-        {
-            return details.Error;
-        }
+    }
 
-        return details.Value.MetadataAccess == ServiceMetadataAccess.Granted
-            ? await ReadDefinitionAsync(details.Value, operation, cancellationToken)
-            : await ReadTablesAsync(details.Value, xmlaError: null, operation, cancellationToken);
+    public Task<Result<VpaxTools.VpaxContent>> GetVpaxContentAsync(string id, CancellationToken cancellationToken)
+    {
+        return RunAsync(
+            id,
+            (details, operation) =>
+                _engineClient.GetVpaxContentWithStatisticsAsync(details, operation, cancellationToken),
+            cancellationToken);
+    }
+
+    public Task<Result<T>> ReadTablesAsync<T>(
+        string id,
+        Func<TableReader, Result<T>> read,
+        CancellationToken cancellationToken)
+        where T : notnull
+    {
+        return RunAsync(id, ReadAsync, cancellationToken);
+
+        async Task<Result<T>> ReadAsync(ServiceSemanticModelDetails details, ServiceOperation operation)
+        {
+            var result = await _engineClient.ReadTablesAsync(details, read, operation, cancellationToken);
+
+            // The user may still be able to query the semantic model.
+            return GetDeniedAccess(result.Error) is { } deniedAccess
+                ? await _engineClient.ReadTablesAsync(
+                    details with { MetadataAccess = deniedAccess },
+                    read,
+                    operation,
+                    cancellationToken)
+                : result;
+        }
+    }
+
+    public Task<Result<T>> UpdateModelAsync<T>(
+        string id,
+        Func<TabularModel, Result<T>> update,
+        CancellationToken cancellationToken)
+        where T : notnull
+    {
+        return RunAsync(
+            id,
+            (details, operation) => _engineClient.UpdateModelAsync(details, update, operation, cancellationToken),
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Returns the kind of access that an error of the XMLA endpoint denies, or <see langword="null"/> for any other
+    /// error.
+    /// </summary>
+    private static ServiceMetadataAccess? GetDeniedAccess(Error? error)
+    {
+        return error?.Code switch
+        {
+            ServiceErrors.XmlaDisabledCode => ServiceMetadataAccess.XmlaDisabled,
+            ServiceErrors.XmlaRefusedCode => ServiceMetadataAccess.XmlaRefused,
+            _ => null,
+        };
     }
 
     /// <summary>
@@ -67,26 +125,25 @@ internal sealed class ServiceSemanticModelProvider(
         {
             var model = new Model(content.Value.DaxModel, content.Value.TomDatabase);
 
-            return new ServiceSemanticModelContent(details.Name, details.MetadataAccess, model, Tables: []);
+            return new ServiceSemanticModelContent(
+                details.Name,
+                details.WorkspaceName,
+                details.MetadataAccess,
+                details.IsReadOnly,
+                model,
+                Tables: []);
         }
 
-        ServiceMetadataAccess? deniedAccess = content.Error.Code switch
-        {
-            ServiceErrors.XmlaDisabledCode => ServiceMetadataAccess.XmlaDisabled,
-            ServiceErrors.XmlaRefusedCode => ServiceMetadataAccess.XmlaRefused,
-            _ => null,
-        };
-        if (deniedAccess is null)
-        {
-            return content.Error;
-        }
-
-        details = details with { MetadataAccess = deniedAccess.Value };
-
-        return await ReadTablesAsync(details, content.Error, operation, cancellationToken);
+        return GetDeniedAccess(content.Error) is { } deniedAccess
+            ? await ReadTableListAsync(
+                details with { MetadataAccess = deniedAccess },
+                content.Error,
+                operation,
+                cancellationToken)
+            : content.Error;
     }
 
-    private async Task<Result<ServiceSemanticModelContent>> ReadTablesAsync(
+    private async Task<Result<ServiceSemanticModelContent>> ReadTableListAsync(
         ServiceSemanticModelDetails details,
         Error? xmlaError,
         ServiceOperation operation,
@@ -97,11 +154,35 @@ internal sealed class ServiceSemanticModelProvider(
         return tables.IsSuccess
             ? new ServiceSemanticModelContent(
                 details.Name,
+                details.WorkspaceName,
                 details.MetadataAccess,
+                details.IsReadOnly,
                 Model: null,
                 tables.Value,
                 xmlaError)
             : tables.Error;
+    }
+
+    /// <summary>
+    /// Runs a function that uses a semantic model. It always asks the service for the model's details, because its
+    /// name, its workspace or what the user can do with it may have changed.
+    /// </summary>
+    private Task<Result<T>> RunAsync<T>(
+        string id,
+        Func<ServiceSemanticModelDetails, ServiceOperation, Task<Result<T>>> function,
+        CancellationToken cancellationToken)
+        where T : notnull
+    {
+        return RunAsync(FindModelAsync, cancellationToken);
+
+        async Task<Result<T>> FindModelAsync(ServiceOperation operation)
+        {
+            var details = await operation.CallAsync(
+                token => _client.GetSemanticModelDetailsAsync(id, operation.ClusterAddress, token, cancellationToken),
+                cancellationToken);
+
+            return details.IsSuccess ? await function(details.Value, operation) : details.Error;
+        }
     }
 
     private async Task<Result<T>> RunAsync<T>(

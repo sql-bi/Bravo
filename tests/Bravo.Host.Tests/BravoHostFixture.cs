@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Threading.Tasks;
 using Bravo.Core;
 using Bravo.Core.Files;
@@ -116,6 +117,18 @@ public sealed class BravoHostFixture : IAsyncLifetime
         await fixture.InitializeAsync();
 
         return fixture;
+    }
+
+    /// <summary>
+    /// Signs in to the fake Power BI service. The host needs a <see cref="FakeServiceAuthenticator"/>.
+    /// </summary>
+    internal async Task SignInAsync()
+    {
+        using var response = await Client.PostAsJsonAsync(
+            "/api/power-bi/service/account/sign-in",
+            new { email = "user@contoso.com", cloudName = "GlobalCloud" },
+            TestContext.Current.CancellationToken);
+        response.EnsureSuccessStatusCode();
     }
 
     /// <summary>

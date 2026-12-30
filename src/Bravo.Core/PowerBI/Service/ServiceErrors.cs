@@ -39,6 +39,21 @@ internal static class ServiceErrors
         new("power-bi/service/sign-in-timed-out", "The sign-in wasn't completed in time.");
 
     /// <summary>
+    /// Creates the error for an export that lasted longer than its token, over a connection that can't get a new one.
+    /// </summary>
+    /// <param name="error">The error that stopped the export.</param>
+    public static Error AccessExpired(Error error)
+    {
+        return new(
+            "power-bi/service/access-expired",
+            "The access to the semantic model expired before the end of the export.",
+            error.Exception)
+        {
+            Detail = error.Detail,
+        };
+    }
+
+    /// <summary>
     /// Creates the error for a service that refuses the account or its token.
     /// </summary>
     public static Error AccessDenied(Exception exception)
@@ -171,10 +186,19 @@ internal static class ServiceErrors
     }
 
     /// <summary>
+    /// Creates the error for changes that the service refuses, for example because the XMLA endpoint is read-only. The
+    /// exception's message gives the reason.
+    /// </summary>
+    public static Error UpdateFailed(Exception exception)
+    {
+        return new("power-bi/service/update-failed", "The Power BI service didn't accept the changes.", exception);
+    }
+
+    /// <summary>
     /// Creates the error for an XMLA endpoint that an administrator has turned off. Bravo can still read the tables
     /// without it.
     /// </summary>
-    public static Error XmlaDisabled(Exception exception)
+    public static Error XmlaDisabled(Exception? exception = null)
     {
         return new(XmlaDisabledCode, "The XMLA endpoint is turned off.", exception);
     }

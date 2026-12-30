@@ -157,6 +157,25 @@ public sealed class ServiceSemanticModelApiTests : IAsyncLifetime
         Assert.Empty(content["tables"]!.AsArray());
     }
 
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    public async Task Analyze_ReportsReadOnlyEndpoint(int xmlaSettings, bool isReadOnly)
+    {
+        _handler.SemanticModels =
+        [
+            new(ModelId, "Sales")
+            {
+                XmlaEndpointSettings = xmlaSettings,
+            },
+        ];
+
+        using var response = await AnalyzeAsync();
+
+        var content = await response.ReadJsonAsync();
+        Assert.Equal(isReadOnly, (bool)content["model"]!["isReadOnly"]!);
+    }
+
     [Fact]
     public async Task Analyze_ReturnsTablesWithoutAccessToDefinition()
     {
@@ -166,6 +185,7 @@ public sealed class ServiceSemanticModelApiTests : IAsyncLifetime
             """
             {
                 "name": "Budget",
+                "workspaceName": "Marketing",
                 "metadataAccess": "xmlaNotSupported",
                 "tables": [
                     { "name": "Sales", "rowCount": 12527442, "isDateTable": false, "hasColumns": true },

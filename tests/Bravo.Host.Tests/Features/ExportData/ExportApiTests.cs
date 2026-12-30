@@ -18,6 +18,12 @@ public sealed class ExportApiTests : IAsyncLifetime
 {
     private const string ReportPath = "/api/power-bi/desktop/reports/1000-50000";
 
+    // The user can read the definition of the first one, and only query the second one.
+    private const string SalesModelPath =
+        "/api/power-bi/service/semantic-models/11111111-0000-0000-0000-000000000000";
+    private const string BudgetModelPath =
+        "/api/power-bi/service/semantic-models/22222222-0000-0000-0000-000000000000";
+
     private static readonly DesktopInstance s_sales = new(100, 1000, 50000, "Sales");
 
     private readonly FakeDesktopEngineClient _engineClient = new();
@@ -25,7 +31,9 @@ public sealed class ExportApiTests : IAsyncLifetime
     private readonly FakeFilePicker _filePicker = new();
     private readonly TemporaryFolder _folder = new();
     private readonly FakeDesktopInstanceDiscovery _instanceDiscovery = new(s_sales);
+    private readonly FakeServiceEngineClient _serviceEngineClient = new();
     private BravoHostFixture _fixture = null!;
+    private string _modelPath = ReportPath;
 
     private string WorkbookPath => Path.Combine(_folder.Path, "Report.xlsx");
 
@@ -36,7 +44,9 @@ public sealed class ExportApiTests : IAsyncLifetime
             instanceDiscovery: _instanceDiscovery,
             engineClient: _engineClient,
             filePicker: _filePicker,
-            fileLauncher: _fileLauncher);
+            fileLauncher: _fileLauncher,
+            serviceAuthenticator: new FakeServiceAuthenticator(),
+            serviceEngineClient: _serviceEngineClient);
     }
 
     public async ValueTask DisposeAsync()
@@ -152,6 +162,49 @@ public sealed class ExportApiTests : IAsyncLifetime
         var problem = await response.ReadProblemAsync(HttpStatusCode.BadRequest);
         Assert.Equal("https://docs.sqlbi.com/bravo/problems/export-data/tables-not-found", problem.Type);
         Assert.Equal("'Old'", problem.Detail);
+        Assert.Equal(0, _filePicker.Count);
+    }
+
+    [Theory]
+    [InlineData(SalesModelPath, "Sales")]
+    [InlineData(BudgetModelPath, "Budget")]
+    public async Task ExcelExport_ExportsSemanticModel(string modelPath, string name)
+    {
+        await _fixture.SignInAsync();
+        _modelPath = modelPath;
+
+        var export = await CreateExcelExportAsync(includeSummary: false, "Sales");
+        using var response = await PostAsync($"/api/exports/{export["id"]}/run");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(name, _filePicker.SuggestedName);
+        Assert.Equal(["Sales"], SavedWorkbook.Open(WorkbookPath).Sheets.Select(sheet => sheet.Name));
+    }
+
+    [Fact]
+    public async Task CsvExport_ExportsSemanticModel()
+    {
+        await _fixture.SignInAsync();
+        _modelPath = BudgetModelPath;
+
+        var export = await CreateCsvExportAsync("Sales");
+        using var response = await PostAsync($"/api/exports/{export["id"]}/run");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.StartsWith("Amount|Order Date\r\n1|2024-01-02", _folder.ReadFile("Sales.csv"), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("csv-exports")]
+    [InlineData("excel-exports")]
+    public async Task CreateExport_ShowsNoDialogBeforeSignIn(string exports)
+    {
+        _modelPath = SalesModelPath;
+
+        using var response = await PostExportAsync(exports, "Sales");
+
+        var problem = await response.ReadProblemAsync(HttpStatusCode.BadRequest);
+        Assert.Equal("https://docs.sqlbi.com/bravo/problems/power-bi/service/sign-in-required", problem.Type);
         Assert.Equal(0, _filePicker.Count);
     }
 
@@ -300,7 +353,7 @@ public sealed class ExportApiTests : IAsyncLifetime
         };
 
         return _fixture.Client.PostAsJsonAsync(
-            $"{ReportPath}/csv-exports",
+            $"{_modelPath}/csv-exports",
             request,
             TestContext.Current.CancellationToken);
     }
@@ -317,7 +370,7 @@ public sealed class ExportApiTests : IAsyncLifetime
         };
 
         return _fixture.Client.PostAsJsonAsync(
-            $"{ReportPath}/excel-exports",
+            $"{_modelPath}/excel-exports",
             request,
             TestContext.Current.CancellationToken);
     }

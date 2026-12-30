@@ -3,21 +3,23 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using Bravo.Core.AnalysisServices;
 using Bravo.Core.Files;
-using Bravo.Core.PowerBI.Desktop;
+using Bravo.Core.PowerBI;
 
 namespace Bravo.Core.Features.ExportData;
 
 /// <summary>
-/// Exports tables of a report to the folder that the user picked, each one to a CSV file of its own. If the export
+/// Exports tables of a model to the folder that the user picked, each one to a CSV file of its own. If the export
 /// fails or is canceled, the files that are already complete stay.
 /// </summary>
 internal sealed class CsvExport(
-    string reportId,
+    IModelProvider modelProvider,
+    string modelId,
     IReadOnlyList<TableFile> files,
     SaveFolder folder,
     CsvOptions options)
-    : TableExport(reportId, [.. files.Select(file => file.TableName)])
+    : TableExport(modelProvider, modelId, [.. files.Select(file => file.TableName)])
 {
     private readonly IReadOnlyList<TableFile> _files = files;
     private readonly SaveFolder _folder = folder;
@@ -48,13 +50,13 @@ internal sealed class CsvExport(
     }
 
     protected override Result<ExportedTable[]> ExportTables(
-        IDesktopTableReader reader,
+        TableReader reader,
         CancellationToken cancellationToken)
     {
         return ExportEach(_files, reader, file => ExportTable(reader, file), cancellationToken);
     }
 
-    private Result<ExportedTable> ExportTable(IDesktopTableReader reader, TableFile file)
+    private Result<ExportedTable> ExportTable(TableReader reader, TableFile file)
     {
         var path = Path.Combine(_folder.Path, file.FileName);
         var overwrite = _folder.FilesToReplace.Contains(file.FileName);
@@ -89,7 +91,7 @@ internal sealed class CsvExport(
         }
     }
 
-    private Result<ExportedTable> WriteTable(IDesktopTableReader reader, string tableName, Stream stream)
+    private Result<ExportedTable> WriteTable(TableReader reader, string tableName, Stream stream)
     {
         using var writer = new CsvTableWriter(stream, tableName, _options);
 

@@ -10,12 +10,14 @@ namespace Bravo.Core.PowerBI.Service;
 /// <param name="Name">The current name of the semantic model.</param>
 /// <param name="WorkspaceName">The current name of the workspace.</param>
 /// <param name="MetadataAccess">Whether the user can read the definition of the model.</param>
+/// <param name="IsReadOnly">Whether the XMLA endpoint refuses every change, which is its default setting.</param>
 /// <param name="BackendAddress">The address of the service in the cloud of the account.</param>
 internal sealed record ServiceSemanticModelDetails(
     string Id,
     string Name,
     string WorkspaceName,
     ServiceMetadataAccess MetadataAccess,
+    bool IsReadOnly,
     Uri BackendAddress)
 {
     /// <summary>

@@ -5,7 +5,6 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using Bravo.Core;
 using Bravo.Core.Files;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Tests.Features.AnalyzeModel;
@@ -15,6 +14,7 @@ using Bravo.Tests.Shell;
 using Bravo.Tests.WebView;
 using Bravo.WebView;
 using Dax.Metadata;
+using Microsoft.AnalysisServices;
 using Xunit;
 using static Bravo.Tests.Features.ExportData.ExportDataPageExtensions;
 
@@ -423,17 +423,16 @@ public sealed class ExportDataPageTests : IAsyncLifetime
     [Fact]
     public Task ExportToCsv_ShowsWhichTableFailed() => RunCsvAsync(async webView =>
     {
-        var cause = new InvalidOperationException("The source doesn't answer.");
-        _engineClient.QueryFailures = new Dictionary<string, Error>
+        _engineClient.QueryFailures = new Dictionary<string, Exception>
         {
-            ["Sales"] = DesktopReportErrors.QueryFailed("Sales", cause),
+            ["Sales"] = new AmoException("The source doesn't answer."),
         };
         await webView.ClickTableAsync("R&D");
         await webView.ClickTableAsync("Sales");
         await ExportToCsvAsync(webView);
 
         Assert.Contains(
-            "Power BI Desktop could not read the data of a table.",
+            "The data of a table could not be read.",
             await webView.ReadTextAsync($"{ErrorPage} .message"));
         Assert.Equal(
             "Table: Sales\nThe source doesn't answer.\n1 of 2 tables was exported before this error. "

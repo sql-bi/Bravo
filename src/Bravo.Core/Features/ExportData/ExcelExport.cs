@@ -3,24 +3,26 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using Bravo.Core.AnalysisServices;
 using Bravo.Core.Files;
-using Bravo.Core.PowerBI.Desktop;
+using Bravo.Core.PowerBI;
 using LargeXlsx;
 
 namespace Bravo.Core.Features.ExportData;
 
 /// <summary>
-/// Exports tables of a report to the Excel workbook that the user picked, each one to a sheet of its own. The workbook
+/// Exports tables of a model to the Excel workbook that the user picked, each one to a sheet of its own. The workbook
 /// appears, or replaces the old one, only when it's complete.
 /// </summary>
 /// <param name="overwrite">Whether the user agreed to replace the file that was there.</param>
 internal sealed class ExcelExport(
-    string reportId,
+    IModelProvider modelProvider,
+    string modelId,
     IReadOnlyList<TableSheet> sheets,
     string path,
     bool overwrite,
     bool includeSummary)
-    : TableExport(reportId, [.. sheets.Select(sheet => sheet.TableName)])
+    : TableExport(modelProvider, modelId, [.. sheets.Select(sheet => sheet.TableName)])
 {
     private readonly bool _includeSummary = includeSummary;
     private readonly bool _overwrite = overwrite;
@@ -61,7 +63,7 @@ internal sealed class ExcelExport(
     }
 
     protected override Result<ExportedTable[]> ExportTables(
-        IDesktopTableReader reader,
+        TableReader reader,
         CancellationToken cancellationToken)
     {
         var folder = Path.GetDirectoryName(_path)!;
@@ -111,7 +113,7 @@ internal sealed class ExcelExport(
 
     private Result<ExportedTable[]> WriteWorkbook(
         Stream stream,
-        IDesktopTableReader reader,
+        TableReader reader,
         CancellationToken cancellationToken)
     {
         using var writer = new XlsxWriter(stream);
@@ -124,7 +126,7 @@ internal sealed class ExcelExport(
         return tables;
     }
 
-    private Result<ExportedTable> ExportTable(IDesktopTableReader reader, XlsxWriter writer, TableSheet sheet)
+    private Result<ExportedTable> ExportTable(TableReader reader, XlsxWriter writer, TableSheet sheet)
     {
         var tableWriter = new ExcelTableWriter(writer, sheet);
         var table = ReadTable(reader, sheet.TableName, MaxRowCount, tableWriter.WriteRows);
@@ -146,7 +148,7 @@ internal sealed class ExcelExport(
         };
     }
 
-    private Result<bool> HasMoreRows(IDesktopTableReader reader, ExportedTable table)
+    private Result<bool> HasMoreRows(TableReader reader, ExportedTable table)
     {
         if (table.RowCount < MaxRowCount)
         {

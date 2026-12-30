@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Bravo.Core.AnalysisServices;
 using Dax.Template.Model;
 using Dax.Vpax.Tools;
 using Model = Bravo.Core.DataModel.Model;
@@ -13,6 +14,7 @@ namespace Bravo.Core.PowerBI.Desktop;
 internal sealed class DesktopReportProvider(
     IDesktopEngineClient engineClient,
     IDesktopInstanceDiscovery instanceDiscovery)
+    : IModelProvider
 {
     private readonly IDesktopEngineClient _engineClient = engineClient;
     private readonly IDesktopInstanceDiscovery _instanceDiscovery = instanceDiscovery;
@@ -37,11 +39,14 @@ internal sealed class DesktopReportProvider(
     /// Returns the name of the report's file without its extension, or an empty string if Power BI Desktop doesn't show
     /// the name.
     /// </summary>
-    public Result<string> GetFileName(string reportId)
+    public Task<Result<string>> GetFileNameAsync(string reportId, CancellationToken cancellationToken)
     {
         var instance = FindInstance(reportId);
+        Result<string> fileName = instance is null
+            ? DesktopReportErrors.ReportClosed
+            : instance.Title.NameWithoutMarker;
 
-        return instance is null ? DesktopReportErrors.ReportClosed : instance.Title.NameWithoutMarker;
+        return Task.FromResult(fileName);
     }
 
     public async Task<Result<Model>> GetModelAsync(string reportId, CancellationToken cancellationToken)
@@ -63,10 +68,6 @@ internal sealed class DesktopReportProvider(
         return await Task.WhenAll(instances.Select(instance => GetReportAsync(instance, cancellationToken)));
     }
 
-    /// <summary>
-    /// Extracts what a VPAX file holds, including the statistics that come from querying the data. This can take
-    /// minutes.
-    /// </summary>
     public Task<Result<VpaxTools.VpaxContent>> GetVpaxContentAsync(
         string reportId,
         CancellationToken cancellationToken)
@@ -102,12 +103,9 @@ internal sealed class DesktopReportProvider(
             instance => _engineClient.ReadModelAsync(instance, read, cancellationToken));
     }
 
-    /// <summary>
-    /// Reads the data of the report. Large tables can take minutes, so let the user cancel it.
-    /// </summary>
     public Task<Result<T>> ReadTablesAsync<T>(
         string reportId,
-        Func<IDesktopTableReader, Result<T>> read,
+        Func<TableReader, Result<T>> read,
         CancellationToken cancellationToken)
         where T : notnull
     {
@@ -116,10 +114,6 @@ internal sealed class DesktopReportProvider(
             instance => _engineClient.ReadTablesAsync(instance, read, cancellationToken));
     }
 
-    /// <summary>
-    /// Updates the model of the report and saves all the changes in one transaction. If the update returns an error,
-    /// nothing is saved. This can take as long as a data refresh, so let the user cancel it.
-    /// </summary>
     public Task<Result<T>> UpdateModelAsync<T>(
         string reportId,
         Func<TabularModel, Result<T>> update,

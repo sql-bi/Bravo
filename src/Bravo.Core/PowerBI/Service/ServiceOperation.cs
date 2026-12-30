@@ -24,8 +24,8 @@ internal sealed class ServiceOperation(ServiceSignInManager signInManager, Uri c
     public bool IsDisposed => _isDisposed != 0;
 
     /// <summary>
-    /// Gets the error of the last call to <see cref="GetTokenAsync"/>, or <see langword="null"/> if it succeeded. A
-    /// library that requests a token while it's working doesn't report this error itself.
+    /// Gets the error of the last request for a token, or <see langword="null"/> if it succeeded. A library that
+    /// requests a token while it's working doesn't report this error itself.
     /// </summary>
     public Error? TokenError { get; private set; }
 
@@ -41,12 +41,24 @@ internal sealed class ServiceOperation(ServiceSignInManager signInManager, Uri c
     }
 
     /// <summary>
+    /// Returns a new token, even if the current one is still valid. A new token lasts at least an hour.
+    /// </summary>
+    public async Task<Result<ServiceToken>> RenewTokenAsync(CancellationToken cancellationToken)
+    {
+        var token = await _signInManager.GetTokenAsync(this, forceRefresh: true, cancellationToken);
+        TokenError = token.Error;
+
+        return token;
+    }
+
+    /// <summary>
     /// Returns a valid token to an Analysis Services client library, which requests it through a synchronous callback.
     /// If there's no valid token, this method throws, and <see cref="TokenError"/> gives the reason.
     /// </summary>
-    public AccessToken RenewAccessToken(CancellationToken cancellationToken)
+    public AccessToken GetAccessToken()
     {
-        var token = GetTokenAsync(cancellationToken).GetAwaiter().GetResult();
+        // The library also needs a token to cancel a query, after the caller has canceled everything else.
+        var token = GetTokenAsync(CancellationToken.None).GetAwaiter().GetResult();
 
         return token.Value.ToAccessToken();
     }
@@ -73,7 +85,7 @@ internal sealed class ServiceOperation(ServiceSignInManager signInManager, Uri c
             return result;
         }
 
-        token = await _signInManager.GetTokenAsync(this, forceRefresh: true, cancellationToken);
+        token = await RenewTokenAsync(cancellationToken);
 
         return token.IsSuccess ? await call(token.Value) : token.Error;
     }

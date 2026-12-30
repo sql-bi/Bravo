@@ -4,18 +4,20 @@ using System.Data;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Bravo.Core.AnalysisServices;
 using Bravo.Core.Files;
-using Bravo.Core.PowerBI.Desktop;
+using Bravo.Core.PowerBI;
 
 namespace Bravo.Core.Features.ExportData;
 
 /// <summary>
-/// Exports tables of a report. This is the base class for the exports to each format. Run an export only once.
+/// Exports tables of a model. This is the base class for the exports to each format. Run an export only once.
 /// </summary>
-internal abstract class TableExport(string reportId, IReadOnlyList<string> tableNames)
+internal abstract class TableExport(IModelProvider modelProvider, string modelId, IReadOnlyList<string> tableNames)
 {
     private readonly List<ExportedTable> _exportedTables = [];
-    private readonly string _reportId = reportId;
+    private readonly string _modelId = modelId;
+    private readonly IModelProvider _modelProvider = modelProvider;
     private readonly IReadOnlyList<string> _tableNames = tableNames;
     private volatile ExportedTable? _currentTable;
 
@@ -32,7 +34,7 @@ internal abstract class TableExport(string reportId, IReadOnlyList<string> table
     protected int ExportedCount => _exportedTables.Count;
 
     /// <summary>
-    /// Returns an error that names the tables that are no longer in the report, if any.
+    /// Returns an error that names the tables that are no longer in the model, if any.
     /// </summary>
     public static Result CheckTables(IEnumerable<string> tableNames, IEnumerable<string> allTableNames)
     {
@@ -49,16 +51,22 @@ internal abstract class TableExport(string reportId, IReadOnlyList<string> table
     /// <summary>
     /// Exports the tables one after the other, and stops at the first error.
     /// </summary>
-    public async Task<Result<ExportedTable[]>> RunAsync(
-        DesktopReportProvider reportProvider,
-        CancellationToken cancellationToken)
+    public async Task<Result<ExportedTable[]>> RunAsync(CancellationToken cancellationToken)
     {
-        var result = await reportProvider.ReadTablesAsync(
-            _reportId,
+        var result = await _modelProvider.ReadTablesAsync(
+            _modelId,
             reader => Run(reader, cancellationToken),
             cancellationToken);
 
-        return result.IsSuccess ? result : AddProgress(result.Error);
+        if (result.IsSuccess)
+        {
+            return result;
+        }
+
+        // The engine reports a canceled query as an error.
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return AddProgress(result.Error);
     }
 
     /// <summary>
@@ -67,12 +75,12 @@ internal abstract class TableExport(string reportId, IReadOnlyList<string> table
     protected abstract string DescribeProgress();
 
     /// <summary>
-    /// Exports the tables one by one and stops at the first error. Also returns an error if any of them was refreshed in
-    /// the meantime.
+    /// Exports the tables one by one and stops at the first error. Also returns an error if the data has changed in the
+    /// meantime.
     /// </summary>
     protected Result<ExportedTable[]> ExportEach<T>(
         IEnumerable<T> targets,
-        IDesktopTableReader reader,
+        TableReader reader,
         Func<T, Result<ExportedTable>> exportTable,
         CancellationToken cancellationToken)
     {
@@ -89,20 +97,20 @@ internal abstract class TableExport(string reportId, IReadOnlyList<string> table
         }
 
         // Each table is correct on its own, but tables read before and after a refresh don't match each other.
-        return reader.FindRefreshedTable(_tableNames) is { } refreshedTable
-            ? DesktopReportErrors.DataChanged(refreshedTable)
-            : _exportedTables.ToArray();
+        var check = reader.CheckForChanges(_tableNames);
+
+        return check.IsSuccess ? _exportedTables.ToArray() : check.Error;
     }
 
     protected abstract Result<ExportedTable[]> ExportTables(
-        IDesktopTableReader reader,
+        TableReader reader,
         CancellationToken cancellationToken);
 
     /// <summary>
     /// Reads a table in batches, and updates <see cref="CurrentTable"/> after each one.
     /// </summary>
     protected Result<ExportedTable> ReadTable(
-        IDesktopTableReader reader,
+        TableReader reader,
         string tableName,
         long? maxRowCount,
         Func<IDataReader, int> writeRows)
@@ -140,9 +148,9 @@ internal abstract class TableExport(string reportId, IReadOnlyList<string> table
         };
     }
 
-    private Result<ExportedTable[]> Run(IDesktopTableReader reader, CancellationToken cancellationToken)
+    private Result<ExportedTable[]> Run(TableReader reader, CancellationToken cancellationToken)
     {
-        // The report can change while the user answers the dialogs.
+        // The model can change while the user answers the dialogs.
         var check = CheckTables(_tableNames, reader.TableNames);
 
         return check.IsSuccess ? ExportTables(reader, cancellationToken) : check.Error;

@@ -40,6 +40,11 @@ internal sealed class FakeServiceAuthenticator : IServiceAuthenticator
     /// </summary>
     public Error? SilentError { get; set; }
 
+    /// <summary>
+    /// When the tokens expire.
+    /// </summary>
+    public DateTimeOffset TokenExpiration { get; set; } = DateTimeOffset.MaxValue;
+
     public IReadOnlyList<ServiceAuthenticationRequest> Requests => [.. _requests];
 
     public IReadOnlyList<ServiceAuthenticationRequest> SilentRequests => [.. _silentRequests];
@@ -93,7 +98,7 @@ internal sealed class FakeServiceAuthenticator : IServiceAuthenticator
 
     private ServiceAuthentication CreateAuthentication(string email, ServiceCloud cloud, int renewals)
     {
-        var token = new ServiceToken(GetAccessToken(email), DateTimeOffset.MaxValue, email, cloud);
+        var token = new ServiceToken(GetAccessToken(email), TokenExpiration, email, cloud);
         var tokenCache = Encoding.UTF8.GetBytes(GetRefreshToken(email, renewals));
 
         return new ServiceAuthentication(token, Name, tokenCache);

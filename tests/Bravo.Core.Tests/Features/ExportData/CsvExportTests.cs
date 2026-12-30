@@ -8,6 +8,7 @@ using Bravo.Core.Features.ExportData;
 using Bravo.Core.Files;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Tests.Shared;
+using Microsoft.AnalysisServices;
 using Xunit;
 
 namespace Bravo.Core.Tests.Features.ExportData;
@@ -101,10 +102,10 @@ public sealed class CsvExportTests : IDisposable
     [Fact]
     public async Task RunAsync_StopsAtFirstErrorAndSaysHowFarItGot()
     {
-        var cause = new InvalidOperationException("The source doesn't answer.");
-        _engineClient.QueryFailures = new Dictionary<string, Error>
+        var cause = new AmoException("The source doesn't answer.");
+        _engineClient.QueryFailures = new Dictionary<string, Exception>
         {
-            ["Products"] = DesktopReportErrors.QueryFailed("Products", cause),
+            ["Products"] = cause,
         };
         Write("Products.csv", "The old file");
         Write("Sales.csv", "The old file");
@@ -112,7 +113,7 @@ public sealed class CsvExportTests : IDisposable
 
         var tables = await RunAsync(CreateExport(["Customers", "Products", "Sales"], folder));
 
-        Assert.Equal("power-bi/desktop/query-failed", tables.Error?.Code);
+        Assert.Equal("analysis-services/query-failed", tables.Error?.Code);
         Assert.Equal(
             "Table: Products\nThe source doesn't answer.\n1 of 3 tables was exported before this error. "
                 + "The others were not exported.",
@@ -148,7 +149,7 @@ public sealed class CsvExportTests : IDisposable
 
         var tables = await RunAsync(CreateExport(["Customers", "Sales"]));
 
-        Assert.Equal("power-bi/desktop/data-changed", tables.Error?.Code);
+        Assert.Equal("analysis-services/data-changed", tables.Error?.Code);
         Assert.Equal(
             "Table: Customers\nAll the files were written, but some may contain older data than others.",
             tables.Error?.Detail);
@@ -181,9 +182,9 @@ public sealed class CsvExportTests : IDisposable
     public async Task RunAsync_SaysThatReportWasClosed()
     {
         _engineClient.SlowTables = ["Sales"];
-        _engineClient.QueryFailures = new Dictionary<string, Error>
+        _engineClient.QueryFailures = new Dictionary<string, Exception>
         {
-            ["Sales"] = DesktopReportErrors.QueryFailed("Sales", new InvalidOperationException("Lost")),
+            ["Sales"] = new AmoException("Lost"),
         };
         var export = RunAsync(CreateExport(["Sales"]));
         await WaitForReadAsync();
@@ -202,7 +203,7 @@ public sealed class CsvExportTests : IDisposable
         var export = CreateExport(["Customers", "Products"], new SaveFolder(_folder.Path, ["Products.csv"]));
         using var cancellation = new CancellationTokenSource();
         _engineClient.SlowTables = ["Products"];
-        var running = export.RunAsync(CreateReportProvider(), cancellation.Token);
+        var running = export.RunAsync(cancellation.Token);
         while (export.CurrentTable != new ExportedTable("Products", 1000))
         {
             await Task.Delay(TimeSpan.FromMilliseconds(10), TestContext.Current.CancellationToken);
@@ -228,7 +229,12 @@ public sealed class CsvExportTests : IDisposable
         var files = TableFile.Create(tableNames, [.. _engineClient.Tables.Select(table => table.TableName)]);
         var options = new CsvOptions(CsvEncoding.Utf8, Delimiter: ';', QuoteText: false);
 
-        return new CsvExport("1000-50000", files.Value, folder ?? new SaveFolder(_folder.Path, []), options);
+        return new CsvExport(
+            CreateReportProvider(),
+            "1000-50000",
+            files.Value,
+            folder ?? new SaveFolder(_folder.Path, []),
+            options);
     }
 
     private DesktopReportProvider CreateReportProvider()
@@ -236,9 +242,9 @@ public sealed class CsvExportTests : IDisposable
         return new DesktopReportProvider(_engineClient, _instanceDiscovery);
     }
 
-    private Task<Result<ExportedTable[]>> RunAsync(CsvExport export)
+    private static Task<Result<ExportedTable[]>> RunAsync(CsvExport export)
     {
-        return export.RunAsync(CreateReportProvider(), TestContext.Current.CancellationToken);
+        return export.RunAsync(TestContext.Current.CancellationToken);
     }
 
     private Task WaitForReadAsync()

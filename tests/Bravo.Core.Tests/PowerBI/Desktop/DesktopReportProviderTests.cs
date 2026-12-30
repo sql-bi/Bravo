@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Bravo.Core.AnalysisServices;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Tests.Shared;
 using Dax.Template;
@@ -102,17 +103,21 @@ public sealed class DesktopReportProviderTests
     [InlineData("Sales [Read-Only] - Power BI Desktop", "Sales")]
     [InlineData("Untitled - Power BI Desktop", "Untitled")]
     [InlineData("", "")]
-    public void GetFileName_ReturnsNameInTitle(string title, string fileName)
+    public async Task GetFileNameAsync_ReturnsNameInTitle(string title, string expected)
     {
         _instanceDiscovery.Instances = [new DesktopInstance(100, 1000, 50000, title)];
 
-        Assert.Equal(fileName, _provider.GetFileName("1000-50000").Value);
+        var fileName = await _provider.GetFileNameAsync("1000-50000", TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected, fileName.Value);
     }
 
     [Fact]
-    public void GetFileName_ReturnsReportClosedForUnknownReport()
+    public async Task GetFileNameAsync_ReturnsReportClosedForUnknownReport()
     {
-        Assert.Same(DesktopReportErrors.ReportClosed, _provider.GetFileName("1000-50001").Error);
+        var fileName = await _provider.GetFileNameAsync("1000-50001", TestContext.Current.CancellationToken);
+
+        Assert.Same(DesktopReportErrors.ReportClosed, fileName.Error);
     }
 
     [Fact]
@@ -330,7 +335,7 @@ public sealed class DesktopReportProviderTests
 
         public Task<Result<T>> ReadTablesAsync<T>(
             DesktopInstance instance,
-            Func<IDesktopTableReader, Result<T>> read,
+            Func<TableReader, Result<T>> read,
             CancellationToken cancellationToken)
             where T : notnull
         {

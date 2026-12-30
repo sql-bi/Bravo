@@ -5,8 +5,6 @@ using Bravo.Core;
 using Bravo.Core.AnalysisServices;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Core.Vpax;
-using Dax.Model.Extractor;
-using Dax.Model.Extractor.Data;
 using Dax.Template.Model;
 using Dax.Vpax.Tools;
 using Microsoft.AnalysisServices;
@@ -22,6 +20,8 @@ namespace Bravo.Platform.Windows.PowerBI.Desktop;
 /// </summary>
 internal sealed class DesktopEngineClient(ApplicationSession session) : IDesktopEngineClient
 {
+    private const int BatchSize = 10_000;
+
     private static readonly TimeSpan s_queryTimeout = TimeSpan.FromSeconds(2);
 
     private readonly ApplicationSession _session = session;
@@ -50,7 +50,7 @@ internal sealed class DesktopEngineClient(ApplicationSession session) : IDesktop
         // https://github.com/sql-bi/Bravo/issues/517
         return RunAsync<VpaxTools.VpaxContent>(
             instance,
-            database => ExtractVpaxContentWithStatistics(database),
+            database => VpaxContentExtractor.ExtractWithStatistics(database),
             Timeout.InfiniteTimeSpan,
             cancellationToken);
     }
@@ -86,7 +86,7 @@ internal sealed class DesktopEngineClient(ApplicationSession session) : IDesktop
 
     public Task<Result<T>> ReadTablesAsync<T>(
         DesktopInstance instance,
-        Func<IDesktopTableReader, Result<T>> read,
+        Func<TableReader, Result<T>> read,
         CancellationToken cancellationToken)
         where T : notnull
     {
@@ -97,7 +97,7 @@ internal sealed class DesktopEngineClient(ApplicationSession session) : IDesktop
                 // Closing the connection stops the query, and prevents the next one.
                 using var registration = cancellationToken.Register(database.Server.TryDisconnect);
 
-                return read(new DesktopTableReader(database));
+                return read(new TabularTableReader(database, BatchSize));
             },
             cancellationToken);
     }
@@ -127,24 +127,6 @@ internal sealed class DesktopEngineClient(ApplicationSession session) : IDesktop
         var databases = server.Databases;
 
         return databases.Count == 1 ? databases[0] : instance.GetMissingModelError(databases.Count);
-    }
-
-    private static VpaxTools.VpaxContent ExtractVpaxContentWithStatistics(Database database)
-    {
-        var content = VpaxContentExtractor.Extract(database);
-        using var connection = new TomConnection(database.Server, database.Name);
-        // Bravo 1.x adds the statistics with this method too. Its replacement opens its own connections, so canceling
-        // the extraction wouldn't stop it. The method is obsolete because of Direct Lake tables, which the engine of
-        // Power BI Desktop doesn't support.
-#pragma warning disable CS0618
-        StatExtractor.UpdateStatisticsModel(
-            content.DaxModel,
-            connection,
-            analyzeDirectQuery: true,
-            analyzeDirectLake: Dax.Metadata.DirectLakeExtractionMode.Full);
-#pragma warning restore CS0618
-
-        return content;
     }
 
     private Result<ModelChanges> PreviewModel(

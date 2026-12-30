@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Linq;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
@@ -22,6 +23,7 @@ public sealed class ServiceEngineClientTests : IDisposable
         "Sales",
         "Finance",
         ServiceMetadataAccess.Granted,
+        IsReadOnly: false,
         new Uri("https://api.example.invalid"));
 
     private readonly FakeServiceAuthenticator _authenticator = new();
@@ -96,10 +98,70 @@ public sealed class ServiceEngineClientTests : IDisposable
         AssertHasNoToken(content.Error);
     }
 
+    [Fact]
+    public async Task ReadTables_NeverPutsTokenInError()
+    {
+        using var operation = await StartOperationAsync();
+
+        var name = await ReadFirstTableNameAsync(ServiceMetadataAccess.XmlaNotSupported, operation);
+
+        AssertHasNoToken(name.Error);
+    }
+
+    [Fact]
+    public async Task ReadTables_StartsWithNewTokenIfConnectionCannotRenewIt()
+    {
+        using var operation = await StartOperationAsync();
+
+        await _client.GetTablesAsync(s_model, operation, CancellationToken);
+        await ReadFirstTableNameAsync(ServiceMetadataAccess.XmlaNotSupported, operation);
+
+        Assert.Equal([false, true], _authenticator.SilentRequests.Select(request => request.ForceRefresh));
+    }
+
+    [Fact]
+    public async Task ReadTables_SaysThatTokenExpired()
+    {
+        using var operation = await StartOperationAsync();
+        _authenticator.TokenExpiration = DateTimeOffset.UtcNow;
+
+        var name = await ReadFirstTableNameAsync(ServiceMetadataAccess.XmlaNotSupported, operation);
+
+        Assert.Equal("power-bi/service/access-expired", name.Error?.Code);
+        AssertHasNoToken(name.Error);
+    }
+
+    [Fact]
+    public async Task UpdateModel_RequiresAccessToDefinition()
+    {
+        using var operation = await StartOperationAsync();
+        var model = s_model with
+        {
+            MetadataAccess = ServiceMetadataAccess.XmlaNotSupported,
+        };
+
+        var name = await _client.UpdateModelAsync<string>(model, model => model.Name, operation, CancellationToken);
+
+        Assert.Equal("power-bi/service/xmla-refused", name.Error?.Code);
+        Assert.Empty(_authenticator.SilentRequests);
+    }
+
     private static void AssertHasNoToken(Error? error)
     {
         Assert.NotNull(error?.Exception);
         Assert.DoesNotContain(FakeServiceAuthenticator.GetAccessToken(Email), error.Exception.ToString());
+    }
+
+    private Task<Result<string>> ReadFirstTableNameAsync(
+        ServiceMetadataAccess metadataAccess,
+        ServiceOperation operation)
+    {
+        var model = s_model with
+        {
+            MetadataAccess = metadataAccess,
+        };
+
+        return _client.ReadTablesAsync<string>(model, tables => tables.TableNames[0], operation, CancellationToken);
     }
 
     private async Task<ServiceOperation> StartOperationAsync()

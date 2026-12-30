@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Bravo.Core.AnalysisServices;
 using Dax.Template.Model;
 using Dax.Vpax.Tools;
 using Model = Microsoft.AnalysisServices.Tabular.Model;
@@ -52,7 +53,7 @@ internal sealed class NullDesktopEngineClient : IDesktopEngineClient
 
     public Task<Result<T>> ReadTablesAsync<T>(
         DesktopInstance instance,
-        Func<IDesktopTableReader, Result<T>> read,
+        Func<TableReader, Result<T>> read,
         CancellationToken cancellationToken)
         where T : notnull
     {
