@@ -40,7 +40,8 @@ one that the report's `msmdsrv.exe` process listens on, and the name can be any 
 
 "Format Selected" on the Format DAX page and "Apply Changes" on the Manage Dates page change the open report,
 and Power BI Desktop can't undo it. Try them only on a report made for that, never on another one that is
-open: it may hold work that isn't saved.
+open: it may hold work that isn't saved. On a dataset of the Power BI service, "Format Selected" changes it
+at once for everyone who uses it, so try it only on a dataset made for that.
 
 A Debug build keeps the user's settings and the browser's data in `%LOCALAPPDATA%\Bravo.Development`. A
 Release build keeps them in `%LOCALAPPDATA%\Bravo`, the folder of the Bravo that may be installed on the
