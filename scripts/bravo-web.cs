@@ -64,6 +64,7 @@ internal static class Program
         builder.Services.AddSingleton<IBrowserLauncher, BrowserLauncher>();
         builder.Services.AddSingleton<IDaxFormatterClient, DaxFormatterClient>();
         builder.Services.AddSingleton<IFileLauncher, FileLauncher>();
+        builder.Services.AddSingleton<IServiceEngineClient, ServiceEngineClient>();
         // Shows what goes wrong, such as the exception behind a 500 response, without a line for every request.
         builder.Services.AddLogging(logging =>
         {

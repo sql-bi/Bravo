@@ -17,6 +17,7 @@ using Bravo.Tests.Shared;
 using Dax.Formatter;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http.Resilience;
 using Xunit;
 
 [assembly: AssemblyFixture(typeof(BravoHostFixture))]
@@ -43,6 +44,7 @@ public sealed class BravoHostFixture : IAsyncLifetime
         IBrowserLauncher? browserLauncher = null,
         IFileLauncher? fileLauncher = null,
         IServiceAuthenticator? serviceAuthenticator = null,
+        IServiceEngineClient? serviceEngineClient = null,
         FakeServiceHandler? serviceHandler = null,
         CommandLineArguments? arguments = null)
     {
@@ -62,8 +64,11 @@ public sealed class BravoHostFixture : IAsyncLifetime
         builder.Services.AddSingleton(instanceDiscovery ?? new NullDesktopInstanceDiscovery());
         builder.Services.AddSingleton<IServiceAccountProtector, NullServiceAccountProtector>();
         builder.Services.AddSingleton(serviceAuthenticator ?? new NullServiceAuthenticator());
+        builder.Services.AddSingleton(serviceEngineClient ?? new FakeServiceEngineClient());
         builder.Services.ConfigureHttpClientDefaults(
             client => client.ConfigurePrimaryHttpMessageHandler(() => serviceHandler ?? new FakeServiceHandler()));
+        // Retry requests as Bravo does, but without a delay.
+        builder.Services.PostConfigure<HttpRetryStrategyOptions>(retry => retry.Delay = TimeSpan.Zero);
         _host = builder.Build();
         Start(arguments ?? CommandLineArguments.None);
         ApiKey = options.ApiKey;
@@ -91,6 +96,7 @@ public sealed class BravoHostFixture : IAsyncLifetime
         IBrowserLauncher? browserLauncher = null,
         IFileLauncher? fileLauncher = null,
         IServiceAuthenticator? serviceAuthenticator = null,
+        IServiceEngineClient? serviceEngineClient = null,
         FakeServiceHandler? serviceHandler = null,
         CommandLineArguments? arguments = null)
     {
@@ -104,6 +110,7 @@ public sealed class BravoHostFixture : IAsyncLifetime
             browserLauncher,
             fileLauncher,
             serviceAuthenticator,
+            serviceEngineClient,
             serviceHandler,
             arguments);
         await fixture.InitializeAsync();

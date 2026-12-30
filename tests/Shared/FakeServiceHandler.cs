@@ -19,10 +19,13 @@ namespace Bravo.Tests.Shared;
 internal sealed class FakeServiceHandler : HttpMessageHandler
 {
     private const string ClientId = "desktop-app";
+    private const string ClusterHost = "cluster.example";
     private const string ClusterPath = "/spglobalservice/GetOrInsertClusterUrisByTenantlocation";
     private const string DiscoveryPath = "/environments/discover";
     private const string PhotoPath = "/powerbi/version/201606/resource/userPhoto/";
     private const string ResourceId = "https://resource.example/api";
+    private const string SemanticModelPath = "/metadata/v202601/models/";
+    private const string SemanticModelsPath = "/metadata/v202303/gallery/sharedDatasets";
     private const string SignInAddress = "https://sign-in.example/organizations";
 
     private readonly ConcurrentQueue<Request> _requests = new();
@@ -43,6 +46,23 @@ internal sealed class FakeServiceHandler : HttpMessageHandler
     public Func<HttpResponseMessage>? Discovery { get; set; }
 
     public Func<HttpResponseMessage>? Photo { get; set; }
+
+    public Func<HttpResponseMessage>? SemanticModel { get; set; }
+
+    public Func<HttpResponseMessage>? SemanticModelList { get; set; }
+
+    /// <summary>
+    /// The semantic models that every account can see.
+    /// </summary>
+    public SampleSemanticModel[] SemanticModels { get; set; } =
+    [
+        new("11111111-0000-0000-0000-000000000000", "Sales"),
+        new("22222222-0000-0000-0000-000000000000", "Budget")
+        {
+            WorkspaceName = "Marketing",
+            CapacitySkuTier = "SharedOnPremium",
+        },
+    ];
 
     /// <summary>
     /// The accounts whose discovery waits until a test removes them.
@@ -83,7 +103,25 @@ internal sealed class FakeServiceHandler : HttpMessageHandler
         return $"https://{cloudName.ToLowerInvariant()}.example";
     }
 
+    public static HttpResponseMessage CreateResponse<T>(T value)
+    {
+        return new HttpResponseMessage
+        {
+            Content = JsonContent.Create(value),
+        };
+    }
+
     protected override async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken)
+    {
+        var response = await GetResponseAsync(request, cancellationToken);
+        response.RequestMessage = request;
+
+        return response;
+    }
+
+    private async Task<HttpResponseMessage> GetResponseAsync(
         HttpRequestMessage request,
         CancellationToken cancellationToken)
     {
@@ -100,7 +138,7 @@ internal sealed class FakeServiceHandler : HttpMessageHandler
 
         if (isBackend && address.AbsolutePath == ClusterPath)
         {
-            return Cluster?.Invoke() ?? CreateResponse(new { FixedClusterUri = "https://cluster.example/" });
+            return Cluster?.Invoke() ?? CreateResponse(new { FixedClusterUri = $"https://{ClusterHost}/" });
         }
 
         if (isBackend && address.AbsolutePath == PhotoPath)
@@ -108,15 +146,20 @@ internal sealed class FakeServiceHandler : HttpMessageHandler
             return Photo?.Invoke() ?? CreatePhotoResponse();
         }
 
-        throw new InvalidOperationException($"No test expects a request to {address}.");
-    }
-
-    private static HttpResponseMessage CreateResponse<T>(T value)
-    {
-        return new HttpResponseMessage
+        if (address.Host == ClusterHost && address.AbsolutePath == SemanticModelsPath)
         {
-            Content = JsonContent.Create(value),
-        };
+            return SemanticModelList?.Invoke()
+                ?? CreateResponse(SemanticModels.Select(model => model.CreateListElement()));
+        }
+
+        if (address.Host == ClusterHost && address.AbsolutePath.StartsWith(SemanticModelPath, StringComparison.Ordinal))
+        {
+            var id = Uri.UnescapeDataString(address.Segments[4].TrimEnd('/'));
+
+            return SemanticModel?.Invoke() ?? CreateSemanticModelResponse(id);
+        }
+
+        throw new InvalidOperationException($"No test expects a request to {address}.");
     }
 
     private static object CreateEnvironment(string cloudName)
@@ -141,6 +184,13 @@ internal sealed class FakeServiceHandler : HttpMessageHandler
         {
             return new { name, endpoint, resourceId };
         }
+    }
+
+    private HttpResponseMessage CreateSemanticModelResponse(string id)
+    {
+        return SemanticModels.FirstOrDefault(model => model.Id == id) is { } model
+            ? CreateResponse(model.CreateDetails())
+            : new HttpResponseMessage(HttpStatusCode.NotFound);
     }
 
     private async Task<HttpResponseMessage> DiscoverAsync(string email, CancellationToken cancellationToken)

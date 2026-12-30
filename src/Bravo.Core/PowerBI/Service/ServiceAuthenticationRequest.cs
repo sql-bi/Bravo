@@ -8,8 +8,12 @@
 /// <param name="TokenCache">
 /// The token cache of the previous authentication for the same account, or an empty array.
 /// </param>
+/// <param name="ForceRefresh">
+/// Whether to ask Microsoft for a new token even if the previous one hasn't expired, because the service refused it.
+/// </param>
 internal sealed record ServiceAuthenticationRequest(
     ServiceCloud Cloud,
     string Email,
     bool UseSystemBrowser,
-    byte[] TokenCache);
+    byte[] TokenCache,
+    bool ForceRefresh = false);

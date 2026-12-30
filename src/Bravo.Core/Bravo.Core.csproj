@@ -11,6 +11,7 @@
   <ItemGroup>
     <PackageReference Include="CsvHelper" />
     <PackageReference Include="Dax.Formatter" />
+    <PackageReference Include="Dax.Model.Extractor" />
     <PackageReference Include="Dax.Template" />
     <PackageReference Include="Dax.Vpax" />
     <PackageReference Include="Dax.Vpax.Obfuscator" />
@@ -18,6 +19,7 @@
     <PackageReference Include="Microsoft.Extensions.Options" />
     <PackageReference Include="Microsoft.Identity.Client" />
     <PackageReference Include="Microsoft.Identity.Client.Broker" />
+    <PackageReference Include="Polly.Core" />
     <PackageReference Include="System.CommandLine" />
   </ItemGroup>
 

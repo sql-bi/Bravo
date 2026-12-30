@@ -120,7 +120,7 @@ public sealed class ServiceSignInManagerTests : IDisposable
 
         Assert.Equal(useSystemBrowser, Assert.Single(_authenticator.Requests).UseSystemBrowser);
         // The token is renewed in the same way.
-        await manager.GetTokenAsync(CancellationToken);
+        await GetTokenAsync(manager);
         Assert.Equal(useSystemBrowser, Assert.Single(_authenticator.SilentRequests).UseSystemBrowser);
     }
 
@@ -307,6 +307,24 @@ public sealed class ServiceSignInManagerTests : IDisposable
     }
 
     [Fact]
+    public async Task StartOperation_RestoresAccountAfterOfflineStart()
+    {
+        await CreateManager().SignInAsync(Email, Cloud, CancellationToken);
+        _authenticator.SilentError = ServiceErrors.NotConnected(new HttpRequestException());
+        var nextManager = CreateManager();
+        await nextManager.GetSessionAsync(CancellationToken);
+
+        var offline = await nextManager.StartOperationAsync(CancellationToken);
+        _authenticator.SilentError = null;
+        var online = await nextManager.StartOperationAsync(CancellationToken);
+
+        // Only the connection was missing, so the user doesn't have to sign in again.
+        Assert.Equal("power-bi/service/not-connected", offline.Error?.Code);
+        Assert.True(online.IsSuccess);
+        Assert.Single(_authenticator.Requests);
+    }
+
+    [Fact]
     public async Task GetSession_TriesAgainAfterPageReload()
     {
         await CreateManager().SignInAsync(Email, Cloud, CancellationToken);
@@ -370,7 +388,7 @@ public sealed class ServiceSignInManagerTests : IDisposable
         Assert.Empty(_folder.GetFileNames());
         Assert.Null(await manager.GetSessionAsync(CancellationToken));
         Assert.Null(await manager.GetPhotoAsync(CancellationToken));
-        Assert.Equal(ServiceErrors.SignInRequired, (await manager.GetTokenAsync(CancellationToken)).Error);
+        Assert.Equal(ServiceErrors.SignInRequired, (await GetTokenAsync(manager)).Error);
         // Even the next sign-in with the same account starts from nothing.
         await manager.SignInAsync(Email, Cloud, CancellationToken);
         Assert.Empty(_authenticator.Requests[^1].TokenCache);
@@ -401,7 +419,7 @@ public sealed class ServiceSignInManagerTests : IDisposable
         var manager = CreateManager();
         await manager.SignInAsync(Email, Cloud, CancellationToken);
 
-        var token = await manager.GetTokenAsync(CancellationToken);
+        var token = await GetTokenAsync(manager);
 
         Assert.Equal(FakeServiceAuthenticator.GetAccessToken(Email), token.Value.Value);
         Assert.Equal(Cloud, token.Value.Cloud.Name);
@@ -415,12 +433,12 @@ public sealed class ServiceSignInManagerTests : IDisposable
         await manager.SignInAsync(Email, Cloud, CancellationToken);
         _authenticator.SilentError = ServiceErrors.NotConnected(new HttpRequestException());
 
-        var token = await manager.GetTokenAsync(CancellationToken);
+        var token = await GetTokenAsync(manager);
 
         Assert.Equal("power-bi/service/not-connected", token.Error?.Code);
         Assert.True((await manager.GetSessionAsync(CancellationToken))?.IsSignedIn);
         _authenticator.SilentError = null;
-        Assert.True((await manager.GetTokenAsync(CancellationToken)).IsSuccess);
+        Assert.True((await GetTokenAsync(manager)).IsSuccess);
         Assert.Single(_authenticator.Requests);
     }
 
@@ -431,7 +449,7 @@ public sealed class ServiceSignInManagerTests : IDisposable
         await manager.SignInAsync(Email, Cloud, CancellationToken);
         _authenticator.SilentError = ServiceErrors.SignInRequired;
 
-        var token = await manager.GetTokenAsync(CancellationToken);
+        var token = await GetTokenAsync(manager);
 
         Assert.Equal(ServiceErrors.SignInRequired, token.Error);
         var session = await manager.GetSessionAsync(CancellationToken);
@@ -446,10 +464,10 @@ public sealed class ServiceSignInManagerTests : IDisposable
         var manager = CreateManager();
         await manager.SignInAsync(Email, Cloud, CancellationToken);
 
-        await manager.GetTokenAsync(CancellationToken);
+        await GetTokenAsync(manager);
 
         Assert.Equal(FakeServiceAuthenticator.GetRefreshToken(Email, renewals: 1), ReadRefreshToken());
-        await manager.GetTokenAsync(CancellationToken);
+        await GetTokenAsync(manager);
         Assert.Equal(FakeServiceAuthenticator.GetRefreshToken(Email, renewals: 2), ReadRefreshToken());
         Assert.Equal(
             FakeServiceAuthenticator.GetRefreshToken(Email, renewals: 1),
@@ -529,6 +547,82 @@ public sealed class ServiceSignInManagerTests : IDisposable
 
         Assert.Null(await photo);
         Assert.Empty(_folder.GetFileNames());
+    }
+
+    [Fact]
+    public async Task StartOperation_RequiresSignIn()
+    {
+        var manager = CreateManager();
+
+        var operation = await manager.StartOperationAsync(CancellationToken);
+
+        Assert.Equal(ServiceErrors.SignInRequired, operation.Error);
+        Assert.True((await manager.SignOutAsync(CancellationToken)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task StartOperation_LocksAccountUntilLastOperationEnds()
+    {
+        var manager = CreateManager();
+        await manager.SignInAsync(Email, Cloud, CancellationToken);
+        var first = (await manager.StartOperationAsync(CancellationToken)).Value;
+        var second = (await manager.StartOperationAsync(CancellationToken)).Value;
+
+        var signOut = await manager.SignOutAsync(CancellationToken);
+        var signIn = await manager.SignInAsync(OtherEmail, Cloud, CancellationToken);
+
+        Assert.Equal(ServiceErrors.OperationInProgress, signOut.Error);
+        Assert.Equal(ServiceErrors.OperationInProgress, signIn.Error);
+        // Bravo doesn't even show the sign-in window for the other account.
+        Assert.Single(_authenticator.Requests);
+        Assert.Equal(Email, (await manager.GetSessionAsync(CancellationToken))?.Account.Email);
+
+        first.Dispose();
+        first.Dispose();
+        Assert.False((await manager.SignOutAsync(CancellationToken)).IsSuccess);
+        second.Dispose();
+        Assert.True((await manager.SignOutAsync(CancellationToken)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task StartOperation_LetsSameAccountSignInAgain()
+    {
+        var manager = CreateManager();
+        await manager.SignInAsync(Email, Cloud, CancellationToken);
+        using var operation = (await manager.StartOperationAsync(CancellationToken)).Value;
+
+        var sameAccount = await manager.SignInAsync(Email.ToUpperInvariant(), Cloud, CancellationToken);
+        _authenticator.ChosenEmail = OtherEmail;
+        var chosenAccount = await manager.SignInAsync(Email, Cloud, CancellationToken);
+
+        Assert.True(sameAccount.IsSuccess);
+        Assert.Equal(ServiceErrors.OperationInProgress, chosenAccount.Error);
+        Assert.Equal(Email.ToUpperInvariant(), AccountFile.Read()?.Email);
+    }
+
+    [Fact]
+    public async Task GetToken_ThrowsAfterOperationEnds()
+    {
+        var manager = CreateManager();
+        await manager.SignInAsync(Email, Cloud, CancellationToken);
+        var operation = (await manager.StartOperationAsync(CancellationToken)).Value;
+        operation.Dispose();
+        await manager.SignInAsync(OtherEmail, Cloud, CancellationToken);
+
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => operation.GetTokenAsync(CancellationToken));
+    }
+
+    private static async Task<Result<ServiceToken>> GetTokenAsync(ServiceSignInManager manager)
+    {
+        var start = await manager.StartOperationAsync(CancellationToken);
+        if (!start.IsSuccess)
+        {
+            return start.Error;
+        }
+
+        using var operation = start.Value;
+
+        return await operation.GetTokenAsync(CancellationToken);
     }
 
     private ServiceSignInManager CreateManager(ApplicationPolicies? policies = null)

@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Bravo.Core;
 using Bravo.Core.PowerBI.Desktop;
+using Bravo.Core.Vpax;
 using Dax.Model.Extractor;
 using Dax.Model.Extractor.Data;
 using Dax.Template.Model;
@@ -20,10 +21,6 @@ namespace Bravo.Platform.Windows.PowerBI.Desktop;
 /// </summary>
 internal sealed class DesktopEngineClient : IDesktopEngineClient
 {
-    // A VPAX file records the application that extracted its model.
-    private const string ExtractorName = "Bravo";
-    private const string ExtractorVersion = ThisAssembly.NuGetPackageVersion;
-
     private static readonly TimeSpan s_queryTimeout = TimeSpan.FromSeconds(2);
 
     /// <summary>
@@ -37,7 +34,7 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
     {
         return RunAsync<VpaxTools.VpaxContent>(
             instance,
-            database => ExtractVpaxContent(database),
+            database => VpaxContentExtractor.Extract(database),
             ExtractionTimeout,
             cancellationToken);
     }
@@ -133,29 +130,9 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
             cancellationToken);
     }
 
-    private static VpaxTools.VpaxContent ExtractVpaxContent(Database database)
-    {
-        // The first call reads the structure of the model, and the second one adds the sizes and the cardinalities.
-        var daxModel = TomExtractor.GetDaxModel(database.Model, ExtractorName, ExtractorVersion);
-        using var connection = new TomConnection(database.Server, database.Name);
-        DmvExtractor.PopulateFromDmv(
-            daxModel,
-            connection,
-            database.Server.Name,
-            database.Name,
-            ExtractorName,
-            ExtractorVersion);
-
-        return new VpaxTools.VpaxContent
-        {
-            DaxModel = daxModel,
-            TomDatabase = database,
-        };
-    }
-
     private static VpaxTools.VpaxContent ExtractVpaxContentWithStatistics(Database database)
     {
-        var content = ExtractVpaxContent(database);
+        var content = VpaxContentExtractor.Extract(database);
         using var connection = new TomConnection(database.Server, database.Name);
         // Bravo 1.x adds the statistics with this method too. Its replacement opens its own connections, so canceling
         // the extraction wouldn't stop it. The method is obsolete because of Direct Lake tables, which the engine of

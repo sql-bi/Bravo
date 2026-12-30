@@ -2,6 +2,7 @@
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Threading;
 using System.Threading.Tasks;
 using Bravo.Core.Policies;
@@ -15,6 +16,9 @@ public sealed class ServiceClientTests : IDisposable
 {
     private const string Email = "user@contoso.com";
 
+    private static readonly Uri s_clusterAddress = new("https://cluster.example/");
+    private static readonly ServiceToken s_token = CreateToken(FakeServiceHandler.CreateCloud("GlobalCloud"));
+
     private readonly ServiceClient _client;
     private readonly FakeServiceHandler _handler = new();
     private readonly HttpClient _httpClient;
@@ -26,7 +30,8 @@ public sealed class ServiceClientTests : IDisposable
     }
 
     /// <summary>
-    /// Gets what a call can throw or answer, and the error that it becomes.
+    /// Gets the failures that a request can have, each with the code of the error that <see cref="ServiceClient"/>
+    /// returns.
     /// </summary>
     public static TheoryData<Func<HttpResponseMessage>, string> Failures => new()
     {
@@ -40,11 +45,14 @@ public sealed class ServiceClientTests : IDisposable
         },
         { () => new(HttpStatusCode.ProxyAuthenticationRequired), "proxy-authentication-required" },
         { () => throw new TaskCanceledException("Timeout", new TimeoutException()), "not-responding" },
-        { () => new(HttpStatusCode.Forbidden), "service-unavailable" },
+        { () => new(HttpStatusCode.Unauthorized), "access-denied" },
+        { () => new(HttpStatusCode.Forbidden), "access-denied" },
+        { () => new(HttpStatusCode.TooManyRequests), "service-unavailable" },
         { () => new(HttpStatusCode.InternalServerError), "service-unavailable" },
-        { () => CreateResponse("<html>Sign in to the Wi-Fi</html>"), "service-unavailable" },
-        { () => CreateResponse("null"), "service-unavailable" },
-        { () => CreateResponse("""{ "environments": [{ "cloudName": "GlobalCloud" }] }"""), "service-unavailable" },
+        { () => CreateResponse("<html>Sign in to the Wi-Fi</html>"), "unexpected-response" },
+        { () => CreateResponse("null"), "unexpected-response" },
+        { () => CreateResponseWithUnknownCharacterSet(HttpStatusCode.OK), "unexpected-response" },
+        { () => CreateResponseWithUnknownCharacterSet(HttpStatusCode.Forbidden), "access-denied" },
     };
 
     public void Dispose()
@@ -161,6 +169,29 @@ public sealed class ServiceClientTests : IDisposable
         Assert.Equal($"power-bi/service/{code}", clouds.Error?.Code);
     }
 
+    [Theory]
+    [InlineData("""{ "environments": [{ "cloudName": "GlobalCloud" }] }""")]
+    [InlineData("""{ "environments": [{ "clients": [], "services": [] }] }""")]
+    public async Task DiscoverClouds_ReportsIncompleteCloud(string json)
+    {
+        _handler.Discovery = () => CreateResponse(json);
+
+        var clouds = await _client.DiscoverCloudsAsync(Email, CancellationToken.None);
+
+        Assert.Equal("power-bi/service/unexpected-response", clouds.Error?.Code);
+    }
+
+    [Fact]
+    public async Task DiscoverClouds_NeverPutsEmailInError()
+    {
+        _handler.Discovery = () => new HttpResponseMessage(HttpStatusCode.InternalServerError);
+
+        var clouds = await _client.DiscoverCloudsAsync(Email, CancellationToken.None);
+
+        Assert.Contains("POST /powerbi/globalservice/v202408/environments/discover", clouds.Error?.Detail);
+        Assert.DoesNotContain("contoso", clouds.Error?.Exception?.ToString());
+    }
+
     [Fact]
     public async Task GetClusterAddress_SendsTokenToCloudOfAccount()
     {
@@ -215,7 +246,7 @@ public sealed class ServiceClientTests : IDisposable
 
         var clouds = await _client.DiscoverCloudsAsync(Email, CancellationToken.None);
 
-        Assert.Equal("power-bi/service/service-unavailable", clouds.Error?.Code);
+        Assert.Equal("power-bi/service/unexpected-response", clouds.Error?.Code);
     }
 
     [Theory]
@@ -230,7 +261,7 @@ public sealed class ServiceClientTests : IDisposable
 
         var address = await _client.GetClusterAddressAsync(CreateToken(clouds.Value[0]), CancellationToken.None);
 
-        Assert.Equal("power-bi/service/service-unavailable", address.Error?.Code);
+        Assert.Equal("power-bi/service/unexpected-response", address.Error?.Code);
     }
 
     [Fact]
@@ -262,9 +293,230 @@ public sealed class ServiceClientTests : IDisposable
         Assert.Null(photo);
     }
 
+    [Fact]
+    public async Task GetSemanticModels_ReturnsModelsOfCluster()
+    {
+        _handler.SemanticModels =
+        [
+            new("1", "R&D <b>") { Stage = 2 },
+            new("2", "Budget") { WorkspaceName = "Marketing", Stage = 1 },
+            new("3", "Legacy") { OnPremConnectionString = "Data Source=server;Initial Catalog=Legacy", Stage = 4 },
+        ];
+
+        var models = await GetSemanticModelsAsync();
+
+        ServiceSemanticModel[] expected =
+        [
+            new("1", "R&D <b>", "Finance", "Ada Rossi", ServiceEndorsement.Certified, IsOnPremises: false),
+            new("2", "Budget", "Marketing", "Ada Rossi", ServiceEndorsement.Promoted, IsOnPremises: false),
+            new("3", "Legacy", "Finance", "Ada Rossi", ServiceEndorsement.None, IsOnPremises: true),
+        ];
+        Assert.Equal(expected, models.Value);
+        var request = Assert.Single(_handler.Requests);
+        Assert.Equal(HttpMethod.Get, request.Method);
+        Assert.Equal("https://cluster.example/metadata/v202303/gallery/sharedDatasets", request.Address.AbsoluteUri);
+        Assert.Equal("Bearer token", request.Authorization);
+    }
+
+    [Fact]
+    public async Task GetSemanticModels_NeedsOnlyIdAndName()
+    {
+        _handler.SemanticModelList = () => CreateResponse(
+            """
+            [
+                { "model": { "dbName": "1", "displayName": "Sales" } },
+                {
+                    "workspaceName": "Finance",
+                    "galleryItem": null,
+                    "model": {
+                        "dbName": "2",
+                        "displayName": "Budget",
+                        "onPremModelConnectionString": "",
+                        "creatorUser": { "givenName": "Ada" }
+                    }
+                }
+            ]
+            """);
+
+        var models = await GetSemanticModelsAsync();
+
+        Assert.Equal([null, "Finance"], models.Value.Select(model => model.WorkspaceName));
+        Assert.Equal([null, "Ada"], models.Value.Select(model => model.Owner));
+        Assert.All(models.Value, model => Assert.Equal(ServiceEndorsement.None, model.Endorsement));
+        Assert.All(models.Value, model => Assert.False(model.IsOnPremises));
+    }
+
+    [Theory]
+    [InlineData("""{ "model": { "dbName": "2" } }""", "'displayName'")]
+    [InlineData("""{ "model": { "dbName": null, "displayName": "Budget" } }""", "'DbName'")]
+    [InlineData("""{ "workspaceName": "Finance" }""", "'model'")]
+    [InlineData("""{ "workspaceName": 5, "model": { "dbName": "3", "displayName": "Stock" } }""", "$[1].workspaceName")]
+    public async Task GetSemanticModels_ReportsInvalidField(string element, string field)
+    {
+        _handler.SemanticModelList = () => CreateResponse(
+            $$"""[{ "model": { "dbName": "1", "displayName": "Sales" } }, {{element}}]""");
+
+        var models = await GetSemanticModelsAsync();
+
+        Assert.Equal("power-bi/service/unexpected-response", models.Error?.Code);
+        Assert.Contains(field, models.Error?.Detail);
+        Assert.EndsWith("\nRequest: GET /metadata/v202303/gallery/sharedDatasets", models.Error?.Detail);
+    }
+
+    [Fact]
+    public async Task GetSemanticModels_ReadsThousandsOfModels()
+    {
+        var ids = Enumerable.Range(0, 5_000);
+        _handler.SemanticModels = [.. ids.Select(id => new SampleSemanticModel($"{id}", "Sales"))];
+
+        var models = await GetSemanticModelsAsync();
+
+        Assert.Equal(5_000, models.Value.Length);
+    }
+
+    [Theory]
+    [MemberData(nameof(Failures))]
+    public async Task GetSemanticModels_ReturnsReasonOfFailure(Func<HttpResponseMessage> response, string code)
+    {
+        _handler.SemanticModelList = response;
+
+        var models = await GetSemanticModelsAsync();
+
+        Assert.Equal($"power-bi/service/{code}", models.Error?.Code);
+    }
+
+    [Theory]
+    [InlineData("""{ "code": "PowerBINotAuthorizedException" }""", "PowerBINotAuthorizedException")]
+    [InlineData("""{ "error": { "code": "TokenExpired", "message": "ada@contoso.com" } }""", "TokenExpired")]
+    [InlineData("<html>Forbidden</html>", "none")]
+    [InlineData("", "none")]
+    public async Task GetSemanticModels_ReportsRequestAndErrorCode(string body, string errorCode)
+    {
+        _handler.SemanticModelList = () => new HttpResponseMessage(HttpStatusCode.Forbidden)
+        {
+            Content = new StringContent(body),
+        };
+
+        var models = await GetSemanticModelsAsync();
+
+        Assert.Equal(
+            $"Status: 403 Forbidden\nError code: {errorCode}\n"
+                + "Request: GET /metadata/v202303/gallery/sharedDatasets",
+            models.Error?.Detail);
+    }
+
+    [Fact]
+    public async Task GetSemanticModelDetails_ReturnsDetails()
+    {
+        var details = await GetSemanticModelDetailsAsync(_handler.SemanticModels[0].Id);
+
+        var expected = new ServiceSemanticModelDetails(
+            "11111111-0000-0000-0000-000000000000",
+            "Sales",
+            "Finance",
+            ServiceMetadataAccess.Granted,
+            new Uri("https://globalcloud.example"));
+        Assert.Equal(expected, details.Value);
+        Assert.Equal("Bearer token", Assert.Single(_handler.Requests).Authorization);
+    }
+
+    [Fact]
+    public async Task GetSemanticModelDetails_EscapesId()
+    {
+        _handler.SemanticModels = [new("a b/c", "Sales")];
+
+        var details = await GetSemanticModelDetailsAsync("a b/c");
+
+        Assert.Equal("a b/c", details.Value.Id);
+        Assert.Equal(
+            "https://cluster.example/metadata/v202601/models/a%20b%2Fc/workspaceandmodel",
+            Assert.Single(_handler.Requests).Address.AbsoluteUri);
+    }
+
+    [Theory]
+    [InlineData("Premium", "AppFolder", 2, 15, "Granted")]
+    [InlineData("Embedded", "AppFolder", 1, 11, "Granted")]
+    [InlineData("PremiumPerUser", "AppFolder", 2, 2, "Granted")]
+    [InlineData("DataCapacityTrial", "AppFolder", 2, 15, "Granted")]
+    // Microsoft may add a new kind of capacity.
+    [InlineData("SomethingNew", "AppFolder", 2, 15, "Granted")]
+    [InlineData("SharedOnPremium", "AppFolder", 2, 15, "XmlaNotSupported")]
+    [InlineData("DataCapacity", "MyFolder", 2, 15, "XmlaNotSupported")]
+    [InlineData("DataCapacity", "AppFolder", 0, 15, "XmlaDisabled")]
+    [InlineData("DataCapacity", "AppFolder", 2, 9, "WritePermissionRequired")]
+    public async Task GetSemanticModelDetails_ReturnsMetadataAccess(
+        string tier,
+        string workspaceType,
+        int xmlaSettings,
+        int permissions,
+        string metadataAccess)
+    {
+        _handler.SemanticModels =
+        [
+            new("1", "Sales")
+            {
+                CapacitySkuTier = tier,
+                WorkspaceType = workspaceType,
+                XmlaEndpointSettings = xmlaSettings,
+                Permissions = permissions,
+            },
+        ];
+
+        var details = await GetSemanticModelDetailsAsync("1");
+
+        Assert.Equal(metadataAccess, details.Value.MetadataAccess.ToString());
+    }
+
+    [Theory]
+    [MemberData(nameof(Failures))]
+    public async Task GetSemanticModelDetails_ReturnsReasonOfFailure(Func<HttpResponseMessage> response, string code)
+    {
+        _handler.SemanticModel = response;
+
+        var details = await GetSemanticModelDetailsAsync("1");
+
+        Assert.Equal($"power-bi/service/{code}", details.Error?.Code);
+    }
+
+    [Fact]
+    public async Task GetSemanticModelDetails_ReportsMissingField()
+    {
+        _handler.SemanticModel = () => CreateResponse(
+            """{ "model": { "databaseName": "1", "displayName": "Sales" }, "workspace": {} }""");
+
+        var details = await GetSemanticModelDetailsAsync("1");
+
+        Assert.Equal("power-bi/service/unexpected-response", details.Error?.Code);
+        Assert.Contains("'permissions'", details.Error?.Detail);
+    }
+
     private static ServiceToken CreateToken(ServiceCloud cloud, string email = Email)
     {
-        return new ServiceToken("token", email, cloud);
+        return new ServiceToken("token", DateTimeOffset.MaxValue, email, cloud);
+    }
+
+    private Task<Result<ServiceSemanticModel[]>> GetSemanticModelsAsync()
+    {
+        return _client.GetSemanticModelsAsync(s_clusterAddress, s_token, CancellationToken.None);
+    }
+
+    private Task<Result<ServiceSemanticModelDetails>> GetSemanticModelDetailsAsync(string id)
+    {
+        return _client.GetSemanticModelDetailsAsync(id, s_clusterAddress, s_token, CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Creates a response that .NET can't read, such as the page of a proxy server.
+    /// </summary>
+    private static HttpResponseMessage CreateResponseWithUnknownCharacterSet(HttpStatusCode statusCode)
+    {
+        var response = new HttpResponseMessage(statusCode)
+        {
+            Content = new StringContent("<html>Blocked</html>"),
+        };
+        response.Content.Headers.ContentType = MediaTypeHeaderValue.Parse("text/html; charset=windows-1252");
+
+        return response;
     }
 
     private static HttpResponseMessage CreateResponse(string content)

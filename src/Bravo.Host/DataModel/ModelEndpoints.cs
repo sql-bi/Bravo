@@ -1,6 +1,7 @@
 ﻿using System.Threading;
 using System.Threading.Tasks;
 using Bravo.Core.PowerBI.Desktop;
+using Bravo.Core.PowerBI.Service;
 using Bravo.Core.Vpax;
 using Bravo.Host.Diagnostics;
 using Microsoft.AspNetCore.Builder;
@@ -29,6 +30,7 @@ internal static class ModelEndpoints
     public static void MapModelEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost("/power-bi/desktop/reports/{reportId}/analyze", AnalyzeDesktopReportAsync);
+        endpoints.MapPost("/power-bi/service/semantic-models/{semanticModelId}/analyze", AnalyzeSemanticModelAsync);
         endpoints.MapPost("/vpax/analyze", AnalyzeVpax)
             // Antiforgery protects requests that a browser authenticates with its cookies. The API accepts only the key
             // in the Authorization header, which a page of another site can't send.
@@ -47,6 +49,17 @@ internal static class ModelEndpoints
         var result = await reportProvider.GetModelAsync(reportId, cancellationToken);
 
         return result.ToHttpResult(model => new ModelInfo(model));
+    }
+
+    private static async Task<Results<Ok<ServiceSemanticModelContentInfo>, ProblemHttpResult>>
+        AnalyzeSemanticModelAsync(
+            string semanticModelId,
+            ServiceSemanticModelProvider semanticModelProvider,
+            CancellationToken cancellationToken)
+    {
+        var result = await semanticModelProvider.GetContentAsync(semanticModelId, cancellationToken);
+
+        return result.ToHttpResult(content => new ServiceSemanticModelContentInfo(content));
     }
 
     private static Results<Ok<ModelInfo>, ProblemHttpResult> AnalyzeVpax(IFormFile file, IFormFile? dictionary)

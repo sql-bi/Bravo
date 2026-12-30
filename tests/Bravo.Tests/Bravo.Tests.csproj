@@ -33,9 +33,11 @@
     <Compile Include="..\Shared\FakeFilePicker.cs" Link="Shared\FakeFilePicker.cs" />
     <Compile Include="..\Shared\FakePolicyReader.cs" Link="Shared\FakePolicyReader.cs" />
     <Compile Include="..\Shared\FakeServiceAuthenticator.cs" Link="Shared\FakeServiceAuthenticator.cs" />
+    <Compile Include="..\Shared\FakeServiceEngineClient.cs" Link="Shared\FakeServiceEngineClient.cs" />
     <Compile Include="..\Shared\FakeServiceHandler.cs" Link="Shared\FakeServiceHandler.cs" />
     <Compile Include="..\Shared\SampleDateModel.cs" Link="Shared\SampleDateModel.cs" />
     <Compile Include="..\Shared\SampleDaxModel.cs" Link="Shared\SampleDaxModel.cs" />
+    <Compile Include="..\Shared\SampleSemanticModel.cs" Link="Shared\SampleSemanticModel.cs" />
     <Compile Include="..\Shared\SampleTable.cs" Link="Shared\SampleTable.cs" />
     <Compile Include="..\Shared\SampleVpaxFile.cs" Link="Shared\SampleVpaxFile.cs" />
     <Compile Include="..\Shared\SavedWorkbook.cs" Link="Shared\SavedWorkbook.cs" />

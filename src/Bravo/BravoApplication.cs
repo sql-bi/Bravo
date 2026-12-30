@@ -73,6 +73,7 @@ internal sealed class BravoApplication : IDisposable
         builder.Services.AddSingleton<IDaxFormatterClient, DaxFormatterClient>();
         builder.Services.AddSingleton<IFileLauncher, FileLauncher>();
         builder.Services.AddSingleton<IServiceAuthenticator, ServiceAuthenticator>();
+        builder.Services.AddSingleton<IServiceEngineClient, ServiceEngineClient>();
         builder.Services.AddWindowsPlatform();
         builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = s_shutdownTimeout);
 

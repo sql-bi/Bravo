@@ -103,7 +103,7 @@ internal sealed class ServiceAuthenticator(IOptions<ServiceAuthenticatorOptions>
         ServiceCloud cloud,
         TokenCacheData tokenCache)
     {
-        var token = new ServiceToken(result.AccessToken, result.Account.Username, cloud);
+        var token = new ServiceToken(result.AccessToken, result.ExpiresOn, result.Account.Username, cloud);
         var name = result.ClaimsPrincipal.FindFirst("name")?.Value ?? "";
 
         return new ServiceAuthentication(token, name, tokenCache.Data);
@@ -126,6 +126,7 @@ internal sealed class ServiceAuthenticator(IOptions<ServiceAuthenticatorOptions>
         var account = FindAccount(accounts, request.Email);
         // Without an account, this throws MsalUiRequiredException.
         var result = await application.AcquireTokenSilent(GetScopes(request.Cloud), account)
+            .WithForceRefresh(request.ForceRefresh)
             .ExecuteAsync(cancellationToken);
 
         return CreateAuthentication(result, request.Cloud, tokenCache);

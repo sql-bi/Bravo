@@ -2,6 +2,7 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Bravo.Core;
 using Bravo.Host.Application;
 using Bravo.Host.Authentication;
 using Bravo.Host.DataModel;
@@ -54,6 +55,7 @@ internal sealed class BravoHostBuilder
         // Expose the API key to the component responsible for launching the web UI.
         Services.AddSingleton(Options.Create(options));
         Services.AddSingleton(options.DataFolder);
+        Services.AddSingleton<ApplicationSession>();
         Services.AddSingleton<PickedFiles>();
         Services.AddExportData();
         Services.AddFormatDax();
@@ -90,6 +92,7 @@ internal sealed class BravoHostBuilder
         api.MapDesktopFileEndpoints();
         api.MapDesktopReportEndpoints();
         api.MapServiceAccountEndpoints();
+        api.MapServiceSemanticModelEndpoints();
         api.MapModelEndpoints();
         api.MapAnalyzeModelEndpoints();
         api.MapExportDataEndpoints();

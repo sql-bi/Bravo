@@ -3,6 +3,8 @@ using System.Net;
 using System.Net.Http;
 using System.Text.Json;
 using Bravo.Core.PowerBI.Service;
+using Microsoft.AnalysisServices;
+using Microsoft.AnalysisServices.AdomdClient;
 using Microsoft.Identity.Client;
 using Xunit;
 
@@ -57,6 +59,22 @@ public sealed class ServiceErrorsTests
         var error = ServiceErrors.AuthenticationFailed(new MsalUiRequiredException("invalid_grant", Reason));
 
         Assert.Equal(Reason, error.Detail);
+    }
+
+    [Theory]
+    [InlineData(typeof(ConnectionException), "connection-failed")]
+    [InlineData(typeof(AdomdConnectionException), "connection-failed")]
+    [InlineData(typeof(OperationCanceledException), "read-failed")]
+    [InlineData(typeof(InvalidOperationException), "read-failed")]
+    public void EngineFailed_DistinguishesConnectionErrors(Type exceptionType, string code)
+    {
+        // The constructors of the library's exceptions aren't public.
+        var exception = (Exception)Activator.CreateInstance(exceptionType, nonPublic: true)!;
+
+        var error = ServiceErrors.EngineFailed(exception);
+
+        Assert.Equal($"power-bi/service/{code}", error.Code);
+        Assert.Same(exception, error.Exception);
     }
 
     private static MsalServiceException CreateRetryableException(int statusCode)

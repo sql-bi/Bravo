@@ -5,10 +5,8 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Net.Mime;
 using System.Text;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Bravo.Core.Policies;
@@ -18,6 +16,10 @@ namespace Bravo.Core.PowerBI.Service;
 /// <summary>
 /// Calls the Power BI service.
 /// </summary>
+/// <remarks>
+/// Microsoft doesn't document these calls and can change them without notice, so <see cref="ServiceResponseReader"/>
+/// validates every response.
+/// </remarks>
 internal sealed class ServiceClient(HttpClient httpClient, ApplicationPolicies policies)
 {
     private static readonly Uri s_defaultDiscoveryAddress = new("https://api.powerbi.com");
@@ -51,16 +53,14 @@ internal sealed class ServiceClient(HttpClient httpClient, ApplicationPolicies p
             foreach (var version in s_discoveryVersions)
             {
                 var path = $"powerbi/globalservice/{version}/environments/discover?user={Uri.EscapeDataString(email)}";
-                using var response = await _httpClient.PostAsync(
-                    new Uri(DiscoveryAddress.Value, path),
-                    content: null,
-                    cancellationToken);
+                using var request = CreateRequest(HttpMethod.Post, DiscoveryAddress.Value, path);
+                using var response = await _httpClient.SendAsync(request, cancellationToken);
                 if (response.StatusCode == HttpStatusCode.NotFound)
                 {
                     continue;
                 }
 
-                var discovery = await ReadAsync<DiscoveryResponse>(response, cancellationToken);
+                var discovery = await ServiceResponseReader.ReadAsync<DiscoveryResponse>(response, cancellationToken);
                 var clouds = (discovery.Environments ?? [])
                     .Where(environment => !s_internalClouds.Contains(environment.CloudName))
                     .Select(environment => environment.ToServiceCloud())
@@ -81,11 +81,11 @@ internal sealed class ServiceClient(HttpClient httpClient, ApplicationPolicies p
         return RunAsync<Uri>(async () =>
         {
             const string Path = "spglobalservice/GetOrInsertClusterUrisByTenantlocation";
-            using var request = CreateRequest(HttpMethod.Put, Path, token);
+            using var request = CreateRequest(HttpMethod.Put, token.Cloud.BackendAddress, Path, token);
             request.Content = new StringContent("{}", Encoding.UTF8, MediaTypeNames.Application.Json);
 
             using var response = await _httpClient.SendAsync(request, cancellationToken);
-            var cluster = await ReadAsync<ClusterResponse>(response, cancellationToken);
+            var cluster = await ServiceResponseReader.ReadAsync<ClusterResponse>(response, cancellationToken);
 
             return cluster.FixedClusterUri is { IsHttps: true } address
                 ? address
@@ -102,10 +102,10 @@ internal sealed class ServiceClient(HttpClient httpClient, ApplicationPolicies p
         var result = await RunAsync<ServicePhoto>(async () =>
         {
             var path = $"powerbi/version/201606/resource/userPhoto/?userId={Uri.EscapeDataString(token.Email)}";
-            using var request = CreateRequest(HttpMethod.Get, path, token);
+            using var request = CreateRequest(HttpMethod.Get, token.Cloud.BackendAddress, path, token);
 
             using var response = await _httpClient.SendAsync(request, cancellationToken);
-            response.EnsureSuccessStatusCode();
+            await ServiceResponseReader.EnsureSuccessAsync(response, cancellationToken);
             var contentType = response.Content.Headers.ContentType?.MediaType;
             if (contentType is null || !contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
             {
@@ -119,26 +119,76 @@ internal sealed class ServiceClient(HttpClient httpClient, ApplicationPolicies p
     }
 
     /// <summary>
-    /// Creates a request to the cloud that the token belongs to. Never put a token in the client's default headers,
-    /// which go to every cloud.
+    /// Returns the semantic models that the user can see.
     /// </summary>
-    private static HttpRequestMessage CreateRequest(HttpMethod method, string path, ServiceToken token)
+    public Task<Result<ServiceSemanticModel[]>> GetSemanticModelsAsync(
+        Uri clusterAddress,
+        ServiceToken token,
+        CancellationToken cancellationToken)
     {
-        return new HttpRequestMessage(method, new Uri(token.Cloud.BackendAddress, path))
+        return RunAsync<ServiceSemanticModel[]>(async () =>
         {
-            Headers =
-            {
-                Authorization = new AuthenticationHeaderValue("Bearer", token.Value),
-            },
-        };
+            const string Path = "metadata/v202303/gallery/sharedDatasets";
+            var datasets = await GetAsync<SharedDataset[]>(clusterAddress, Path, token, cancellationToken);
+
+            return datasets.Select(dataset => dataset.ToServiceSemanticModel()).ToArray();
+        });
     }
 
-    private static async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
+    /// <summary>
+    /// Returns the information that Bravo needs to connect to a semantic model.
+    /// </summary>
+    public Task<Result<ServiceSemanticModelDetails>> GetSemanticModelDetailsAsync(
+        string id,
+        Uri clusterAddress,
+        ServiceToken token,
+        CancellationToken cancellationToken)
     {
-        response.EnsureSuccessStatusCode();
+        return RunAsync<ServiceSemanticModelDetails>(async () =>
+        {
+            var path = $"metadata/v202601/models/{Uri.EscapeDataString(id)}/workspaceandmodel";
+            try
+            {
+                var response = await GetAsync<WorkspaceAndModel>(clusterAddress, path, token, cancellationToken);
 
-        return await response.Content.ReadFromJsonAsync<T>(cancellationToken)
-            ?? throw new InvalidDataException("The service returned an empty response.");
+                return response.ToServiceSemanticModelDetails(token.Cloud.BackendAddress);
+            }
+            catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
+            {
+                return ServiceErrors.SemanticModelNotFound(exception);
+            }
+        });
+    }
+
+    private async Task<T> GetAsync<T>(
+        Uri baseAddress,
+        string path,
+        ServiceToken token,
+        CancellationToken cancellationToken)
+    {
+        using var request = CreateRequest(HttpMethod.Get, baseAddress, path, token);
+        using var response = await _httpClient.SendAsync(request, cancellationToken);
+
+        return await ServiceResponseReader.ReadAsync<T>(response, cancellationToken);
+    }
+
+    /// <summary>
+    /// Creates a request, with a token if the call needs one. Never put the token in the client's default headers,
+    /// because they're sent to every cloud.
+    /// </summary>
+    private static HttpRequestMessage CreateRequest(
+        HttpMethod method,
+        Uri baseAddress,
+        string path,
+        ServiceToken? token = null)
+    {
+        var request = new HttpRequestMessage(method, new Uri(baseAddress, path));
+        if (token is not null)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Value);
+        }
+
+        return request;
     }
 
     private static async Task<Result<T>> RunAsync<T>(Func<Task<Result<T>>> operation)
@@ -156,20 +206,20 @@ internal sealed class ServiceClient(HttpClient httpClient, ApplicationPolicies p
         {
             return ServiceErrors.NotResponding(exception);
         }
-        catch (Exception exception) when (exception is InvalidDataException or JsonException)
+        catch (InvalidDataException exception)
         {
-            return ServiceErrors.ServiceUnavailable(exception);
+            return ServiceErrors.UnexpectedResponse(exception);
         }
     }
 
-    private sealed record ClusterResponse(Uri? FixedClusterUri);
+    private sealed record ClusterResponse(Uri? FixedClusterUri = null);
 
-    private sealed record DiscoveryResponse(DiscoveredEnvironment[]? Environments);
+    private sealed record DiscoveryResponse(DiscoveredEnvironment[]? Environments = null);
 
     private sealed record DiscoveredEnvironment(
         string CloudName,
-        DiscoveredClient[]? Clients,
-        DiscoveredService[]? Services)
+        DiscoveredClient[]? Clients = null,
+        DiscoveredService[]? Services = null)
     {
         public ServiceCloud ToServiceCloud()
         {
@@ -194,7 +244,99 @@ internal sealed class ServiceClient(HttpClient httpClient, ApplicationPolicies p
         }
     }
 
-    private sealed record DiscoveredClient(string? Name, string? AppId);
+    private sealed record DiscoveredClient(string? Name = null, string? AppId = null);
 
-    private sealed record DiscoveredService(string? Name, Uri? Endpoint, string? ResourceId);
+    private sealed record DiscoveredService(
+        string? Name = null,
+        Uri? Endpoint = null,
+        string? ResourceId = null);
+
+    private sealed record SharedDataset(
+        SharedDatasetModel Model,
+        string? WorkspaceName = null,
+        GalleryItem? GalleryItem = null)
+    {
+        public ServiceSemanticModel ToServiceSemanticModel()
+        {
+            return new ServiceSemanticModel(
+                Model.DbName,
+                Model.DisplayName,
+                WorkspaceName,
+                Model.CreatorUser?.FullName,
+                GalleryItem?.Endorsement ?? ServiceEndorsement.None,
+                Model.IsOnPremises);
+        }
+    }
+
+    private sealed record SharedDatasetModel(
+        string DbName,
+        string DisplayName,
+        CreatorUser? CreatorUser = null,
+        string? OnPremModelConnectionString = null)
+    {
+        public bool IsOnPremises => !string.IsNullOrEmpty(OnPremModelConnectionString);
+    }
+
+    private sealed record CreatorUser(string? GivenName = null, string? FamilyName = null)
+    {
+        public string FullName => $"{GivenName} {FamilyName}".Trim();
+    }
+
+    private sealed record GalleryItem(int Stage = 0)
+    {
+        public ServiceEndorsement Endorsement => Stage switch
+        {
+            1 => ServiceEndorsement.Promoted,
+            2 => ServiceEndorsement.Certified,
+            _ => ServiceEndorsement.None,
+        };
+    }
+
+    private sealed record WorkspaceAndModel(Workspace Workspace, WorkspaceModel Model)
+    {
+        public ServiceSemanticModelDetails ToServiceSemanticModelDetails(Uri backendAddress)
+        {
+            return new ServiceSemanticModelDetails(
+                Model.DatabaseName,
+                Model.DisplayName,
+                Workspace.Name,
+                GetMetadataAccess(),
+                backendAddress);
+        }
+
+        private ServiceMetadataAccess GetMetadataAccess()
+        {
+            // Check this first: the service reports the endpoint as turned on even in a workspace that has none.
+            if (!Workspace.HasXmlaEndpoint)
+            {
+                return ServiceMetadataAccess.XmlaNotSupported;
+            }
+
+            if (Workspace.IsXmlaEndpointOff)
+            {
+                return ServiceMetadataAccess.XmlaDisabled;
+            }
+
+            return Model.IsWritable ? ServiceMetadataAccess.Granted : ServiceMetadataAccess.WritePermissionRequired;
+        }
+    }
+
+    private sealed record Workspace(string Name, string Type, string CapacitySkuTier, int XmlaEndpointSettings)
+    {
+        /// <summary>
+        /// Gets a value indicating whether the workspace has an XMLA endpoint that Bravo can use. Workspaces on the
+        /// capacity that all organizations share have none. For a personal workspace, Bravo would need a newer version
+        /// of the client libraries.
+        /// </summary>
+        public bool HasXmlaEndpoint => CapacitySkuTier != "SharedOnPremium" && Type != "MyFolder";
+
+        public bool IsXmlaEndpointOff => XmlaEndpointSettings == 0;
+    }
+
+    private sealed record WorkspaceModel(string DatabaseName, string DisplayName, int Permissions)
+    {
+        private const int WritePermission = 2;
+
+        public bool IsWritable => (Permissions & WritePermission) != 0;
+    }
 }

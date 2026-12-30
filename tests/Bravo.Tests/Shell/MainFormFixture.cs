@@ -46,6 +46,7 @@ public sealed class MainFormFixture : IAsyncLifetime
         IBrowserLauncher? browserLauncher = null,
         IFileLauncher? fileLauncher = null,
         IServiceAuthenticator? serviceAuthenticator = null,
+        IServiceEngineClient? serviceEngineClient = null,
         FakeServiceHandler? serviceHandler = null,
         CommandLineArguments? arguments = null)
     {
@@ -66,6 +67,7 @@ public sealed class MainFormFixture : IAsyncLifetime
         builder.Services.AddSingleton(instanceDiscovery ?? new NullDesktopInstanceDiscovery());
         builder.Services.AddSingleton<IServiceAccountProtector, NullServiceAccountProtector>();
         builder.Services.AddSingleton(serviceAuthenticator ?? new NullServiceAuthenticator());
+        builder.Services.AddSingleton(serviceEngineClient ?? new FakeServiceEngineClient());
         builder.Services.ConfigureHttpClientDefaults(
             client => client.ConfigurePrimaryHttpMessageHandler(() => serviceHandler ?? new FakeServiceHandler()));
         _host = builder.Build();
@@ -100,6 +102,7 @@ public sealed class MainFormFixture : IAsyncLifetime
         IBrowserLauncher? browserLauncher = null,
         IFileLauncher? fileLauncher = null,
         IServiceAuthenticator? serviceAuthenticator = null,
+        IServiceEngineClient? serviceEngineClient = null,
         FakeServiceHandler? serviceHandler = null,
         CommandLineArguments? arguments = null)
     {
@@ -113,6 +116,7 @@ public sealed class MainFormFixture : IAsyncLifetime
             browserLauncher,
             fileLauncher,
             serviceAuthenticator,
+            serviceEngineClient,
             serviceHandler,
             arguments);
         await fixture.InitializeAsync();

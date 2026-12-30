@@ -29,6 +29,7 @@ internal sealed class ServiceSignInManager(
     private readonly UserSettingsFile _settingsFile = settingsFile;
     private bool _isRestored;
     private DiscoveredAccount? _lastDiscovered;
+    private int _operationCount;
     private ServiceSession? _session;
 
     /// <summary>
@@ -39,12 +40,39 @@ internal sealed class ServiceSignInManager(
     {
         using var scope = await _semaphore.EnterScopeAsync(cancellationToken);
 
-        if (!_isRestored)
-        {
-            _isRestored = await RestoreSessionAsync(cancellationToken);
-        }
+        await EnsureSessionRestoredAsync(cancellationToken);
 
         return _session;
+    }
+
+    /// <summary>
+    /// Starts an operation that uses the current session, or returns <see cref="ServiceErrors.SignInRequired"/> if the
+    /// user has to sign in first. Dispose the operation as soon as it ends, because the user can't sign out or change
+    /// account until then.
+    /// </summary>
+    public async Task<Result<ServiceOperation>> StartOperationAsync(CancellationToken cancellationToken)
+    {
+        using var scope = await _semaphore.EnterScopeAsync(cancellationToken);
+
+        // The computer may have been offline when Bravo started.
+        var restoration = await EnsureSessionRestoredAsync(cancellationToken);
+        if (_session is not { IsSignedIn: true })
+        {
+            return restoration.Error ?? ServiceErrors.SignInRequired;
+        }
+
+        Interlocked.Increment(ref _operationCount);
+
+        return new ServiceOperation(this, _session.ClusterAddress);
+    }
+
+    /// <summary>
+    /// Ends an operation. When none is running, the user can sign out or change account again. To end an operation,
+    /// dispose it instead of calling this method.
+    /// </summary>
+    public void EndOperation()
+    {
+        Interlocked.Decrement(ref _operationCount);
     }
 
     public async Task<Result<ServiceCloud[]>> DiscoverCloudsAsync(string email, CancellationToken cancellationToken)
@@ -60,7 +88,7 @@ internal sealed class ServiceSignInManager(
 
     /// <summary>
     /// Signs the user in and remembers the account in place of the previous one. If anything fails, the previous
-    /// session stays as it was.
+    /// session stays as it was. While an operation is running, only the account that it uses can sign in.
     /// </summary>
     public async Task<Result<ServiceSession>> SignInAsync(
         string email,
@@ -73,6 +101,11 @@ internal sealed class ServiceSignInManager(
         if (!_client.DiscoveryAddress.IsSuccess)
         {
             return _client.DiscoveryAddress.Error;
+        }
+
+        if (IsAnotherAccountInUse(email, cloudName))
+        {
+            return ServiceErrors.OperationInProgress;
         }
 
         var clouds = await GetCloudsAsync(email, cancellationToken);
@@ -94,6 +127,12 @@ internal sealed class ServiceSignInManager(
             return authentication.Error;
         }
 
+        // The user can choose another account in the sign-in window.
+        if (IsAnotherAccountInUse(authentication.Value.Token.Email, cloudName))
+        {
+            return ServiceErrors.OperationInProgress;
+        }
+
         var account = CreateAccount(request, authentication.Value, clouds.Value);
 
         return await StartSessionAsync(account, authentication.Value.Token, cancellationToken);
@@ -101,11 +140,16 @@ internal sealed class ServiceSignInManager(
 
     /// <summary>
     /// Forgets the account, its tokens and its photo. The account stays signed in to Windows and to other programs. If
-    /// the file can't be deleted, the user stays signed in and can try again.
+    /// the file can't be deleted, or an operation is running, the user stays signed in and can try again.
     /// </summary>
     public async Task<Result> SignOutAsync(CancellationToken cancellationToken)
     {
         using var scope = await _semaphore.EnterScopeAsync(cancellationToken);
+
+        if (_operationCount > 0)
+        {
+            return ServiceErrors.OperationInProgress;
+        }
 
         var deletion = _accountFile.Delete();
         if (deletion.IsSuccess)
@@ -117,25 +161,19 @@ internal sealed class ServiceSignInManager(
     }
 
     /// <summary>
-    /// Returns a valid token for the current session, or <see cref="ServiceErrors.SignInRequired"/> if only the user
-    /// can renew it. Don't keep the token: ask for it before every use.
+    /// Returns a valid token for an operation, or <see cref="ServiceErrors.SignInRequired"/> if the user has to sign in
+    /// to renew it. Throws if the operation has ended, because the user may have changed account since then.
     /// </summary>
-    public async Task<Result<ServiceToken>> GetTokenAsync(CancellationToken cancellationToken)
+    public async Task<Result<ServiceToken>> GetTokenAsync(
+        ServiceOperation operation,
+        bool forceRefresh,
+        CancellationToken cancellationToken)
     {
         using var scope = await _semaphore.EnterScopeAsync(cancellationToken);
 
-        if (_session is not { IsSignedIn: true } session)
-        {
-            return ServiceErrors.SignInRequired;
-        }
+        ObjectDisposedException.ThrowIf(operation.IsDisposed, operation);
 
-        var token = await RenewTokenAsync(session, cancellationToken);
-        if (token.Error == ServiceErrors.SignInRequired)
-        {
-            _session = new ServiceSession(session.Account, ClusterAddress: null);
-        }
-
-        return token;
+        return await GetSessionTokenAsync(forceRefresh, cancellationToken);
     }
 
     /// <summary>
@@ -143,7 +181,7 @@ internal sealed class ServiceSignInManager(
     /// </summary>
     public async Task<ServicePhoto?> GetPhotoAsync(CancellationToken cancellationToken)
     {
-        var token = await GetTokenAsync(cancellationToken);
+        var token = await GetTokenForPhotoAsync(cancellationToken);
         if (!token.IsSuccess)
         {
             return _session?.Account.Photo;
@@ -234,8 +272,46 @@ internal sealed class ServiceSignInManager(
             : await DiscoverCloudsAsync(email, cancellationToken);
     }
 
+    /// <summary>
+    /// Returns a token without starting an operation, so that a slow download of the photo doesn't prevent the user
+    /// from signing out.
+    /// </summary>
+    private async Task<Result<ServiceToken>> GetTokenForPhotoAsync(CancellationToken cancellationToken)
+    {
+        using var scope = await _semaphore.EnterScopeAsync(cancellationToken);
+
+        return await GetSessionTokenAsync(forceRefresh: false, cancellationToken);
+    }
+
+    private async Task<Result<ServiceToken>> GetSessionTokenAsync(
+        bool forceRefresh,
+        CancellationToken cancellationToken)
+    {
+        if (_session is not { IsSignedIn: true } session)
+        {
+            return ServiceErrors.SignInRequired;
+        }
+
+        var token = await RenewTokenAsync(session, forceRefresh, cancellationToken);
+        if (token.Error == ServiceErrors.SignInRequired)
+        {
+            _session = new ServiceSession(session.Account, ClusterAddress: null);
+        }
+
+        return token;
+    }
+
+    /// <summary>
+    /// Determines whether an operation is running with an account other than the given one.
+    /// </summary>
+    private bool IsAnotherAccountInUse(string email, string cloudName)
+    {
+        return _operationCount > 0 && FindKnownAccount(email)?.Cloud.Name != cloudName;
+    }
+
     private async Task<Result<ServiceToken>> RenewTokenAsync(
         ServiceSession session,
+        bool forceRefresh,
         CancellationToken cancellationToken)
     {
         var account = session.Account;
@@ -243,7 +319,8 @@ internal sealed class ServiceSignInManager(
             account.Cloud,
             account.Email,
             account.UseSystemBrowser,
-            account.TokenCache);
+            account.TokenCache,
+            forceRefresh);
         var authentication = await AuthenticateSilentlyAsync(request, cancellationToken);
         if (!authentication.IsSuccess)
         {
@@ -260,42 +337,62 @@ internal sealed class ServiceSignInManager(
     }
 
     /// <summary>
-    /// Restores the account of the last run. Returns <see langword="false"/> if it's worth trying again.
+    /// Restores the account of the last run, unless an earlier call has already done it. If this returns an error, the
+    /// next call tries again.
     /// </summary>
-    private async Task<bool> RestoreSessionAsync(CancellationToken cancellationToken)
+    private async Task<Result> EnsureSessionRestoredAsync(CancellationToken cancellationToken)
+    {
+        if (_isRestored)
+        {
+            return Result.Success;
+        }
+
+        var restoration = await RestoreSessionAsync(cancellationToken);
+        _isRestored = restoration.IsSuccess;
+
+        return restoration;
+    }
+
+    /// <summary>
+    /// Restores the account of the last run. This also succeeds if there's no account or the user has to sign in again,
+    /// because another attempt wouldn't change that.
+    /// </summary>
+    private async Task<Result> RestoreSessionAsync(CancellationToken cancellationToken)
     {
         var account = _accountFile.Read();
         if (account is null)
         {
-            return true;
+            return Result.Success;
         }
 
         _session = new ServiceSession(account, ClusterAddress: null);
         if (!_client.DiscoveryAddress.IsSuccess)
         {
-            return true;
+            return Result.Success;
         }
 
         using var cancellation = cancellationToken.CreateLinkedTokenSource(s_renewalTimeout);
         try
         {
-            var token = await RenewTokenAsync(_session, cancellation.Token);
+            var token = await RenewTokenAsync(_session, forceRefresh: false, cancellation.Token);
             if (!token.IsSuccess)
             {
-                return token.Error == ServiceErrors.SignInRequired;
+                return token.Error == ServiceErrors.SignInRequired ? Result.Success : token.Error;
             }
 
             var clusterAddress = await _client.GetClusterAddressAsync(token.Value, cancellation.Token);
-            if (clusterAddress.IsSuccess)
+            if (!clusterAddress.IsSuccess)
             {
-                _session = new ServiceSession(_session.Account, clusterAddress.Value);
+                return clusterAddress.Error;
             }
 
-            return clusterAddress.IsSuccess;
+            _session = new ServiceSession(_session.Account, clusterAddress.Value);
+
+            return Result.Success;
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
         {
-            return false;
+            return ServiceErrors.NotResponding(exception);
         }
     }
 

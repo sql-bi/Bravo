@@ -93,7 +93,7 @@ internal sealed class FakeServiceAuthenticator : IServiceAuthenticator
 
     private ServiceAuthentication CreateAuthentication(string email, ServiceCloud cloud, int renewals)
     {
-        var token = new ServiceToken(GetAccessToken(email), email, cloud);
+        var token = new ServiceToken(GetAccessToken(email), DateTimeOffset.MaxValue, email, cloud);
         var tokenCache = Encoding.UTF8.GetBytes(GetRefreshToken(email, renewals));
 
         return new ServiceAuthentication(token, Name, tokenCache);
