@@ -12,7 +12,8 @@ import { ContextMenu } from '../helpers/contextmenu';
 import { OptionStruct, OptionType, Renderer } from '../helpers/renderer';
 import { Dic, Utils, _ } from '../helpers/utils';
 import { host, telemetry } from '../main';
-import { Doc } from '../model/doc';
+import { Doc, DocType } from '../model/doc';
+import { tabulatorTextTooltip } from '../model/extend-tabulator';
 import { I18n, i18n } from '../model/i18n';
 import { PBIDesktopReport } from '../model/pbi-report';
 import { strings } from '../model/strings';
@@ -45,7 +46,8 @@ export class ExportDataScene extends DocScene {
     config: OptionsStore<ExportSettings>;
 
     get canExport(): boolean {
-        return !this.doc.orphan;
+        // Exporting the data of a dataset isn't available yet.
+        return !this.doc.orphan && this.doc.type != DocType.dataset;
     }
 
     constructor(id: string, container: HTMLElement, doc: Doc, type: PageType) {
@@ -294,7 +296,7 @@ export class ExportDataScene extends DocScene {
 
         columns.push({ 
             field: "name", 
-            tooltip: true,
+            tooltip: tabulatorTextTooltip,
             title: i18n(strings.tableColTable),
             cssClass: "column-name",
             bottomCalc: this.canExport ? "count" : null,

@@ -8,8 +8,8 @@ import { Dic, Utils } from '../helpers/utils';
 import { auth, debug, logger } from '../main';
 import { DocType } from '../model/doc';
 import { AppError, AppProblem, signInRequiredProblem } from '../model/exceptions';
-import { PBICloudDataset, PBICloudDatasetConnectionMode } from '../model/pbi-dataset';
-import { DaxError, TabularDatabase, TabularMeasure } from '../model/tabular';
+import { DatasetMetadataAccess, PBIDataset } from '../model/pbi-dataset';
+import { DaxError, TabularMeasure } from '../model/tabular';
 import { Account } from './auth';
 import { DiagnosticLevelType, Options, Policies } from './options';
 import { PBIDesktopReport } from '../model/pbi-report';
@@ -203,6 +203,22 @@ export interface ModelSource {
     serverMode?: string
     serverLocation?: string
     databaseName?: string
+}
+
+// The part of a dataset that the user can read: its model, or only its tables.
+export interface DatasetContent {
+    name: string
+    metadataAccess: DatasetMetadataAccess
+    model?: ModelInfo
+    tables: DatasetTableInfo[]
+    problem?: ProblemDetails // The error from the XMLA endpoint, if Bravo tried to use it and failed
+}
+
+export interface DatasetTableInfo {
+    name: string
+    rowCount: number
+    isDateTable: boolean
+    hasColumns: boolean
 }
 
 // The report to open when the user starts Bravo and the problem to display, if any.
@@ -463,58 +479,20 @@ export class Host {
         this.apiAbortByAction(`api/power-bi/desktop/reports/${report.id}/analyze`);
     }
 
-    getModelFromDataset(dataset: PBICloudDataset) {
+    analyzeDataset(dataset: PBIDataset, signal: AbortSignal) {
         const logSettings: ApiLogSettings = {};
 
-        return this.validateDatasetConnection(dataset)
-            .then(dataset => {
-                return this.apiCall("api/GetModelFromDataset", dataset, { method: "POST" }, true, logSettings)
-                    .then(database => <[TabularDatabase, PBICloudDataset]>[database, dataset]);
-            });
-    }
-    validateDatasetConnection(dataset: PBICloudDataset): Promise<PBICloudDataset> {
-        const logSettings: ApiLogSettings = {};
-
-        const connectionError = (connectionMode: PBICloudDatasetConnectionMode, diagnostic?: any) => {
-            let errorKey = `errorDatasetConnection${PBICloudDatasetConnectionMode[connectionMode]}`;
-            let message = i18n(errorKey in strings ? (<any>strings)[errorKey] : strings.errorConnectionUnsupported);
-            let details = (diagnostic ? JSON.stringify(diagnostic) : null);
-
-            return AppError.InitFromProblemCode(AppProblem.ConnectionUnsupported, message, details);
-        };
-
-        return new Promise((resolve, reject) => {
-            this.listDatasets()
-                .then((datasets: PBICloudDataset[]) => {
-                    let foundDataset = dataset;
-                    for (let i = 0; i < datasets.length; i++) {
-                        if (datasets[i].serverName == dataset.serverName && datasets[i].databaseName == dataset.databaseName) {
-                            foundDataset = datasets[i];
-                            if (foundDataset.connectionMode == PBICloudDatasetConnectionMode.Supported) {
-                                resolve(foundDataset);
-                                return;
-                            }
-                            break;
-                        }
-                    }
-
-                    this.apiLog("api/GetModelFromDataset", foundDataset, logSettings);
-                    reject(connectionError(foundDataset.connectionMode, foundDataset.diagnostic));
-                })
-                .catch(error => {
-                    reject(error);
-                });
-        });
+        return <Promise<DatasetContent>>this.apiCall(`api/power-bi/service/semantic-models/${encodeURIComponent(dataset.id)}/analyze`, {}, { method: "POST", signal }, true, logSettings);
     }
 
     listReports() {
         return <Promise<PBIDesktopReport[]>>this.apiCall("api/power-bi/desktop/reports", {}, {}, false);
     }
 
-    listDatasets() {
-        const logSettings: ApiLogSettings = {}; 
+    listDatasets(signal: AbortSignal) {
+        const logSettings: ApiLogSettings = {};
 
-        return <Promise<PBICloudDataset[]>>this.apiCall("api/ListDatasets", {}, {}, true, logSettings);
+        return <Promise<PBIDataset[]>>this.apiCall("api/power-bi/service/semantic-models", {}, { signal }, true, logSettings);
     }
 
     // Returns null if the user cancels the dialog.

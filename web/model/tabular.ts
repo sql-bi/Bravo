@@ -4,13 +4,6 @@
  * https://www.sqlbi.com
 */
 
-export interface TabularDatabase {
-    model: TabularDatabaseInfo
-    measures: TabularMeasure[]
-    features: TabularDatabaseFeature
-    featureUnsupportedReasons?: TabularDatabaseFeatureUnsupportedReason
-}
-
 export interface TabularDatabaseModel {
     columns: TabularColumn[]
     tables: TabularTable[]
@@ -124,6 +117,9 @@ export enum TabularDatabaseFeatureUnsupportedReason {
     ReadOnly = 1 << 1,
     MetadataOnly = 1 << 2,
     XmlaEndpointNotSupported = 1 << 3,
+    XmlaEndpointDisabled = 1 << 4,
+    XmlaEndpointRefused = 1 << 5,
+    WritePermissionRequired = 1 << 6,
     ManageDatesAutoDateTimeEnabled = 1 << 300,
     ManageDatesPBIDesktopModelOnly = 1 << 301,
     ManageDatesEmptyTableCollection = 1 << 302,

@@ -5,14 +5,13 @@
 */
 
 import { host } from "../main";
-import { ModelInfo, ModelSource } from '../controllers/host';
+import { DatasetContent, DatasetTableInfo, ModelInfo, ModelSource } from '../controllers/host';
 import { Dic, Utils } from '../helpers/utils';
-import { daxName, FormattedMeasure, PreviewOptions, TabularDatabase, TabularDatabaseFeature, TabularDatabaseFeatureUnsupportedReason, TabularDatabaseInfo, TabularMeasure } from './tabular';
+import { daxName, FormattedMeasure, PreviewOptions, TabularDatabaseFeature, TabularDatabaseFeatureUnsupportedReason, TabularDatabaseInfo, TabularMeasure } from './tabular';
 import { deepEqual } from 'fast-equals';
-import { PBICloudDataset } from './pbi-dataset';
+import { DatasetMetadataAccess, PBIDataset } from './pbi-dataset';
 import { PBIDesktopReport } from './pbi-report';
 import { AppError } from '../model/exceptions';
-import * as sanitizeHtml from 'sanitize-html';
 import { Md5 } from 'ts-md5/dist/md5';
 import { i18n } from './i18n';
 import { strings } from './strings';
@@ -31,13 +30,14 @@ export enum MeasureStatus {
 }
 export class Doc {
     id: string;
-    name: string;
+    name: string; // The name as the user wrote it: always show it as text, never as markup
     type: DocType;
-    sourceData: File | PBICloudDataset | PBIDesktopReport;
+    sourceData: File | PBIDataset | PBIDesktopReport;
     model: TabularDatabaseInfo;
     source: ModelSource;
     measures: TabularMeasure[];
     features: [TabularDatabaseFeature, TabularDatabaseFeatureUnsupportedReason];
+    xmlaError: AppError | null = null; // The error from the XMLA endpoint of a dataset, if Bravo tried to use it and failed
     formattedMeasures: Dic<FormattedMeasure>;
     isObfuscated = false;
     lastSync: number;
@@ -58,8 +58,8 @@ export class Doc {
         return this.type != DocType.vpax && !this.orphan;
     }
 
-    constructor(name: string, type: DocType, sourceData: File | PBICloudDataset | PBIDesktopReport) {
-        this.name = (name ? sanitizeHtml(name, { allowedTags: [], allowedAttributes: {} }) : i18n(strings.defaultTabName));
+    constructor(name: string, type: DocType, sourceData: File | PBIDataset | PBIDesktopReport) {
+        this.name = name || i18n(strings.defaultTabName);
         this.type = type;
         this.sourceData = sourceData;
         this.id = Doc.getId(type, sourceData);
@@ -67,7 +67,7 @@ export class Doc {
         this.orphan = false;
     }
 
-    static getId(type: DocType, sourceData: File | PBICloudDataset | PBIDesktopReport): string {
+    static getId(type: DocType, sourceData: File | PBIDataset | PBIDesktopReport): string {
         if (sourceData) {
             switch (type) {
                 case DocType.vpax:
@@ -77,9 +77,7 @@ export class Doc {
                     return `${type}_${hash}`;
 
                 case DocType.dataset:
-                    let dataset = (<PBICloudDataset>sourceData);
-                    return `${type}_${dataset.serverName}_${dataset.databaseName}`;
-                    //return `${type}_${dataset.databaseName}`;
+                    return `${type}_${(<PBIDataset>sourceData).id}`;
 
                 case DocType.pbix:
                     return `${type}_${(<PBIDesktopReport>sourceData).id}`;
@@ -107,39 +105,14 @@ export class Doc {
 
     sync() {
 
-        const processResponse = (response: TabularDatabase)  => {
-
-            if (response && response.model) {
-
-                this.model = response.model;
-                this.setMeasures(response.measures);
-                this.features = [response.features, response.featureUnsupportedReasons];
-                this.loaded = true;
-                this.lastSync = Date.now();
-
-
-                Promise.resolve();
-
-            } else {
-                Promise.reject();
-            }
-        };
-
         if (this.sourceData) {
             if (this.type == DocType.vpax) {
                 return host.analyzeVpax(<File>this.sourceData)
                     .then(model => this.loadModel(model));
 
             } else if (this.type == DocType.dataset) {
-                return host.getModelFromDataset(<PBICloudDataset>this.sourceData)
-                    .then(response => {
-
-                        // Update the source dataset as it may have changed
-                        this.sourceData = response[1]; 
-                        this.rename(this.sourceData.name);
-
-                        return processResponse(response[0]);
-                    });
+                return host.analyzeDataset(<PBIDataset>this.sourceData, this.closing.signal)
+                    .then(content => this.loadDataset(content));
 
             } else if (this.type == DocType.pbix) {
 
@@ -161,10 +134,11 @@ export class Doc {
         return (updateCount == this.updateCount ? model : this.readReport());
     }
 
-    // Takes over the current name of the report, which changes after a "Save as". Returns whether it's a new one.
+    // Updates the name of the report or the dataset, which the user can change outside Bravo. Returns whether it's a new
+    // name.
     rename(name: string): boolean {
         const oldName = this.name;
-        this.name = sanitizeHtml(name, { allowedTags: [], allowedAttributes: {} });
+        this.name = name;
 
         return this.name != oldName;
     }
@@ -175,6 +149,21 @@ export class Doc {
         this.setMeasures(model.measures);
         this.isObfuscated = model.isObfuscated;
         this.features = this.getFeatures();
+        this.loaded = true;
+        this.lastSync = Date.now();
+    }
+
+    private loadDataset(content: DatasetContent) {
+        const xmlaError = (content.problem ? AppError.InitFromProblem(content.problem) : null);
+        // The endpoint may work again later, so keep the model that the pages already show.
+        if (xmlaError && this.source) throw xmlaError;
+
+        this.xmlaError = xmlaError;
+        this.rename(content.name);
+        this.model = (content.model ? Doc.toTabularDatabaseInfo(content.model) : Doc.createTablesOnlyModel(content.tables));
+        this.source = content.model?.source;
+        this.setMeasures(content.model?.measures ?? []);
+        this.features = this.getDatasetFeatures(content.metadataAccess);
         this.loaded = true;
         this.lastSync = Date.now();
     }
@@ -214,6 +203,43 @@ export class Doc {
             features |= TabularDatabaseFeature.AnalyzeModelDeobfuscateVpax | TabularDatabaseFeature.FormatDaxDeobfuscateVpax;
 
         return [features, TabularDatabaseFeatureUnsupportedReason.MetadataOnly | manageDatesReason];
+    }
+
+    // What the pages can do with a dataset. Saving it as VPAX, exporting its data and formatting its measures aren't
+    // available yet.
+    private getDatasetFeatures(metadataAccess: DatasetMetadataAccess): [TabularDatabaseFeature, TabularDatabaseFeatureUnsupportedReason] {
+        let manageDatesReason = TabularDatabaseFeatureUnsupportedReason.ManageDatesPBIDesktopModelOnly;
+        if (!this.model.tables.length)
+            manageDatesReason |= TabularDatabaseFeatureUnsupportedReason.ManageDatesEmptyTableCollection;
+
+        if (metadataAccess == "granted")
+            return [TabularDatabaseFeature.AnalyzeModelPage | TabularDatabaseFeature.AnalyzeModelSynchronize | TabularDatabaseFeature.ExportDataAll, manageDatesReason];
+
+        const reasons = {
+            xmlaNotSupported: TabularDatabaseFeatureUnsupportedReason.XmlaEndpointNotSupported,
+            xmlaDisabled: TabularDatabaseFeatureUnsupportedReason.XmlaEndpointDisabled,
+            xmlaRefused: TabularDatabaseFeatureUnsupportedReason.XmlaEndpointRefused,
+            writePermissionRequired: TabularDatabaseFeatureUnsupportedReason.WritePermissionRequired
+        };
+
+        return [TabularDatabaseFeature.ExportDataAll, reasons[metadataAccess] | manageDatesReason];
+    }
+
+    // Creates the model of a dataset whose definition the user can't read. The sizes of its tables are unknown.
+    private static createTablesOnlyModel(tables: DatasetTableInfo[]): TabularDatabaseInfo {
+        return {
+            size: 0,
+            columnsCount: 0,
+            unreferencedCount: 0,
+            tables: tables.map(table => ({
+                name: table.name,
+                rowsCount: table.rowCount,
+                isDateTable: table.isDateTable,
+                hasColumns: table.hasColumns,
+                isQueryable: true
+            })),
+            columns: []
+        };
     }
 
     // Turns what the API returns into the model that the pages read.

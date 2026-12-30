@@ -246,11 +246,18 @@
 				}
 			}
 		}
-		.tabulator {
-			height: calc(100% - 50px);
-		}
+		.list {
+			display: flex;
+			flex-direction: column;
 
-		
+			.message {
+				white-space: pre-line;
+			}
+			.tabulator {
+				flex: 1;
+				min-height: 0;
+			}
+		}
 	}
 
 	#body-open-vpax {

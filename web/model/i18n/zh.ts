@@ -129,10 +129,6 @@ const locale: Locale = {
         [_.errorAborted]: "操作中止",
         [_.errorAnalysisServicesConnectionFailed]: "数据库与Bravo连接错误",
         [_.errorCheckForUpdates]: "不能查看更新 - 请查看诊断面板了解详情",
-        [_.errorConnectionUnsupported]: "不支持目标资源的连接",
-        [_.errorDatasetConnectionUnknown]: "未指定连接",
-        [_.errorDatasetsEmptyListing]: "未找到打开的报告",
-        [_.errorDatasetsListing]: "无法获取Power BI Service的数据集列表",
         [_.errorGetEnvironments]: "请输入有效的Power BI帐户。",
         [_.errorManageDateTemplateError]: "执行DAX模板引擎时发生了例外。",
         [_.errorNetworkError]: "您没有连接到网络",
@@ -200,7 +196,6 @@ const locale: Locale = {
         [_.helpOptions]: "选项",
         [_.helpUserInterface]: "用户界面",
         [_.helpTemplates]: "日期模板",
-        [_.hideUnsupportedCtrlTitle]: "仅支持", // To Do: double check
         [_.less]: "更少",// To Do: double check
         [_.license]: "Released under MIT license.", // To Do: double check
         [_.loading]: "加载...",

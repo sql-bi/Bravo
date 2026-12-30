@@ -13,8 +13,7 @@ import { strings } from './strings';
 
 // The errors that the page raises itself. The API identifies its own errors by the type of their problem details.
 export enum AppProblem {
-    TOMDatabaseUpdateErrorMeasure = 104,
-    ConnectionUnsupported = 200
+    TOMDatabaseUpdateErrorMeasure = 104
 }
 
 export const accountNotFoundProblem = "https://docs.sqlbi.com/bravo/problems/power-bi/service/account-not-found";
@@ -57,15 +56,23 @@ const problemMessages: Dic<strings> = {
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/read-failed": strings.errorReportReadFailed,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/report-closed": strings.errorReportClosed,
     "https://docs.sqlbi.com/bravo/problems/power-bi/desktop/update-failed": strings.errorTOMDatabaseUpdateFailed,
+    "https://docs.sqlbi.com/bravo/problems/power-bi/service/access-denied": strings.errorServiceAccessDenied,
     "https://docs.sqlbi.com/bravo/problems/power-bi/service/account-not-deleted": strings.errorServiceAccountNotDeleted,
     "https://docs.sqlbi.com/bravo/problems/power-bi/service/account-not-saved": strings.errorServiceAccountNotSaved,
+    "https://docs.sqlbi.com/bravo/problems/power-bi/service/connection-failed": strings.errorServiceConnectionFailed,
     "https://docs.sqlbi.com/bravo/problems/power-bi/service/not-connected": strings.errorServiceNotConnected,
     "https://docs.sqlbi.com/bravo/problems/power-bi/service/not-responding": strings.errorServiceNotResponding,
+    "https://docs.sqlbi.com/bravo/problems/power-bi/service/operation-in-progress": strings.errorServiceOperationInProgress,
     "https://docs.sqlbi.com/bravo/problems/power-bi/service/proxy-authentication-required": strings.errorServiceProxyAuthenticationRequired,
+    "https://docs.sqlbi.com/bravo/problems/power-bi/service/read-failed": strings.errorServiceReadFailed,
+    "https://docs.sqlbi.com/bravo/problems/power-bi/service/semantic-model-not-found": strings.errorServiceSemanticModelNotFound,
     "https://docs.sqlbi.com/bravo/problems/power-bi/service/service-unavailable": strings.errorServiceUnavailable,
     "https://docs.sqlbi.com/bravo/problems/power-bi/service/sign-in-failed": strings.errorServiceSignInFailed,
     "https://docs.sqlbi.com/bravo/problems/power-bi/service/sign-in-timed-out": strings.errorServiceSignInTimedOut,
     "https://docs.sqlbi.com/bravo/problems/power-bi/service/sign-in-window-failed": strings.errorServiceSignInWindowFailed,
+    "https://docs.sqlbi.com/bravo/problems/power-bi/service/unexpected-response": strings.errorServiceUnexpectedResponse,
+    "https://docs.sqlbi.com/bravo/problems/power-bi/service/xmla-disabled": strings.sceneUnsupportedReasonXmlaEndpointDisabled,
+    "https://docs.sqlbi.com/bravo/problems/power-bi/service/xmla-refused": strings.sceneUnsupportedReasonXmlaEndpointRefused,
     "https://docs.sqlbi.com/bravo/problems/settings/invalid-file": strings.errorSettingsInvalidFile,
     "https://docs.sqlbi.com/bravo/problems/settings/invalid-values": strings.errorSettingsInvalidValues,
     "https://docs.sqlbi.com/bravo/problems/settings/save-failed": strings.errorUserSettingsSaveError,

@@ -3,29 +3,18 @@
  * Copyright (c) SQLBI corp. - All rights reserved.
  * https://www.sqlbi.com
 */
-export enum PBICloudDatasetEndorsement {
-    None = 0,
-    Promoted = 1,
-    Certified = 2,
-}
 
-export enum PBICloudDatasetConnectionMode {
-    Unknown = 0, 
-    Supported = 1, 
-}
+export type DatasetEndorsement = "none" | "promoted" | "certified";
 
-export interface PBICloudDataset {
-    workspaceId?: string
-    workspaceName?:	string
-    workspaceObjectId?: string
-    id: number
-    name?: string
-    serverName?: string
-    databaseName?: string
-    description?: string
-    owner?:	string
-    refreshed?: string
-    endorsement: PBICloudDatasetEndorsement
-    connectionMode: PBICloudDatasetConnectionMode
-    diagnostic?: any
+// Whether the user can read the definition of a dataset and, if not, why.
+export type DatasetMetadataAccess = "granted" | "xmlaNotSupported" | "xmlaDisabled" | "writePermissionRequired" | "xmlaRefused";
+
+// A dataset that the user can see in the Power BI service.
+export interface PBIDataset {
+    id: string
+    name: string
+    workspaceName?: string
+    owner?: string
+    endorsement: DatasetEndorsement
+    isOnPremises: boolean // An Analysis Services server hosts the model
 }

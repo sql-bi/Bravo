@@ -144,7 +144,7 @@ export class Sheet extends View {
 
                 const isReport = (this.doc.type == DocType.pbix);
                 if (initial) {
-                    const canRetry = (isReport || error.type == AppErrorType.Abort);
+                    const canRetry = (this.doc.type != DocType.vpax || error.type == AppErrorType.Abort);
 
                     this.showBlockingScene(
                         new ErrorScene(`${this.id}_error-${error.type}`, this.element, error, null, 

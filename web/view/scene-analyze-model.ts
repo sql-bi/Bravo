@@ -13,14 +13,13 @@ import { ThemeType } from '../controllers/theme';
 import { Tabulator } from 'tabulator-tables';
 import Chart from "chart.js/auto";
 import { TreemapController, TreemapElement, TreemapScriptableContext } from 'chartjs-chart-treemap';
-import * as sanitizeHtml from 'sanitize-html';
 import { ContextMenu } from '../helpers/contextmenu';
 import { DocScene } from './scene-doc';
 import { LoaderScene } from './scene-loader';
 import { ErrorScene } from './scene-error';
 import { PageType } from '../controllers/page';
 import { PBIDesktopReport } from '../model/pbi-report';
-import { tabulatorTreeChildrenFilter, TabulatorTreeChildrenFilterParams } from '../model/extend-tabulator';
+import { tabulatorTextTooltip, tabulatorTreeChildrenFilter, TabulatorTreeChildrenFilterParams } from '../model/extend-tabulator';
 
 Chart.register(TreemapController, TreemapElement);
 interface ExtendedTabularColumn extends TabularColumn {
@@ -227,9 +226,15 @@ export class AnalyzeModelScene extends DocScene {
         if (!this.table) {
 
             const columnNameFormatter = (cell: Tabulator.CellComponent) => {
-                let cellData = <ExtendedTabularColumn>cell.getData();
-                let type = (cellData.dataType ? cellData.dataType.toLowerCase() : "");
-                return `<span class="item-type icon-type-${type}"></span>${cellData.columnName}`;
+                const cellData = <ExtendedTabularColumn>cell.getData();
+                const type = (cellData.dataType ? cellData.dataType.toLowerCase() : "");
+                const icon = document.createElement("span");
+                icon.classList.add("item-type", `icon-type-${type}`);
+
+                // The name can come from someone else's dataset, so don't insert it as markup.
+                const content = document.createElement("span");
+                content.append(icon, cellData.columnName);
+                return content;
             };
 
             const colConfig: Dic<Tabulator.ColumnDefinition> = {
@@ -276,24 +281,24 @@ export class AnalyzeModelScene extends DocScene {
                 path: { 
                     field: "columnName", 
                     title: i18n(strings.tableColPath), 
-                    tooltip: true,
+                    tooltip: tabulatorTextTooltip,
                     cssClass: "column-name",
                     formatter: columnNameFormatter
                 },
                 columnName: { 
                     field: "columnName", 
-                    tooltip: true,
+                    tooltip: tabulatorTextTooltip,
                     title: i18n(strings.tableColColumn), 
                     cssClass: "column-name",
                     formatter: columnNameFormatter
                 },
                 tableName: { 
                     field: "tableName", 
-                    tooltip: true,
+                    tooltip: tabulatorTextTooltip,
                     title: i18n(strings.tableColTable),  
                     formatter: (cell) => {
-                        let cellData = <ExtendedTabularColumn>cell.getData();
-                        return (cellData._aggregated ? "" : cell.getValue())
+                        const cellData = <ExtendedTabularColumn>cell.getData();
+                        return <any>document.createTextNode(cellData._aggregated ? "" : cell.getValue());
                     }
                 },
                 size: { 
@@ -502,7 +507,7 @@ export class AnalyzeModelScene extends DocScene {
                 return false;
         }
 
-        let searchValue = (params.searchValue != "" ? sanitizeHtml(params.searchValue, { allowedTags: [], allowedAttributes: {}}) : "");
+        const searchValue = params.searchValue;
         if (searchValue != "") {
             if (!tabulatorTreeChildrenFilter(column, { 
                 column: "columnName",
@@ -759,7 +764,22 @@ export class AnalyzeModelScene extends DocScene {
         _(".group-by-table", this.element).toggleClass("active", this.groupByTable);
     }
 
+    reload() {
+        // The table belongs to the elements that are about to be removed.
+        if (this.table) {
+            this.table.destroy();
+            this.table = null;
+        }
+        super.reload();
+    }
+
     update() {
+        // After a synchronization, the user may no longer have access to the definition of a dataset.
+        if (this.rendered && !this.supported[0]) {
+            this.reload();
+            return false;
+        }
+
         if (!super.update()) return false;
 
         this.updateSaveButton();

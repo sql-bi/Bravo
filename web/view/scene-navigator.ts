@@ -3,7 +3,7 @@
  * Copyright (c) SQLBI corp. - All rights reserved.
  * https://www.sqlbi.com
 */
-import { _ } from '../helpers/utils';
+import { _, __ } from '../helpers/utils';
 import { i18n } from '../model/i18n';
 import { strings } from '../model/strings';
 import { Scene } from './scene';
@@ -31,7 +31,7 @@ export class NavigatorScene extends Scene {
             const single = (this.path.length == 1);
             const parent = (index == 0);
             const clickable = (index > 0 && index < this.path.length - 1);
-            breadcrumbHtml += `<div class="item${parent ? " parent": (clickable ? " child" : "")}${single? " solo" : ""}"${parent ? ` title="${value}"` : ""} data-index="${index}">${value}</div>`;
+            breadcrumbHtml += `<div class="item${parent ? " parent": (clickable ? " child" : "")}${single? " solo" : ""}" data-index="${index}"></div>`;
         });
 
         let html = `
@@ -47,6 +47,11 @@ export class NavigatorScene extends Scene {
             <div class="scene-content"></div>
         `;
         this.element.insertAdjacentHTML("beforeend", html);
+        // The path can start with the name of a document, so show it as text, never as markup.
+        __(".breadcrumb .item", this.element).forEach((item: HTMLElement, index: number) => {
+            item.textContent = this.path[index];
+        });
+        _("h1 .parent", this.element).title = this.path[0];
         this.toolbar = _("header .toolbar", this.element);
         this.body = _(".scene-content", this.element);
 

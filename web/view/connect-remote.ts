@@ -5,172 +5,243 @@
 */
 
 import { auth, host } from '../main';
-import { i18n } from '../model/i18n'; 
+import { i18n } from '../model/i18n';
 import { Utils, _, __ } from '../helpers/utils';
 import { Doc, DocType } from '../model/doc';
 import { strings } from '../model/strings';
-import { PBICloudDataset, PBICloudDatasetConnectionMode, PBICloudDatasetEndorsement } from '../model/pbi-dataset';
+import { DatasetEndorsement, PBIDataset } from '../model/pbi-dataset';
 import { Tabulator } from 'tabulator-tables';
 import { Loader } from '../helpers/loader';
 import { ContextMenu } from '../helpers/contextmenu';
 import { ConnectMenuItem } from './connect-item';
-import * as sanitizeHtml from 'sanitize-html';
-import { AppError } from '../model/exceptions';
+import { CopyError } from './copy-error';
+import { AppError, signInRequiredProblem } from '../model/exceptions';
 import { PowerBISignin } from './powerbi-signin';
 
+// Power BI shows the endorsements in English in every language.
+const endorsementNames: Record<DatasetEndorsement, string> = {
+    none: "",
+    promoted: "Promoted",
+    certified: "Certified"
+};
+
 export class ConnectRemote extends ConnectMenuItem {
-    
+
     table: Tabulator;
-    showUnsupported = false;
     listElement: HTMLElement;
     searchBox: HTMLInputElement;
+
+    // Cancels the request for the list that is in progress, if any.
+    private request: AbortController | null = null;
 
     render(element: HTMLElement) {
         super.render(element);
 
-        let html = `
-            <div class="list">
-            </div>
-        `;
-        this.element.insertAdjacentHTML("beforeend", html);
+        this.element.insertAdjacentHTML("beforeend", `<div class="list"></div>`);
         this.listElement = _(".list", this.element);
 
-        if (!auth.signedIn) {
-            this.listElement.innerHTML = `
-                <div class="quick-signin notice">
-                    <div>
-                        <p>${i18n(strings.errorNotConnected)}</p>
-                        <div class="signin button">${i18n(strings.signIn)}</div>
-                    </div>
+        // If the sign-in of a remembered account has expired, the call asks the user to sign in again.
+        if (auth.account)
+            this.loadDatasets();
+        else
+            this.renderSignIn();
+    }
+
+    renderSignIn() {
+        this.listElement.innerHTML = `
+            <div class="quick-signin notice">
+                <div>
+                    <p>${i18n(strings.errorNotConnected)}</p>
+                    <div class="signin button">${i18n(strings.signIn)}</div>
                 </div>
-            `;
+            </div>
+        `;
 
-            _(".signin", this.element).addEventListener("click", e => {
-                e.preventDefault();
-                let button = <HTMLHtmlElement>e.currentTarget;
-                button.toggleAttr("disabled", true);
+        _(".signin", this.listElement).addEventListener("click", e => {
+            e.preventDefault();
+            let button = <HTMLHtmlElement>e.currentTarget;
+            button.toggleAttr("disabled", true);
 
-                PowerBISignin.open()
-                    .then(isSignedIn => {
-                        if (isSignedIn)
-                            this.getRemoteDatasets();
-                    })
-                    .finally(()=>{
-                        button.toggleAttr("disabled", false);
-                    });
-            });
-        } else {
-            this.getRemoteDatasets();
+            PowerBISignin.open()
+                .then(isSignedIn => {
+                    if (isSignedIn && this.element)
+                        this.loadDatasets();
+                })
+                .finally(()=>{
+                    button.toggleAttr("disabled", false);
+                });
+        });
+    }
+
+    async loadDatasets() {
+        this.request?.abort();
+        const request = this.request = new AbortController();
+        const { signal } = request;
+        this.destroyTable();
+        this.deselectRows();
+        // The datasets or an error replace the loader.
+        new Loader(this.listElement, false);
+
+        try {
+            const datasets = await host.listDatasets(signal);
+            if (!signal.aborted) this.renderDatasets(datasets);
+        } catch (error) {
+            if (signal.aborted) return;
+
+            if ((<AppError>error).problemType == signInRequiredProblem)
+                this.renderSignIn();
+            else
+                this.renderError(<AppError>error);
         }
     }
 
-    renderTable(id: string, datasets: PBICloudDataset[]) {
+    renderError(error: AppError) {
+        this.listElement.innerHTML = `
+            <div class="notice">
+                <div>
+                    <p class="message"></p>
+                    <p>${CopyError.html()}</p>
+                    <div class="retry button button-alt">${i18n(strings.errorRetry)}</div>
+                </div>
+            </div>
+        `;
+        // The details come from the service or from the network, so show them as text, never as markup.
+        _(".message", this.listElement).textContent = error.toString();
+        CopyError.listen(this.listElement, error.toString(true, true, true, true));
 
-        let unopenedDatasets = datasets.filter(dataset => (this.dialog.openDocIds.indexOf(Doc.getId(DocType.dataset, dataset)) == -1));
+        _(".retry", this.listElement).addEventListener("click", e => {
+            e.preventDefault();
+            this.loadDatasets();
+        });
+    }
 
-        if (!unopenedDatasets.length) {
-            this.renderError(this.listElement, i18n(strings.errorDatasetsEmptyListing));
-            return;
-        }
+    renderDatasets(datasets: PBIDataset[]) {
+        const tableId = Utils.DOM.uniqueId();
+        this.listElement.innerHTML = `
+            <div class="toolbar">
+                <div class="search">
+                    <input type="search" placeholder="${i18n(strings.searchDatasetPlaceholder)}">
+                </div>
 
-        if (this.table) {
-            this.table.setData(unopenedDatasets);
-        } else {
+                <div class="refresh ctrl icon-refresh" title="${i18n(strings.refreshCtrlTitle)}"></div>
+            </div>
+            <div id="${tableId}"></div>
+        `;
 
-            this.table = new Tabulator(`#${id}`, {
-                //renderVerticalBuffer: 500,
-                maxHeight: "100%",
-                layout: "fitColumns",
-                //initialFilter: dataset => this.unsupportedFilter(dataset),
-                initialSort:[
-                    {column: "name", dir: "asc"}, 
-                ],
-                rowFormatter: row => {
-                    try { //Bypass calc rows
-                        if ((<any>row)._row && (<any>row)._row.type == "calc") return;
-                        const dataset = <PBICloudDataset>row.getData();
-                        if (dataset.connectionMode != PBICloudDatasetConnectionMode.Supported) {
-                            let element = row.getElement();
-                            element.classList.add("row-disabled");
-                        }
-                    }catch(ignore){}
+        this.searchBox = <HTMLInputElement>_(".search input", this.listElement);
+        ["keyup", "search", "paste"].forEach(listener => {
+            this.searchBox.addEventListener(listener, e => {
+                this.applyFilters();
+            });
+        });
+        this.searchBox.addEventListener('contextmenu', e => {
+            e.preventDefault();
+
+            let el = <HTMLInputElement>e.currentTarget;
+            let selection = el.value.substring(el.selectionStart, el.selectionEnd);
+            ContextMenu.editorContextMenu(e, selection, el.value, el);
+        });
+
+        _(".refresh", this.listElement).addEventListener("click", e => {
+            e.preventDefault();
+            this.loadDatasets();
+        });
+
+        this.renderTable(tableId, datasets);
+    }
+
+    renderTable(id: string, datasets: PBIDataset[]) {
+
+        const unopenedDatasets = datasets.filter(dataset => !this.dialog.openDocIds.includes(Doc.getId(DocType.dataset, dataset)));
+        const emptyMessage = i18n(datasets.length ? strings.errorDatasetsAllOpen : strings.errorDatasetsEmpty);
+
+        this.table = new Tabulator(`#${id}`, {
+            maxHeight: "100%",
+            layout: "fitColumns",
+            // A search that finds nothing leaves the table empty.
+            placeholder: (unopenedDatasets.length ? " " : emptyMessage),
+            initialSort:[
+                {column: "name", dir: "asc"},
+            ],
+            rowFormatter: row => {
+                if ((<PBIDataset>row.getData()).isOnPremises)
+                    row.getElement().classList.add("row-disabled");
+            },
+            columns: [
+                {
+                    title: "",
+                    hozAlign:"center",
+                    resizable: false,
+                    width: 40,
+                    cssClass: "column-icon",
+                    formatter: (cell) => {
+                        const dataset = <PBIDataset>cell.getData();
+                        return (dataset.isOnPremises ?
+                            `<div class="icon-alert" title="${i18n(strings.errorDatasetOnPremises)}"></div>` :
+                            `<div class="icon-dataset"></div>`
+                        );
+                    },
+                    sorter: (a, b, aRow, bRow, column, dir, sorterParams) => {
+                        const datasetA = <PBIDataset>aRow.getData();
+                        const datasetB = <PBIDataset>bRow.getData();
+                        a = `${datasetA.isOnPremises ? "" : "_"}${datasetA.name}`;
+                        b = `${datasetB.isOnPremises ? "" : "_"}${datasetB.name}`;
+                        return String(a).toLowerCase().localeCompare(String(b).toLowerCase());
+                    }
                 },
-                columns: [
-                    { 
-                        //field: "Icon", 
-                        title: "", 
-                        hozAlign:"center", 
-                        resizable: false, 
-                        width: 40,
-                        cssClass: "column-icon",
-                        formatter: (cell) => {
+                {
+                    field: "name",
+                    title: i18n(strings.connectDatasetsTableNameCol),
 
-                            const dataset = <PBICloudDataset>cell.getData();
-
-                            let icon = (dataset.connectionMode == PBICloudDatasetConnectionMode.Supported ? "dataset" : "alert");
-                            let tooltip = (dataset.connectionMode != PBICloudDatasetConnectionMode.Supported ? i18n((<any>strings)[`errorDatasetConnection${PBICloudDatasetConnectionMode[dataset.connectionMode]}`]) : "");
-
-                            return `<div class="icon-${icon}" title="${tooltip}"></div>`;
-                        }, 
-                        sorter: (a, b, aRow, bRow, column, dir, sorterParams) => {
-                            const datasetA = <PBICloudDataset>aRow.getData();
-                            const datasetB = <PBICloudDataset>bRow.getData();
-                            a = `${datasetA.connectionMode == PBICloudDatasetConnectionMode.Supported ? "_" : ""}${datasetA.name}`;
-                            b = `${datasetB.connectionMode == PBICloudDatasetConnectionMode.Supported ? "_" : ""}${datasetB.name}`;
-                            return String(a).toLowerCase().localeCompare(String(b).toLowerCase());
-                        }
+                },
+                {
+                    field: "endorsement",
+                    width: 125,
+                    title: i18n(strings.connectDatasetsTableEndorsementCol),
+                    formatter: (cell) => {
+                        const { endorsement } = <PBIDataset>cell.getData();
+                        return (endorsement == "none" ? "" : `<span class="endorsement-badge icon-${endorsement}">${endorsementNames[endorsement]}</span>`);
                     },
-                    { 
-                        field: "name", 
-                        title: i18n(strings.connectDatasetsTableNameCol),
-   
-                    },
-                    { 
-                        field: "endorsement", 
-                        width: 125,
-                        title: i18n(strings.connectDatasetsTableEndorsementCol), 
-                        formatter: (cell) => {
-                            let dataset = <PBICloudDataset>cell.getData();
-                            return (!dataset.endorsement ? '' : `<span class="endorsement-badge icon-${PBICloudDatasetEndorsement[dataset.endorsement].toLowerCase()}">${PBICloudDatasetEndorsement[dataset.endorsement]}</span>`);
-                        },
-                        sorter: (a, b, aRow, bRow, column, dir, sorterParams) => {
-                            const datasetA = <PBICloudDataset>aRow.getData();
-                            const datasetB = <PBICloudDataset>bRow.getData();
-                            a = `${(!datasetA.endorsement ? "zzz": PBICloudDatasetEndorsement[datasetA.endorsement])}_${datasetA.name}`;
-                            b = `${(!datasetB.endorsement ? "zzz": PBICloudDatasetEndorsement[datasetB.endorsement])}_${datasetB.name}`;
-                            return String(a).toLowerCase().localeCompare(String(b).toLowerCase());
-                        }
-                    },
-                    { 
-                        field: "owner", 
-                        width: 100,
-                        title: i18n(strings.connectDatasetsTableOwnerCol),
-                        cssClass: "column-owner",
-                    },
-                    { 
-                        field: "workspaceName", 
+                    sorter: (a, b, aRow, bRow, column, dir, sorterParams) => {
+                        const datasetA = <PBIDataset>aRow.getData();
+                        const datasetB = <PBIDataset>bRow.getData();
+                        a = `${endorsementNames[datasetA.endorsement] || "zzz"}_${datasetA.name}`;
+                        b = `${endorsementNames[datasetB.endorsement] || "zzz"}_${datasetB.name}`;
+                        return String(a).toLowerCase().localeCompare(String(b).toLowerCase());
+                    }
+                },
+                {
+                    field: "owner",
+                    width: 100,
+                    title: i18n(strings.connectDatasetsTableOwnerCol),
+                    cssClass: "column-owner",
+                },
+                {
+                    field: "workspaceName",
 
-                        title: i18n(strings.connectDatasetsTableWorkspaceCol)
-                    },
-                ],
-                data: unopenedDatasets
-            });
+                    title: i18n(strings.connectDatasetsTableWorkspaceCol)
+                },
+            ],
+            data: unopenedDatasets
+        });
 
-            this.table.on("rowClick", (e, row) => {
+        this.table.on("rowClick", (e, row) => {
 
-                this.deselectRows();
-                
-                let dataset = <PBICloudDataset>row.getData();
-                this.dialog.data.doc = new Doc(dataset.name, DocType.dataset, dataset);
-            
-                let rowElement = row.getElement();
-                rowElement.classList.add("row-active");
-                this.dialog.okButton.toggleAttr("disabled", false);
-            });
-            this.table.on("rowDblClick", (e, row) => {
+            this.deselectRows();
+
+            const dataset = <PBIDataset>row.getData();
+            if (dataset.isOnPremises) return;
+
+            this.dialog.data.doc = new Doc(dataset.name, DocType.dataset, dataset);
+
+            let rowElement = row.getElement();
+            rowElement.classList.add("row-active");
+            this.dialog.okButton.toggleAttr("disabled", false);
+        });
+        this.table.on("rowDblClick", (e, row) => {
+            if (this.dialog.data.doc)
                 this.dialog.trigger("action", "ok");
-            });
-        }
+        });
     }
 
     deselectRows() {
@@ -185,107 +256,24 @@ export class ConnectRemote extends ConnectMenuItem {
         this.dialog.okButton.toggle(true);
 
         // Use timeout to avoid animation interfering with selection
-        window.setTimeout(()=>{ 
-            this.deselectRows(); 
+        window.setTimeout(()=>{
+            this.deselectRows();
             if (this.table)
                 this.table.redraw(true);
         }, 0);
     }
-    
+
     applyFilters() {
 
         if (this.table) {
             this.table.clearFilter();
 
-            //this.table.addFilter(dataset => this.unsupportedFilter(dataset));
-
             if (this.searchBox.value)
-                this.table.addFilter("name", "like", sanitizeHtml(this.searchBox.value, { allowedTags: [], allowedAttributes: {}}));
+                this.table.addFilter("name", "like", this.searchBox.value);
         }
     }
 
-    /*unsupportedFilter(dataset: PBICloudDataset) {
-        if (dataset.connectionMode != PBICloudDatasetConnectionMode.Supported && !this.showUnsupported)
-            return false;
-        return true;
-    }*/
-
-    getRemoteDatasets() { 
-
-        let loader = new Loader(this.listElement, false);
-
-        host.listDatasets()
-            .then((datasets: PBICloudDataset[]) => {
-                let tableId = Utils.DOM.uniqueId();
-
-                let html = `
-                    ${datasets.length ? `
-                        <div class="toolbar">
-                            <div class="search">
-                                <input type="search" placeholder="${i18n(strings.searchDatasetPlaceholder)}">
-                            </div>
-
-                            <div class="refresh ctrl icon-refresh" title="${i18n(strings.refreshCtrlTitle)}"></div> 
-                           
-                        </div>
-                    ` : ""}
-                    <div id="${ tableId }"></div>
-                `;
-                /*
-                    <div class="filters">
-                        <label class="switch"><input type="checkbox" id="show-unsupported-datasets" ${this.showUnsupported ? "": "checked"}><span class="slider"></span></label> <label for="show-unsupported-datasets">${i18n(strings.hideUnsupportedCtrlTitle)}</label>
-                    </div>
-                */
-
-                /*
-                    
-                */
-                this.listElement.innerHTML = html;
-
-                this.searchBox = <HTMLInputElement>_(".search input", this.element);
-                ["keyup", "search", "paste"].forEach(listener => {
-                    this.searchBox.addEventListener(listener, e => {
-                        this.applyFilters();
-                    });
-                });
-                this.searchBox.addEventListener('contextmenu', e => {
-                    e.preventDefault();
-        
-                    let el = <HTMLInputElement>e.currentTarget;
-                    let selection = el.value.substring(el.selectionStart, el.selectionEnd);
-                    ContextMenu.editorContextMenu(e, selection, el.value, el);
-                });
-
-                _("#show-unsupported-datasets", this.element).addEventListener("change", e => {
-                    e.preventDefault();
-                    this.showUnsupported = !(<HTMLInputElement>e.currentTarget).checked;
-                    this.applyFilters();
-                });
-
-                _(".refresh", this.element).addEventListener("click", e => {
-                    e.preventDefault();
-                    this.tableDestroy();
-                    this.getRemoteDatasets();
-                });
-
-                if (datasets.length) {
-                    this.renderTable(tableId, datasets);
-                } else {
-                    this.renderError(this.listElement, i18n(strings.errorDatasetsEmptyListing));
-                }
-            })
-            .catch((error: AppError) => {
-
-                this.renderError(this.listElement, error.toString(), true, ()=>{
-                    this.getRemoteDatasets();
-                }); 
-            })
-            .finally(() => {
-                loader.remove();
-            });
-    }
-
-    tableDestroy() {
+    destroyTable() {
         if (this.table) {
             this.table.destroy();
             this.table = null;
@@ -293,7 +281,8 @@ export class ConnectRemote extends ConnectMenuItem {
     }
 
     destroy() {
-        this.tableDestroy();
+        this.request?.abort();
+        this.destroyTable();
         super.destroy();
     }
 

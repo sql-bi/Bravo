@@ -7,6 +7,7 @@
 import { _ } from '../helpers/utils';
 import { i18n } from '../model/i18n'; 
 import { strings } from '../model/strings';
+import { CopyError } from './copy-error';
 import { Scene } from './scene';
 import { DocScene } from './scene-doc';
 
@@ -26,6 +27,9 @@ export class UnsupportedScene extends Scene {
     render(reason?: string) {
         super.render();
 
+        // Show the error only with the reason that it explains, because Manage Dates has a reason of its own.
+        const { xmlaError } = this.parent.doc;
+        const error = (xmlaError?.message == reason ? xmlaError : null);
         let html = `
             <header>
                 <div class="toolbar">
@@ -36,10 +40,23 @@ export class UnsupportedScene extends Scene {
                 <div class="icon icon-unsupported-${this.parent.type}"></div>
                 <h1>${i18n(strings.sceneUnsupportedTitle)}</h1>
                 <p class="message">${reason ? reason : i18n(strings.sceneUnsupportedReason)}</p>
+                ${error?.details ? `
+                    <div class="details">
+                        <div class="details-text"></div>
+                    </div>
+                ` : ""}
+                ${error ? `<p>${CopyError.html()}</p>` : ""}
             </div>
         `;
 
         this.element.insertAdjacentHTML("beforeend", html); 
+
+        // The details come from the engine, so show them as text, never as markup.
+        if (error?.details)
+            _(".details-text", this.element).textContent = error.details;
+
+        if (error)
+            CopyError.listen(this.element, error.toString(true, true, true, true));
 
         _(".ctrl-sync", this.element).addEventListener("click", e => {
             e.preventDefault();

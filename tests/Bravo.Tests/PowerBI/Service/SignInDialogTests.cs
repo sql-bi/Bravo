@@ -319,36 +319,15 @@ public sealed class SignInDialogTests : IAsyncLifetime
         await webView.SignInAsync(Email);
         await webView.WaitUntilAsync("document.querySelector('#ctrl-user').classList.contains('photo')");
         _authenticator.SilentError = ServiceErrors.SignInRequired;
-        // Until Bravo lists the datasets, stand in for that route. The first call finds out that the sign-in has
-        // expired, as the photo's route does.
-        await webView.ExecuteScriptAsync("""
-            {
-                const fetch = window.fetch;
-                window.datasetCalls = 0;
-                window.fetch = async (address, options) => {
-                    if (!address.endsWith('/ListDatasets')) return fetch(address, options);
 
-                    const isFirst = ++window.datasetCalls == 1;
-                    if (isFirst) await fetch('/api/power-bi/service/account/photo', options);
-                    const type = 'https://docs.sqlbi.com/bravo/problems/power-bi/service/sign-in-required';
-                    return new Response(JSON.stringify(isFirst ? { type } : []), {
-                        status: isFirst ? 400 : 200,
-                        headers: { 'Content-Type': `application/${isFirst ? 'problem+' : ''}json; charset=utf-8` }
-                    });
-                };
-            }
-            """);
-
-        await webView.ClickAsync(".quick-attach-pbi");
-        await webView.WaitForElementAsync("#item-connect-pbi");
-        await webView.ClickAsync("#item-connect-pbi");
+        await webView.ShowDatasetsAsync();
 
         await webView.WaitForElementAsync(Dialog);
         await webView.WaitForTooltipOfAccountAsync("Sign In");
         _authenticator.SilentError = null;
         await webView.ClickSignInAsync();
         await webView.WaitForTooltipOfAccountAsync("Signed in as Contoso User");
-        await webView.WaitUntilAsync("window.datasetCalls === 2");
+        await webView.WaitForDatasetsAsync("Budget|Sales");
         Assert.Equal(2, _authenticator.Requests.Count);
     });
 
