@@ -2,6 +2,7 @@
 using System.Windows.Forms;
 using Bravo.Core.Files;
 using Bravo.Core.Links;
+using Bravo.Core.PowerBI.Service;
 using Bravo.Core.Startup;
 using Bravo.Dialogs;
 using Bravo.Host;
@@ -71,6 +72,7 @@ internal sealed class BravoApplication : IDisposable
         builder.Services.AddSingleton<IBrowserLauncher, BrowserLauncher>();
         builder.Services.AddSingleton<IDaxFormatterClient, DaxFormatterClient>();
         builder.Services.AddSingleton<IFileLauncher, FileLauncher>();
+        builder.Services.AddSingleton<IServiceAuthenticator, ServiceAuthenticator>();
         builder.Services.AddWindowsPlatform();
         builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = s_shutdownTimeout);
 

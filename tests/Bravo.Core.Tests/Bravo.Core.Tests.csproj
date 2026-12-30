@@ -20,6 +20,8 @@
     <Compile Include="..\Shared\FakeDesktopLauncher.cs" Link="Shared\FakeDesktopLauncher.cs" />
     <Compile Include="..\Shared\FakeDesktopTableReader.cs" Link="Shared\FakeDesktopTableReader.cs" />
     <Compile Include="..\Shared\FakeInstallationSettings.cs" Link="Shared\FakeInstallationSettings.cs" />
+    <Compile Include="..\Shared\FakeServiceAuthenticator.cs" Link="Shared\FakeServiceAuthenticator.cs" />
+    <Compile Include="..\Shared\FakeServiceHandler.cs" Link="Shared\FakeServiceHandler.cs" />
     <Compile Include="..\Shared\SampleDateModel.cs" Link="Shared\SampleDateModel.cs" />
     <Compile Include="..\Shared\SampleDaxModel.cs" Link="Shared\SampleDaxModel.cs" />
     <Compile Include="..\Shared\SampleTable.cs" Link="Shared\SampleTable.cs" />
@@ -28,6 +30,7 @@
     <Compile Include="..\Shared\TemporaryFolder.cs" Link="Shared\TemporaryFolder.cs" />
     <Compile Include="..\Shared\TestDataFolder.cs" Link="Shared\TestDataFolder.cs" />
     <Compile Include="..\Shared\TomDatabaseExtensions.cs" Link="Shared\TomDatabaseExtensions.cs" />
+    <Compile Include="..\Shared\Wait.cs" Link="Shared\Wait.cs" />
   </ItemGroup>
 
   <!-- The files of users link to this folder on GitHub, so it can't move. -->

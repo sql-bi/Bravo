@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Text;
 using System.Threading;
 
 namespace Bravo.Core.Settings;
@@ -9,22 +10,18 @@ namespace Bravo.Core.Settings;
 /// </summary>
 internal sealed class UserSettingsFile
 {
-    private const int MaxSaveAttempts = 5;
-
-    private static readonly TimeSpan s_retryDelay = TimeSpan.FromMilliseconds(100);
+    private const string FileName = "usersettings.json";
 
     private readonly string _backupPath;
     private readonly DataFolder _dataFolder;
     private readonly Lock _lock = new();
     private readonly string _path;
-    private readonly string _temporaryPath;
 
     public UserSettingsFile(DataFolder dataFolder)
     {
         _dataFolder = dataFolder;
-        _path = dataFolder.GetPath("usersettings.json");
+        _path = dataFolder.GetPath(FileName);
         _backupPath = dataFolder.GetPath("usersettings.backup.json");
-        _temporaryPath = dataFolder.GetPath("usersettings.tmp.json");
     }
 
     /// <summary>
@@ -65,32 +62,16 @@ internal sealed class UserSettingsFile
 
         lock (_lock)
         {
-            var result = Write(json);
-            for (var attempt = 2; attempt <= MaxSaveAttempts && !result.IsSuccess; attempt++)
+            try
             {
-                // Another program, such as antivirus software, can briefly have the file open.
-                Thread.Sleep(s_retryDelay);
-                result = Write(json);
+                _dataFolder.WriteFile(FileName, Encoding.UTF8.GetBytes(json));
+
+                return Result.Success;
             }
-
-            return result;
-        }
-    }
-
-    private Result Write(string json)
-    {
-        try
-        {
-            _dataFolder.Create();
-            // Writing straight to the file empties it first, so a full disk or a crash would lose the user's settings.
-            File.WriteAllText(_temporaryPath, json);
-            File.Move(_temporaryPath, _path, overwrite: true);
-
-            return Result.Success;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return UserSettingsErrors.SaveFailed(exception);
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                return UserSettingsErrors.SaveFailed(exception);
+            }
         }
     }
 }

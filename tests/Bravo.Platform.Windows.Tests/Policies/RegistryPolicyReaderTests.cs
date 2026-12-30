@@ -83,6 +83,80 @@ public sealed class RegistryPolicyReaderTests : IDisposable
         Assert.False(ReadPolicies().TelemetryEnabled);
     }
 
+    [Fact]
+    public void Read_ReturnsFirstDiscoveryUrlOfPowerBI()
+    {
+        // Microsoft documents this value for Power BI Desktop, so the test doesn't take the names from the code.
+        string[] paths =
+        [
+            @"Software\WOW6432Node\Microsoft\Microsoft Power BI",
+            @"Software\WOW6432Node\Policies\Microsoft\Microsoft Power BI",
+            @"Software\Microsoft\Microsoft Power BI",
+            @"Software\Policies\Microsoft\Microsoft Power BI",
+        ];
+
+        // Each path comes before the ones that already have a value.
+        for (var i = 0; i < paths.Length; i++)
+        {
+            SetDiscoveryUrl(_localMachine, paths[i], $"https://api{i}.powerbigov.us");
+
+            var expected = new Uri($"https://api{i}.powerbigov.us");
+            Assert.Equal(expected, ReadPolicies().PowerBIDiscoveryAddress?.Value);
+        }
+    }
+
+    [Theory]
+    [InlineData("api.powerbigov.us", "api.powerbigov.us")]
+    [InlineData("api.powerbigov.us:443", "api.powerbigov.us:443")]
+    [InlineData("http://api.powerbigov.us", "http://api.powerbigov.us")]
+    [InlineData(@"\\server\share", @"\\server\share")]
+    [InlineData(" ", " ")]
+    [InlineData(1, "1")]
+    public void Read_DoesNotSkipWrongDiscoveryUrl(object value, string expected)
+    {
+        const string PowerBIKeyPath = @"Software\Microsoft\Microsoft Power BI";
+        SetDiscoveryUrl(_localMachine, PowerBIKeyPath, value);
+        SetDiscoveryUrl(
+            _localMachine,
+            @"Software\WOW6432Node\Microsoft\Microsoft Power BI",
+            "https://api.powerbigov.us");
+
+        var error = ReadPolicies().PowerBIDiscoveryAddress?.Error;
+        Assert.Equal("policies/invalid-discovery-address", error?.Code);
+        Assert.Equal($"{_localMachine.Key.Name}\\{PowerBIKeyPath}\nPowerBIDiscoveryUrl: {expected}", error?.Detail);
+    }
+
+    [Fact]
+    public void Read_DoesNotSkipUnreadableKeyOfPowerBI()
+    {
+        const string PowerBIKeyPath = @"Software\Policies\Microsoft\Microsoft Power BI";
+        SetPolicy(_localMachine, "TelemetryEnabled", 0);
+        SetDiscoveryUrl(_localMachine, @"Software\Microsoft\Microsoft Power BI", "https://api.powerbigov.us");
+        using var unreadableKey = new UnreadableKey(_localMachine, PowerBIKeyPath);
+
+        var policies = ReadPolicies();
+
+        Assert.False(policies.TelemetryEnabled);
+        var error = policies.PowerBIDiscoveryAddress?.Error;
+        Assert.Equal("policies/discovery-address-read-failed", error?.Code);
+        Assert.StartsWith($@"{_localMachine.Key.Name}\{PowerBIKeyPath}", error?.Detail);
+        Assert.IsType<SecurityException>(error?.Exception);
+    }
+
+    [Fact]
+    public void Read_SkipsEmptyDiscoveryUrl()
+    {
+        SetDiscoveryUrl(_localMachine, @"Software\Policies\Microsoft\Microsoft Power BI", "");
+        Assert.Null(ReadPolicies().PowerBIDiscoveryAddress);
+
+        // Only the computer can set it.
+        SetDiscoveryUrl(_currentUser, @"Software\Microsoft\Microsoft Power BI", "https://api.powerbigov.us");
+        Assert.Null(ReadPolicies().PowerBIDiscoveryAddress);
+
+        SetDiscoveryUrl(_localMachine, @"Software\Microsoft\Microsoft Power BI", "https://api.powerbigov.us");
+        Assert.Equal(new Uri("https://api.powerbigov.us"), ReadPolicies().PowerBIDiscoveryAddress?.Value);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -136,6 +210,12 @@ public sealed class RegistryPolicyReaderTests : IDisposable
         };
     }
 
+    private static void SetDiscoveryUrl(TemporaryRegistryKey root, string path, object value)
+    {
+        using var key = root.Key.CreateSubKey(path);
+        key.SetValue("PowerBIDiscoveryUrl", value);
+    }
+
     private static void SetPolicy(
         TemporaryRegistryKey root,
         string name,
@@ -155,21 +235,22 @@ public sealed class RegistryPolicyReaderTests : IDisposable
     }
 
     /// <summary>
-    /// Takes away the user's right to read the policy key until the test ends. The key can't be deleted
-    /// without that right.
+    /// Takes away the user's right to read a key until the test ends. The key can't be deleted without that right.
     /// </summary>
     private sealed class UnreadableKey : IDisposable
     {
+        private readonly string _path;
         private readonly RegistryKey _root;
         private readonly RegistryAccessRule _rule = new(
             WindowsIdentity.GetCurrent().User!,
             RegistryRights.QueryValues | RegistryRights.EnumerateSubKeys,
             AccessControlType.Deny);
 
-        public UnreadableKey(TemporaryRegistryKey root)
+        public UnreadableKey(TemporaryRegistryKey root, string path = KeyPath)
         {
+            _path = path;
             _root = root.Key;
-            _root.CreateSubKey(KeyPath).Dispose();
+            _root.CreateSubKey(_path).Dispose();
             ChangeSecurity(security => security.AddAccessRule(_rule));
         }
 
@@ -181,7 +262,7 @@ public sealed class RegistryPolicyReaderTests : IDisposable
         private void ChangeSecurity(Action<RegistrySecurity> change)
         {
             using var key = _root.OpenSubKey(
-                KeyPath,
+                _path,
                 RegistryKeyPermissionCheck.ReadWriteSubTree,
                 RegistryRights.ChangePermissions | RegistryRights.ReadPermissions)!;
             var security = key.GetAccessControl();

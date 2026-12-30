@@ -14,6 +14,7 @@ using Bravo.Host.Files;
 using Bravo.Host.Links;
 using Bravo.Host.Policies;
 using Bravo.Host.PowerBI.Desktop;
+using Bravo.Host.PowerBI.Service;
 using Bravo.Host.Settings;
 using Bravo.Host.Startup;
 using Bravo.Host.WebUI;
@@ -59,6 +60,7 @@ internal sealed class BravoHostBuilder
         Services.AddManageDates();
         Services.AddPolicies();
         Services.AddPowerBIDesktop();
+        Services.AddPowerBIService();
         Services.AddSettings();
         Services.AddStartup();
     }
@@ -87,6 +89,7 @@ internal sealed class BravoHostBuilder
         api.MapStartupEndpoints();
         api.MapDesktopFileEndpoints();
         api.MapDesktopReportEndpoints();
+        api.MapServiceAccountEndpoints();
         api.MapModelEndpoints();
         api.MapAnalyzeModelEndpoints();
         api.MapExportDataEndpoints();

@@ -13,6 +13,7 @@ using Bravo.Core.Files;
 using Bravo.Core.Links;
 using Bravo.Core.Policies;
 using Bravo.Core.PowerBI.Desktop;
+using Bravo.Core.PowerBI.Service;
 using Bravo.Core.Settings;
 using Bravo.Core.Telemetry;
 using Bravo.Host;
@@ -58,6 +59,8 @@ internal static class Program
         builder.Services.AddSingleton<IFilePicker, NullFilePicker>();
         builder.Services.AddSingleton<IInstallationSettings, NullInstallationSettings>();
         builder.Services.AddSingleton<IPolicyReader, NullPolicyReader>();
+        builder.Services.AddSingleton<IServiceAccountProtector, NullServiceAccountProtector>();
+        builder.Services.AddSingleton<IServiceAuthenticator, NullServiceAuthenticator>();
         builder.Services.AddSingleton<IBrowserLauncher, BrowserLauncher>();
         builder.Services.AddSingleton<IDaxFormatterClient, DaxFormatterClient>();
         builder.Services.AddSingleton<IFileLauncher, FileLauncher>();

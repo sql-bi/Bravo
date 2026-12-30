@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Xunit;
 
-namespace Bravo.Tests;
+namespace Bravo.Tests.Shared;
 
 internal static class Wait
 {

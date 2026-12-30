@@ -4,9 +4,12 @@ using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
 using Bravo.Core;
+using Bravo.Core.PowerBI.Service;
 using Bravo.Core.Settings;
+using Bravo.Dialogs;
 using Bravo.Host;
 using Bravo.Shell;
+using Bravo.Tests.Fakes;
 using Bravo.Tests.Shared;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
@@ -46,6 +49,19 @@ public sealed class ShellServiceCollectionExtensionsTests : IDisposable
     }
 
     [Fact]
+    public Task AddShell_OpensSignInInFrontOfBravo() => UIThread.RunAsync(async () =>
+    {
+        await using var host = await StartHostAsync();
+        var mainWindow = host.Services.GetRequiredService<MainForm>().Handle;
+        var options = host.Services.GetRequiredService<IOptions<ServiceAuthenticatorOptions>>().Value;
+
+        // The sign-in library calls it on a thread of its own.
+        var parentWindow = await Task.Run(options.GetParentWindow, TestContext.Current.CancellationToken);
+
+        Assert.Equal(mainWindow, parentWindow);
+    });
+
+    [Fact]
     public async Task AddShell_OpensPageOfHostWithApiKeyAndTheme()
     {
         await using var host = await StartHostAsync();
@@ -69,6 +85,7 @@ public sealed class ShellServiceCollectionExtensionsTests : IDisposable
             DataFolder = new DataFolder(_dataFolder.Path),
         });
         builder.Services.AddShell();
+        builder.Services.AddSingleton<IDialogService, FakeDialogService>();
         var host = builder.Build();
         await host.StartAsync(TestContext.Current.CancellationToken);
 

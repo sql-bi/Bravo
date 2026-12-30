@@ -9,6 +9,7 @@ using Bravo.Core.Files;
 using Bravo.Core.Links;
 using Bravo.Core.Policies;
 using Bravo.Core.PowerBI.Desktop;
+using Bravo.Core.PowerBI.Service;
 using Bravo.Core.Startup;
 using Bravo.Core.Telemetry;
 using Bravo.Host.Tests;
@@ -41,6 +42,8 @@ public sealed class BravoHostFixture : IAsyncLifetime
         IDaxFormatterClient? daxFormatterClient = null,
         IBrowserLauncher? browserLauncher = null,
         IFileLauncher? fileLauncher = null,
+        IServiceAuthenticator? serviceAuthenticator = null,
+        FakeServiceHandler? serviceHandler = null,
         CommandLineArguments? arguments = null)
     {
         var options = new BravoHostOptions
@@ -57,6 +60,10 @@ public sealed class BravoHostFixture : IAsyncLifetime
         builder.Services.AddSingleton<IInstallationSettings, NullInstallationSettings>();
         builder.Services.AddSingleton(policyReader ?? new NullPolicyReader());
         builder.Services.AddSingleton(instanceDiscovery ?? new NullDesktopInstanceDiscovery());
+        builder.Services.AddSingleton<IServiceAccountProtector, NullServiceAccountProtector>();
+        builder.Services.AddSingleton(serviceAuthenticator ?? new NullServiceAuthenticator());
+        builder.Services.ConfigureHttpClientDefaults(
+            client => client.ConfigurePrimaryHttpMessageHandler(() => serviceHandler ?? new FakeServiceHandler()));
         _host = builder.Build();
         Start(arguments ?? CommandLineArguments.None);
         ApiKey = options.ApiKey;
@@ -83,6 +90,8 @@ public sealed class BravoHostFixture : IAsyncLifetime
         IDaxFormatterClient? daxFormatterClient = null,
         IBrowserLauncher? browserLauncher = null,
         IFileLauncher? fileLauncher = null,
+        IServiceAuthenticator? serviceAuthenticator = null,
+        FakeServiceHandler? serviceHandler = null,
         CommandLineArguments? arguments = null)
     {
         var fixture = new BravoHostFixture(
@@ -94,6 +103,8 @@ public sealed class BravoHostFixture : IAsyncLifetime
             daxFormatterClient,
             browserLauncher,
             fileLauncher,
+            serviceAuthenticator,
+            serviceHandler,
             arguments);
         await fixture.InitializeAsync();
 

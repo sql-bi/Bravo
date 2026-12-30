@@ -1,4 +1,5 @@
 ﻿using System.Threading.Tasks;
+using Bravo.Tests.Shared;
 using Xunit;
 
 namespace Bravo.Tests;

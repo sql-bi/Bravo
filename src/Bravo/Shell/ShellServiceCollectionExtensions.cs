@@ -1,4 +1,5 @@
 ﻿using Bravo.Core;
+using Bravo.Core.PowerBI.Service;
 using Bravo.Core.Settings;
 using Bravo.Host;
 using Bravo.Host.WebUI;
@@ -16,11 +17,13 @@ internal static class ShellServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddShell(this IServiceCollection services)
     {
-        // The file picker shows its dialog in front of the same window.
+        // The file picker and the sign-in show their dialogs in front of the same window.
         services.AddSingleton<MainForm>();
         services.AddTransient<MainFormContext>();
         services.AddOptions<MainFormOptions>()
             .Configure<DataFolder, IServer, IOptions<BravoHostOptions>, UserSettingsFile>(ConfigureMainForm);
+
+        services.AddOptions<ServiceAuthenticatorOptions>().Configure<MainForm>(ConfigureServiceAuthenticator);
 
         return services;
     }
@@ -41,5 +44,10 @@ internal static class ShellServiceCollectionExtensions
         options.CreationProperties.UserDataFolder = dataFolder.GetPath("WebView2");
         options.PageAddress = server.GetWebUIAddress(hostOptions.Value.ApiKey, theme);
         options.Theme = theme;
+    }
+
+    private static void ConfigureServiceAuthenticator(ServiceAuthenticatorOptions options, MainForm mainForm)
+    {
+        options.GetParentWindow = () => mainForm.Invoke(() => mainForm.Handle);
     }
 }

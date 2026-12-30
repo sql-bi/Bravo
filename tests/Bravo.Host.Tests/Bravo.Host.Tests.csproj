@@ -24,6 +24,8 @@
     <Compile Include="..\Shared\FakeFilePicker.cs" Link="Shared\FakeFilePicker.cs" />
     <Compile Include="..\Shared\FakeInstallationSettings.cs" Link="Shared\FakeInstallationSettings.cs" />
     <Compile Include="..\Shared\FakePolicyReader.cs" Link="Shared\FakePolicyReader.cs" />
+    <Compile Include="..\Shared\FakeServiceAuthenticator.cs" Link="Shared\FakeServiceAuthenticator.cs" />
+    <Compile Include="..\Shared\FakeServiceHandler.cs" Link="Shared\FakeServiceHandler.cs" />
     <Compile Include="..\Shared\SampleDateModel.cs" Link="Shared\SampleDateModel.cs" />
     <Compile Include="..\Shared\SampleDaxModel.cs" Link="Shared\SampleDaxModel.cs" />
     <Compile Include="..\Shared\SampleTable.cs" Link="Shared\SampleTable.cs" />
@@ -33,6 +35,7 @@
     <Compile Include="..\Shared\TestDataFolder.cs" Link="Shared\TestDataFolder.cs" />
     <Compile Include="..\Shared\TestHostOptions.cs" Link="Shared\TestHostOptions.cs" />
     <Compile Include="..\Shared\TomDatabaseExtensions.cs" Link="Shared\TomDatabaseExtensions.cs" />
+    <Compile Include="..\Shared\Wait.cs" Link="Shared\Wait.cs" />
   </ItemGroup>
 
 </Project>

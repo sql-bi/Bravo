@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Bravo.Tests.Shared;
 using Bravo.WebView;
 using Microsoft.Web.WebView2.Core;
 using Xunit;

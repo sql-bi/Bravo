@@ -1,4 +1,6 @@
-﻿namespace Bravo.Core.Policies;
+﻿using System;
+
+namespace Bravo.Core.Policies;
 
 /// <summary>
 /// Represents the group policies that an organization sets for Bravo. A value is <see langword="null"/> if its policy
@@ -24,4 +26,10 @@ internal sealed record ApplicationPolicies
     public bool? BuiltInTemplatesEnabled { get; init; }
 
     public bool? CustomTemplatesEnabled { get; init; }
+
+    /// <summary>
+    /// Gets the address to ask for the clouds of a Power BI account, or the error if the computer's setting can't be
+    /// used. It isn't a policy of Bravo's own. Organizations set it for Power BI Desktop, mostly in government clouds.
+    /// </summary>
+    public Result<Uri>? PowerBIDiscoveryAddress { get; init; }
 }
