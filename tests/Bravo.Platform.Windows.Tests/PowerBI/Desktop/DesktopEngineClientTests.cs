@@ -246,7 +246,7 @@ public sealed class DesktopEngineClientTests : IDisposable
         Assert.False(update.IsCompleted);
         await cancellation.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => update);
-        // The engine discards the changes of a client that disconnects before they're saved.
+        // The update hasn't started yet, so closing the connection is enough.
         await WaitForCloseAsync(connection).WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
     }
 

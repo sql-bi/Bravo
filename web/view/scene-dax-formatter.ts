@@ -641,12 +641,21 @@ export class DaxFormatterScene extends DocScene {
 
         telemetry.track("Format", { "Count": measures.length });
 
-        // Canceling discards an update that the engine hasn't accepted yet, so the user can go back or close the tab at
-        // any time.
         const abortController = this.doc.createAbortController();
-        this.push(new LoaderScene(Utils.DOM.uniqueId(), this.element.parentElement, i18n(strings.formattingMeasures), () => {
-            abortController.abort();
-        }));
+        const updateId = Utils.Text.uuid();
+        let isUpdating = false;
+        const loader = new LoaderScene(Utils.DOM.uniqueId(), this.element.parentElement, i18n(strings.formattingMeasures), () => {
+            if (!isUpdating) {
+                abortController.abort();
+                return true;
+            }
+
+            // The engine may have already accepted the changes, so wait for the host to say how the update ends.
+            loader.update(i18n(strings.daxFormatterCanceling));
+            host.cancelMeasureUpdate(updateId).catch(() => {});
+            return false;
+        });
+        this.push(loader);
 
         try {
             const formattedMeasures = await this.getFormattedMeasures(measures, abortController.signal);
@@ -656,7 +665,12 @@ export class DaxFormatterScene extends DocScene {
                 expression: measures[index].expression,
                 formattedExpression: formattedMeasure.expression
             }));
-            const brokenMeasures = await host.updateMeasures(<PBIDesktopReport>this.doc.sourceData, updates, lineBreakStyle, abortController.signal);
+            isUpdating = true;
+            const brokenMeasures = await host.updateMeasures(<PBIDesktopReport>this.doc.sourceData, updateId, updates, lineBreakStyle, abortController.signal);
+            if (!brokenMeasures) {
+                loader.pop();
+                return;
+            }
 
             this.doc.updateMeasures(formattedMeasures);
             this.updateTable();

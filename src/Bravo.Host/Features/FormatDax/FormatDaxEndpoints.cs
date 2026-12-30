@@ -1,4 +1,5 @@
-﻿using System.Linq;
+﻿using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Bravo.Core.Features.FormatDax;
@@ -19,8 +20,19 @@ internal static class FormatDaxEndpoints
         // ASP.NET Core refuses requests over 30 MB, but a model can have thousands of measures.
         endpoints.MapPost("/dax/format", FormatAsync)
             .WithMetadata(new DisableRequestSizeLimitAttribute());
+        endpoints.MapPost("/measure-updates/{updateId:guid}/cancel", CancelUpdateAsync);
         endpoints.MapPatch("/power-bi/desktop/reports/{reportId}/measures", UpdateMeasuresAsync)
             .WithMetadata(new DisableRequestSizeLimitAttribute());
+    }
+
+    /// <summary>
+    /// Asks the engine to discard an update. The response to the update says how it ended.
+    /// </summary>
+    private static async Task<NoContent> CancelUpdateAsync(Guid updateId, MeasureUpdates updates)
+    {
+        await updates.CancelAsync(updateId);
+
+        return TypedResults.NoContent();
     }
 
     /// <summary>
@@ -43,20 +55,37 @@ internal static class FormatDaxEndpoints
 
     /// <summary>
     /// Writes formatted expressions to the measures of a report. Returns the measures that worked before but no longer
-    /// do.
+    /// do, or no content if the update was canceled and nothing was written.
     /// </summary>
-    private static async Task<Results<Ok<BrokenMeasureInfo[]>, ProblemHttpResult>> UpdateMeasuresAsync(
-        string reportId,
-        UpdateMeasuresRequest request,
-        DesktopReportProvider reportProvider,
-        CancellationToken cancellationToken)
+    private static async Task<Results<Ok<BrokenMeasureInfo[]>, NoContent, ProblemHttpResult>>
+        UpdateMeasuresAsync(
+            string reportId,
+            UpdateMeasuresRequest request,
+            DesktopReportProvider reportProvider,
+            MeasureUpdates updates,
+            CancellationToken cancellationToken)
     {
         var update = request.ToMeasureUpdate();
-        var result = await reportProvider.UpdateModelAsync(reportId, update.Apply, cancellationToken);
+        try
+        {
+            var measures = await updates.RunAsync(
+                request.Id,
+                token => reportProvider.UpdateModelAsync(reportId, update.Apply, token),
+                cancellationToken);
+            if (!measures.IsSuccess)
+            {
+                return measures.Error.ToBadRequest();
+            }
 
-        return result.ToHttpResult(measures => measures
-            .Where(measure => measure.NewError is not null)
-            .Select(measure => new BrokenMeasureInfo(measure.TableName, measure.Name, measure.NewError!))
-            .ToArray());
+            var brokenMeasures = measures.Value
+                .Where(measure => measure.NewError is not null)
+                .Select(measure => new BrokenMeasureInfo(measure.TableName, measure.Name, measure.NewError!));
+
+            return TypedResults.Ok(brokenMeasures.ToArray());
+        }
+        catch (OperationCanceledException)
+        {
+            return TypedResults.NoContent();
+        }
     }
 }

@@ -74,7 +74,7 @@ internal interface IDesktopEngineClient
     /// <remarks>
     /// This can take a long time. The engine first waits for a data refresh or a slow query to finish, and in a model
     /// with thousands of measures it needs many seconds to save even one change. There's no time limit, so let the
-    /// user cancel, which discards the changes that the engine hasn't accepted yet.
+    /// user cancel. Canceling waits for the engine to answer, and throws only if nothing was saved.
     /// </remarks>
     Task<Result<T>> UpdateModelAsync<T>(
         DesktopInstance instance,

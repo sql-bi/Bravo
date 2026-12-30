@@ -18,6 +18,7 @@ public sealed class FormatDaxApiTests : IAsyncLifetime
 {
     private const string FormatPath = "/api/dax/format";
     private const string MeasuresPath = "/api/power-bi/desktop/reports/1000-50000/measures";
+    private const string UpdateId = "33333333-0000-0000-0000-000000000000";
 
     private readonly FakeDaxFormatterClient _client = new();
     private readonly FakeDesktopEngineClient _engineClient = new();
@@ -144,6 +145,7 @@ public sealed class FormatDaxApiTests : IAsyncLifetime
         };
         var request = JsonNode.Parse("""
             {
+              "id": "33333333-0000-0000-0000-000000000000",
               "measures": [
                 {
                   "tableName": "Sales",
@@ -234,7 +236,75 @@ public sealed class FormatDaxApiTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task UpdateMeasures_StopsWhenPageCancels()
+    public async Task CancelUpdate_DiscardsChanges()
+    {
+        _engineClient.IsRefreshing = true;
+        var update = PatchAsync(_fixture.Client, CreateUpdate());
+        await _engineClient.UpdateStarted.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        using var cancellation = await CancelAsync(_fixture.Client);
+        using var response = await update;
+
+        Assert.Equal(HttpStatusCode.NoContent, cancellation.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal("SUM(Sales[Amount])", GetExpressions().First());
+    }
+
+    [Fact]
+    public async Task CancelUpdate_KeepsChangesThatEngineHasAccepted()
+    {
+        _engineClient.IsRefreshing = true;
+        _engineClient.IgnoresUpdateCancellation = true;
+        var update = PatchAsync(_fixture.Client, CreateUpdate());
+        await _engineClient.UpdateStarted.WaitAsync(
+            TimeSpan.FromSeconds(10),
+            TestContext.Current.CancellationToken);
+
+        using var cancellation = await CancelAsync(_fixture.Client);
+        Assert.True(_engineClient.UpdateCanceled.IsCompleted);
+        Assert.False(update.IsCompleted);
+        _engineClient.IsRefreshing = false;
+        using var response = await update;
+
+        // The page has to know that the measures have changed.
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("SUM ( Sales[Amount] )", GetExpressions().First());
+    }
+
+    [Fact]
+    public async Task CancelUpdate_WorksBeforeUpdateArrives()
+    {
+        using var cancellation = await CancelAsync(_fixture.Client);
+
+        _engineClient.IsRefreshing = true;
+        using var response = await PatchAsync(_fixture.Client, CreateUpdate());
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal("SUM(Sales[Amount])", GetExpressions().First());
+    }
+
+    [Fact]
+    public async Task CancelUpdate_LeavesOtherUpdatesAlone()
+    {
+        using var cancellation = await CancelAsync(_fixture.Client);
+        var request = CreateUpdate();
+        request["id"] = Guid.NewGuid();
+
+        using var response = await PatchAsync(_fixture.Client, request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CancelUpdate_RequiresApiKey()
+    {
+        using var response = await CancelAsync(_fixture.AnonymousClient);
+
+        await response.ReadProblemAsync(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task UpdateMeasures_StopsWhenRequestIsAborted()
     {
         _engineClient.IsRefreshing = true;
         using var cancellation = new CancellationTokenSource();
@@ -283,6 +353,7 @@ public sealed class FormatDaxApiTests : IAsyncLifetime
     {
         return new JsonObject
         {
+            ["id"] = UpdateId,
             ["measures"] = new JsonArray(new JsonObject
             {
                 ["tableName"] = "Sales",
@@ -297,6 +368,14 @@ public sealed class FormatDaxApiTests : IAsyncLifetime
     private IEnumerable<string> GetExpressions()
     {
         return _engineClient.Measures.Select(measure => measure.Expression);
+    }
+
+    private static Task<HttpResponseMessage> CancelAsync(HttpClient client)
+    {
+        return client.PostAsync(
+            $"/api/measure-updates/{UpdateId}/cancel",
+            content: null,
+            TestContext.Current.CancellationToken);
     }
 
     private static Task<HttpResponseMessage> PatchAsync(HttpClient client, JsonNode? request)

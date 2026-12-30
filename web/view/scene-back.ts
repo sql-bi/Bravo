@@ -10,9 +10,10 @@ import { Scene } from './scene';
 
 export class BackableScene extends Scene {
 
-    onBack: (()=>void) | boolean;
+    // A function can return false to keep the scene open.
+    onBack: (() => void | boolean) | boolean;
 
-    constructor(id: string, container: HTMLElement, title?: string, onBack?: (()=>void) | boolean) {
+    constructor(id: string, container: HTMLElement, title?: string, onBack?: (() => void | boolean) | boolean) {
         super(id, container, title);
         this.onBack = onBack;
     }
@@ -39,9 +40,8 @@ export class BackableScene extends Scene {
     }
 
     back() {
-        if (typeof this.onBack === "function")
-            this.onBack();
-            
+        if (typeof this.onBack === "function" && this.onBack() === false) return;
+
         this.pop();
     }
 

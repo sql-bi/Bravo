@@ -143,6 +143,11 @@ internal sealed class FakeDesktopEngineClient : IDesktopEngineClient
     public bool IsRefreshing { get; set; }
 
     /// <summary>
+    /// Makes the engine complete an update even if the caller cancels it.
+    /// </summary>
+    public bool IgnoresUpdateCancellation { get; set; }
+
+    /// <summary>
     /// The tables whose engine stops after each batch of rows until a test removes them from this list.
     /// </summary>
     public IReadOnlyList<string> SlowTables { get; set; } = [];
@@ -267,7 +272,9 @@ internal sealed class FakeDesktopEngineClient : IDesktopEngineClient
     {
         _updateStarted.TrySetResult();
         using var registration = cancellationToken.Register(() => _updateCanceled.TrySetResult());
-        await WaitWhileAsync(() => IsRefreshing, cancellationToken);
+        await WaitWhileAsync(
+            () => IsRefreshing,
+            IgnoresUpdateCancellation ? CancellationToken.None : cancellationToken);
 
         var model = TomDatabase.CreateTrackedModel();
         var result = update(model);

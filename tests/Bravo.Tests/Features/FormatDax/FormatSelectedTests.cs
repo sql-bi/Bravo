@@ -416,6 +416,25 @@ public sealed class FormatSelectedTests : IAsyncLifetime
     });
 
     [Fact]
+    public Task Back_ShowsSuccessIfEngineHasAcceptedChanges() => RunAsync(async webView =>
+    {
+        _engineClient.IsRefreshing = true;
+        _engineClient.IgnoresUpdateCancellation = true;
+        await webView.ClickCheckboxAsync("Total Amount");
+        await webView.ClickAsync(FormatSelected);
+        await _engineClient.UpdateStarted.WithTimeout();
+
+        await webView.ExecuteScriptAsync(
+            $"document.querySelector('{LoadingPage}').closest('.scene').querySelector('.go-back').click()");
+        await _engineClient.UpdateCanceled.WithTimeout();
+        Assert.Equal("Canceling...", await webView.ReadTextAsync($"{LoadingPage} .job"));
+
+        _engineClient.IsRefreshing = false;
+        await AssertSuccessAsync(webView, "Congratulations, 1 measure was formatted successfully.");
+        Assert.Equal(FormattedTotal, Measures["Total Amount"].Expression);
+    });
+
+    [Fact]
     public Task Back_LeavesOtherRequestsAlone() => RunAsync(async webView =>
     {
         _daxFormatterClient.IsBusy = true;

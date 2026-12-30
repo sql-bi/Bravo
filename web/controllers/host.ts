@@ -522,12 +522,17 @@ export class Host {
     }
 
     // Writes all the measures or none of them, and returns the ones that worked before but no longer do. It can take as
-    // long as a data refresh. Aborting it discards the changes that the engine hasn't accepted yet.
-    updateMeasures(report: PBIDesktopReport, measures: MeasureUpdate[], lineBreakStyle: LineBreakStyle, signal: AbortSignal) {
+    // long as a data refresh. Returns null if cancelMeasureUpdate has canceled it. Aborting it also asks the engine to
+    // discard the changes, but then the page can't know whether it did.
+    updateMeasures(report: PBIDesktopReport, id: string, measures: MeasureUpdate[], lineBreakStyle: LineBreakStyle, signal: AbortSignal) {
         const logSettings: ApiLogSettings = {};
-        const request = { measures: measures, lineBreakStyle: lineBreakStyle };
+        const request = { id: id, measures: measures, lineBreakStyle: lineBreakStyle };
 
-        return <Promise<BrokenMeasure[]>>this.apiCall(`api/power-bi/desktop/reports/${report.id}/measures`, request, { method: "PATCH", signal: signal }, false, logSettings);
+        return <Promise<BrokenMeasure[] | null>>this.apiCall(`api/power-bi/desktop/reports/${report.id}/measures`, request, { method: "PATCH", signal: signal }, false, logSettings);
+    }
+
+    cancelMeasureUpdate(id: string) {
+        return <Promise<void>>this.apiCall(`api/measure-updates/${id}/cancel`, {}, { method: "POST" }, false);
     }
 
     /* Export Data */

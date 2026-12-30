@@ -13,7 +13,7 @@ export class LoaderScene extends BackableScene {
     manual: boolean;
     loader: Loader;
 
-    constructor(id: string, container: HTMLElement, title?: string, onBack?: (()=>void) | boolean, manual = false) {
+    constructor(id: string, container: HTMLElement, title?: string, onBack?: (() => void | boolean) | boolean, manual = false) {
         super(id, container, title, onBack);
         this.manual = manual;
         this.render();

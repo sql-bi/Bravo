@@ -22,6 +22,7 @@ export const signInRequiredProblem = "https://docs.sqlbi.com/bravo/problems/powe
 
 // The localized message for each type of problem that the API reports.
 const problemMessages: Dic<strings> = {
+    "https://docs.sqlbi.com/bravo/problems/analysis-services/update-unconfirmed": strings.errorAnalysisServicesUpdateUnconfirmed,
     "https://docs.sqlbi.com/bravo/problems/export-data/file-name-too-long": strings.errorExportDataFileNameTooLong,
     "https://docs.sqlbi.com/bravo/problems/export-data/tables-not-found": strings.errorExportDataTablesNotFound,
     "https://docs.sqlbi.com/bravo/problems/export-data/write-failed": strings.errorExportDataWriteFailed,

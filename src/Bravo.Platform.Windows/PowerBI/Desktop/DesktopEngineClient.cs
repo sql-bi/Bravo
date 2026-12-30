@@ -2,6 +2,7 @@
 using System.Threading;
 using System.Threading.Tasks;
 using Bravo.Core;
+using Bravo.Core.AnalysisServices;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Core.Vpax;
 using Dax.Model.Extractor;
@@ -83,40 +84,22 @@ internal sealed class DesktopEngineClient(ApplicationSession session) : IDesktop
         return RunAsync(instance, database => read(database.Model), ExtractionTimeout, cancellationToken);
     }
 
-    public async Task<Result<T>> ReadTablesAsync<T>(
+    public Task<Result<T>> ReadTablesAsync<T>(
         DesktopInstance instance,
         Func<IDesktopTableReader, Result<T>> read,
         CancellationToken cancellationToken)
         where T : notnull
     {
-        // Held while the caller's function runs, so that a canceled call can wait for it to end.
-        var readLock = new SemaphoreSlim(initialCount: 1);
-
-        try
-        {
-            return await RunAsync(instance, Read, Timeout.InfiniteTimeSpan, cancellationToken);
-        }
-        finally
-        {
-            // RunAsync doesn't wait for a canceled operation, but the caller may have files to clean up. By now the
-            // connection is closed, so the operation can't read any more rows and is about to end.
-            await readLock.WaitAsync(CancellationToken.None);
-        }
-
-        Result<T> Read(Database database)
-        {
-            // After a cancellation this throws even if the lock is free, so the function never starts once the call has
-            // returned.
-            readLock.Wait(cancellationToken);
-            try
+        return RunToEndAsync(
+            instance,
+            database =>
             {
+                // Closing the connection stops the query, and prevents the next one.
+                using var registration = cancellationToken.Register(database.Server.TryDisconnect);
+
                 return read(new DesktopTableReader(database));
-            }
-            finally
-            {
-                readLock.Release();
-            }
-        }
+            },
+            cancellationToken);
     }
 
     public Task<Result<T>> UpdateModelAsync<T>(
@@ -125,11 +108,25 @@ internal sealed class DesktopEngineClient(ApplicationSession session) : IDesktop
         CancellationToken cancellationToken)
         where T : notnull
     {
-        return RunAsync(
+        return RunToEndAsync(
             instance,
-            database => UpdateModel(database.Model, update, cancellationToken),
-            Timeout.InfiniteTimeSpan,
+            database => database.Update(update, DesktopReportErrors.UpdateFailed, cancellationToken),
             cancellationToken);
+    }
+
+    private Result<Database> Connect(Server server, DesktopInstance instance, CancellationToken cancellationToken)
+    {
+        server.Connect(instance.CreateConnectionString(_session.ApplicationName));
+        if (cancellationToken.IsCancellationRequested)
+        {
+            // Nobody waits for this connection any more. Closing it before it was open did nothing.
+            server.TryDisconnect();
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+
+        var databases = server.Databases;
+
+        return databases.Count == 1 ? databases[0] : instance.GetMissingModelError(databases.Count);
     }
 
     private static VpaxTools.VpaxContent ExtractVpaxContentWithStatistics(Database database)
@@ -203,34 +200,17 @@ internal sealed class DesktopEngineClient(ApplicationSession session) : IDesktop
         }
     }
 
-    private static Result<T> UpdateModel<T>(
-        Model model,
-        Func<Model, Result<T>> update,
-        CancellationToken cancellationToken)
-        where T : notnull
+    /// <summary>
+    /// Returns the error that matches an exception of the library, which doesn't document all the ones that it throws.
+    /// </summary>
+    private static Error CreateError(Exception exception)
     {
-        var result = update(model);
-        if (!result.IsSuccess)
+        return exception switch
         {
-            return result;
-        }
-
-        // After a cancellation nobody waits for this code any more, but it still runs.
-        cancellationToken.ThrowIfCancellationRequested();
-
-        try
-        {
-            // The library doesn't check for conflicts. If another program changed the same property after this model was
-            // read, or the engine was still working on that change, this overwrites it.
-            model.SaveChanges();
-
-            return result;
-        }
-        // The engine refused the changes, or the library did before it sent them.
-        catch (Exception exception) when (exception is AmoException or InvalidOperationException)
-        {
-            return DesktopReportErrors.UpdateFailed(exception);
-        }
+            TimeoutException => DesktopReportErrors.NotResponding(exception),
+            ConnectionException => DesktopReportErrors.ConnectionFailed(exception),
+            _ => DesktopReportErrors.ReadFailed(exception),
+        };
     }
 
     /// <summary>
@@ -260,38 +240,67 @@ internal sealed class DesktopEngineClient(ApplicationSession session) : IDesktop
             // The library has no asynchronous methods, so WaitAsync stops the wait but not the call.
             return await Task.Run(Run, cancellationToken).WaitAsync(timeout, cancellationToken);
         }
-        catch (TimeoutException exception)
-        {
-            return DesktopReportErrors.NotResponding(exception);
-        }
-        catch (ConnectionException exception)
-        {
-            return DesktopReportErrors.ConnectionFailed(exception);
-        }
-        // The library doesn't document the other exceptions that it throws.
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            return DesktopReportErrors.ReadFailed(exception);
+            return CreateError(exception);
         }
         finally
         {
-            // Close the connection to end a call that is still running. Ending the session as well would wait for the
-            // engine. If the connection is already closed, this does nothing.
-            server.Disconnect(endSession: false);
+            // End a call that is still running. If the connection is already closed, this does nothing.
+            server.TryDisconnect();
         }
 
         Result<T> Run()
         {
             using (server)
             {
-                server.Connect(instance.CreateConnectionString(_session.ApplicationName));
-                // Closing a connection that isn't open yet does nothing, so stop here if the call has been canceled.
-                cancellationToken.ThrowIfCancellationRequested();
-                var databases = server.Databases;
+                var database = Connect(server, instance, cancellationToken);
 
-                return databases.Count == 1
-                    ? operation(databases[0])
-                    : instance.GetMissingModelError(databases.Count);
+                return database.IsSuccess ? operation(database.Value) : database.Error;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Connects to an engine without a time limit and runs an operation on the database of its report. Once the
+    /// operation has started, this waits for it to end even if the call is canceled, so the operation has to react to
+    /// the cancellation by itself.
+    /// </summary>
+    private async Task<Result<T>> RunToEndAsync<T>(
+        DesktopInstance instance,
+        Func<Database, Result<T>> operation,
+        CancellationToken cancellationToken)
+        where T : notnull
+    {
+        var server = new Server();
+
+        try
+        {
+            var database = await Task.Run(() => Connect(server, instance, cancellationToken), cancellationToken)
+                .WaitAsync(cancellationToken);
+
+            return database.IsSuccess
+                ? await Task.Run(() => Run(database.Value), CancellationToken.None)
+                : database.Error;
+        }
+        catch (Exception exception)
+        {
+            // A canceled operation can throw any exception.
+            cancellationToken.ThrowIfCancellationRequested();
+
+            return CreateError(exception);
+        }
+        finally
+        {
+            // End an attempt to connect that is still running. If the connection is already closed, this does nothing.
+            server.TryDisconnect();
+        }
+
+        Result<T> Run(Database database)
+        {
+            using (server)
+            {
+                return operation(database);
             }
         }
     }
