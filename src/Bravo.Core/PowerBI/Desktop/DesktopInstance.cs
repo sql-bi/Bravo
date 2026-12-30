@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
 using System.Linq;
+using Bravo.Core.AnalysisServices;
 
 namespace Bravo.Core.PowerBI.Desktop;
 
@@ -28,6 +29,18 @@ internal sealed record DesktopInstance(int ProcessId, int EngineProcessId, int E
     public static bool IsEngineAddress(string server)
     {
         return server.StartsWith(ServerPrefix, StringComparison.Ordinal);
+    }
+
+    public string CreateConnectionString(string applicationName, string? databaseName = null)
+    {
+        var builder = new AnalysisServicesConnectionStringBuilder
+        {
+            DataSource = Server,
+            InitialCatalog = databaseName,
+            ApplicationName = applicationName,
+        };
+
+        return builder.ConnectionString;
     }
 
     /// <summary>

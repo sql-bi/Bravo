@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
+using Bravo.Core;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Platform.Windows.PowerBI.Desktop;
 using Dax.Template;
@@ -17,14 +18,16 @@ public sealed class DesktopEngineClientTests : IDisposable
     private static readonly DesktopInstance s_unreachableInstance =
         new(ProcessId: 100, EngineProcessId: 1000, EnginePort: 0, "Sales");
 
-    private readonly DesktopEngineClient _engineClient = new();
+    private readonly DesktopEngineClient _engineClient;
     // Accepts connections but never answers. For the name localhost, the client library tries this address first. If
     // nothing listens on it, the library takes two seconds to move on to 127.0.0.1.
     private readonly TcpListener _frozenEngine = new(IPAddress.IPv6Loopback, port: 0);
     private readonly DesktopInstance _frozenInstance;
+    private readonly ApplicationSession _session = new();
 
     public DesktopEngineClientTests()
     {
+        _engineClient = new DesktopEngineClient(_session);
         _frozenEngine.Start();
         var port = ((IPEndPoint)_frozenEngine.LocalEndpoint).Port;
         _frozenInstance = new DesktopInstance(ProcessId: 100, EngineProcessId: 1000, port, "Sales");
@@ -49,7 +52,7 @@ public sealed class DesktopEngineClientTests : IDisposable
     [Fact]
     public async Task GetVpaxContentAsync_StopsWaitingForEngineThatDoesNotAnswer()
     {
-        var engineClient = new DesktopEngineClient
+        var engineClient = new DesktopEngineClient(_session)
         {
             ExtractionTimeout = TimeSpan.FromMilliseconds(500),
         };
@@ -81,7 +84,7 @@ public sealed class DesktopEngineClientTests : IDisposable
     [Fact]
     public async Task GetVpaxContentWithStatisticsAsync_HasNoTimeLimit()
     {
-        var engineClient = new DesktopEngineClient
+        var engineClient = new DesktopEngineClient(_session)
         {
             ExtractionTimeout = TimeSpan.FromMilliseconds(100),
         };
@@ -131,7 +134,7 @@ public sealed class DesktopEngineClientTests : IDisposable
     [Fact]
     public async Task PreviewModelAsync_HasNoTimeLimitAndClosesConnectionWhenCanceled()
     {
-        var engineClient = new DesktopEngineClient
+        var engineClient = new DesktopEngineClient(_session)
         {
             ExtractionTimeout = TimeSpan.FromMilliseconds(100),
         };
@@ -167,7 +170,7 @@ public sealed class DesktopEngineClientTests : IDisposable
     [Fact]
     public async Task ReadModelAsync_StopsWaitingForEngineThatDoesNotAnswer()
     {
-        var engineClient = new DesktopEngineClient
+        var engineClient = new DesktopEngineClient(_session)
         {
             ExtractionTimeout = TimeSpan.FromMilliseconds(500),
         };
@@ -193,7 +196,7 @@ public sealed class DesktopEngineClientTests : IDisposable
     [Fact]
     public async Task ReadTablesAsync_HasNoTimeLimitAndClosesConnectionWhenCanceled()
     {
-        var engineClient = new DesktopEngineClient
+        var engineClient = new DesktopEngineClient(_session)
         {
             ExtractionTimeout = TimeSpan.FromMilliseconds(100),
         };
@@ -228,7 +231,7 @@ public sealed class DesktopEngineClientTests : IDisposable
     [Fact]
     public async Task UpdateModelAsync_HasNoTimeLimitAndClosesConnectionWhenCanceled()
     {
-        var engineClient = new DesktopEngineClient
+        var engineClient = new DesktopEngineClient(_session)
         {
             ExtractionTimeout = TimeSpan.FromMilliseconds(100),
         };

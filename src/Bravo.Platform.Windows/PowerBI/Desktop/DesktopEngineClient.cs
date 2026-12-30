@@ -19,9 +19,11 @@ namespace Bravo.Platform.Windows.PowerBI.Desktop;
 /// <summary>
 /// Connects to the engines with the client library of Analysis Services, which can do so only on Windows.
 /// </summary>
-internal sealed class DesktopEngineClient : IDesktopEngineClient
+internal sealed class DesktopEngineClient(ApplicationSession session) : IDesktopEngineClient
 {
     private static readonly TimeSpan s_queryTimeout = TimeSpan.FromSeconds(2);
+
+    private readonly ApplicationSession _session = session;
 
     /// <summary>
     /// Gets the time limit for reading or extracting a model. One with tables of millions of rows takes about a second.
@@ -148,7 +150,7 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
         return content;
     }
 
-    private static Result<ModelChanges> PreviewModel(
+    private Result<ModelChanges> PreviewModel(
         DesktopInstance instance,
         Database database,
         Func<Model, Result<ModelChanges>> change,
@@ -162,7 +164,8 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
             return changes;
         }
 
-        using var connection = new AdomdConnection($"Data Source={instance.Server};Initial Catalog={database.Name}");
+        var connectionString = instance.CreateConnectionString(_session.ApplicationName, database.Name);
+        using var connection = new AdomdConnection(connectionString);
         try
         {
             connection.Open();
@@ -186,12 +189,12 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
     /// Stops the query that a session is running, and any other that it receives. Closing its connection isn't enough:
     /// if the query has only just started, the engine sometimes doesn't notice and completes it.
     /// </summary>
-    private static void CancelSession(DesktopInstance instance, string sessionId)
+    private void CancelSession(DesktopInstance instance, string sessionId)
     {
         try
         {
             using var server = new Server();
-            server.Connect($"Data Source={instance.Server}");
+            server.Connect(instance.CreateConnectionString(_session.ApplicationName));
             server.CancelSession(sessionId);
         }
         catch (Exception)
@@ -242,7 +245,7 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
     /// makes many of them.</item>
     /// </list>
     /// </remarks>
-    private static async Task<Result<T>> RunAsync<T>(
+    private async Task<Result<T>> RunAsync<T>(
         DesktopInstance instance,
         Func<Database, Result<T>> operation,
         TimeSpan timeout,
@@ -281,7 +284,7 @@ internal sealed class DesktopEngineClient : IDesktopEngineClient
         {
             using (server)
             {
-                server.Connect($"Data Source={instance.Server}");
+                server.Connect(instance.CreateConnectionString(_session.ApplicationName));
                 // Closing a connection that isn't open yet does nothing, so stop here if the call has been canceled.
                 cancellationToken.ThrowIfCancellationRequested();
                 var databases = server.Databases;

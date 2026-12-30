@@ -1,10 +1,31 @@
-﻿using Bravo.Core.PowerBI.Desktop;
+﻿using System.Data.Common;
+using Bravo.Core.PowerBI.Desktop;
 using Xunit;
 
 namespace Bravo.Core.Tests.PowerBI.Desktop;
 
 public sealed class DesktopInstanceTests
 {
+    [Theory]
+    [InlineData(null, 2)]
+    [InlineData("Sales; 2026", 3)]
+    public void CreateConnectionString_AddsDatabaseOnlyIfGiven(string? databaseName, int valueCount)
+    {
+        var instance = new DesktopInstance(ProcessId: 100, EngineProcessId: 1000, EnginePort: 50000, "Sales");
+
+        var connectionString = instance.CreateConnectionString("Bravo-1", databaseName);
+
+        var values = new DbConnectionStringBuilder
+        {
+            ConnectionString = connectionString,
+        };
+        Assert.Equal("localhost:50000", values["Data Source"]);
+        Assert.Equal("Bravo-1", values["Application Name"]);
+        Assert.Equal(databaseName is not null, values.TryGetValue("Initial Catalog", out var database));
+        Assert.Equal(databaseName, database);
+        Assert.Equal(valueCount, values.Count);
+    }
+
     [Theory]
     [InlineData(0, "Sales", "power-bi/desktop/live-connection")]
     [InlineData(0, "Sales [Read-Only] - Power BI Desktop", "power-bi/desktop/live-connection")]
