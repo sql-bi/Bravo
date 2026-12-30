@@ -9,6 +9,7 @@ using Bravo.Core.Files;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Tests.Features.AnalyzeModel;
 using Bravo.Tests.PowerBI.Desktop;
+using Bravo.Tests.PowerBI.Service;
 using Bravo.Tests.Shared;
 using Bravo.Tests.Shell;
 using Bravo.Tests.WebView;
@@ -37,6 +38,7 @@ public sealed class ExportDataPageTests : IAsyncLifetime
     private readonly FakeFilePicker _filePicker = new();
     private readonly TemporaryFolder _folder = new();
     private readonly FakeDesktopInstanceDiscovery _instanceDiscovery = new(s_sales);
+    private readonly FakeServiceEngineClient _serviceEngineClient = new();
     private MainFormFixture _fixture = null!;
 
     private string WorkbookPath => Path.Combine(_folder.Path, "Report.xlsx");
@@ -54,7 +56,9 @@ public sealed class ExportDataPageTests : IAsyncLifetime
             instanceDiscovery: _instanceDiscovery,
             engineClient: _engineClient,
             filePicker: _filePicker,
-            fileLauncher: _fileLauncher);
+            fileLauncher: _fileLauncher,
+            serviceAuthenticator: new FakeServiceAuthenticator(),
+            serviceEngineClient: _serviceEngineClient);
     }
 
     public async ValueTask DisposeAsync()
@@ -421,6 +425,33 @@ public sealed class ExportDataPageTests : IAsyncLifetime
     });
 
     [Fact]
+    public Task ExportToExcel_ExportsDataset() => RunOnDatasetAsync(async webView =>
+    {
+        await ExportToExcelAsync(webView);
+
+        await webView.WaitForElementAsync(ResultPage);
+        Assert.Equal("Budget", _filePicker.SuggestedName);
+        Assert.Equal(
+            ["Sales", "Bravo Export Summary"],
+            SavedWorkbook.Open(WorkbookPath).Sheets.Select(sheet => sheet.Name));
+    });
+
+    [Fact]
+    public Task Back_StopsExportOfDataset() => RunOnDatasetAsync(async webView =>
+    {
+        _serviceEngineClient.SlowTables = ["Sales"];
+        await webView.ChangeExportOptionAsync("format", "csv");
+        await ExportToCsvAsync(webView);
+        await _serviceEngineClient.TableReadStarted.WithTimeout();
+
+        await webView.GoBackAsync(SceneExtensions.LoadingPage);
+
+        await _serviceEngineClient.TableReadCanceled.WithTimeout();
+        await Wait.UntilAsync(() => _folder.GetFileNames().Length == 0);
+        await webView.WaitForSelectedTablesAsync(1);
+    });
+
+    [Fact]
     public Task ExportToCsv_ShowsWhichTableFailed() => RunCsvAsync(async webView =>
     {
         _engineClient.QueryFailures = new Dictionary<string, Exception>
@@ -608,6 +639,23 @@ public sealed class ExportDataPageTests : IAsyncLifetime
 
         await test(webView);
     });
+
+    /// <summary>
+    /// Runs a test on a dataset whose definition the user can't read, so the page knows only its tables.
+    /// </summary>
+    private Task RunOnDatasetAsync(Func<WebViewControl, Task> test)
+    {
+        return _fixture.RunOnHomePageAsync(async webView =>
+        {
+            await webView.SignInAsync("user@contoso.com");
+            await webView.OpenDatasetAsync("Budget");
+            await webView.WaitForTablesAsync("Date|Empty|Sales");
+            await webView.ClickTableAsync("Sales");
+            await webView.WaitForSelectedTablesAsync(1);
+
+            await test(webView);
+        });
+    }
 
     /// <summary>
     /// Changes the number of rows that the page knows about, but not the rows that the engine returns.

@@ -21,7 +21,7 @@ import { SuccessScene } from './scene-success';
 import { AppError, AppProblem } from '../model/exceptions';
 import { ClientOptionsFormattingRegion, DaxFormatterLineStyle, DaxFormatterSpacingStyle } from '../controllers/options';
 import { PageType } from '../controllers/page';
-import { PBIDesktopReport } from '../model/pbi-report';
+import { tabulatorTextTooltip } from '../model/extend-tabulator';
 import { MultiViewPane, MultiViewPaneMode, ViewPane } from './multiview-pane';
 import { DaxEditor } from './dax-editor';
 import { Confirm } from './confirm';
@@ -141,7 +141,8 @@ export class DaxFormatterScene extends DocScene {
             <div class="scene-action">
                 <div class="privacy-explanation">
                     <div class="icon icon-privacy"></div>
-                    <p>${i18n(strings.daxFormatterAgreement)} 
+                    <p>${this.doc.type == DocType.dataset ? `<span class="read-only-reason hide-if-editable">${i18n(strings.sceneUnsupportedReasonReadOnly)}</span>` : ""}
+                    ${i18n(strings.daxFormatterAgreement)} 
                     <span class="show-data-usage link">${i18n(strings.dataUsageLink)}</span>
                     </p>
                 </div>
@@ -493,7 +494,7 @@ export class DaxFormatterScene extends DocScene {
             columns.push({ 
                 field: "name", 
                 title: i18n(strings.tableColMeasure),
-                tooltip: true,
+                tooltip: tabulatorTextTooltip,
                 cssClass: "column-name",
                 bottomCalc: this.canFormat ? "count" : null,
                 bottomCalcFormatter: (cell)=> i18n(strings.tableSelectedCount, {count: this.table.getSelectedData().length}),
@@ -629,7 +630,7 @@ export class DaxFormatterScene extends DocScene {
         };
     }
 
-    // Formats the selected measures and writes them to the report: all of them, or none if anything goes wrong.
+    // Formats the selected measures and writes them to the model: all of them, or none if anything goes wrong.
     async format() {
         if (!this.canFormat) return;
 
@@ -638,6 +639,8 @@ export class DaxFormatterScene extends DocScene {
         const measures: TabularMeasure[] = this.table.getSelectedData();
         if (!measures.length) return;
         const lineBreakStyle = this.lineBreakStyle;
+
+        if (this.doc.type == DocType.dataset && !await this.confirmDatasetUpdate()) return;
 
         telemetry.track("Format", { "Count": measures.length });
 
@@ -666,7 +669,7 @@ export class DaxFormatterScene extends DocScene {
                 formattedExpression: formattedMeasure.expression
             }));
             isUpdating = true;
-            const brokenMeasures = await host.updateMeasures(<PBIDesktopReport>this.doc.sourceData, updateId, updates, lineBreakStyle, abortController.signal);
+            const brokenMeasures = await host.updateMeasures(this.doc, updateId, updates, lineBreakStyle, abortController.signal);
             if (!brokenMeasures) {
                 loader.pop();
                 return;
@@ -688,6 +691,17 @@ export class DaxFormatterScene extends DocScene {
             this.updateMeasuresStatus();
             this.updateSummary();
         }
+    }
+
+    // Asks before changing a dataset, because other people use it and nobody can undo the change.
+    async confirmDatasetUpdate(): Promise<boolean> {
+        const dialog = new Confirm("format-dataset");
+        const response = <Promise<DialogResponse>>dialog.show(i18n(strings.daxFormatterDatasetConfirm));
+        // The names can come from other people, so show them as text, never as markup.
+        _(".dataset-name", dialog.element).textContent = this.doc.name;
+        _(".workspace-name", dialog.element).textContent = this.doc.workspaceName;
+
+        return (await response).action == "ok";
     }
 
     // Returns the previews of the measures, and sends the service only the ones whose preview is missing or out of date,

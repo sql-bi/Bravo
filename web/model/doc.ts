@@ -32,6 +32,7 @@ export class Doc {
     id: string;
     name: string; // The name as the user wrote it: always show it as text, never as markup
     type: DocType;
+    workspaceName?: string; // Only for a dataset. Show it as text too
     sourceData: File | PBIDataset | PBIDesktopReport;
     model: TabularDatabaseInfo;
     source: ModelSource;
@@ -41,7 +42,7 @@ export class Doc {
     formattedMeasures: Dic<FormattedMeasure>;
     isObfuscated = false;
     lastSync: number;
-    updateCount = 0; // How many times Bravo has written to the report
+    updateCount = 0; // How many times Bravo has written to the model
     private closing = new AbortController();
 
     isDirty = false;
@@ -111,12 +112,12 @@ export class Doc {
                     .then(model => this.loadModel(model));
 
             } else if (this.type == DocType.dataset) {
-                return host.analyzeDataset(<PBIDataset>this.sourceData, this.closing.signal)
+                return this.read(() => host.analyzeDataset(<PBIDataset>this.sourceData, this.closing.signal))
                     .then(content => this.loadDataset(content));
 
             } else if (this.type == DocType.pbix) {
 
-                return this.readReport()
+                return this.read(() => host.analyzeReport(<PBIDesktopReport>this.sourceData))
                     .then(model => this.loadModel(model));
             }
         }
@@ -126,12 +127,12 @@ export class Doc {
         });
     }
 
-    // If Bravo writes to the report while the model is being read, the model may have the old measures, so read it again.
-    private async readReport(): Promise<ModelInfo> {
+    // If Bravo writes to the model while it's being read, the result may have the old measures, so read it again.
+    private async read<T>(analyze: () => Promise<T>): Promise<T> {
         const updateCount = this.updateCount;
-        const model = await host.analyzeReport(<PBIDesktopReport>this.sourceData);
+        const content = await analyze();
 
-        return (updateCount == this.updateCount ? model : this.readReport());
+        return (updateCount == this.updateCount ? content : this.read(analyze));
     }
 
     // Updates the name of the report or the dataset, which the user can change outside Bravo. Returns whether it's a new
@@ -160,6 +161,7 @@ export class Doc {
 
         this.xmlaError = xmlaError;
         this.rename(content.name);
+        this.workspaceName = content.workspaceName;
         this.model = (content.model ? Doc.toTabularDatabaseInfo(content.model) : Doc.createTablesOnlyModel(content.tables));
         this.source = content.model?.source;
         this.setMeasures(content.model?.measures ?? []);
@@ -192,10 +194,7 @@ export class Doc {
             if (!manageDatesReason)
                 features |= TabularDatabaseFeature.ManageDatesAll;
 
-            if (this.model.isReadOnly)
-                return [features & ~TabularDatabaseFeature.AllUpdateModel, manageDatesReason | TabularDatabaseFeatureUnsupportedReason.ReadOnly];
-
-            return [features, manageDatesReason];
+            return this.limitToReading(features, manageDatesReason);
         }
 
         let features = TabularDatabaseFeature.AnalyzeModelPage | TabularDatabaseFeature.FormatDaxPage;
@@ -205,15 +204,17 @@ export class Doc {
         return [features, TabularDatabaseFeatureUnsupportedReason.MetadataOnly | manageDatesReason];
     }
 
-    // What the pages can do with a dataset. Saving it as VPAX, exporting its data and formatting its measures aren't
-    // available yet.
+    // What the pages can do with a dataset, and why they can't do the rest.
     private getDatasetFeatures(metadataAccess: DatasetMetadataAccess): [TabularDatabaseFeature, TabularDatabaseFeatureUnsupportedReason] {
         let manageDatesReason = TabularDatabaseFeatureUnsupportedReason.ManageDatesPBIDesktopModelOnly;
         if (!this.model.tables.length)
             manageDatesReason |= TabularDatabaseFeatureUnsupportedReason.ManageDatesEmptyTableCollection;
 
-        if (metadataAccess == "granted")
-            return [TabularDatabaseFeature.AnalyzeModelPage | TabularDatabaseFeature.AnalyzeModelSynchronize | TabularDatabaseFeature.ExportDataAll, manageDatesReason];
+        if (metadataAccess == "granted") {
+            const features = TabularDatabaseFeature.AnalyzeModelAll | TabularDatabaseFeature.FormatDaxAll | TabularDatabaseFeature.ExportDataAll;
+
+            return this.limitToReading(features, manageDatesReason);
+        }
 
         const reasons = {
             xmlaNotSupported: TabularDatabaseFeatureUnsupportedReason.XmlaEndpointNotSupported,
@@ -223,6 +224,13 @@ export class Doc {
         };
 
         return [TabularDatabaseFeature.ExportDataAll, reasons[metadataAccess] | manageDatesReason];
+    }
+
+    // Takes away the features that change the model, if it's read-only.
+    private limitToReading(features: TabularDatabaseFeature, reason: TabularDatabaseFeatureUnsupportedReason): [TabularDatabaseFeature, TabularDatabaseFeatureUnsupportedReason] {
+        return (this.model.isReadOnly
+            ? [features & ~TabularDatabaseFeature.AllUpdateModel, reason | TabularDatabaseFeatureUnsupportedReason.ReadOnly]
+            : [features, reason]);
     }
 
     // Creates the model of a dataset whose definition the user can't read. The sizes of its tables are unknown.
@@ -319,7 +327,7 @@ export class Doc {
         }
     }
 
-    // Applies to the page what Bravo has written to the report, so that the user doesn't have to synchronize.
+    // Applies to the page what Bravo has written to the model, so that the user doesn't have to synchronize.
     updateMeasures(formattedMeasures: FormattedMeasure[]) {
         this.updateCount++;
         // A model can have thousands of measures, so look them up by name.

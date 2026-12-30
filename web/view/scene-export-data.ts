@@ -12,10 +12,9 @@ import { ContextMenu } from '../helpers/contextmenu';
 import { OptionStruct, OptionType, Renderer } from '../helpers/renderer';
 import { Dic, Utils, _ } from '../helpers/utils';
 import { host, telemetry } from '../main';
-import { Doc, DocType } from '../model/doc';
+import { Doc } from '../model/doc';
 import { tabulatorTextTooltip } from '../model/extend-tabulator';
 import { I18n, i18n } from '../model/i18n';
-import { PBIDesktopReport } from '../model/pbi-report';
 import { strings } from '../model/strings';
 import { TabularTable } from '../model/tabular';
 import { ErrorScene } from './scene-error';
@@ -46,8 +45,7 @@ export class ExportDataScene extends DocScene {
     config: OptionsStore<ExportSettings>;
 
     get canExport(): boolean {
-        // Exporting the data of a dataset isn't available yet.
-        return !this.doc.orphan && this.doc.type != DocType.dataset;
+        return !this.doc.orphan;
     }
 
     constructor(id: string, container: HTMLElement, doc: Doc, type: PageType) {
@@ -475,12 +473,11 @@ export class ExportDataScene extends DocScene {
 
     // Asks the user where to export the tables. Returns null if the user cancels.
     createExport(format: ExportFormat, tables: TabularTable[], signal: AbortSignal) {
-        const report = <PBIDesktopReport>this.doc.sourceData;
         const tableNames = tables.map(table => table.name);
         if (format == ExportFormat.csv)
-            return host.createCsvExport(report, tableNames, this.csvOptions, signal);
+            return host.createCsvExport(this.doc, tableNames, this.csvOptions, signal);
 
-        return host.createExcelExport(report, tableNames, { includeSummary: this.config.options.createExportSummary }, signal);
+        return host.createExcelExport(this.doc, tableNames, { includeSummary: this.config.options.createExportSummary }, signal);
     }
 
 }

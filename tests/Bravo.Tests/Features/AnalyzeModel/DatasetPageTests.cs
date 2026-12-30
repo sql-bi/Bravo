@@ -1,4 +1,5 @@
 ﻿using System;
+using System.IO;
 using System.Threading.Tasks;
 using Bravo.Core.PowerBI.Service;
 using Bravo.Tests.PowerBI.Service;
@@ -8,21 +9,25 @@ using Bravo.Tests.WebView;
 using Bravo.WebView;
 using Xunit;
 using static Bravo.Tests.Features.AnalyzeModel.AnalyzeModelPageExtensions;
+using static Bravo.Tests.Shell.SceneExtensions;
 
 namespace Bravo.Tests.Features.AnalyzeModel;
 
 public sealed class DatasetPageTests : IAsyncLifetime
 {
     private const string Email = "user@contoso.com";
+    private const string SaveButton = ".analyze-model .save-vpax";
 
     private readonly FakeServiceAuthenticator _authenticator = new();
     private readonly FakeServiceEngineClient _engineClient = new();
+    private readonly FakeFilePicker _filePicker = new();
     private readonly FakeServiceHandler _handler = new();
     private MainFormFixture _fixture = null!;
 
     public async ValueTask InitializeAsync()
     {
         _fixture = await MainFormFixture.StartAsync(
+            filePicker: _filePicker,
             serviceAuthenticator: _authenticator,
             serviceEngineClient: _engineClient,
             serviceHandler: _handler);
@@ -40,7 +45,7 @@ public sealed class DatasetPageTests : IAsyncLifetime
 
         await WaitForColumnCountAsync(webView, 2);
         Assert.False(await webView.HasStateAsync(SyncButton, "hidden"));
-        Assert.True(await webView.HasStateAsync(".analyze-model .save-vpax", "hidden"));
+        Assert.False(await webView.HasStateAsync(SaveButton, "hidden"));
         // The dataset is open now, so the list leaves it out.
         await webView.ShowDatasetsAsync();
         await webView.WaitForDatasetsAsync("Budget");
@@ -167,6 +172,40 @@ public sealed class DatasetPageTests : IAsyncLifetime
 
         await WaitForColumnCountAsync(webView, 2);
         Assert.Contains("The XMLA endpoint is not supported for this dataset.", text);
+    });
+
+    [Fact]
+    public Task Save_WritesModel() => RunSignedInAsync(async webView =>
+    {
+        using var folder = new TemporaryFolder();
+        var path = Path.Combine(folder.Path, "Sales.vpax");
+        await webView.OpenDatasetAsync("Sales");
+        await WaitForColumnCountAsync(webView, 2);
+
+        _filePicker.Close(path);
+        await webView.ClickAsync(SaveButton);
+
+        await Wait.UntilAsync(() => File.Exists(path));
+        await webView.WaitForRemovalAsync(LoadingPage);
+        Assert.Equal("Sales", _filePicker.SuggestedName);
+        Assert.False(await webView.ExistsAsync(ErrorPage));
+    });
+
+    [Fact]
+    public Task Back_StopsSaving() => RunSignedInAsync(async webView =>
+    {
+        using var folder = new TemporaryFolder();
+        await webView.OpenDatasetAsync("Sales");
+        await WaitForColumnCountAsync(webView, 2);
+        _engineClient.IsWorking = true;
+        _filePicker.Close(Path.Combine(folder.Path, "Sales.vpax"));
+        await webView.ClickAsync(SaveButton);
+        await webView.WaitForElementAsync(LoadingPage);
+
+        await webView.GoBackAsync(LoadingPage);
+
+        await _engineClient.Canceled.WithTimeout();
+        Assert.Empty(folder.GetFileNames());
     });
 
     [Fact]

@@ -18,7 +18,6 @@ import { DocScene } from './scene-doc';
 import { LoaderScene } from './scene-loader';
 import { ErrorScene } from './scene-error';
 import { PageType } from '../controllers/page';
-import { PBIDesktopReport } from '../model/pbi-report';
 import { tabulatorTextTooltip, tabulatorTreeChildrenFilter, TabulatorTreeChildrenFilterParams } from '../model/extend-tabulator';
 
 Chart.register(TreemapController, TreemapElement);
@@ -875,7 +874,6 @@ export class AnalyzeModelScene extends DocScene {
     }
 
     async saveVpax() {
-        const report = <PBIDesktopReport>this.doc.sourceData;
         const container = this.element.parentElement;
         let loader: LoaderScene;
 
@@ -883,15 +881,15 @@ export class AnalyzeModelScene extends DocScene {
         this.updateSaveButton();
 
         try {
-            const file = await host.pickVpaxFile(report);
+            const file = await host.pickVpaxFile(this.doc);
             if (!file) return;
 
             loader = new LoaderScene(Utils.DOM.uniqueId(), container, i18n(strings.savingVpax), () => {
-                host.abortSaveVpaxFile(report, file);
+                host.abortSaveVpaxFile(this.doc, file);
             });
             this.push(loader);
 
-            await host.saveVpaxFile(report, file);
+            await host.saveVpaxFile(this.doc, file);
             this.pop();
 
         } catch (error) {

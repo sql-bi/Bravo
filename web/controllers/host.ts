@@ -6,7 +6,7 @@
 
 import { Dic, Utils } from '../helpers/utils';
 import { auth, debug, logger } from '../main';
-import { DocType } from '../model/doc';
+import { Doc, DocType } from '../model/doc';
 import { AppError, AppProblem, signInRequiredProblem } from '../model/exceptions';
 import { DatasetMetadataAccess, PBIDataset } from '../model/pbi-dataset';
 import { DaxError, TabularMeasure } from '../model/tabular';
@@ -59,7 +59,7 @@ export interface FormattedExpression {
 
 export type LineBreakStyle = "sameLine" | "newLine" | "auto";
 
-// The host refuses the update if the expression in the report is no longer this one.
+// The host refuses the update if the expression in the model is no longer this one.
 export interface MeasureUpdate {
     tableName: string
     name: string
@@ -208,6 +208,7 @@ export interface ModelSource {
 // The part of a dataset that the user can read: its model, or only its tables.
 export interface DatasetContent {
     name: string
+    workspaceName: string
     metadataAccess: DatasetMetadataAccess
     model?: ModelInfo
     tables: DatasetTableInfo[]
@@ -496,15 +497,22 @@ export class Host {
     }
 
     // Returns null if the user cancels the dialog.
-    pickVpaxFile(report: PBIDesktopReport) {
-        return <Promise<PickedFile | null>>this.apiCall(`api/power-bi/desktop/reports/${report.id}/vpax-files/pick`, {}, { method: "POST" }, false);
+    pickVpaxFile(doc: Doc) {
+        return <Promise<PickedFile | null>>this.apiCall(`${this.getModelPath(doc)}/vpax-files/pick`, {}, { method: "POST" });
     }
 
-    saveVpaxFile(report: PBIDesktopReport, file: PickedFile) {
-        return <Promise<void>>this.apiCall(`api/power-bi/desktop/reports/${report.id}/vpax-files/${file.id}/save`, {}, { method: "POST" }, false);
+    saveVpaxFile(doc: Doc, file: PickedFile) {
+        return <Promise<void>>this.apiCall(`${this.getModelPath(doc)}/vpax-files/${file.id}/save`, {}, { method: "POST" }, false);
     }
-    abortSaveVpaxFile(report: PBIDesktopReport, file: PickedFile) {
-        this.apiAbortByAction(`api/power-bi/desktop/reports/${report.id}/vpax-files/${file.id}/save`);
+    abortSaveVpaxFile(doc: Doc, file: PickedFile) {
+        this.apiAbortByAction(`${this.getModelPath(doc)}/vpax-files/${file.id}/save`);
+    }
+
+    // Returns the address of the report or the dataset of a document.
+    private getModelPath(doc: Doc): string {
+        return (doc.type == DocType.dataset
+            ? `api/power-bi/service/semantic-models/${encodeURIComponent((<PBIDataset>doc.sourceData).id)}`
+            : `api/power-bi/desktop/reports/${(<PBIDesktopReport>doc.sourceData).id}`);
     }
 
     /* Format DAX */
@@ -524,11 +532,13 @@ export class Host {
     // Writes all the measures or none of them, and returns the ones that worked before but no longer do. It can take as
     // long as a data refresh. Returns null if cancelMeasureUpdate has canceled it. Aborting it also asks the engine to
     // discard the changes, but then the page can't know whether it did.
-    updateMeasures(report: PBIDesktopReport, id: string, measures: MeasureUpdate[], lineBreakStyle: LineBreakStyle, signal: AbortSignal) {
+    updateMeasures(doc: Doc, id: string, measures: MeasureUpdate[], lineBreakStyle: LineBreakStyle, signal: AbortSignal) {
         const logSettings: ApiLogSettings = {};
         const request = { id: id, measures: measures, lineBreakStyle: lineBreakStyle };
 
-        return <Promise<BrokenMeasure[] | null>>this.apiCall(`api/power-bi/desktop/reports/${report.id}/measures`, request, { method: "PATCH", signal: signal }, false, logSettings);
+        // Don't offer to sign in and try again: Bravo never repeats an update by itself, and the user could choose another
+        // account.
+        return <Promise<BrokenMeasure[] | null>>this.apiCall(`${this.getModelPath(doc)}/measures`, request, { method: "PATCH", signal: signal }, false, logSettings);
     }
 
     cancelMeasureUpdate(id: string) {
@@ -538,17 +548,17 @@ export class Host {
     /* Export Data */
 
     // Asks the user for a folder, and whether to replace the files that it already has. Returns null if the user cancels.
-    createCsvExport(report: PBIDesktopReport, tableNames: string[], options: CsvOptions, signal: AbortSignal) {
+    createCsvExport(doc: Doc, tableNames: string[], options: CsvOptions, signal: AbortSignal) {
         const request = { tableNames: tableNames, options: options };
 
-        return <Promise<DataExport | null>>this.apiCall(`api/power-bi/desktop/reports/${report.id}/csv-exports`, request, { method: "POST", signal: signal }, false);
+        return <Promise<DataExport | null>>this.apiCall(`${this.getModelPath(doc)}/csv-exports`, request, { method: "POST", signal: signal });
     }
 
     // Asks the user for a workbook, and whether to replace it if it exists. Returns null if the user cancels.
-    createExcelExport(report: PBIDesktopReport, tableNames: string[], options: ExcelOptions, signal: AbortSignal) {
+    createExcelExport(doc: Doc, tableNames: string[], options: ExcelOptions, signal: AbortSignal) {
         const request = { tableNames: tableNames, options: options };
 
-        return <Promise<DataExport | null>>this.apiCall(`api/power-bi/desktop/reports/${report.id}/excel-exports`, request, { method: "POST", signal: signal }, false);
+        return <Promise<DataExport | null>>this.apiCall(`${this.getModelPath(doc)}/excel-exports`, request, { method: "POST", signal: signal });
     }
 
     // Can take minutes. Aborting it cancels the export.
