@@ -11,24 +11,24 @@ namespace Bravo.Core.PowerBI.Desktop;
 /// </summary>
 internal sealed record DesktopInstance(int ProcessId, int EngineProcessId, int EnginePort, string WindowTitle)
 {
-    private const string ServerPrefix = "localhost:";
-
     /// <summary>
     /// Gets a value that identifies the instance while it runs. Windows can reuse the process ID and the port, but a
     /// new instance is very unlikely to get both.
     /// </summary>
     public string Id => $"{EngineProcessId}-{EnginePort}";
 
-    public string Server => $"{ServerPrefix}{EnginePort}";
+    public string Server => $"localhost:{EnginePort}";
 
     public DesktopWindowTitle Title => DesktopWindowTitle.Parse(WindowTitle);
 
     /// <summary>
-    /// Determines whether an address belongs to a Power BI Desktop engine, even if that engine is no longer running.
+    /// Determines whether an address, such as localhost:50000 or 127.0.0.1:50000, is that of the engine.
     /// </summary>
-    public static bool IsEngineAddress(string server)
+    public bool HasEngineAddress(string server)
     {
-        return server.StartsWith(ServerPrefix, StringComparison.Ordinal);
+        return Uri.TryCreate($"tcp://{server}", UriKind.Absolute, out var address)
+            && address.IsLoopback
+            && address.Port == EnginePort;
     }
 
     public string CreateConnectionString(string applicationName, string? databaseName = null)

@@ -5,10 +5,10 @@ namespace Bravo.Core.Startup;
 internal static class StartupErrors
 {
     /// <summary>
-    /// Gets the error for an address that Bravo doesn't support yet, such as that of an Analysis Services server.
+    /// Gets the error for the address of a Power BI workspace that isn't in the format that Bravo supports.
     /// </summary>
-    public static Error UnsupportedServer { get; } =
-        new("startup/unsupported-server", "Bravo doesn't support this type of server yet.");
+    public static Error InvalidWorkspaceAddress { get; } =
+        new("startup/invalid-workspace-address", "The address of the workspace isn't valid.");
 
     /// <summary>
     /// Returns the error for command-line arguments that aren't valid.

@@ -14,6 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\FakeAnalysisServicesEngineClient.cs" Link="Shared\FakeAnalysisServicesEngineClient.cs" />
     <Compile Include="..\Shared\FakeBrowserLauncher.cs" Link="Shared\FakeBrowserLauncher.cs" />
     <Compile Include="..\Shared\FakeDaxFormatterClient.cs" Link="Shared\FakeDaxFormatterClient.cs" />
     <Compile Include="..\Shared\FakeDesktopEngineClient.cs" Link="Shared\FakeDesktopEngineClient.cs" />

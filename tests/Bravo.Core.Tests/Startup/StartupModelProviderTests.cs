@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Bravo.Core.AnalysisServices;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Core.PowerBI.Service;
 using Bravo.Core.Startup;
@@ -23,7 +24,7 @@ public sealed class StartupModelProviderTests
         var reportProvider = new DesktopReportProvider(
             new FakeDesktopEngineClient(),
             new FakeDesktopInstanceDiscovery(s_instance));
-        _provider = new StartupModelProvider(_startups, reportProvider);
+        _provider = new StartupModelProvider(_startups, reportProvider, CreateServerModelProvider());
     }
 
     private static CancellationToken CancellationToken => TestContext.Current.CancellationToken;
@@ -31,33 +32,27 @@ public sealed class StartupModelProviderTests
     [Fact]
     public async Task GetNextAsync_ReturnsNothingWithoutArguments()
     {
-        _startups.Enqueue(CommandLineArguments.None);
+        _startups.Enqueue(new StartupRequest(CommandLineArguments.None));
 
         var result = await _provider.GetNextAsync(CancellationToken);
 
         Assert.Equal(new StartupResult(), result);
     }
 
-    [Fact]
-    public async Task GetNextAsync_ReturnsReportAndErrorOfArguments()
+    [Theory]
+    [InlineData("localhost:50000")]
+    [InlineData("LOCALHOST:50000")]
+    [InlineData("127.0.0.1:50000")]
+    [InlineData("[::1]:50000")]
+    public async Task GetNextAsync_ReturnsReportAndErrorOfArguments(string server)
     {
-        _startups.Enqueue(new CommandLineArguments(s_instance.Server, "Sales", s_argumentsError));
+        Start(server, error: s_argumentsError);
 
         var result = await _provider.GetNextAsync(CancellationToken);
 
         Assert.Equal("1000-50000", result.Report?.Id);
+        Assert.Null(result.ServerModel);
         Assert.Same(s_argumentsError, result.Error);
-    }
-
-    [Fact]
-    public async Task GetNextAsync_PrefersErrorOfReport()
-    {
-        _startups.Enqueue(new CommandLineArguments("localhost:50001", "Sales", s_argumentsError));
-
-        var result = await _provider.GetNextAsync(CancellationToken);
-
-        Assert.Null(result.Report);
-        Assert.Same(DesktopReportErrors.ReportClosed, result.Error);
     }
 
     [Theory]
@@ -65,7 +60,7 @@ public sealed class StartupModelProviderTests
     [InlineData("PBIAZURE://api.powerbi.com/")]
     public async Task GetNextAsync_ReturnsIdOfSemanticModel(string server)
     {
-        _startups.Enqueue(new CommandLineArguments(server, "11111111-0000-0000-0000-000000000000", s_argumentsError));
+        Start(server, database: "11111111-0000-0000-0000-000000000000", error: s_argumentsError);
 
         var result = await _provider.GetNextAsync(CancellationToken);
 
@@ -81,7 +76,7 @@ public sealed class StartupModelProviderTests
     public async Task GetNextAsync_ReturnsNameOfSemanticModel()
     {
         const string Server = "powerbi://api.powerbi.com/v1.0/myorg/Finance%20Team";
-        _startups.Enqueue(new CommandLineArguments(Server, "Sales", s_argumentsError));
+        Start(Server, error: s_argumentsError);
 
         var result = await _provider.GetNextAsync(CancellationToken);
 
@@ -94,18 +89,41 @@ public sealed class StartupModelProviderTests
     }
 
     [Theory]
-    [InlineData("asazure://westeurope.asazure.windows.net/server")]
-    [InlineData("powerbi://api.powerbi.com")]
+    [InlineData("asazure://westeurope.asazure.windows.net/server:rw")]
+    [InlineData("link://contoso.com/server")]
+    [InlineData("http://server/olap/msmdpump.dll")]
+    [InlineData("server")]
+    [InlineData("server:2383")]
     [InlineData(@"SERVER\TABULAR")]
+    [InlineData(@"localhost\TABULAR")]
     [InlineData("localhost")]
-    [InlineData("127.0.0.1:50000")]
-    public async Task GetNextAsync_RejectsOtherServer(string server)
+    // Another engine on this computer, or a report that was closed.
+    [InlineData("localhost:50001")]
+    // Another computer can use the same port as a report.
+    [InlineData("server:50000")]
+    public async Task GetNextAsync_ReturnsModelOfServer(string server)
     {
-        _startups.Enqueue(new CommandLineArguments(server, "Sales", s_argumentsError));
+        Start(server, reportName: "Report", error: s_argumentsError);
 
         var result = await _provider.GetNextAsync(CancellationToken);
 
-        Assert.Equal(new StartupResult { Error = StartupErrors.UnsupportedServer }, result);
+        Assert.Null(result.Report);
+        Assert.Equal("Report", result.ServerModel?.Name);
+        Assert.StartsWith($"Data Source={server};", result.ServerModel?.ConnectionString);
+        Assert.Same(s_argumentsError, result.Error);
+    }
+
+    [Theory]
+    [InlineData("powerbi://api.powerbi.com")]
+    [InlineData("POWERBI://api.powerbi.com/v2.0/myorg/Finance")]
+    [InlineData("powerbi://api.powerbi.com/v1.0/myorg/Finance#1")]
+    public async Task GetNextAsync_NeverTakesInvalidWorkspaceForServer(string server)
+    {
+        Start(server, error: s_argumentsError);
+
+        var result = await _provider.GetNextAsync(CancellationToken);
+
+        Assert.Equal(new StartupResult { Error = StartupErrors.InvalidWorkspaceAddress }, result);
     }
 
     [Fact]
@@ -114,13 +132,23 @@ public sealed class StartupModelProviderTests
         using var cancellation = new CancellationTokenSource();
         var instanceDiscovery = new CancelingInstanceDiscovery(cancellation, s_instance);
         var reportProvider = new DesktopReportProvider(new FakeDesktopEngineClient(), instanceDiscovery);
-        var provider = new StartupModelProvider(_startups, reportProvider);
-        _startups.Enqueue(new CommandLineArguments(s_instance.Server, "Sales"));
+        var provider = new StartupModelProvider(_startups, reportProvider, CreateServerModelProvider());
+        Start(s_instance.Server);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => provider.GetNextAsync(cancellation.Token));
         var result = await provider.GetNextAsync(CancellationToken);
 
         Assert.Equal("1000-50000", result.Report?.Id);
+    }
+
+    private void Start(string server, string database = "Sales", string? reportName = null, Error? error = null)
+    {
+        _startups.Enqueue(new StartupRequest(new CommandLineArguments(server, database, error), reportName));
+    }
+
+    private static AnalysisServicesModelProvider CreateServerModelProvider()
+    {
+        return new AnalysisServicesModelProvider(new FakeAnalysisServicesEngineClient(), new ApplicationSession());
     }
 
     /// <summary>

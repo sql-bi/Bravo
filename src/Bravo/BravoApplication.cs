@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Windows.Forms;
+using Bravo.Core.AnalysisServices;
 using Bravo.Core.Files;
 using Bravo.Core.Links;
 using Bravo.Core.PowerBI.Service;
@@ -7,6 +8,7 @@ using Bravo.Core.Startup;
 using Bravo.Dialogs;
 using Bravo.Host;
 using Bravo.Platform.Windows;
+using Bravo.Platform.Windows.PowerBI.Desktop;
 using Bravo.Platform.Windows.SingleInstance;
 using Bravo.Shell;
 using Dax.Formatter;
@@ -69,6 +71,7 @@ internal sealed class BravoApplication : IDisposable
         builder.Services.AddDialogs();
         builder.Services.AddShell();
         builder.Services.AddSingleton<ApplicationInstance>(_instance);
+        builder.Services.AddSingleton<IAnalysisServicesEngineClient, AnalysisServicesEngineClient>();
         builder.Services.AddSingleton<IBrowserLauncher, BrowserLauncher>();
         builder.Services.AddSingleton<IDaxFormatterClient, DaxFormatterClient>();
         builder.Services.AddSingleton<IFileLauncher, FileLauncher>();
@@ -78,7 +81,8 @@ internal sealed class BravoApplication : IDisposable
         builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = s_shutdownTimeout);
 
         var host = builder.Build();
-        host.Services.GetRequiredService<StartupQueue>().Enqueue(_arguments);
+        var reportName = DesktopExternalTool.GetReportName(Environment.ProcessId);
+        host.Services.GetRequiredService<StartupQueue>().Enqueue(new StartupRequest(_arguments, reportName));
 
         return host;
     }

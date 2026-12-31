@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Bravo.Core;
 using Bravo.Core.Threading;
 using Microsoft.Extensions.Logging;
+using Windows.Win32;
 
 namespace Bravo.Platform.Windows.SingleInstance;
 
@@ -63,9 +64,13 @@ internal partial class ApplicationInstance(string applicationId) : IDisposable
 
     /// <summary>
     /// Receives the arguments of later instances until the token is canceled. Call this method on the UI thread, so
-    /// that an instance whose window is frozen doesn't answer.
+    /// that an instance whose window is frozen doesn't answer. The callback also gets the process ID of the later
+    /// instance, which waits for the callback to end before it exits.
     /// </summary>
-    public async Task ListenAsync(Action<string[]> onRedirected, ILogger logger, CancellationToken cancellationToken)
+    public async Task ListenAsync(
+        Action<string[], int> onRedirected,
+        ILogger logger,
+        CancellationToken cancellationToken)
     {
         if (!IsCurrent)
         {
@@ -90,6 +95,14 @@ internal partial class ApplicationInstance(string applicationId) : IDisposable
         }
     }
 
+    private static int GetClientProcessId(NamedPipeServerStream pipe)
+    {
+        // If the client has already left, the process ID is 0, which no instance has.
+        PInvoke.GetNamedPipeClientProcessId(pipe.SafePipeHandle, out var processId);
+
+        return (int)processId;
+    }
+
     private static string GetPipeName(string applicationId)
     {
         using var identity = WindowsIdentity.GetCurrent();
@@ -101,7 +114,7 @@ internal partial class ApplicationInstance(string applicationId) : IDisposable
 
     private static async Task HandleClientAsync(
         NamedPipeServerStream pipe,
-        Action<string[]> onRedirected,
+        Action<string[], int> onRedirected,
         ILogger logger,
         CancellationToken cancellationToken)
     {
@@ -112,7 +125,7 @@ internal partial class ApplicationInstance(string applicationId) : IDisposable
             var args = await pipe.ReadArgumentsAsync(readTimeout.Token);
             // The window may have closed while the arguments were on their way.
             cancellationToken.ThrowIfCancellationRequested();
-            onRedirected(args);
+            onRedirected(args, GetClientProcessId(pipe));
             // Don't reuse the first timeout: it has expired if the window was busy, and a client that gets no reply
             // sends its arguments again.
             using var replyTimeout = cancellationToken.CreateLinkedTokenSource(s_clientTimeout);

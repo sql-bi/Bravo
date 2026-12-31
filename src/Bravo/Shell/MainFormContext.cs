@@ -2,6 +2,7 @@
 using System.Threading;
 using System.Windows.Forms;
 using Bravo.Core.Startup;
+using Bravo.Platform.Windows.PowerBI.Desktop;
 using Bravo.Platform.Windows.SingleInstance;
 using Microsoft.Extensions.Logging;
 
@@ -57,9 +58,10 @@ internal sealed class MainFormContext : ApplicationContext
         await _instance.ListenAsync(OnRedirected, _logger, _closing.Token);
     }
 
-    private void OnRedirected(string[] args)
+    private void OnRedirected(string[] args, int processId)
     {
-        _startups.Enqueue(CommandLineArguments.Parse(args));
+        var reportName = DesktopExternalTool.GetReportName(processId);
+        _startups.Enqueue(new StartupRequest(CommandLineArguments.Parse(args), reportName));
         ForegroundWindow.Set(_mainForm.Handle);
     }
 }

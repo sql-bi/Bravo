@@ -1,4 +1,5 @@
-﻿using Bravo.Core.PowerBI.Desktop;
+﻿using Bravo.Core.AnalysisServices;
+using Bravo.Core.PowerBI.Desktop;
 using Bravo.Core.PowerBI.Service;
 
 namespace Bravo.Core.Startup;
@@ -21,6 +22,11 @@ internal sealed record StartupResult
     /// most projects (PBIP), and for a report that connects to the address of a workspace.
     /// </summary>
     public ServiceSemanticModelName? SemanticModelName { get; init; }
+
+    /// <summary>
+    /// Gets a model on an Analysis Services server.
+    /// </summary>
+    public AnalysisServicesModel? ServerModel { get; init; }
 
     public Error? Error { get; init; }
 }

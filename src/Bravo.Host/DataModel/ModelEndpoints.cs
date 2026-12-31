@@ -1,5 +1,6 @@
 ﻿using System.Threading;
 using System.Threading.Tasks;
+using Bravo.Core.AnalysisServices;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Core.PowerBI.Service;
 using Bravo.Core.Vpax;
@@ -29,6 +30,7 @@ internal static class ModelEndpoints
 
     public static void MapModelEndpoints(this IEndpointRouteBuilder endpoints)
     {
+        endpoints.MapPost("/analysis-services/models/{modelId}/analyze", AnalyzeAnalysisServicesModelAsync);
         endpoints.MapPost("/power-bi/desktop/reports/{reportId}/analyze", AnalyzeDesktopReportAsync);
         endpoints.MapPost("/power-bi/service/semantic-models/{semanticModelId}/analyze", AnalyzeSemanticModelAsync);
         endpoints.MapPost("/vpax/analyze", AnalyzeVpax)
@@ -39,6 +41,17 @@ internal static class ModelEndpoints
             // never stored.
             .WithFormOptions(memoryBufferThreshold: MaxFileSize, multipartBodyLengthLimit: MaxFileSize)
             .WithMetadata(new RequestSizeLimitAttribute(MaxRequestSize));
+    }
+
+    private static async Task<Results<Ok<AnalysisServicesModelContentInfo>, ProblemHttpResult>>
+        AnalyzeAnalysisServicesModelAsync(
+            string modelId,
+            AnalysisServicesModelProvider modelProvider,
+            CancellationToken cancellationToken)
+    {
+        var result = await modelProvider.GetContentAsync(modelId, cancellationToken);
+
+        return result.ToHttpResult(content => new AnalysisServicesModelContentInfo(content));
     }
 
     private static async Task<Results<Ok<ModelInfo>, ProblemHttpResult>> AnalyzeDesktopReportAsync(

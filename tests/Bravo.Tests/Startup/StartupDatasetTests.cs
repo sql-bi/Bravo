@@ -184,7 +184,7 @@ public sealed class StartupDatasetTests
         {
             await webView.SignInAsync(Email);
 
-            await test(webView, fixture.Start);
+            await test(webView, arguments => fixture.Start(arguments));
         });
     }
 

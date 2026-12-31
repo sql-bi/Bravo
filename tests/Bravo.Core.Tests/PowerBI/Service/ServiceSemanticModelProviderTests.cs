@@ -24,6 +24,8 @@ public sealed class ServiceSemanticModelProviderTests : IDisposable
     private readonly FakeServiceHandler _handler = new();
     private readonly HttpClient _httpClient;
     private readonly ServiceSemanticModelProvider _provider;
+    private readonly AnalysisServicesModelProvider _serverModelProvider =
+        new(new FakeAnalysisServicesEngineClient(), new ApplicationSession());
     private readonly ServiceSignInManager _signInManager;
 
     public ServiceSemanticModelProviderTests()
@@ -37,7 +39,7 @@ public sealed class ServiceSemanticModelProviderTests : IDisposable
             new ServiceAccountFile(dataFolder, new NullServiceAccountProtector()),
             new UserSettingsFile(dataFolder),
             ApplicationPolicies.None);
-        _provider = new ServiceSemanticModelProvider(_signInManager, client, _engineClient);
+        _provider = new ServiceSemanticModelProvider(_signInManager, client, _engineClient, _serverModelProvider);
     }
 
     private static CancellationToken CancellationToken => TestContext.Current.CancellationToken;
@@ -46,6 +48,40 @@ public sealed class ServiceSemanticModelProviderTests : IDisposable
     {
         _httpClient.Dispose();
         _folder.Dispose();
+    }
+
+    [Fact]
+    public async Task FindServerModel_AddsModelThatNoLongerNeedsAccount()
+    {
+        await SignInAsync();
+        _handler.SemanticModels =
+        [
+            new("1", "Sales"),
+            new("2", "Legacy") { OnPremConnectionString = "Data Source=server" },
+        ];
+
+        var model = await _provider.FindServerModelAsync("2", CancellationToken);
+        var signOut = await _signInManager.SignOutAsync(CancellationToken);
+        var content = await _serverModelProvider.GetContentAsync("2", CancellationToken);
+
+        Assert.Equal("Legacy", model.Value.Name);
+        Assert.StartsWith("Data Source=server;", model.Value.ConnectionString);
+        Assert.True(signOut.IsSuccess);
+        Assert.True(content.IsSuccess);
+    }
+
+    [Theory]
+    // The service itself hosts this one.
+    [InlineData("1")]
+    [InlineData("2")]
+    public async Task FindServerModel_ReturnsNotFoundForOtherModel(string id)
+    {
+        await SignInAsync();
+        _handler.SemanticModels = [new("1", "Sales")];
+
+        var model = await _provider.FindServerModelAsync(id, CancellationToken);
+
+        Assert.Equal(ServiceErrors.SemanticModelNotFound(), model.Error);
     }
 
     [Theory]

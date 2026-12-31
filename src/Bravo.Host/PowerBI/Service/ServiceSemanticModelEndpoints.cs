@@ -2,6 +2,7 @@
 using System.Threading;
 using System.Threading.Tasks;
 using Bravo.Core.PowerBI.Service;
+using Bravo.Host.AnalysisServices;
 using Bravo.Host.Diagnostics;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -15,6 +16,9 @@ internal static class ServiceSemanticModelEndpoints
     {
         endpoints.MapGet("/power-bi/service/semantic-models", GetSemanticModelsAsync);
         endpoints.MapPost("/power-bi/service/semantic-models/find", FindSemanticModelAsync);
+        endpoints.MapPost(
+            "/power-bi/service/semantic-models/{semanticModelId}/find-server-model",
+            FindServerModelAsync);
     }
 
     private static async Task<Results<Ok<ServiceSemanticModelInfo>, ProblemHttpResult>> FindSemanticModelAsync(
@@ -27,6 +31,16 @@ internal static class ServiceSemanticModelEndpoints
             cancellationToken);
 
         return result.ToHttpResult(model => new ServiceSemanticModelInfo(model));
+    }
+
+    private static async Task<Results<Ok<AnalysisServicesModelInfo>, ProblemHttpResult>> FindServerModelAsync(
+        string semanticModelId,
+        ServiceSemanticModelProvider semanticModelProvider,
+        CancellationToken cancellationToken)
+    {
+        var result = await semanticModelProvider.FindServerModelAsync(semanticModelId, cancellationToken);
+
+        return result.ToHttpResult(model => new AnalysisServicesModelInfo(model));
     }
 
     private static async Task<Results<Ok<ServiceSemanticModelInfo[]>, ProblemHttpResult>> GetSemanticModelsAsync(

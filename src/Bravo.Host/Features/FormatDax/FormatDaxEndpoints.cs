@@ -24,6 +24,7 @@ internal static class FormatDaxEndpoints
         endpoints.MapPost("/dax/format", FormatAsync)
             .WithMetadata(new DisableRequestSizeLimitAttribute());
         endpoints.MapPost("/measure-updates/{updateId:guid}/cancel", CancelUpdateAsync);
+        MapMeasures<AnalysisServicesModelProvider>(endpoints.MapGroup("/analysis-services/models/{modelId}"));
         MapMeasures<DesktopReportProvider>(endpoints.MapGroup("/power-bi/desktop/reports/{modelId}"));
         MapMeasures<ServiceSemanticModelProvider>(
             endpoints.MapGroup("/power-bi/service/semantic-models/{modelId}"));

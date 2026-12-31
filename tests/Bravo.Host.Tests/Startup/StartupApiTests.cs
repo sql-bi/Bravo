@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Diagnostics;
+using System.Linq;
 using System.Net;
 using System.Text.Json.Nodes;
 using System.Threading;
@@ -51,17 +52,27 @@ public sealed class StartupApiTests
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expected), startup), startup.ToJsonString());
     }
 
-    [Theory]
-    [InlineData("localhost:50001", "power-bi/desktop/report-closed")]
-    [InlineData(@"SERVER\TABULAR", "startup/unsupported-server")]
-    public async Task WaitForStartup_ReturnsProblemOfServer(string server, string code)
+    [Fact]
+    public async Task WaitForStartup_ReturnsServerModelWithoutItsAddress()
     {
-        var startup = await WaitForStartupAsync(new CommandLineArguments(server, "Sales", s_argumentsError));
+        var startup = await WaitForStartupAsync(new CommandLineArguments(@"SERVER\TABULAR", "Sales"));
 
-        Assert.False(startup.ContainsKey("report"));
-        Assert.Equal(ProblemTypes + code, (string?)startup["problem"]?["type"]);
+        Assert.Equal(["id", "name"], startup["serverModel"]!.AsObject().Select(member => member.Key));
+        Assert.Equal("Sales", (string?)startup["serverModel"]!["name"]);
+        Assert.DoesNotContain("SERVER", startup.ToJsonString());
+    }
+
+    [Fact]
+    public async Task WaitForStartup_ReturnsProblemOfWorkspaceAddress()
+    {
+        const string Server = "powerbi://api.powerbi.com";
+
+        var startup = await WaitForStartupAsync(new CommandLineArguments(Server, "Sales", s_argumentsError));
+
+        Assert.Equal(["problem"], startup.Select(member => member.Key));
+        Assert.Equal(ProblemTypes + "startup/invalid-workspace-address", (string?)startup["problem"]?["type"]);
         // The server is untrusted input, so the response must not contain it.
-        Assert.DoesNotContain(server, startup.ToJsonString());
+        Assert.DoesNotContain(Server, startup.ToJsonString());
     }
 
     [Theory]
@@ -100,7 +111,7 @@ public sealed class StartupApiTests
 
         Assert.True(hasWaited);
         Assert.Equal("1000-50000", (string?)(await startup)["report"]?["id"]);
-        Assert.True((await WaitForStartupAsync(fixture)).ContainsKey("problem"));
+        Assert.True((await WaitForStartupAsync(fixture)).ContainsKey("serverModel"));
     }
 
     [Fact]

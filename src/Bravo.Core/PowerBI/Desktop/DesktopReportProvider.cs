@@ -20,14 +20,14 @@ internal sealed class DesktopReportProvider(
     private readonly IDesktopInstanceDiscovery _instanceDiscovery = instanceDiscovery;
 
     /// <summary>
-    /// Finds the report whose engine has an address. It doesn't ask the engine for the state of the report, which could
-    /// take a while.
+    /// Finds the report whose engine has an address, or returns <see langword="null"/> if Power BI Desktop has no
+    /// engine there. It doesn't ask the engine for the state of the report, which could take a while.
     /// </summary>
-    public Result<DesktopReport> FindReport(string server)
+    public DesktopReport? FindReport(string server)
     {
-        var instance = _instanceDiscovery.GetInstances().SingleOrDefault(instance => instance.Server == server);
+        var instance = _instanceDiscovery.GetInstances().SingleOrDefault(instance => instance.HasEngineAddress(server));
 
-        return instance is null ? DesktopReportErrors.ReportClosed : instance.ToReport();
+        return instance?.ToReport();
     }
 
     /// <summary>

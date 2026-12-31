@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Bravo.Core;
+using Bravo.Core.AnalysisServices;
 using Bravo.Core.Files;
 using Bravo.Core.Links;
 using Bravo.Core.Policies;
@@ -48,6 +49,7 @@ public sealed class MainFormFixture : IAsyncLifetime
         IServiceAuthenticator? serviceAuthenticator = null,
         IServiceEngineClient? serviceEngineClient = null,
         FakeServiceHandler? serviceHandler = null,
+        IAnalysisServicesEngineClient? analysisServicesEngineClient = null,
         CommandLineArguments? arguments = null)
     {
         _dataFolder = _userDataFolders.Create();
@@ -56,6 +58,7 @@ public sealed class MainFormFixture : IAsyncLifetime
             DataFolder = new DataFolder(_dataFolder),
         });
         builder.Services.AddShell();
+        builder.Services.AddSingleton(analysisServicesEngineClient ?? new FakeAnalysisServicesEngineClient());
         builder.Services.AddSingleton(browserLauncher ?? new FakeBrowserLauncher());
         builder.Services.AddSingleton(daxFormatterClient ?? new FakeDaxFormatterClient());
         builder.Services.AddSingleton(engineClient ?? new NullDesktopEngineClient());
@@ -104,6 +107,7 @@ public sealed class MainFormFixture : IAsyncLifetime
         IServiceAuthenticator? serviceAuthenticator = null,
         IServiceEngineClient? serviceEngineClient = null,
         FakeServiceHandler? serviceHandler = null,
+        IAnalysisServicesEngineClient? analysisServicesEngineClient = null,
         CommandLineArguments? arguments = null)
     {
         var fixture = new MainFormFixture(
@@ -118,6 +122,7 @@ public sealed class MainFormFixture : IAsyncLifetime
             serviceAuthenticator,
             serviceEngineClient,
             serviceHandler,
+            analysisServicesEngineClient,
             arguments);
         await fixture.InitializeAsync();
 
@@ -127,9 +132,9 @@ public sealed class MainFormFixture : IAsyncLifetime
     /// <summary>
     /// Simulates the user starting Bravo, for the first time or again.
     /// </summary>
-    internal void Start(CommandLineArguments arguments)
+    internal void Start(CommandLineArguments arguments, string? reportName = null)
     {
-        _host.Services.GetRequiredService<StartupQueue>().Enqueue(arguments);
+        _host.Services.GetRequiredService<StartupQueue>().Enqueue(new StartupRequest(arguments, reportName));
     }
 
     public string CreateUserDataFolder()

@@ -3,6 +3,7 @@ AssocQueryString
 CreateToolhelp32Snapshot
 GetExtendedTcpTable
 GetLastActivePopup
+GetNamedPipeClientProcessId
 GetNamedPipeServerProcessId
 IsIconic
 MIB_TCPROW_OWNER_PID

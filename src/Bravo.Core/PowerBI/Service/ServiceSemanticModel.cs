@@ -8,11 +8,26 @@
 /// <param name="WorkspaceName">The name of the workspace, if the service returns it.</param>
 /// <param name="Owner">The name of the person who created the semantic model, if the service returns it.</param>
 /// <param name="Endorsement">The endorsement by the organization.</param>
-/// <param name="IsOnPremises">Whether an Analysis Services server hosts the model instead of the service.</param>
+/// <param name="ServerConnectionString">
+/// The connection string of the Analysis Services server that hosts the model, or <see langword="null"/> if the service
+/// itself does. Never show it, because it may contain a password.
+/// </param>
 internal sealed record ServiceSemanticModel(
     string Id,
     string Name,
     string? WorkspaceName,
     string? Owner,
     ServiceEndorsement Endorsement,
-    bool IsOnPremises);
+    string? ServerConnectionString)
+{
+    /// <summary>
+    /// Gets a value indicating whether an Analysis Services server hosts the model.
+    /// </summary>
+    public bool IsOnPremises => ServerConnectionString is not null;
+
+    // By default, a record prints all its properties.
+    public override string ToString()
+    {
+        return Name;
+    }
+}

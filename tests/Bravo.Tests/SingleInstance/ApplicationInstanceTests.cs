@@ -107,7 +107,7 @@ public sealed class ApplicationInstanceTests : IDisposable
     private async Task StartListeningAsync()
     {
         await _current.RegisterOrRedirectAsync([], TimeSpan.FromSeconds(10));
-        _listener = _current.ListenAsync(_ => _receivedCount++, NullLogger.Instance, _listening.Token);
+        _listener = _current.ListenAsync((_, _) => _receivedCount++, NullLogger.Instance, _listening.Token);
     }
 
     private Task<Result> StartOtherAsync(TimeSpan timeout)

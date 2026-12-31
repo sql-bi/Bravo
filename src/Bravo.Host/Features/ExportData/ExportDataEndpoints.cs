@@ -22,6 +22,7 @@ internal static class ExportDataEndpoints
 {
     public static void MapExportDataEndpoints(this IEndpointRouteBuilder endpoints)
     {
+        MapExports<AnalysisServicesModelProvider>(endpoints.MapGroup("/analysis-services/models/{modelId}"));
         MapExports<DesktopReportProvider>(endpoints.MapGroup("/power-bi/desktop/reports/{modelId}"));
         MapExports<ServiceSemanticModelProvider>(endpoints.MapGroup("/power-bi/service/semantic-models/{modelId}"));
         endpoints.MapGet("/exports/{exportId:guid}", GetExport);

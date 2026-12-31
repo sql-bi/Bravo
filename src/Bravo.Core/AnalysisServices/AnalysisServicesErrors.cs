@@ -1,12 +1,56 @@
 ﻿using System;
+using Microsoft.AnalysisServices;
+using Microsoft.AnalysisServices.AdomdClient;
+using Microsoft.Identity.Client;
 
 namespace Bravo.Core.AnalysisServices;
 
 /// <summary>
-/// Lists the errors that don't depend on where the engine runs.
+/// Lists the errors of Analysis Services servers, and those that don't depend on where the engine runs.
 /// </summary>
 internal static class AnalysisServicesErrors
 {
+    /// <summary>
+    /// Gets the error for a user who isn't an administrator of the database and so can't read the definition of the
+    /// model. The user may still be able to query it.
+    /// </summary>
+    public static Error AdministratorRequired { get; } = new(
+        "analysis-services/administrator-required",
+        "Only an administrator of the database can read the definition of the model.");
+
+    /// <summary>
+    /// Gets the error for a user who closed the sign-in window for a server in Azure.
+    /// </summary>
+    public static Error SignInCanceled { get; } =
+        new("analysis-services/sign-in-canceled", "The sign-in to the server was canceled.");
+
+    /// <summary>
+    /// Gets the error for a multidimensional model, or for a tabular one that is too old for the client library.
+    /// </summary>
+    public static Error UnsupportedModel { get; } =
+        new("analysis-services/unsupported-model", "Bravo doesn't support this type of model.");
+
+    /// <summary>
+    /// Creates the error for a server that refuses the user's account.
+    /// </summary>
+    public static Error AccessDenied(Exception exception)
+    {
+        return new("analysis-services/access-denied", "The server denied access.", exception);
+    }
+
+    public static Error ConnectionFailed(Exception exception)
+    {
+        return new("analysis-services/connection-failed", "Bravo can't connect to the server.", exception);
+    }
+
+    /// <summary>
+    /// Creates the error for a database that doesn't exist or that the user can't query. The engine doesn't say which.
+    /// </summary>
+    public static Error DatabaseNotFound(Exception? exception = null)
+    {
+        return new("analysis-services/database-not-found", "The server can't find the database.", exception);
+    }
+
     /// <summary>
     /// Creates the error for a model whose data was refreshed, or whose columns changed, while Bravo was reading it.
     /// </summary>
@@ -19,12 +63,48 @@ internal static class AnalysisServicesErrors
         };
     }
 
+    /// <summary>
+    /// Returns the error that matches an exception from the client libraries, which don't document all the exceptions
+    /// that they throw.
+    /// </summary>
+    public static Error EngineFailed(Exception exception)
+    {
+        // The libraries wrap only the exceptions of an interactive sign-in.
+        var signInException = exception as MsalException ?? exception.InnerException as MsalException;
+
+        return (signInException ?? exception) switch
+        {
+            MsalException { ErrorCode: MsalError.AuthenticationCanceledError } => SignInCanceled,
+            MsalException { IsRetryable: true } => ConnectionFailed(exception),
+            MsalException => AccessDenied(exception),
+            ConnectionException { ExceptionCause: ConnectionExceptionCause.AuthenticationFailed } =>
+                AccessDenied(exception),
+            AdomdConnectionException { ExceptionCause: ConnectionExceptionCause.AuthenticationFailed } =>
+                AccessDenied(exception),
+            ConnectionException or AdomdConnectionException => ConnectionFailed(exception),
+            _ => ReadFailed(exception),
+        };
+    }
+
     public static Error QueryFailed(string tableName, Exception exception)
     {
         return new("analysis-services/query-failed", "The data of a table can't be read.", exception)
         {
             Detail = $"Table: {tableName}\n{exception.Message}",
         };
+    }
+
+    public static Error ReadFailed(Exception exception)
+    {
+        return new("analysis-services/read-failed", "Bravo can't read the model.", exception);
+    }
+
+    /// <summary>
+    /// Creates the error for changes that the server refuses. The exception's message gives the reason.
+    /// </summary>
+    public static Error UpdateFailed(Exception exception)
+    {
+        return new("analysis-services/update-failed", "The server didn't accept the changes.", exception);
     }
 
     /// <summary>

@@ -81,7 +81,7 @@ public sealed class ApplicationInstanceTests : IDisposable
                 var result = await instance.RegisterOrRedirectAsync(s_args, s_timeout);
                 if (instance.IsCurrent)
                 {
-                    _ = instance.ListenAsync(_received.Enqueue, _logger, _listening.Token);
+                    _ = instance.ListenAsync(OnRedirected, _logger, _listening.Token);
                 }
 
                 return result;
@@ -340,7 +340,14 @@ public sealed class ApplicationInstanceTests : IDisposable
 
     private Task ListenAsync()
     {
-        return _current.ListenAsync(_received.Enqueue, _logger, _listening.Token);
+        return _current.ListenAsync(OnRedirected, _logger, _listening.Token);
+    }
+
+    private void OnRedirected(string[] args, int processId)
+    {
+        // The other instances belong to this process too.
+        Assert.Equal(Environment.ProcessId, processId);
+        _received.Enqueue(args);
     }
 
     private async Task RegisterCurrentAsync()

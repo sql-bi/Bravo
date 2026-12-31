@@ -3,6 +3,7 @@ using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Bravo.Core;
+using Bravo.Host.AnalysisServices;
 using Bravo.Host.Application;
 using Bravo.Host.Authentication;
 using Bravo.Host.DataModel;
@@ -57,6 +58,7 @@ internal sealed class BravoHostBuilder
         Services.AddSingleton(options.DataFolder);
         Services.AddSingleton<ApplicationSession>();
         Services.AddSingleton<PickedFiles>();
+        Services.AddAnalysisServices();
         Services.AddExportData();
         Services.AddFormatDax();
         Services.AddManageDates();

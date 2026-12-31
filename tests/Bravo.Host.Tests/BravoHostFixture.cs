@@ -6,6 +6,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Threading.Tasks;
 using Bravo.Core;
+using Bravo.Core.AnalysisServices;
 using Bravo.Core.Files;
 using Bravo.Core.Links;
 using Bravo.Core.Policies;
@@ -47,6 +48,7 @@ public sealed class BravoHostFixture : IAsyncLifetime
         IServiceAuthenticator? serviceAuthenticator = null,
         IServiceEngineClient? serviceEngineClient = null,
         FakeServiceHandler? serviceHandler = null,
+        IAnalysisServicesEngineClient? analysisServicesEngineClient = null,
         CommandLineArguments? arguments = null)
     {
         var options = new BravoHostOptions
@@ -54,6 +56,7 @@ public sealed class BravoHostFixture : IAsyncLifetime
             DataFolder = new DataFolder(_dataFolder.Path),
         };
         var builder = new BravoHostBuilder(options);
+        builder.Services.AddSingleton(analysisServicesEngineClient ?? new FakeAnalysisServicesEngineClient());
         builder.Services.AddSingleton(browserLauncher ?? new FakeBrowserLauncher());
         builder.Services.AddSingleton(daxFormatterClient ?? new FakeDaxFormatterClient());
         builder.Services.AddSingleton(engineClient ?? new NullDesktopEngineClient());
@@ -99,6 +102,7 @@ public sealed class BravoHostFixture : IAsyncLifetime
         IServiceAuthenticator? serviceAuthenticator = null,
         IServiceEngineClient? serviceEngineClient = null,
         FakeServiceHandler? serviceHandler = null,
+        IAnalysisServicesEngineClient? analysisServicesEngineClient = null,
         CommandLineArguments? arguments = null)
     {
         var fixture = new BravoHostFixture(
@@ -113,6 +117,7 @@ public sealed class BravoHostFixture : IAsyncLifetime
             serviceAuthenticator,
             serviceEngineClient,
             serviceHandler,
+            analysisServicesEngineClient,
             arguments);
         await fixture.InitializeAsync();
 
@@ -134,9 +139,9 @@ public sealed class BravoHostFixture : IAsyncLifetime
     /// <summary>
     /// Simulates the user starting Bravo, for the first time or again.
     /// </summary>
-    internal void Start(CommandLineArguments arguments)
+    internal void Start(CommandLineArguments arguments, string? reportName = null)
     {
-        _host.Services.GetRequiredService<StartupQueue>().Enqueue(arguments);
+        _host.Services.GetRequiredService<StartupQueue>().Enqueue(new StartupRequest(arguments, reportName));
     }
 
     public Task StopAsync()

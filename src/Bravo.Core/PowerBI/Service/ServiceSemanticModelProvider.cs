@@ -16,12 +16,36 @@ namespace Bravo.Core.PowerBI.Service;
 internal sealed class ServiceSemanticModelProvider(
     ServiceSignInManager signInManager,
     ServiceClient client,
-    IServiceEngineClient engineClient)
+    IServiceEngineClient engineClient,
+    AnalysisServicesModelProvider serverModelProvider)
     : IModelProvider
 {
     private readonly ServiceClient _client = client;
     private readonly IServiceEngineClient _engineClient = engineClient;
+    private readonly AnalysisServicesModelProvider _serverModelProvider = serverModelProvider;
     private readonly ServiceSignInManager _signInManager = signInManager;
+
+    /// <summary>
+    /// Finds the server that hosts an on-premises model, so that <see cref="AnalysisServicesModelProvider"/> can open
+    /// the model. From then on, Bravo works with the server directly and no longer needs the user's account.
+    /// </summary>
+    public async Task<Result<AnalysisServicesModel>> FindServerModelAsync(
+        string id,
+        CancellationToken cancellationToken)
+    {
+        // Only the list has the connection string.
+        var models = await GetSemanticModelsAsync(cancellationToken);
+        if (!models.IsSuccess)
+        {
+            return models.Error;
+        }
+
+        var semanticModel = models.Value.FirstOrDefault(model => model.Id == id);
+
+        return semanticModel?.ServerConnectionString is { } connectionString
+            ? _serverModelProvider.AddSemanticModel(id, semanticModel.Name, connectionString)
+            : ServiceErrors.SemanticModelNotFound();
+    }
 
     /// <summary>
     /// Finds a semantic model by its name, among the ones that the user can see.

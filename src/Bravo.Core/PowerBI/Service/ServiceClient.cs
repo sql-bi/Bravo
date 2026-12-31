@@ -264,7 +264,7 @@ internal sealed class ServiceClient(HttpClient httpClient, ApplicationPolicies p
                 WorkspaceName,
                 Model.CreatorUser?.FullName,
                 GalleryItem?.Endorsement ?? ServiceEndorsement.None,
-                Model.IsOnPremises);
+                Model.ServerConnectionString);
         }
     }
 
@@ -274,7 +274,8 @@ internal sealed class ServiceClient(HttpClient httpClient, ApplicationPolicies p
         CreatorUser? CreatorUser = null,
         string? OnPremModelConnectionString = null)
     {
-        public bool IsOnPremises => !string.IsNullOrEmpty(OnPremModelConnectionString);
+        public string? ServerConnectionString =>
+            string.IsNullOrEmpty(OnPremModelConnectionString) ? null : OnPremModelConnectionString;
     }
 
     private sealed record CreatorUser(string? GivenName = null, string? FamilyName = null)

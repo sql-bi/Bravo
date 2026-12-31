@@ -45,6 +45,7 @@ public sealed class ServiceSemanticModelApiTests : IAsyncLifetime
     [InlineData("GET", ModelsPath)]
     [InlineData("POST", $"{ModelsPath}/find")]
     [InlineData("POST", $"{ModelsPath}/{ModelId}/analyze")]
+    [InlineData("POST", $"{ModelsPath}/{ModelId}/find-server-model")]
     public async Task Api_RequiresApiKey(string method, string path)
     {
         using var request = new HttpRequestMessage(new HttpMethod(method), path);
@@ -117,6 +118,16 @@ public sealed class ServiceSemanticModelApiTests : IAsyncLifetime
 
         var problem = await response.ReadProblemAsync(HttpStatusCode.BadRequest);
         Assert.Equal(ProblemAddress + code, problem.Type);
+    }
+
+    [Fact]
+    public async Task FindServerModel_ReturnsModelOfDataset()
+    {
+        _handler.SemanticModels = [new(ModelId, "Legacy") { OnPremConnectionString = "Data Source=server" }];
+
+        using var response = await FindServerModelAsync();
+
+        await AssertJsonAsync("""{ "id": "11111111-0000-0000-0000-000000000000", "name": "Legacy" }""", response);
     }
 
     [Fact]
@@ -289,10 +300,16 @@ public sealed class ServiceSemanticModelApiTests : IAsyncLifetime
         _handler.SemanticModels = [new(ModelId, "Legacy") { OnPremConnectionString = "Data Source=secret-server" }];
 
         using var list = await _fixture.Client.GetAsync(ModelsPath, CancellationToken);
+        using var serverModel = await FindServerModelAsync();
+        using var content = await _fixture.Client.PostAsync(
+            $"/api/analysis-services/models/{ModelId}/analyze",
+            content: null,
+            CancellationToken);
         _handler.SemanticModelList = () => new HttpResponseMessage(HttpStatusCode.Unauthorized);
         using var refusal = await _fixture.Client.GetAsync(ModelsPath, CancellationToken);
 
-        foreach (var response in new[] { list, refusal })
+        Assert.Equal(HttpStatusCode.OK, content.StatusCode);
+        foreach (var response in new[] { list, serverModel, content, refusal })
         {
             var body = await response.Content.ReadAsStringAsync(CancellationToken);
             Assert.DoesNotContain("token-of-", body);
@@ -322,6 +339,11 @@ public sealed class ServiceSemanticModelApiTests : IAsyncLifetime
             $"{ModelsPath}/find",
             new { organization, workspaceName, name },
             CancellationToken);
+    }
+
+    private Task<HttpResponseMessage> FindServerModelAsync()
+    {
+        return _fixture.Client.PostAsync($"{ModelsPath}/{ModelId}/find-server-model", null, CancellationToken);
     }
 
     private Task<HttpResponseMessage> AnalyzeAsync(string id = ModelId, CancellationToken? cancellationToken = null)

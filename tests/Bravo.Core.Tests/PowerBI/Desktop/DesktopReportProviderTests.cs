@@ -38,17 +38,20 @@ public sealed class DesktopReportProviderTests
 
         var report = _provider.FindReport("localhost:50001");
 
-        Assert.Equal(new DesktopReport("1001-50001", "Budget"), report.Value);
+        Assert.Equal(new DesktopReport("1001-50001", "Budget"), report);
     }
 
     [Theory]
     [InlineData("localhost:50001")]
     [InlineData("localhost:50000;Timeout=1")]
-    public void FindReport_ReturnsReportClosedForUnknownEngine(string server)
+    [InlineData("localhost")]
+    [InlineData("server:50000")]
+    [InlineData("192.0.2.1:50000")]
+    [InlineData("asazure://localhost:50000")]
+    [InlineData("")]
+    public void FindReport_ReturnsNullForOtherServer(string server)
     {
-        var report = _provider.FindReport(server);
-
-        Assert.Same(DesktopReportErrors.ReportClosed, report.Error);
+        Assert.Null(_provider.FindReport(server));
     }
 
     [Fact]

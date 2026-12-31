@@ -42,9 +42,9 @@ public sealed class MainFormContextTests(MainFormFixture fixture) : IClassFixtur
 
         Assert.False(hasReplaced);
         Assert.Equal(FormWindowState.Normal, window.WindowState);
-        var arguments = await _startups.DequeueAsync(TestContext.Current.CancellationToken).AsTask().WithTimeout();
-        Assert.Equal("localhost:50000", arguments.Server);
-        Assert.Equal("Sales", arguments.Database);
+        var request = await _startups.DequeueAsync(TestContext.Current.CancellationToken).AsTask().WithTimeout();
+        Assert.Equal("localhost:50000", request.Arguments.Server);
+        Assert.Equal("Sales", request.Arguments.Database);
     });
 
     [Fact]

@@ -307,9 +307,15 @@ public sealed class ServiceClientTests : IDisposable
 
         ServiceSemanticModel[] expected =
         [
-            new("1", "R&D <b>", "Finance", "Ada Rossi", ServiceEndorsement.Certified, IsOnPremises: false),
-            new("2", "Budget", "Marketing", "Ada Rossi", ServiceEndorsement.Promoted, IsOnPremises: false),
-            new("3", "Legacy", "Finance", "Ada Rossi", ServiceEndorsement.None, IsOnPremises: true),
+            new("1", "R&D <b>", "Finance", "Ada Rossi", ServiceEndorsement.Certified, ServerConnectionString: null),
+            new("2", "Budget", "Marketing", "Ada Rossi", ServiceEndorsement.Promoted, ServerConnectionString: null),
+            new(
+                "3",
+                "Legacy",
+                "Finance",
+                "Ada Rossi",
+                ServiceEndorsement.None,
+                "Data Source=server;Initial Catalog=Legacy"),
         ];
         Assert.Equal(expected, models.Value);
         var request = Assert.Single(_handler.Requests);

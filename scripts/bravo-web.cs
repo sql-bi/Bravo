@@ -9,6 +9,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Bravo.Core;
+using Bravo.Core.AnalysisServices;
 using Bravo.Core.Files;
 using Bravo.Core.Links;
 using Bravo.Core.Policies;
@@ -61,6 +62,7 @@ internal static class Program
         builder.Services.AddSingleton<IPolicyReader, NullPolicyReader>();
         builder.Services.AddSingleton<IServiceAccountProtector, NullServiceAccountProtector>();
         builder.Services.AddSingleton<IServiceAuthenticator, NullServiceAuthenticator>();
+        builder.Services.AddSingleton<IAnalysisServicesEngineClient, AnalysisServicesEngineClient>();
         builder.Services.AddSingleton<IBrowserLauncher, BrowserLauncher>();
         builder.Services.AddSingleton<IDaxFormatterClient, DaxFormatterClient>();
         builder.Services.AddSingleton<IFileLauncher, FileLauncher>();

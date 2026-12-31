@@ -95,6 +95,6 @@ public sealed class ServiceSemanticModelNameTests
             workspaceName,
             Owner: null,
             ServiceEndorsement.None,
-            IsOnPremises: false);
+            ServerConnectionString: null);
     }
 }

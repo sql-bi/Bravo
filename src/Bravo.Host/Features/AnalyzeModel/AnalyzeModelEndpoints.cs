@@ -20,6 +20,7 @@ internal static class AnalyzeModelEndpoints
 {
     public static void MapAnalyzeModelEndpoints(this IEndpointRouteBuilder endpoints)
     {
+        MapVpaxFiles<AnalysisServicesModelProvider>(endpoints.MapGroup("/analysis-services/models/{modelId}"));
         MapVpaxFiles<DesktopReportProvider>(endpoints.MapGroup("/power-bi/desktop/reports/{modelId}"));
         MapVpaxFiles<ServiceSemanticModelProvider>(
             endpoints.MapGroup("/power-bi/service/semantic-models/{modelId}"));

@@ -9,7 +9,6 @@ namespace Bravo.Core.Startup;
 /// </summary>
 /// <param name="Server">
 /// The server that hosts the model: a Power BI Desktop engine or, for a report with a live connection, a remote server.
-/// This is untrusted input, so validate it before connecting.
 /// </param>
 /// <param name="Database">
 /// The name of the database that contains the model. For a semantic model in the Power BI service, it can be the ID

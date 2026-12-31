@@ -40,12 +40,14 @@ one that the report's `msmdsrv.exe` process listens on, and the name can be any 
 a report with a live connection, use `--server=pbiazure://api.powerbi.com --database=<dataset ID>`, as Power BI
 Desktop does for most reports, or
 `--server=powerbi://api.powerbi.com/v1.0/myorg/<workspace> --database=<dataset name>`, as it does for most
-projects (PBIP).
+projects (PBIP). To open a model on an Analysis Services server, use `--server=<server> --database=<database name>`.
+If you don't have a server, make one of the engine of an open report: create another report with a live connection to
+`localhost.:<port>`, and click Bravo there. Because of the dot after `localhost`, Bravo doesn't recognize the engine.
 
 "Format Selected" on the Format DAX page and "Apply Changes" on the Manage Dates page change the open report,
 and Power BI Desktop can't undo it. Try them only on a report made for that, never on another one that is
-open: it may hold work that isn't saved. On a dataset of the Power BI service, "Format Selected" changes it
-at once for everyone who uses it, so try it only on a dataset made for that.
+open: it may hold work that isn't saved. On a dataset of the Power BI service or a model on a server, "Format
+Selected" changes it at once for everyone who uses it, without asking, so try it only on one made for that.
 
 A Debug build keeps the user's settings and the browser's data in `%LOCALAPPDATA%\Bravo.Development`. A
 Release build keeps them in `%LOCALAPPDATA%\Bravo`, the folder of the Bravo that may be installed on the
