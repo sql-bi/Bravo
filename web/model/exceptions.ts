@@ -22,8 +22,16 @@ export const signInRequiredProblem = "https://docs.sqlbi.com/bravo/problems/powe
 
 // The localized message for each type of problem that the API reports.
 const problemMessages: Dic<strings> = {
+    "https://docs.sqlbi.com/bravo/problems/analysis-services/access-denied": strings.errorAnalysisServicesAccessDenied,
+    "https://docs.sqlbi.com/bravo/problems/analysis-services/administrator-required": strings.sceneUnsupportedReasonAdministratorPermissionRequired,
+    "https://docs.sqlbi.com/bravo/problems/analysis-services/connection-failed": strings.errorAnalysisServicesCannotConnect,
     "https://docs.sqlbi.com/bravo/problems/analysis-services/data-changed": strings.errorAnalysisServicesDataChanged,
+    "https://docs.sqlbi.com/bravo/problems/analysis-services/database-not-found": strings.errorAnalysisServicesDatabaseNotFound,
     "https://docs.sqlbi.com/bravo/problems/analysis-services/query-failed": strings.errorAnalysisServicesQueryFailed,
+    "https://docs.sqlbi.com/bravo/problems/analysis-services/read-failed": strings.errorAnalysisServicesReadFailed,
+    "https://docs.sqlbi.com/bravo/problems/analysis-services/sign-in-canceled": strings.errorAnalysisServicesSignInCanceled,
+    "https://docs.sqlbi.com/bravo/problems/analysis-services/unsupported-model": strings.errorAnalysisServicesUnsupportedModel,
+    "https://docs.sqlbi.com/bravo/problems/analysis-services/update-failed": strings.errorAnalysisServicesUpdateFailed,
     "https://docs.sqlbi.com/bravo/problems/analysis-services/update-unconfirmed": strings.errorAnalysisServicesUpdateUnconfirmed,
     "https://docs.sqlbi.com/bravo/problems/export-data/file-name-too-long": strings.errorExportDataFileNameTooLong,
     "https://docs.sqlbi.com/bravo/problems/export-data/tables-not-found": strings.errorExportDataTablesNotFound,
@@ -82,7 +90,7 @@ const problemMessages: Dic<strings> = {
     "https://docs.sqlbi.com/bravo/problems/settings/invalid-values": strings.errorSettingsInvalidValues,
     "https://docs.sqlbi.com/bravo/problems/settings/save-failed": strings.errorUserSettingsSaveError,
     "https://docs.sqlbi.com/bravo/problems/startup/invalid-arguments": strings.errorStartupInvalidArguments,
-    "https://docs.sqlbi.com/bravo/problems/startup/unsupported-server": strings.errorStartupUnsupportedServer,
+    "https://docs.sqlbi.com/bravo/problems/startup/invalid-workspace-address": strings.errorStartupInvalidWorkspaceAddress,
     "https://docs.sqlbi.com/bravo/problems/vpax/deobfuscation-failed": strings.errorVpaxDeobfuscationError,
     "https://docs.sqlbi.com/bravo/problems/vpax/invalid-file": strings.errorVpaxFileImportError,
     "https://docs.sqlbi.com/bravo/problems/vpax/obfuscation-failed": strings.errorVpaxObfuscationError,

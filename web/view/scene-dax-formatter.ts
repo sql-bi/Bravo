@@ -141,7 +141,7 @@ export class DaxFormatterScene extends DocScene {
             <div class="scene-action">
                 <div class="privacy-explanation">
                     <div class="icon icon-privacy"></div>
-                    <p>${this.doc.type == DocType.dataset ? `<span class="read-only-reason hide-if-editable">${i18n(strings.sceneUnsupportedReasonReadOnly)}</span>` : ""}
+                    <p>${this.doc.type == DocType.dataset || this.doc.type == DocType.server ? `<span class="read-only-reason hide-if-editable">${i18n(strings.sceneUnsupportedReasonReadOnly)}</span>` : ""}
                     ${i18n(strings.daxFormatterAgreement)} 
                     <span class="show-data-usage link">${i18n(strings.dataUsageLink)}</span>
                     </p>

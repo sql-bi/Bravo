@@ -62,20 +62,6 @@ public sealed class DatasetListTests : IAsyncLifetime
         });
 
     [Fact]
-    public Task Select_IgnoresDatasetOnPremises() => RunWithDatasetsAsync(
-        [new("1", "Legacy") { OnPremConnectionString = "Data Source=server" }, new("2", "Sales")],
-        async webView =>
-        {
-            await webView.SelectDatasetAsync("Sales");
-            Assert.False(await webView.ExistsAsync($"{OpenButton}[disabled]"));
-
-            await webView.SelectDatasetAsync("Legacy");
-
-            Assert.True(await webView.ExistsAsync($"{OpenButton}[disabled]"));
-            Assert.True(await webView.ExistsAsync($"{List} .row-disabled .icon-alert"));
-        });
-
-    [Fact]
     public Task Refresh_ReadsEmptyListAgain() => RunWithDatasetsAsync([], async webView =>
     {
         await webView.WaitUntilAsync(

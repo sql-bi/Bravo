@@ -127,7 +127,6 @@ const locale: Locale = {
         [_.emailAddressPlaceholder]: "Πληκτρολόγησε τη διεύθυνση του ηλεκτρονικού σου ταχυδρομείου",
         [_.error]: "Σφάλμα",
         [_.errorAborted]: "Η λειτουργία ματαιώθηκε.",
-        [_.errorAnalysisServicesConnectionFailed]: "Υπάρχει πρόβλημα στην σύνδεση μεταξύ του σέρβερ και του Bravo.",
         [_.errorCheckForUpdates]: "Δεν μπορεί να γίνει έλεγχος για ενημερώσεις - δείτε τον πίνακα διαγνωστικών για λεπτομέρειες.",
         [_.errorGetEnvironments]: "Εισαγάγετε έναν έγκυρο λογαριασμό Power BI.",
         [_.errorManageDateTemplateError]: "Παρουσιάστηκε σφάλμα κατά την εκτέλεση του DAX template engine.",

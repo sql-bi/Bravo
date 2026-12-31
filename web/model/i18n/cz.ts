@@ -127,7 +127,6 @@ const locale: Locale = {
         [_.emailAddressPlaceholder]: "Vložte svou e-mailovou adresu",
         [_.error]: "Chyba",
         [_.errorAborted]: "Operace přerušena.",
-        [_.errorAnalysisServicesConnectionFailed]: "Mezi serverem a Bravo vznikl problém s připojením.",
         [_.errorCheckForUpdates]: "Nelze zkontrolovat aktualizace – podrobnosti najdete v panelu diagnostika.",
         [_.errorGetEnvironments]: "Zadejte platný účet Power BI.",
         [_.errorManageDateTemplateError]: "Výjimka došlo při provádění motoru DAX šablony.",

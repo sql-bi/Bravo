@@ -110,6 +110,11 @@ export class Sheet extends View {
         this.trigger("sync");
     }
 
+    rename(name: string) {
+        if (this.doc.rename(name))
+            this.update();
+    }
+
     // Loads the document. If it turns out to be open in another tab, that tab takes its place.
     private async loadDoc() {
         await this.doc.identify();

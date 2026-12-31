@@ -127,7 +127,6 @@ const locale: Locale = {
         [_.emailAddressPlaceholder]: "Podaj adres email",
         [_.error]: "Błąd",
         [_.errorAborted]: "Zadanie przerwane.",
-        [_.errorAnalysisServicesConnectionFailed]: "Napotkaliśmy na błąd połączenia między serwerem a Bravo.",
         [_.errorCheckForUpdates]: "Nie możemy sprawdzić aktualizacji - szczegóły znajdziesz w panelu diagnostyka.",
         [_.errorGetEnvironments]: "Wprowadź ważne konto Power BI.",
         [_.errorManageDateTemplateError]: "Wystąpił wyjątek podczas wykonywania silnika szablonów DAX.",

@@ -127,7 +127,6 @@ const locale: Locale = {
         [_.emailAddressPlaceholder]: "Vul jouw e-mailadres in",
         [_.error]: "Fout",
         [_.errorAborted]: "Operatie afgebroken.",
-        [_.errorAnalysisServicesConnectionFailed]: "Een connectie probleem heeft zich voorgedaan tussen de server en Bravo.",
         [_.errorCheckForUpdates]: "Niet mogelijk om op wijzigingen te controleren - zie het diagnostiekpaneel voor details.",
         [_.errorGetEnvironments]: "Voer een geldige Power BI -account in.",
         [_.errorManageDateTemplateError]: "Er is iets fout gegaan bij het uitvoeren van de DAX template.",

@@ -127,7 +127,6 @@ const locale: Locale = {
         [_.emailAddressPlaceholder]: "Inserisci il tuo indirizzo email",
         [_.error]: "Errore",
         [_.errorAborted]: "Operazione annullata.",
-        [_.errorAnalysisServicesConnectionFailed]: "Si è verificato un problema di connessione tra il server e Bravo.",
         [_.errorCheckForUpdates]: "Impossibile controllare gli aggiornamenti - vedere il pannello diagnostica per i dettagli.",
         [_.errorGetEnvironments]: "Inserisci un account Power BI valido.",
         [_.errorManageDateTemplateError]: "Si è verificato un problema durante l'esecuzione del processo DAX template.",

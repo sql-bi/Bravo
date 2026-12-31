@@ -163,10 +163,6 @@ export class ConnectRemote extends ConnectMenuItem {
             initialSort:[
                 {column: "name", dir: "asc"},
             ],
-            rowFormatter: row => {
-                if ((<PBIDataset>row.getData()).isOnPremises)
-                    row.getElement().classList.add("row-disabled");
-            },
             columns: [
                 {
                     title: "",
@@ -174,20 +170,8 @@ export class ConnectRemote extends ConnectMenuItem {
                     resizable: false,
                     width: 40,
                     cssClass: "column-icon",
-                    formatter: (cell) => {
-                        const dataset = <PBIDataset>cell.getData();
-                        return (dataset.isOnPremises ?
-                            `<div class="icon-alert" title="${i18n(strings.errorDatasetOnPremises)}"></div>` :
-                            `<div class="icon-dataset"></div>`
-                        );
-                    },
-                    sorter: (a, b, aRow, bRow, column, dir, sorterParams) => {
-                        const datasetA = <PBIDataset>aRow.getData();
-                        const datasetB = <PBIDataset>bRow.getData();
-                        a = `${datasetA.isOnPremises ? "" : "_"}${datasetA.name}`;
-                        b = `${datasetB.isOnPremises ? "" : "_"}${datasetB.name}`;
-                        return String(a).toLowerCase().localeCompare(String(b).toLowerCase());
-                    }
+                    headerSort: false,
+                    formatter: () => `<div class="icon-dataset"></div>`
                 },
                 {
                     field: "name",
@@ -230,8 +214,6 @@ export class ConnectRemote extends ConnectMenuItem {
             this.deselectRows();
 
             const dataset = <PBIDataset>row.getData();
-            if (dataset.isOnPremises) return;
-
             this.dialog.data.doc = new Doc(dataset.name, DocType.dataset, dataset);
 
             let rowElement = row.getElement();

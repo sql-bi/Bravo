@@ -20,6 +20,7 @@ import { Notify } from './notifications';
 import { NotificationSidebar } from '../view/notification-sidebar';
 import { PBIDatasetReference } from '../model/pbi-dataset';
 import { PBIDesktopReport } from '../model/pbi-report';
+import { ServerModel } from '../model/server-model';
 import { ErrorAlert } from '../view/error-alert';
 import { AppError } from '../model/exceptions';
 import { DiagnosticPane } from '../view/diagnostic-pane';
@@ -402,6 +403,16 @@ export class App {
         this.openDoc(new Doc("", DocType.dataset, dataset));
     }
 
+    openServerModel(model: ServerModel) {
+        const doc = new Doc(model.name, DocType.server, model);
+        // If the model is already open, its tab takes the name of the report that the user has just opened it from.
+        const id = this.findTab(doc.id);
+        if (id)
+            this.sheets[id].rename(doc.name);
+
+        this.openDoc(doc);
+    }
+
     async openStartupModels() {
         while (true) {
             try {
@@ -412,6 +423,8 @@ export class App {
                     this.openDataset({ id: startup.semanticModelId });
                 if (startup?.semanticModelName)
                     this.openDataset(startup.semanticModelName);
+                if (startup?.serverModel)
+                    this.openServerModel(startup.serverModel);
                 if (startup?.problem)
                     this.showError(AppError.InitFromProblem(startup.problem));
             } catch (error) {

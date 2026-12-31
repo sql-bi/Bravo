@@ -130,7 +130,6 @@ const locale: Locale = {
         [_.emailAddressPlaceholder]: "آدرس ایمیل خود را وارد نمایید",
         [_.error]: "خطا",
         [_.errorAborted]: "عملیات متوقف شد.",
-        [_.errorAnalysisServicesConnectionFailed]: "مشکل اتصال با سرور رخ داده است.",
         [_.errorCheckForUpdates]: "نمی توان برای به روز رسانی ها بررسی کرد - برای جزئیات بیشتر پنل تشخیص را ببینید.",
         [_.errorGetEnvironments]: "لطفا یک حساب Power BI معتبر وارد کنید.",
         [_.errorManageDateNoTemplates]: "الگوهای تاریخ در سیستم وجود ندارد. بررسی کنید که آیا ادمین سیستم آنها را غیرفعال کرده است.",

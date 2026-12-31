@@ -5,12 +5,13 @@
 */
 
 import { host } from "../main";
-import { DatasetContent, DatasetTableInfo, ModelInfo, ModelSource } from '../controllers/host';
+import { DatasetContent, ModelContent, ModelInfo, ModelSource, QueryableTableInfo } from '../controllers/host';
 import { Dic, Utils } from '../helpers/utils';
 import { daxName, FormattedMeasure, PreviewOptions, TabularDatabaseFeature, TabularDatabaseFeatureUnsupportedReason, TabularDatabaseInfo, TabularMeasure } from './tabular';
 import { deepEqual } from 'fast-equals';
-import { DatasetMetadataAccess, PBIDataset, PBIDatasetName, PBIDatasetReference } from './pbi-dataset';
+import { MetadataAccess, PBIDataset, PBIDatasetName, PBIDatasetReference } from './pbi-dataset';
 import { PBIDesktopReport } from './pbi-report';
+import { ServerModel } from './server-model';
 import { AppError } from '../model/exceptions';
 import { Md5 } from 'ts-md5/dist/md5';
 import { i18n } from './i18n';
@@ -21,6 +22,7 @@ export enum DocType {
     vpax,
     pbix,
     dataset,
+    server,
 }
 export enum MeasureStatus {
     NotAnalyzed,
@@ -32,7 +34,8 @@ export class Doc {
     id: string;
     name: string; // The name as the user wrote it: always show it as text, never as markup
     type: DocType;
-    sourceData: File | PBIDatasetReference | PBIDesktopReport;
+    sourceData: File | PBIDatasetReference | PBIDesktopReport | ServerModel;
+    serverModelId?: string; // Only if the model is on an Analysis Services server
     model: TabularDatabaseInfo;
     source: ModelSource;
     measures: TabularMeasure[];
@@ -58,16 +61,18 @@ export class Doc {
         return this.type != DocType.vpax && !this.orphan;
     }
 
-    constructor(name: string, type: DocType, sourceData: File | PBIDatasetReference | PBIDesktopReport) {
+    constructor(name: string, type: DocType, sourceData: File | PBIDatasetReference | PBIDesktopReport | ServerModel) {
         this.name = name || i18n(strings.defaultTabName);
         this.type = type;
         this.sourceData = sourceData;
         this.id = Doc.getId(type, sourceData);
+        if (type == DocType.server)
+            this.serverModelId = (<ServerModel>sourceData).id;
         
         this.orphan = false;
     }
 
-    static getId(type: DocType, sourceData: File | PBIDatasetReference | PBIDesktopReport): string {
+    static getId(type: DocType, sourceData: File | PBIDatasetReference | PBIDesktopReport | ServerModel): string {
         if (sourceData) {
             switch (type) {
                 case DocType.vpax:
@@ -81,7 +86,8 @@ export class Doc {
                     return `${type}_${"id" in sourceData ? sourceData.id : JSON.stringify(sourceData)}`;
 
                 case DocType.pbix:
-                    return `${type}_${(<PBIDesktopReport>sourceData).id}`;
+                case DocType.server:
+                    return `${type}_${(<PBIDesktopReport | ServerModel>sourceData).id}`;
             }
         }
         return Utils.Text.uuid();
@@ -120,8 +126,14 @@ export class Doc {
                     .then(model => this.loadModel(model));
 
             } else if (this.type == DocType.dataset) {
+                if ((<PBIDataset>this.sourceData).isOnPremises)
+                    return this.syncOnPremisesDataset();
+
                 return this.read(() => host.analyzeDataset(<PBIDataset>this.sourceData, this.closing.signal))
                     .then(content => this.loadDataset(content));
+
+            } else if (this.type == DocType.server) {
+                return this.syncServerModel();
 
             } else if (this.type == DocType.pbix) {
 
@@ -133,6 +145,19 @@ export class Doc {
         return new Promise((resolve, reject) => { 
             reject(AppError.InitFromResponseStatus(Utils.ResponseStatusCode.InternalError)); 
         });
+    }
+
+    // Finds the server again each time, because someone may have renamed the dataset or moved it to another server.
+    private async syncOnPremisesDataset() {
+        const serverModel = await host.findServerModel(<PBIDataset>this.sourceData, this.closing.signal);
+        this.serverModelId = serverModel.id;
+        await this.syncServerModel();
+        this.rename(serverModel.name);
+    }
+
+    private async syncServerModel() {
+        const content = await this.read(() => host.analyzeServerModel(this.serverModelId, this.closing.signal));
+        this.loadServerModel(content);
     }
 
     // If Bravo writes to the model while it's being read, the result may have the old measures, so read it again.
@@ -169,10 +194,19 @@ export class Doc {
 
         this.xmlaError = xmlaError;
         this.rename(content.name);
+        this.loadContent(content, content.metadataAccess);
+    }
+
+    private loadServerModel(content: ModelContent) {
+        this.loadContent(content, content.model ? "granted" : "administratorPermissionRequired");
+    }
+
+    // Loads the part of a model that the user can read.
+    private loadContent(content: ModelContent, metadataAccess: MetadataAccess) {
         this.model = (content.model ? Doc.toTabularDatabaseInfo(content.model) : Doc.createTablesOnlyModel(content.tables));
         this.source = content.model?.source;
         this.setMeasures(content.model?.measures ?? []);
-        this.features = this.getDatasetFeatures(content.metadataAccess);
+        this.features = this.getRemoteFeatures(metadataAccess);
         this.loaded = true;
         this.lastSync = Date.now();
     }
@@ -211,8 +245,8 @@ export class Doc {
         return [features, TabularDatabaseFeatureUnsupportedReason.MetadataOnly | manageDatesReason];
     }
 
-    // What the pages can do with a dataset, and why they can't do the rest.
-    private getDatasetFeatures(metadataAccess: DatasetMetadataAccess): [TabularDatabaseFeature, TabularDatabaseFeatureUnsupportedReason] {
+    // What the pages can do with a dataset or with a model on a server, and why they can't do the rest.
+    private getRemoteFeatures(metadataAccess: MetadataAccess): [TabularDatabaseFeature, TabularDatabaseFeatureUnsupportedReason] {
         let manageDatesReason = TabularDatabaseFeatureUnsupportedReason.ManageDatesPBIDesktopModelOnly;
         if (!this.model.tables.length)
             manageDatesReason |= TabularDatabaseFeatureUnsupportedReason.ManageDatesEmptyTableCollection;
@@ -224,6 +258,7 @@ export class Doc {
         }
 
         const reasons = {
+            administratorPermissionRequired: TabularDatabaseFeatureUnsupportedReason.AdministratorPermissionRequired,
             xmlaNotSupported: TabularDatabaseFeatureUnsupportedReason.XmlaEndpointNotSupported,
             xmlaDisabled: TabularDatabaseFeatureUnsupportedReason.XmlaEndpointDisabled,
             xmlaRefused: TabularDatabaseFeatureUnsupportedReason.XmlaEndpointRefused,
@@ -240,8 +275,8 @@ export class Doc {
             : [features, reason]);
     }
 
-    // Creates the model of a dataset whose definition the user can't read. The sizes of its tables are unknown.
-    private static createTablesOnlyModel(tables: DatasetTableInfo[]): TabularDatabaseInfo {
+    // Creates a model whose definition the user can't read. The sizes of its tables are unknown.
+    private static createTablesOnlyModel(tables: QueryableTableInfo[]): TabularDatabaseInfo {
         return {
             size: 0,
             columnsCount: 0,

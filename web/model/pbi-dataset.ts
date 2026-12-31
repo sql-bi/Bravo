@@ -9,6 +9,9 @@ export type DatasetEndorsement = "none" | "promoted" | "certified";
 // Whether the user can read the definition of a dataset and, if not, why.
 export type DatasetMetadataAccess = "granted" | "xmlaNotSupported" | "xmlaDisabled" | "writePermissionRequired" | "xmlaRefused";
 
+// Whether the user can read the definition of a dataset or of a model on a server and, if not, why.
+export type MetadataAccess = DatasetMetadataAccess | "administratorPermissionRequired";
+
 // The name of a dataset, for when Power BI Desktop doesn't pass the ID.
 export interface PBIDatasetName {
     organization: string

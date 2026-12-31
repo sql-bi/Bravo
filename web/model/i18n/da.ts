@@ -127,7 +127,6 @@ const locale: Locale = {
         [_.emailAddressPlaceholder]: "Indtast din email adresse",
         [_.error]: "Fejl",
         [_.errorAborted]: "Handling afbrudt.",
-        [_.errorAnalysisServicesConnectionFailed]: "Der opstod et problem i forbindelsen mellem serveren og Bravo.",
         [_.errorCheckForUpdates]: "Kan ikke tjekke for opdateringer - se panelet diagnostik for detaljer.",
         [_.errorGetEnvironments]: "Indtast en gyldig Power BI -konto.",
         [_.errorManageDateTemplateError]: "Der opstod en undtagelse under udførelsen af DAX -skabelonmotoren.",

@@ -13,6 +13,7 @@ import { DaxError, TabularMeasure } from '../model/tabular';
 import { Account } from './auth';
 import { DiagnosticLevelType, Options, Policies } from './options';
 import { PBIDesktopReport } from '../model/pbi-report';
+import { ServerModel } from '../model/server-model';
 import { ThemeType } from './theme';
 import { i18n } from '../model/i18n';
 import { strings } from '../model/strings';
@@ -205,27 +206,32 @@ export interface ModelSource {
     databaseName?: string
 }
 
-// The part of a dataset that the user can read: its model, or only its tables.
-export interface DatasetContent {
+// The part of a model that the user can read: its definition, or only its tables.
+export interface ModelContent {
+    model?: ModelInfo
+    tables: QueryableTableInfo[]
+}
+
+// The part of a dataset that the user can read.
+export interface DatasetContent extends ModelContent {
     name: string
     metadataAccess: DatasetMetadataAccess
-    model?: ModelInfo
-    tables: DatasetTableInfo[]
     problem?: ProblemDetails // The error from the XMLA endpoint, if Bravo tried to use it and failed
 }
 
-export interface DatasetTableInfo {
+export interface QueryableTableInfo {
     name: string
     rowCount: number
     isDateTable: boolean
     hasColumns: boolean
 }
 
-// The report or the dataset to open when the user starts Bravo, and the problem to display, if any.
+// The model to open when the user starts Bravo, and the problem to display, if any.
 export interface StartupInfo {
     report?: PBIDesktopReport
     semanticModelId?: string
     semanticModelName?: PBIDatasetName
+    serverModel?: ServerModel
     problem?: ProblemDetails
 }
 
@@ -491,6 +497,17 @@ export class Host {
         return <Promise<DatasetContent>>this.apiCall(`api/power-bi/service/semantic-models/${encodeURIComponent(dataset.id)}/analyze`, {}, { method: "POST", signal }, true, logSettings);
     }
 
+    // Finds the server that hosts an on-premises dataset, and returns the model to use from then on.
+    findServerModel(dataset: Pick<PBIDataset, "id">, signal: AbortSignal) {
+        return <Promise<ServerModel>>this.apiCall(`api/power-bi/service/semantic-models/${encodeURIComponent(dataset.id)}/find-server-model`, {}, { method: "POST", signal });
+    }
+
+    analyzeServerModel(id: string, signal: AbortSignal) {
+        const logSettings: ApiLogSettings = {};
+
+        return <Promise<ModelContent>>this.apiCall(`api/analysis-services/models/${encodeURIComponent(id)}/analyze`, {}, { method: "POST", signal }, false, logSettings);
+    }
+
     listReports() {
         return <Promise<PBIDesktopReport[]>>this.apiCall("api/power-bi/desktop/reports", {}, {}, false);
     }
@@ -513,8 +530,11 @@ export class Host {
         this.apiAbortByAction(`${this.getModelPath(doc)}/vpax-files/${file.id}/save`);
     }
 
-    // Returns the address of the report or the dataset of a document.
+    // Returns the address of the model of a document.
     private getModelPath(doc: Doc): string {
+        if (doc.serverModelId)
+            return `api/analysis-services/models/${encodeURIComponent(doc.serverModelId)}`;
+
         return (doc.type == DocType.dataset
             ? `api/power-bi/service/semantic-models/${encodeURIComponent((<PBIDataset>doc.sourceData).id)}`
             : `api/power-bi/desktop/reports/${(<PBIDesktopReport>doc.sourceData).id}`);

@@ -127,7 +127,6 @@ const locale: Locale = {
         [_.emailAddressPlaceholder]: "输入您的电子邮件",
         [_.error]: "错误",
         [_.errorAborted]: "操作中止",
-        [_.errorAnalysisServicesConnectionFailed]: "数据库与Bravo连接错误",
         [_.errorCheckForUpdates]: "不能查看更新 - 请查看诊断面板了解详情",
         [_.errorGetEnvironments]: "请输入有效的Power BI帐户。",
         [_.errorManageDateTemplateError]: "执行DAX模板引擎时发生了例外。",

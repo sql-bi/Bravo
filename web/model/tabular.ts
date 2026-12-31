@@ -120,6 +120,7 @@ export enum TabularDatabaseFeatureUnsupportedReason {
     XmlaEndpointDisabled = 1 << 4,
     XmlaEndpointRefused = 1 << 5,
     WritePermissionRequired = 1 << 6,
+    AdministratorPermissionRequired = 1 << 7,
     ManageDatesAutoDateTimeEnabled = 1 << 300,
     ManageDatesPBIDesktopModelOnly = 1 << 301,
     ManageDatesEmptyTableCollection = 1 << 302,

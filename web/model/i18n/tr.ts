@@ -129,7 +129,6 @@ const locale: Locale = {
         [_.emailAddressPlaceholder]: "E-Posta adresinizi giriniz",
         [_.error]: "Hata",
         [_.errorAborted]: "İşlem iptal edildi.",
-        [_.errorAnalysisServicesConnectionFailed]: "Sunucu ile Bravo arasında bir bağlantı sorunu ortaya çıktı.",
         [_.errorCheckForUpdates]: "Güncellemeler kontrol edilemiyor - ayrıntılar için tanılama paneline bakın.",
         [_.errorGetEnvironments]: "Lütfen geçerli bir Power BI hesabı girin.",
         [_.errorManageDateTemplateError]: "DAX şablonu yürütülürken bir istisna oluştu.",

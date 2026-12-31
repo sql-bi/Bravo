@@ -50,12 +50,10 @@ public sealed class StartupReportTests
         Assert.Contains("is not yet ready", text);
     });
 
-    [Theory]
-    [InlineData("localhost:50001", "The report was closed in Power BI Desktop.")]
-    [InlineData("<b>SERVER</b>", "This report uses a live connection")]
-    public Task Show_ExplainsWhyStartupReportCannotOpen(string server, string message) => UIThread.RunAsync(async () =>
+    [Fact]
+    public Task Show_ExplainsWhyWorkspaceCannotOpen() => UIThread.RunAsync(async () =>
     {
-        await using var fixture = await StartAsync(server);
+        await using var fixture = await StartAsync("powerbi://<b>SERVER</b>");
         using var window = fixture.CreateWindow();
 
         var webView = await window.ShowHomePageAsync();
@@ -65,7 +63,7 @@ public sealed class StartupReportTests
         await webView.OpenReportAsync("Sales");
 
         await WaitForModelAsync(webView);
-        Assert.Contains(message, text);
+        Assert.Contains("The address of the workspace is not valid.", text);
         Assert.DoesNotContain("SERVER", text);
         Assert.Equal("null", tab);
     });
@@ -89,7 +87,7 @@ public sealed class StartupReportTests
     [Fact]
     public Task Show_ReportsSettingsErrorFirst() => UIThread.RunAsync(async () =>
     {
-        await using var fixture = await StartAsync("localhost:50001");
+        await using var fixture = await StartAsync("powerbi://SERVER");
         File.WriteAllText(fixture.SettingsPath, "This isn't JSON.");
         using var window = fixture.CreateWindow();
 
@@ -99,7 +97,7 @@ public sealed class StartupReportTests
         await webView.ClickAsync("#dialog-error .button");
 
         await webView.WaitUntilAsync(
-            "[...document.querySelectorAll('#dialog-error')].some(dialog => dialog.innerText.includes('was closed'))");
+            "[...document.querySelectorAll('#dialog-error')].some(dialog => dialog.innerText.includes('workspace'))");
         Assert.Contains("usersettings.backup.json", text);
         Assert.Equal("1", dialogCount);
     });
@@ -164,8 +162,8 @@ public sealed class StartupReportTests
 
         fixture.Start(CommandLineArguments.Parse(["--other"]));
         await webView.WaitUntilAsync($"{Errors}.includes('--other')");
-        fixture.Start(new CommandLineArguments("SERVER", "Sales"));
-        await webView.WaitUntilAsync($"{Errors}.includes('This report uses a live connection')");
+        fixture.Start(new CommandLineArguments("powerbi://SERVER", "Sales"));
+        await webView.WaitUntilAsync($"{Errors}.includes('The address of the workspace is not valid')");
 
         await webView.WaitForTabsAsync("Sales", current: "Sales");
     });
