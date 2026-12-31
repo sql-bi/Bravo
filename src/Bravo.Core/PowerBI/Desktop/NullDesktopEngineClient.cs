@@ -14,6 +14,11 @@ namespace Bravo.Core.PowerBI.Desktop;
 /// </summary>
 internal sealed class NullDesktopEngineClient : IDesktopEngineClient
 {
+    public Task<Result> CheckModelAsync(DesktopInstance instance, CancellationToken cancellationToken)
+    {
+        return Task.FromResult<Result>(DesktopReportErrors.ReportClosed);
+    }
+
     public Task<Result<VpaxTools.VpaxContent>> GetVpaxContentAsync(
         DesktopInstance instance,
         CancellationToken cancellationToken)
@@ -26,11 +31,6 @@ internal sealed class NullDesktopEngineClient : IDesktopEngineClient
         CancellationToken cancellationToken)
     {
         return Task.FromResult<Result<VpaxTools.VpaxContent>>(DesktopReportErrors.ReportClosed);
-    }
-
-    public Task<bool> HasModelAsync(DesktopInstance instance, CancellationToken cancellationToken)
-    {
-        return Task.FromResult(false);
     }
 
     public Task<Result<ModelChanges>> PreviewModelAsync(

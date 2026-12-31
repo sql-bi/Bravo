@@ -130,6 +130,7 @@ public sealed class DesktopReportProviderTests
     }
 
     [Theory]
+    [InlineData("Sales", true, "Sales", false)]
     [InlineData("Sales", false, "Sales", false)]
     [InlineData("Untitled - Power BI Desktop", true, "Untitled", false)]
     [InlineData("Untitled - Power BI Desktop", false, "Untitled", true)]
@@ -137,12 +138,25 @@ public sealed class DesktopReportProviderTests
     [InlineData("", false, "localhost:50000", true)]
     public async Task GetReportsAsync_ReturnsOpenReport(string title, bool hasModel, string name, bool isLoading)
     {
-        _engineClient.HasModel = hasModel;
+        _engineClient.ModelCheck = hasModel
+            ? Result.Success
+            : DesktopReportErrors.NotResponding(new TimeoutException());
         _instanceDiscovery.Instances = [new DesktopInstance(100, 1000, 50000, title)];
 
         var reports = await _provider.GetReportsAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal([new DesktopReport("1000-50000", name) { IsLoading = isLoading }], reports);
+    }
+
+    [Fact]
+    public async Task GetReportsAsync_RecognizesLiveConnection()
+    {
+        _engineClient.ModelCheck = DesktopReportErrors.LiveConnection;
+        _instanceDiscovery.Instances = [new DesktopInstance(100, 1000, 50000, "Sales")];
+
+        var reports = await _provider.GetReportsAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal([new DesktopReport("1000-50000", "Sales") { HasLiveConnection = true }], reports);
     }
 
     [Fact]
@@ -280,7 +294,7 @@ public sealed class DesktopReportProviderTests
             throw new NotSupportedException();
         }
 
-        public async Task<bool> HasModelAsync(DesktopInstance instance, CancellationToken cancellationToken)
+        public async Task<Result> CheckModelAsync(DesktopInstance instance, CancellationToken cancellationToken)
         {
             if (Interlocked.Increment(ref _calls) == _expectedCalls)
             {
@@ -289,7 +303,7 @@ public sealed class DesktopReportProviderTests
 
             await _allCallsArrived.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
 
-            return true;
+            return Result.Success;
         }
 
         public Task<Result<ModelChanges>> PreviewModelAsync(

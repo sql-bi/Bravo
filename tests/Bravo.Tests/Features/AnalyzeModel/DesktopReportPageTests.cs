@@ -149,7 +149,7 @@ public sealed class DesktopReportPageTests : IAsyncLifetime
         var webView = await OpenSalesAsync(window);
 
         _instanceDiscovery.Instances = [new DesktopInstance(100, 1000, 50000, windowTitle), s_budget];
-        _engineClient.HasModel = false;
+        _engineClient.ModelCheck = DesktopReportErrors.NotReady;
         await PollAsync(webView);
         // The dialog lists only the other report, because the busy one is already open.
         await webView.WaitForReportsAsync("Budget");

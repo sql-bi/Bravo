@@ -1,5 +1,6 @@
 ﻿using System.Text.Json;
 using System.Threading.Tasks;
+using Bravo.Tests.PowerBI.Desktop;
 using Bravo.Tests.WebView;
 using Bravo.WebView;
 
@@ -8,7 +9,6 @@ namespace Bravo.Tests.PowerBI.Service;
 internal static class DatasetListExtensions
 {
     public const string List = "#body-connect-pbi";
-    public const string OpenButton = "#dialog-connect .button[data-action=ok]";
 
     /// <summary>
     /// Shows "Datasets on powerbi.com" in the "Open" dialog.
@@ -49,6 +49,6 @@ internal static class DatasetListExtensions
     {
         await webView.ShowDatasetsAsync();
         await webView.SelectDatasetAsync(name);
-        await webView.ClickAsync(OpenButton);
+        await webView.ClickAsync(ConnectDialogExtensions.OpenButton);
     }
 }

@@ -14,6 +14,11 @@ namespace Bravo.Core.PowerBI.Desktop;
 internal interface IDesktopEngineClient
 {
     /// <summary>
+    /// Checks whether the engine has a model. If it doesn't, or if it doesn't answer in time, the error gives the reason.
+    /// </summary>
+    Task<Result> CheckModelAsync(DesktopInstance instance, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Extracts the VertiPaq Analyzer model of the open report and its Tabular database, which are what a VPAX file
     /// holds. The model lacks the statistics that come from querying the data.
     /// </summary>
@@ -28,11 +33,6 @@ internal interface IDesktopEngineClient
     Task<Result<VpaxTools.VpaxContent>> GetVpaxContentWithStatisticsAsync(
         DesktopInstance instance,
         CancellationToken cancellationToken);
-
-    /// <summary>
-    /// Determines whether the engine has a model. Returns <see langword="false"/> if the engine doesn't answer in time.
-    /// </summary>
-    Task<bool> HasModelAsync(DesktopInstance instance, CancellationToken cancellationToken);
 
     /// <summary>
     /// Lets the caller change a copy of the open report's model, and adds sample rows to the calculated tables that

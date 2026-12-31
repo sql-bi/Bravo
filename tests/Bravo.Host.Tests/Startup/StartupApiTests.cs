@@ -34,7 +34,7 @@ public sealed class StartupApiTests
 
         var expected = JsonNode.Parse(
             """
-            { "report": { "id": "1000-50000", "name": "Sales", "isLoading": false } }
+            { "report": { "id": "1000-50000", "name": "Sales", "isLoading": false, "hasLiveConnection": false } }
             """);
         Assert.True(JsonNode.DeepEquals(expected, startup), startup.ToJsonString());
     }

@@ -8,4 +8,5 @@ export interface PBIDesktopReport {
     id: string
     name: string
     isLoading: boolean
+    hasLiveConnection: boolean // The model is on a server instead of in Power BI Desktop
 }

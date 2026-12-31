@@ -6,6 +6,8 @@ namespace Bravo.Tests.PowerBI.Desktop;
 
 internal static class ConnectDialogExtensions
 {
+    public const string OpenButton = "#dialog-connect .button[data-action=ok]";
+
     /// <summary>
     /// Opens a report through the connect dialog. The report must be the only one in the dialog.
     /// </summary>
@@ -16,7 +18,7 @@ internal static class ConnectDialogExtensions
         await webView.ClickAsync(".quick-attach-pbi");
         await webView.WaitForReportsAsync(name);
         await webView.ClickAsync("#dialog-connect .tabulator-row");
-        await webView.ClickAsync("#dialog-connect .button[data-action=ok]");
+        await webView.ClickAsync(OpenButton);
     }
 
     /// <summary>

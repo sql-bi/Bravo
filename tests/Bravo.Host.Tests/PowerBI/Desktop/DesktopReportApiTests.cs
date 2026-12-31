@@ -40,7 +40,8 @@ public sealed class DesktopReportApiTests(BravoHostFixture fixture)
 
         var reports = await GetReportsAsync(fixture);
 
-        var expected = JsonNode.Parse("""[{ "id": "1000-50000", "name": "Sales", "isLoading": false }]""");
+        var expected = JsonNode.Parse(
+            """[{ "id": "1000-50000", "name": "Sales", "isLoading": false, "hasLiveConnection": false }]""");
         Assert.True(JsonNode.DeepEquals(expected, reports), reports.ToJsonString());
     }
 

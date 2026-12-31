@@ -110,13 +110,13 @@ public sealed class DesktopEngineClientTests : IDisposable
     }
 
     [Fact]
-    public async Task HasModelAsync_ReturnsFalseForEngineThatDoesNotAnswer()
+    public async Task CheckModelAsync_ReturnsErrorForEngineThatDoesNotAnswer()
     {
-        var hasModel = await _engineClient
-            .HasModelAsync(_frozenInstance, TestContext.Current.CancellationToken)
+        var model = await _engineClient
+            .CheckModelAsync(_frozenInstance, TestContext.Current.CancellationToken)
             .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
-        Assert.False(hasModel);
+        Assert.Equal("power-bi/desktop/not-responding", model.Error?.Code);
     }
 
     [Fact]

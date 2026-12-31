@@ -61,10 +61,13 @@ internal sealed class FakeDesktopEngineClient : FakeEngineClient, IDesktopEngine
     /// </summary>
     public int ExtractionCount { get; private set; }
 
-    public bool HasModel { get; set; } = true;
+    /// <summary>
+    /// The result of <see cref="CheckModelAsync"/>.
+    /// </summary>
+    public Result ModelCheck { get; set; } = Result.Success;
 
     /// <summary>
-    /// The instances whose engine doesn't answer until a test removes them from this list.
+    /// The instances whose engine doesn't finish reading the model until a test removes them from this list.
     /// </summary>
     public IReadOnlyList<DesktopInstance> FrozenInstances { get; set; } = [];
 
@@ -126,11 +129,9 @@ internal sealed class FakeDesktopEngineClient : FakeEngineClient, IDesktopEngine
         return VpaxContent;
     }
 
-    public async Task<bool> HasModelAsync(DesktopInstance instance, CancellationToken cancellationToken)
+    public Task<Result> CheckModelAsync(DesktopInstance instance, CancellationToken cancellationToken)
     {
-        await WaitWhileAsync(() => FrozenInstances.Contains(instance), cancellationToken);
-
-        return HasModel;
+        return Task.FromResult(ModelCheck);
     }
 
     public async Task<Result<ModelChanges>> PreviewModelAsync(

@@ -11,4 +11,10 @@ internal sealed record DesktopReport(string Id, string Name)
     /// Gets a value indicating whether Power BI Desktop is known to be still loading the report.
     /// </summary>
     public bool IsLoading { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the report is known to have a live connection, which means that its model is on a
+    /// server instead of in Power BI Desktop.
+    /// </summary>
+    public bool HasLiveConnection { get; init; }
 }

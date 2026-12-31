@@ -56,7 +56,8 @@ public sealed class DesktopFileApiTests(BravoHostFixture fixture)
         var report = await response.ReadJsonAsync();
 
         Assert.Equal("Sales.pbix", launcher.Path);
-        var expected = JsonNode.Parse("""{ "id": "1000-50000", "name": "Sales", "isLoading": false }""");
+        var expected = JsonNode.Parse(
+            """{ "id": "1000-50000", "name": "Sales", "isLoading": false, "hasLiveConnection": false }""");
         Assert.True(JsonNode.DeepEquals(expected, report), report.ToJsonString());
     }
 

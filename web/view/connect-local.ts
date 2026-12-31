@@ -78,14 +78,20 @@ export class ConnectLocal extends ConnectMenuItem {
                 initialSort:[
                     {column: "name", dir: "asc"}, 
                 ],
+                rowFormatter: row => {
+                    row.getElement().classList.toggle("row-disabled", (<PBIDesktopReport>row.getData()).hasLiveConnection);
+                },
                 columns: [
                     { 
                         field: "name", 
                         formatter: (cell) => {
                             // The name comes from the window title of another program, so don't put it into the markup.
+                            const report = <PBIDesktopReport>cell.getData();
                             const name = document.createElement("span");
-                            name.classList.add("icon-pbix");
-                            name.textContent = (<PBIDesktopReport>cell.getData()).name;
+                            name.classList.add(report.hasLiveConnection ? "icon-alert" : "icon-pbix");
+                            name.textContent = report.name;
+                            if (report.hasLiveConnection)
+                                name.title = i18n(strings.errorReportLiveConnection);
                             return name;
                         }
                     }
@@ -97,6 +103,8 @@ export class ConnectLocal extends ConnectMenuItem {
                 this.deselectRows();
 
                 let report = <PBIDesktopReport>row.getData();
+                if (report.hasLiveConnection) return;
+
                 this.dialog.data.doc = new Doc(report.name, DocType.pbix, report);
                 
                 let rowElement = row.getElement();
@@ -104,7 +112,8 @@ export class ConnectLocal extends ConnectMenuItem {
                 this.dialog.okButton.toggleAttr("disabled", false);
             });
             this.table.on("rowDblClick", (e, row) => {
-                this.dialog.trigger("action", "ok");
+                if (this.dialog.data.doc)
+                    this.dialog.trigger("action", "ok");
             });
         }
     }

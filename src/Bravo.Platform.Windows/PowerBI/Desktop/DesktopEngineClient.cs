@@ -31,6 +31,11 @@ internal sealed class DesktopEngineClient(ApplicationSession session) : IDesktop
     /// </summary>
     public TimeSpan ExtractionTimeout { get; init; } = TimeSpan.FromMinutes(2);
 
+    public async Task<Result> CheckModelAsync(DesktopInstance instance, CancellationToken cancellationToken)
+    {
+        return await RunAsync<Database>(instance, database => database, s_queryTimeout, cancellationToken);
+    }
+
     public Task<Result<VpaxTools.VpaxContent>> GetVpaxContentAsync(
         DesktopInstance instance,
         CancellationToken cancellationToken)
@@ -53,13 +58,6 @@ internal sealed class DesktopEngineClient(ApplicationSession session) : IDesktop
             database => VpaxContentExtractor.ExtractWithStatistics(database),
             Timeout.InfiniteTimeSpan,
             cancellationToken);
-    }
-
-    public async Task<bool> HasModelAsync(DesktopInstance instance, CancellationToken cancellationToken)
-    {
-        var database = await RunAsync<Database>(instance, database => database, s_queryTimeout, cancellationToken);
-
-        return database.IsSuccess;
     }
 
     public Task<Result<ModelChanges>> PreviewModelAsync(

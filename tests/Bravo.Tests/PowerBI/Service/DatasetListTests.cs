@@ -8,6 +8,7 @@ using Bravo.Tests.Shell;
 using Bravo.Tests.WebView;
 using Bravo.WebView;
 using Xunit;
+using static Bravo.Tests.PowerBI.Desktop.ConnectDialogExtensions;
 using static Bravo.Tests.PowerBI.Service.DatasetListExtensions;
 
 namespace Bravo.Tests.PowerBI.Service;

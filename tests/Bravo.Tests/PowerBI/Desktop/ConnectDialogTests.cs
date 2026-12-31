@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Threading.Tasks;
+using Bravo.Core;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Tests.Shared;
 using Bravo.Tests.Shell;
@@ -46,6 +47,40 @@ public sealed class ConnectDialogTests
         await webView.WaitUntilAsync($"{ReadLists}.length > 0");
 
         Assert.Equal("1", await webView.ExecuteScriptAsync("document.querySelectorAll('.row-active').length"));
+    });
+
+    [Fact]
+    public Task Show_DisablesReportWithLiveConnection() => UIThread.RunAsync(async () =>
+    {
+        const string Row = "#dialog-connect .tabulator-row.row-disabled";
+        var instanceDiscovery = new FakeDesktopInstanceDiscovery(new DesktopInstance(100, 1000, 50000, "Sales"));
+        var engineClient = new FakeDesktopEngineClient
+        {
+            ModelCheck = DesktopReportErrors.LiveConnection,
+        };
+        await using var fixture = await MainFormFixture.StartAsync(
+            instanceDiscovery: instanceDiscovery,
+            engineClient: engineClient);
+        using var window = fixture.CreateWindow();
+        var webView = await window.ShowHomePageAsync();
+        await webView.ClickAsync(".quick-attach-pbi");
+        await webView.WaitForReportsAsync("Sales");
+
+        await webView.ClickAsync(Row);
+        await webView.ExecuteScriptAsync(
+            $"document.querySelector('{Row}').dispatchEvent(new MouseEvent('dblclick', {{ bubbles: true }}))");
+
+        Assert.True(await webView.ExistsAsync($"{ConnectDialogExtensions.OpenButton}[disabled]"));
+        Assert.False(await webView.ExistsAsync(".chrome-tab"));
+        Assert.Contains(
+            "click the Bravo icon on the External Tools ribbon",
+            await webView.EvaluateAsync($"document.querySelector('{Row} .icon-alert').title"));
+
+        // The user can also save the report with a model of its own.
+        engineClient.ModelCheck = Result.Success;
+        await webView.WaitForRemovalAsync(Row);
+        await webView.ClickAsync("#dialog-connect .tabulator-row");
+        Assert.False(await webView.ExistsAsync($"{ConnectDialogExtensions.OpenButton}[disabled]"));
     });
 
     [Fact]

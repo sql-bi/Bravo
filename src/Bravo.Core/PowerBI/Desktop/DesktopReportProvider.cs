@@ -127,10 +127,15 @@ internal sealed class DesktopReportProvider(
 
     private async Task<DesktopReport> GetReportAsync(DesktopInstance instance, CancellationToken cancellationToken)
     {
+        var check = await _engineClient.CheckModelAsync(instance, cancellationToken);
         // The title alone can't tell a report that is loading from one that was never saved.
-        var isLoading = instance.Title.MayBeLoading && !await _engineClient.HasModelAsync(instance, cancellationToken);
+        var isLoading = instance.Title.MayBeLoading && !check.IsSuccess;
 
-        return instance.ToReport() with { IsLoading = isLoading };
+        return instance.ToReport() with
+        {
+            IsLoading = isLoading,
+            HasLiveConnection = check.Error == DesktopReportErrors.LiveConnection,
+        };
     }
 
     private async Task<Result<T>> RunAsync<T>(string reportId, Func<DesktopInstance, Task<Result<T>>> operation)
