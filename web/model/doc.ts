@@ -32,7 +32,6 @@ export class Doc {
     id: string;
     name: string; // The name as the user wrote it: always show it as text, never as markup
     type: DocType;
-    workspaceName?: string; // Only for a dataset. Show it as text too
     sourceData: File | PBIDatasetReference | PBIDesktopReport;
     model: TabularDatabaseInfo;
     source: ModelSource;
@@ -170,7 +169,6 @@ export class Doc {
 
         this.xmlaError = xmlaError;
         this.rename(content.name);
-        this.workspaceName = content.workspaceName;
         this.model = (content.model ? Doc.toTabularDatabaseInfo(content.model) : Doc.createTablesOnlyModel(content.tables));
         this.source = content.model?.source;
         this.setMeasures(content.model?.measures ?? []);

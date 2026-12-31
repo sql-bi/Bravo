@@ -172,7 +172,6 @@ internal sealed class ServiceSemanticModelProvider(
 
             return new ServiceSemanticModelContent(
                 details.Name,
-                details.WorkspaceName,
                 details.MetadataAccess,
                 details.IsReadOnly,
                 model,
@@ -199,7 +198,6 @@ internal sealed class ServiceSemanticModelProvider(
         return tables.IsSuccess
             ? new ServiceSemanticModelContent(
                 details.Name,
-                details.WorkspaceName,
                 details.MetadataAccess,
                 details.IsReadOnly,
                 Model: null,

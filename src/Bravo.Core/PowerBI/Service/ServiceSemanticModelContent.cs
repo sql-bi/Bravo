@@ -7,7 +7,6 @@ namespace Bravo.Core.PowerBI.Service;
 /// Represents what the user can read of a semantic model: its definition, or only its tables.
 /// </summary>
 /// <param name="Name">The current name of the semantic model.</param>
-/// <param name="WorkspaceName">The current name of the workspace.</param>
 /// <param name="MetadataAccess">Whether the user can read the definition of the model.</param>
 /// <param name="IsReadOnly">Whether the XMLA endpoint refuses every change.</param>
 /// <param name="Model">The model, or <see langword="null"/> if the user can't read its definition.</param>
@@ -15,7 +14,6 @@ namespace Bravo.Core.PowerBI.Service;
 /// <param name="XmlaError">The error from the XMLA endpoint, if Bravo tried to use it and failed.</param>
 internal sealed record ServiceSemanticModelContent(
     string Name,
-    string WorkspaceName,
     ServiceMetadataAccess MetadataAccess,
     bool IsReadOnly,
     Model? Model,

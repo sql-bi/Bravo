@@ -640,8 +640,6 @@ export class DaxFormatterScene extends DocScene {
         if (!measures.length) return;
         const lineBreakStyle = this.lineBreakStyle;
 
-        if (this.doc.type == DocType.dataset && !await this.confirmDatasetUpdate()) return;
-
         telemetry.track("Format", { "Count": measures.length });
 
         const abortController = this.doc.createAbortController();
@@ -691,17 +689,6 @@ export class DaxFormatterScene extends DocScene {
             this.updateMeasuresStatus();
             this.updateSummary();
         }
-    }
-
-    // Asks before changing a dataset, because other people use it and nobody can undo the change.
-    async confirmDatasetUpdate(): Promise<boolean> {
-        const dialog = new Confirm("format-dataset");
-        const response = <Promise<DialogResponse>>dialog.show(i18n(strings.daxFormatterDatasetConfirm));
-        // The names can come from other people, so show them as text, never as markup.
-        _(".dataset-name", dialog.element).textContent = this.doc.name;
-        _(".workspace-name", dialog.element).textContent = this.doc.workspaceName;
-
-        return (await response).action == "ok";
     }
 
     // Returns the previews of the measures, and sends the service only the ones whose preview is missing or out of date,

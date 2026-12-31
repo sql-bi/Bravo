@@ -208,7 +208,6 @@ export interface ModelSource {
 // The part of a dataset that the user can read: its model, or only its tables.
 export interface DatasetContent {
     name: string
-    workspaceName: string
     metadataAccess: DatasetMetadataAccess
     model?: ModelInfo
     tables: DatasetTableInfo[]

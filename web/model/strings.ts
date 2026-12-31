@@ -67,7 +67,6 @@ export enum strings {
     daxFormatterAnalyzeConfirm,
     daxFormatterAutoPreviewOption,
     daxFormatterCanceling,
-    daxFormatterDatasetConfirm,
     daxFormatterFormat,
     daxFormatterFormatDisabled,
     daxFormatterFormattedCode,

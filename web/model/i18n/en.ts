@@ -76,7 +76,6 @@ const locale: Locale = {
         [_.daxFormatterAnalyzeConfirm]: "To perform an analysis, Bravo must send all measures to the DAX Formatter service. Are you sure to continue?",
         [_.daxFormatterAutoPreviewOption]: "Automatic preview",
         [_.daxFormatterCanceling]: "Canceling...",
-        [_.daxFormatterDatasetConfirm]: `The selected measures will be changed in the dataset <strong class="dataset-name"></strong> of the workspace <strong class="workspace-name"></strong>. The change is immediate for everyone who uses the dataset, and it cannot be undone.`,
         [_.daxFormatterFormat]: "Format Selected",
         [_.daxFormatterFormatDisabled]: "Format (Unsupported)",
         [_.daxFormatterFormattedCode]: "Formatted (Preview)",

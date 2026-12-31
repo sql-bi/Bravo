@@ -17,8 +17,6 @@ namespace Bravo.Tests.Features.FormatDax;
 /// </summary>
 public sealed class FormatDatasetTests : IAsyncLifetime
 {
-    private const string Dialog = "#dialog-confirm-format-dataset";
-    private const string FormattedTotal = "\nSUM ( Sales[Amount] )";
     private const string OriginalTotal = "SUM(Sales[Amount])";
 
     private readonly FakeDaxFormatterClient _daxFormatterClient = new();
@@ -43,70 +41,16 @@ public sealed class FormatDatasetTests : IAsyncLifetime
     }
 
     [Fact]
-    public Task Click_AsksBeforeItSendsOrWritesAnything() => RunAsync(async webView =>
+    public Task Click_SavesMeasuresWithoutAsking() => RunAsync(async webView =>
     {
         await ClickFormatSelectedAsync(webView);
 
-        Assert.StartsWith(
-            "The selected measures will be changed in the dataset Sales of the workspace Finance.",
-            await webView.ReadTextAsync($"{Dialog} .content"));
-        await webView.ClickAsync($"{Dialog} .button[data-action=cancel]");
-        await webView.WaitForRemovalAsync(Dialog);
-        await _daxFormatterClient.AssertNothingElseIsSentAsync(0);
-        Assert.Equal(OriginalTotal, TotalExpression);
-        await webView.WaitForSelectionAsync(1);
-
-        await webView.ClickAsync(FormatSelected);
-        await ConfirmAsync(webView);
-
         await webView.WaitForElementAsync(SuccessPage);
-        Assert.Equal(FormattedTotal, TotalExpression);
+        Assert.Equal("\nSUM ( Sales[Amount] )", TotalExpression);
         await webView.DismissAsync();
         await webView.WaitForStatusAsync("Total Amount", "icon-completed");
         Assert.True(await webView.HasStateAsync($"{Page} .read-only-reason", "hidden"));
     });
-
-    [Fact]
-    public Task Click_StopsAskingIfUserWantsIt() => RunAsync(async webView =>
-    {
-        await ClickFormatSelectedAsync(webView);
-        await webView.ClickAsync($"{Dialog} .remember");
-        await ConfirmAsync(webView);
-        await webView.WaitForElementAsync(SuccessPage);
-        await webView.DismissAsync();
-        await webView.WaitForRemovalAsync(Dialog);
-
-        await webView.ClickCheckboxAsync("Average Amount");
-        await webView.ClickAsync(FormatSelected);
-
-        await webView.WaitForElementAsync(SuccessPage);
-        Assert.Equal("\nAVERAGE ( Sales[Amount] )", _engineClient.Measures["Average Amount"].Expression);
-    });
-
-    [Fact]
-    public async Task Click_ShowsNamesAsText()
-    {
-        const string Name = "R&D <b class='injected'>Budget</b>";
-        _handler.SemanticModels =
-        [
-            new("1", Name)
-            {
-                WorkspaceName = Name,
-            },
-        ];
-
-        await RunAsync(
-            async webView =>
-            {
-                await ClickFormatSelectedAsync(webView);
-
-                Assert.StartsWith(
-                    $"The selected measures will be changed in the dataset {Name} of the workspace {Name}.",
-                    await webView.ReadTextAsync($"{Dialog} .content"));
-                Assert.False(await webView.ExistsAsync(".injected"));
-            },
-            Name);
-    }
 
     [Fact]
     public Task Back_ReturnsToListIfNothingIsWritten() => RunAsync(async webView =>
@@ -127,7 +71,6 @@ public sealed class FormatDatasetTests : IAsyncLifetime
         _engineClient.UpdateFailure = ServiceErrors.UpdateFailed(new InvalidOperationException("Read-only mode."));
 
         await ClickFormatSelectedAsync(webView);
-        await ConfirmAsync(webView);
 
         Assert.Equal(
             "The Power BI service did not accept the changes.",
@@ -141,7 +84,6 @@ public sealed class FormatDatasetTests : IAsyncLifetime
         _engineClient.UpdateFailure = ServiceErrors.SignInRequired;
 
         await ClickFormatSelectedAsync(webView);
-        await ConfirmAsync(webView);
 
         Assert.Contains("please sign in to proceed", await webView.ReadTextAsync($"{ErrorPage} .message"));
         Assert.False(await webView.ExistsAsync("#dialog-power-bi-signin"));
@@ -172,13 +114,6 @@ public sealed class FormatDatasetTests : IAsyncLifetime
         await webView.ClickCheckboxAsync("Total Amount");
         await webView.WaitForSelectionAsync(1);
         await webView.ClickAsync(FormatSelected);
-        await webView.WaitForElementAsync(Dialog);
-    }
-
-    private static async Task ConfirmAsync(WebViewControl webView)
-    {
-        await webView.WaitForElementAsync(Dialog);
-        await webView.ClickAsync($"{Dialog} .button[data-action=ok]");
     }
 
     /// <summary>
@@ -188,16 +123,15 @@ public sealed class FormatDatasetTests : IAsyncLifetime
     {
         _engineClient.IsRefreshing = true;
         await ClickFormatSelectedAsync(webView);
-        await ConfirmAsync(webView);
         await _engineClient.UpdateStarted.WithTimeout();
     }
 
-    private Task RunAsync(Func<WebViewControl, Task> test, string dataset = "Sales")
+    private Task RunAsync(Func<WebViewControl, Task> test)
     {
         return _fixture.RunOnHomePageAsync(async webView =>
         {
             await webView.SignInAsync("user@contoso.com");
-            await webView.OpenDatasetAsync(dataset);
+            await webView.OpenDatasetAsync("Sales");
             await webView.WaitForElementAsync(".analyze-model .tabulator-table");
             await webView.OpenFormatDaxAsync(ReportMeasures);
 

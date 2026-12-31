@@ -12,7 +12,6 @@ namespace Bravo.Host.DataModel;
 /// </summary>
 internal sealed record ServiceSemanticModelContentInfo(
     string Name,
-    string WorkspaceName,
     ServiceMetadataAccess MetadataAccess,
     ModelInfo? Model,
     IReadOnlyList<ServiceTableInfo> Tables,
@@ -21,7 +20,6 @@ internal sealed record ServiceSemanticModelContentInfo(
     public ServiceSemanticModelContentInfo(ServiceSemanticModelContent content)
         : this(
             content.Name,
-            content.WorkspaceName,
             content.MetadataAccess,
             CreateModelInfo(content),
             [.. content.Tables.Select(table => new ServiceTableInfo(table))],

@@ -216,7 +216,6 @@ public sealed class ServiceSemanticModelApiTests : IAsyncLifetime
             """
             {
                 "name": "Budget",
-                "workspaceName": "Marketing",
                 "metadataAccess": "xmlaNotSupported",
                 "tables": [
                     { "name": "Sales", "rowCount": 12527442, "isDateTable": false, "hasColumns": true },
