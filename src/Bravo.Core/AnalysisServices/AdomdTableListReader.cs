@@ -10,7 +10,8 @@ namespace Bravo.Core.AnalysisServices;
 /// </summary>
 internal sealed class AdomdTableListReader(AdomdConnection connection)
 {
-    // In these rowsets, a dimension is a table and a hierarchy is a column. Dimension type 2 contains the measures.
+    // In these rowsets, a dimension is a table and a hierarchy is a column. Dimension type 2 contains the measures. The
+    // rows of a table appear again for each perspective that includes it, hence DISTINCT.
     private const string ColumnsQuery =
         """
         SELECT DISTINCT [DIMENSION_UNIQUE_NAME] FROM $SYSTEM.MDSCHEMA_HIERARCHIES
@@ -19,7 +20,8 @@ internal sealed class AdomdTableListReader(AdomdConnection connection)
 
     private const string TablesQuery =
         """
-        SELECT [DIMENSION_UNIQUE_NAME], [DIMENSION_CARDINALITY], [DIMENSION_TYPE] FROM $SYSTEM.MDSCHEMA_DIMENSIONS
+        SELECT DISTINCT [DIMENSION_UNIQUE_NAME], [DIMENSION_CARDINALITY], [DIMENSION_TYPE]
+        FROM $SYSTEM.MDSCHEMA_DIMENSIONS
         WHERE [CATALOG_NAME] = @database AND [DIMENSION_TYPE] <> 2
         """;
 
