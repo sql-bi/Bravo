@@ -36,7 +36,11 @@ off, as Bravo ships.
 
 To open a report at startup, as Power BI Desktop does when the user clicks Bravo on the External Tools
 ribbon, run `dotnet run --project src/Bravo -- --server=localhost:<port> --database=<name>`. The port is the
-one that the report's `msmdsrv.exe` process listens on, and the name can be any text.
+one that the report's `msmdsrv.exe` process listens on, and the name can be any text. To open the dataset of
+a report with a live connection, use `--server=pbiazure://api.powerbi.com --database=<dataset ID>`, as Power BI
+Desktop does for most reports, or
+`--server=powerbi://api.powerbi.com/v1.0/myorg/<workspace> --database=<dataset name>`, as it does for most
+projects (PBIP).
 
 "Format Selected" on the Format DAX page and "Apply Changes" on the Manage Dates page change the open report,
 and Power BI Desktop can't undo it. Try them only on a report made for that, never on another one that is

@@ -37,9 +37,7 @@ public sealed class DatasetListTests : IAsyncLifetime
         await webView.WaitForElementAsync($"{List} .signin");
 
         await webView.ClickAsync($"{List} .signin");
-        await webView.WaitForElementAsync(SignInDialogExtensions.Dialog);
-        await webView.TypeEmailAsync(Email);
-        await webView.ClickSignInAsync();
+        await webView.CompleteSignInAsync(Email);
 
         await webView.WaitForDatasetsAsync("Budget|Sales");
         Assert.Contains("Ada Rossi", await webView.ReadTextAsync(List));

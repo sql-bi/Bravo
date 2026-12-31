@@ -33,14 +33,28 @@ public sealed class StartupApiTests
         var startup = await WaitForStartupAsync(new CommandLineArguments("localhost:50000", "Sales"));
 
         var expected = JsonNode.Parse(
-            """{ "report": { "id": "1000-50000", "name": "Sales", "isLoading": false } }""");
+            """
+            { "report": { "id": "1000-50000", "name": "Sales", "isLoading": false } }
+            """);
         Assert.True(JsonNode.DeepEquals(expected, startup), startup.ToJsonString());
     }
 
     [Theory]
+    [InlineData("pbiazure://api.powerbi.com", """{ "semanticModelId": "Sales" }""")]
+    [InlineData(
+        "powerbi://api.powerbi.com/v1.0/myorg/Finance",
+        """{ "semanticModelName": { "organization": "myorg", "workspaceName": "Finance", "name": "Sales" } }""")]
+    public async Task WaitForStartup_ReturnsSemanticModel(string server, string expected)
+    {
+        var startup = await WaitForStartupAsync(new CommandLineArguments(server, "Sales"));
+
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expected), startup), startup.ToJsonString());
+    }
+
+    [Theory]
     [InlineData("localhost:50001", "power-bi/desktop/report-closed")]
-    [InlineData("powerbi://api.powerbi.com", "power-bi/desktop/live-connection")]
-    public async Task WaitForStartup_ReturnsProblemOfReport(string server, string code)
+    [InlineData(@"SERVER\TABULAR", "startup/unsupported-server")]
+    public async Task WaitForStartup_ReturnsProblemOfServer(string server, string code)
     {
         var startup = await WaitForStartupAsync(new CommandLineArguments(server, "Sales", s_argumentsError));
 
@@ -103,36 +117,6 @@ public sealed class StartupApiTests
         fixture.Start(new CommandLineArguments("localhost:50000", "Sales"));
 
         Assert.True((await WaitForStartupAsync(fixture)).ContainsKey("report"));
-    }
-
-    [Fact]
-    public async Task WaitForStartup_KeepsStartWhenCallerLeavesDuringSearch()
-    {
-        // With this title, the search for the report has to ask the engine.
-        var instance = new DesktopInstance(100, 1000, 50000, "Untitled - Power BI Desktop");
-        var engineClient = new FakeDesktopEngineClient
-        {
-            FrozenInstances = [instance],
-        };
-        await using var fixture = await BravoHostFixture.StartAsync(
-            instanceDiscovery: new FakeDesktopInstanceDiscovery(instance),
-            engineClient: engineClient,
-            arguments: new CommandLineArguments(instance.Server, "Sales"));
-        fixture.Start(new CommandLineArguments("localhost:50001", "Other"));
-        using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
-
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            fixture.Client.PostAsync("/api/startup/wait", content: null, cancellation.Token));
-        await Task.Delay(TimeSpan.FromMilliseconds(200), TestContext.Current.CancellationToken);
-        engineClient.FrozenInstances = [];
-
-        var startups = new[]
-        {
-            await WaitForStartupAsync(fixture),
-            await WaitForStartupAsync(fixture),
-        };
-        Assert.Contains(startups, startup => (string?)startup["report"]?["id"] == "1000-50000");
-        Assert.Contains(startups, startup => startup.ContainsKey("problem"));
     }
 
     [Fact]

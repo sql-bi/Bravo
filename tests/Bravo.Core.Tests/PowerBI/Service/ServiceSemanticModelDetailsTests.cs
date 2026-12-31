@@ -26,6 +26,7 @@ public sealed class ServiceSemanticModelDetailsTests
             "token",
             DateTimeOffset.MaxValue,
             "user@contoso.com",
+            FakeServiceAuthenticator.TenantId,
             FakeServiceHandler.CreateCloud("GlobalCloud"));
 
         var values = Parse(s_model.CreateLiveConnectionString(ApplicationName, token));

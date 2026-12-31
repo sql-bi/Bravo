@@ -14,6 +14,19 @@ internal static class ServiceSemanticModelEndpoints
     public static void MapServiceSemanticModelEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/power-bi/service/semantic-models", GetSemanticModelsAsync);
+        endpoints.MapPost("/power-bi/service/semantic-models/find", FindSemanticModelAsync);
+    }
+
+    private static async Task<Results<Ok<ServiceSemanticModelInfo>, ProblemHttpResult>> FindSemanticModelAsync(
+        ServiceSemanticModelNameInfo name,
+        ServiceSemanticModelProvider semanticModelProvider,
+        CancellationToken cancellationToken)
+    {
+        var result = await semanticModelProvider.FindSemanticModelAsync(
+            name.ToServiceSemanticModelName(),
+            cancellationToken);
+
+        return result.ToHttpResult(model => new ServiceSemanticModelInfo(model));
     }
 
     private static async Task<Results<Ok<ServiceSemanticModelInfo[]>, ProblemHttpResult>> GetSemanticModelsAsync(

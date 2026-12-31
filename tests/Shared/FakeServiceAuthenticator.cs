@@ -15,6 +15,11 @@ namespace Bravo.Tests.Shared;
 /// </summary>
 internal sealed class FakeServiceAuthenticator : IServiceAuthenticator
 {
+    /// <summary>
+    /// The organization that every account belongs to.
+    /// </summary>
+    public const string TenantId = "99999999-0000-0000-0000-000000000000";
+
     private readonly ConcurrentQueue<ServiceAuthenticationRequest> _requests = new();
     private readonly ConcurrentQueue<ServiceAuthenticationRequest> _silentRequests = new();
 
@@ -98,7 +103,7 @@ internal sealed class FakeServiceAuthenticator : IServiceAuthenticator
 
     private ServiceAuthentication CreateAuthentication(string email, ServiceCloud cloud, int renewals)
     {
-        var token = new ServiceToken(GetAccessToken(email), TokenExpiration, email, cloud);
+        var token = new ServiceToken(GetAccessToken(email), TokenExpiration, email, TenantId, cloud);
         var tokenCache = Encoding.UTF8.GetBytes(GetRefreshToken(email, renewals));
 
         return new ServiceAuthentication(token, Name, tokenCache);

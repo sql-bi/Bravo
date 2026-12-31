@@ -9,7 +9,7 @@ import { DatasetContent, DatasetTableInfo, ModelInfo, ModelSource } from '../con
 import { Dic, Utils } from '../helpers/utils';
 import { daxName, FormattedMeasure, PreviewOptions, TabularDatabaseFeature, TabularDatabaseFeatureUnsupportedReason, TabularDatabaseInfo, TabularMeasure } from './tabular';
 import { deepEqual } from 'fast-equals';
-import { DatasetMetadataAccess, PBIDataset } from './pbi-dataset';
+import { DatasetMetadataAccess, PBIDataset, PBIDatasetName, PBIDatasetReference } from './pbi-dataset';
 import { PBIDesktopReport } from './pbi-report';
 import { AppError } from '../model/exceptions';
 import { Md5 } from 'ts-md5/dist/md5';
@@ -33,7 +33,7 @@ export class Doc {
     name: string; // The name as the user wrote it: always show it as text, never as markup
     type: DocType;
     workspaceName?: string; // Only for a dataset. Show it as text too
-    sourceData: File | PBIDataset | PBIDesktopReport;
+    sourceData: File | PBIDatasetReference | PBIDesktopReport;
     model: TabularDatabaseInfo;
     source: ModelSource;
     measures: TabularMeasure[];
@@ -59,7 +59,7 @@ export class Doc {
         return this.type != DocType.vpax && !this.orphan;
     }
 
-    constructor(name: string, type: DocType, sourceData: File | PBIDataset | PBIDesktopReport) {
+    constructor(name: string, type: DocType, sourceData: File | PBIDatasetReference | PBIDesktopReport) {
         this.name = name || i18n(strings.defaultTabName);
         this.type = type;
         this.sourceData = sourceData;
@@ -68,7 +68,7 @@ export class Doc {
         this.orphan = false;
     }
 
-    static getId(type: DocType, sourceData: File | PBIDataset | PBIDesktopReport): string {
+    static getId(type: DocType, sourceData: File | PBIDatasetReference | PBIDesktopReport): string {
         if (sourceData) {
             switch (type) {
                 case DocType.vpax:
@@ -78,7 +78,8 @@ export class Doc {
                     return `${type}_${hash}`;
 
                 case DocType.dataset:
-                    return `${type}_${(<PBIDataset>sourceData).id}`;
+                    // Until Bravo finds the dataset, its name takes the place of the ID.
+                    return `${type}_${"id" in sourceData ? sourceData.id : JSON.stringify(sourceData)}`;
 
                 case DocType.pbix:
                     return `${type}_${(<PBIDesktopReport>sourceData).id}`;
@@ -102,6 +103,14 @@ export class Doc {
 
     close() {
         this.closing.abort();
+    }
+
+    // Finds the dataset, if Bravo knows only its name. From then on, the document has the ID of that dataset.
+    async identify() {
+        if (this.type != DocType.dataset || "id" in this.sourceData) return;
+
+        this.sourceData = await host.findDataset(<PBIDatasetName>this.sourceData, this.closing.signal);
+        this.id = Doc.getId(this.type, this.sourceData);
     }
 
     sync() {

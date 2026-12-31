@@ -103,7 +103,12 @@ internal sealed class ServiceAuthenticator(IOptions<ServiceAuthenticatorOptions>
         ServiceCloud cloud,
         TokenCacheData tokenCache)
     {
-        var token = new ServiceToken(result.AccessToken, result.ExpiresOn, result.Account.Username, cloud);
+        var token = new ServiceToken(
+            result.AccessToken,
+            result.ExpiresOn,
+            result.Account.Username,
+            result.TenantId,
+            cloud);
         var name = result.ClaimsPrincipal.FindFirst("name")?.Value ?? "";
 
         return new ServiceAuthentication(token, name, tokenCache.Data);

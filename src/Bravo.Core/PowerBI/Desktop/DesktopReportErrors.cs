@@ -6,6 +6,10 @@ namespace Bravo.Core.PowerBI.Desktop;
 
 internal static class DesktopReportErrors
 {
+    /// <summary>
+    /// Gets the error for a report whose model is on a server. Bravo can open that model only when the user starts it
+    /// from the External Tools ribbon, because only then does Power BI Desktop say where the model is.
+    /// </summary>
     public static Error LiveConnection { get; } =
         new("power-bi/desktop/live-connection", "The report has a live connection to its model.");
 

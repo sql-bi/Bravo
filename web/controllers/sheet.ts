@@ -110,7 +110,15 @@ export class Sheet extends View {
         this.trigger("sync");
     }
 
-    sync(initial: boolean, load: () => Promise<unknown> = () => this.doc.sync()) {
+    // Loads the document. If it turns out to be open in another tab, that tab takes its place.
+    private async loadDoc() {
+        await this.doc.identify();
+        if (this.destroyed || app.closeDuplicate(this.id)) return;
+
+        await this.doc.sync();
+    }
+
+    sync(initial: boolean, load: () => Promise<unknown> = () => this.loadDoc()) {
         if (this.syncing || this.loading) return;
 
         this.loading = initial;

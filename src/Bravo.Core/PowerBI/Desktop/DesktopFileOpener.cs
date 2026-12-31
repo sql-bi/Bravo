@@ -51,7 +51,7 @@ internal sealed class DesktopFileOpener(IDesktopLauncher launcher, IDesktopInsta
 
             if (FindInstance(processIds, path) is { } instance)
             {
-                return instance.ToReport(isLoading: false);
+                return instance.ToReport();
             }
 
             await Task.Delay(PollingInterval, cancellationToken);

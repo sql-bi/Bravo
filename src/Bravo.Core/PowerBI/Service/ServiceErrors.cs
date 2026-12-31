@@ -26,6 +26,16 @@ internal static class ServiceErrors
         new("power-bi/service/operation-in-progress", "An operation is using the account.");
 
     /// <summary>
+    /// Gets the error for a semantic model of an organization that the account doesn't belong to.
+    /// </summary>
+    public static Error OtherOrganization { get; } =
+        new("power-bi/service/other-organization", "The semantic model belongs to another organization.");
+
+    public static Error SemanticModelNameNotUnique { get; } = new(
+        "power-bi/service/semantic-model-name-not-unique",
+        "The workspace has several semantic models with this name.");
+
+    /// <summary>
     /// Gets the error for a canceled sign-in. It also covers a sign-in that Microsoft refused in its own window,
     /// because the library reports only that the user closed it.
     /// </summary>
@@ -143,7 +153,7 @@ internal static class ServiceErrors
     /// <summary>
     /// Creates the error for a semantic model that was deleted or that the account has no access to.
     /// </summary>
-    public static Error SemanticModelNotFound(Exception exception)
+    public static Error SemanticModelNotFound(Exception? exception = null)
     {
         return new(
             "power-bi/service/semantic-model-not-found",

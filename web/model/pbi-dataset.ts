@@ -9,6 +9,16 @@ export type DatasetEndorsement = "none" | "promoted" | "certified";
 // Whether the user can read the definition of a dataset and, if not, why.
 export type DatasetMetadataAccess = "granted" | "xmlaNotSupported" | "xmlaDisabled" | "writePermissionRequired" | "xmlaRefused";
 
+// The name of a dataset, for when Power BI Desktop doesn't pass the ID.
+export interface PBIDatasetName {
+    organization: string
+    workspaceName: string
+    name: string
+}
+
+// What identifies a dataset: its ID or, until Bravo has found the dataset, its name.
+export type PBIDatasetReference = Pick<PBIDataset, "id"> | PBIDatasetName;
+
 // A dataset that the user can see in the Power BI service.
 export interface PBIDataset {
     id: string

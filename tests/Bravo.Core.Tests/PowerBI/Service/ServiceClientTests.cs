@@ -512,7 +512,7 @@ public sealed class ServiceClientTests : IDisposable
 
     private static ServiceToken CreateToken(ServiceCloud cloud, string email = Email)
     {
-        return new ServiceToken("token", DateTimeOffset.MaxValue, email, cloud);
+        return new ServiceToken("token", DateTimeOffset.MaxValue, email, FakeServiceAuthenticator.TenantId, cloud);
     }
 
     private Task<Result<ServiceSemanticModel[]>> GetSemanticModelsAsync()

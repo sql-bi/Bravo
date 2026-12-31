@@ -62,9 +62,7 @@ public sealed class SignInDialogTests : IAsyncLifetime
         await webView.WaitForElementAsync("#dialog-options .signin");
 
         await webView.ClickAsync("#dialog-options .signin");
-        await webView.WaitForElementAsync(Dialog);
-        await webView.TypeEmailAsync(Email);
-        await webView.ClickSignInAsync();
+        await webView.CompleteSignInAsync(Email);
 
         await webView.WaitForElementAsync("#dialog-options .signout");
     });

@@ -19,10 +19,10 @@ internal static class StartupEndpoints
 
     /// <summary>
     /// Waits for the next start of Bravo and returns what the page should show. Each start is returned only once, so
-    /// reloading the page doesn't open the same report again.
+    /// reloading the page doesn't open the same model again.
     /// </summary>
     private static async Task<Results<Ok<StartupInfo>, NoContent>> WaitForStartupAsync(
-        StartupReportProvider reportProvider,
+        StartupModelProvider modelProvider,
         IHostApplicationLifetime lifetime,
         CancellationToken cancellationToken)
     {
@@ -32,7 +32,7 @@ internal static class StartupEndpoints
             lifetime.ApplicationStopping);
         try
         {
-            var result = await reportProvider.GetNextAsync(cancellation.Token);
+            var result = await modelProvider.GetNextAsync(cancellation.Token);
 
             return TypedResults.Ok(new StartupInfo(result));
         }

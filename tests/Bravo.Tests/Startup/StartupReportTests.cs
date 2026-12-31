@@ -37,7 +37,6 @@ public sealed class StartupReportTests
     public Task Show_OffersRetryWhileStartupReportLoads() => UIThread.RunAsync(async () =>
     {
         _instanceDiscovery.Instances = [new DesktopInstance(100, 1000, 50000, "Untitled - Power BI Desktop")];
-        _engineClient.HasModel = false;
         _engineClient.DaxModel = DesktopReportErrors.NotReady;
         await using var fixture = await StartAsync("localhost:50000");
         using var window = fixture.CreateWindow();
@@ -113,13 +112,13 @@ public sealed class StartupReportTests
         fixture.Start(new CommandLineArguments(s_budget.Server, "Budget"));
         using var window = fixture.CreateWindow();
         var webView = await window.ShowHomePageAsync();
-        await WaitForTabsAsync(webView, "Sales|Budget", current: "Budget");
+        await webView.WaitForTabsAsync("Sales|Budget", current: "Budget");
 
         fixture.Start(new CommandLineArguments(s_stock.Server, "Stock"));
-        await WaitForTabsAsync(webView, "Sales|Budget|Stock", current: "Stock");
+        await webView.WaitForTabsAsync("Sales|Budget|Stock", current: "Stock");
 
         fixture.Start(new CommandLineArguments(s_sales.Server, "Sales"));
-        await WaitForTabsAsync(webView, "Sales|Budget|Stock", current: "Sales");
+        await webView.WaitForTabsAsync("Sales|Budget|Stock", current: "Sales");
     });
 
     [Fact]
@@ -150,7 +149,7 @@ public sealed class StartupReportTests
         _instanceDiscovery.Instances = [s_sales, s_budget];
         fixture.Start(new CommandLineArguments(s_budget.Server, "Budget"));
 
-        await WaitForTabsAsync(webView, "Sales|Budget", current: "Budget");
+        await webView.WaitForTabsAsync("Sales|Budget", current: "Budget");
         Assert.Equal("null", await webView.ExecuteScriptAsync("document.querySelector('#dialog-error')"));
     });
 
@@ -165,10 +164,10 @@ public sealed class StartupReportTests
 
         fixture.Start(CommandLineArguments.Parse(["--other"]));
         await webView.WaitUntilAsync($"{Errors}.includes('--other')");
-        fixture.Start(new CommandLineArguments("powerbi://api.powerbi.com", "Sales"));
+        fixture.Start(new CommandLineArguments("SERVER", "Sales"));
         await webView.WaitUntilAsync($"{Errors}.includes('This report uses a live connection')");
 
-        await WaitForTabsAsync(webView, "Sales", current: "Sales");
+        await webView.WaitForTabsAsync("Sales", current: "Sales");
     });
 
     [Fact]
@@ -184,7 +183,7 @@ public sealed class StartupReportTests
         await webView.WaitUntilAsync("document.querySelector('.welcome') !== null");
         fixture.Start(new CommandLineArguments(s_budget.Server, "Budget"));
 
-        await WaitForTabsAsync(webView, "Budget", current: "Budget");
+        await webView.WaitForTabsAsync("Budget", current: "Budget");
     });
 
     /// <summary>
@@ -205,7 +204,7 @@ public sealed class StartupReportTests
 
         // This goes back to the first tab.
         fixture.Start(new CommandLineArguments(s_sales.Server, "Sales"));
-        await WaitForTabsAsync(webView, "Sales|Budget", current: "Sales");
+        await webView.WaitForTabsAsync("Sales|Budget", current: "Sales");
 
         await webView.WaitUntilAsync(
             "document.querySelector('.analyze-model .tabulator-table .tabulator-row')?.getClientRects().length > 0");
@@ -228,12 +227,5 @@ public sealed class StartupReportTests
     {
         return webView.WaitUntilAsync(
             "document.querySelectorAll('.analyze-model .tabulator-table .tabulator-row').length === 2");
-    }
-
-    private static Task WaitForTabsAsync(WebViewControl webView, string names, string current)
-    {
-        return webView.WaitUntilAsync(
-            $"[...document.querySelectorAll('.chrome-tab')].map(tab => tab.innerText.trim()).join('|') === '{names}'"
-                + $" && document.querySelector('.chrome-tab[active]')?.innerText.trim() === '{current}'");
     }
 }

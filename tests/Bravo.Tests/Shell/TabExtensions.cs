@@ -47,6 +47,17 @@ internal static class TabExtensions
         return webView.WaitForElementAsync(".analyze-model .tabulator-row");
     }
 
+    /// <summary>
+    /// Waits until these tabs are open, in this order and separated by a vertical bar.
+    /// </summary>
+    /// <param name="current">The tab in front. By default, the only one.</param>
+    public static Task WaitForTabsAsync(this WebViewControl webView, string names, string? current = null)
+    {
+        return webView.WaitUntilAsync(
+            $"[...document.querySelectorAll('.chrome-tab')].map(tab => tab.innerText.trim()).join('|') === '{names}'"
+                + $" && document.querySelector('.chrome-tab[active]')?.innerText.trim() === '{current ?? names}'");
+    }
+
     private static string FindTab(string name)
     {
         return $"[...document.querySelectorAll('.chrome-tab')].find(tab => tab.innerText.trim() === '{name}')";

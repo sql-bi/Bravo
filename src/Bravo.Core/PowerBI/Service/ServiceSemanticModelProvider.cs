@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Bravo.Core.AnalysisServices;
@@ -22,13 +23,48 @@ internal sealed class ServiceSemanticModelProvider(
     private readonly IServiceEngineClient _engineClient = engineClient;
     private readonly ServiceSignInManager _signInManager = signInManager;
 
+    /// <summary>
+    /// Finds a semantic model by its name, among the ones that the user can see.
+    /// </summary>
+    public Task<Result<ServiceSemanticModel>> FindSemanticModelAsync(
+        ServiceSemanticModelName name,
+        CancellationToken cancellationToken)
+    {
+        return RunAsync(FindAsync, cancellationToken);
+
+        async Task<Result<ServiceSemanticModel>> FindAsync(ServiceOperation operation)
+        {
+            var token = await operation.GetTokenAsync(cancellationToken);
+            if (!token.IsSuccess)
+            {
+                return token.Error;
+            }
+
+            // The user's own organization can have a workspace and a semantic model with the same names. Bravo must not
+            // open that one instead.
+            if (!name.IsInOrganizationOf(token.Value))
+            {
+                return ServiceErrors.OtherOrganization;
+            }
+
+            var models = await GetSemanticModelsAsync(operation, cancellationToken);
+            if (!models.IsSuccess)
+            {
+                return models.Error;
+            }
+
+            return models.Value.Where(name.Matches).ToArray() switch
+            {
+                [var model] => model,
+                [] => ServiceErrors.SemanticModelNotFound(),
+                _ => ServiceErrors.SemanticModelNameNotUnique,
+            };
+        }
+    }
+
     public Task<Result<ServiceSemanticModel[]>> GetSemanticModelsAsync(CancellationToken cancellationToken)
     {
-        return RunAsync(
-            operation => operation.CallAsync(
-                token => _client.GetSemanticModelsAsync(operation.ClusterAddress, token, cancellationToken),
-                cancellationToken),
-            cancellationToken);
+        return RunAsync(operation => GetSemanticModelsAsync(operation, cancellationToken), cancellationToken);
     }
 
     /// <summary>
@@ -109,6 +145,15 @@ internal sealed class ServiceSemanticModelProvider(
             ServiceErrors.XmlaRefusedCode => ServiceMetadataAccess.XmlaRefused,
             _ => null,
         };
+    }
+
+    private Task<Result<ServiceSemanticModel[]>> GetSemanticModelsAsync(
+        ServiceOperation operation,
+        CancellationToken cancellationToken)
+    {
+        return operation.CallAsync(
+            token => _client.GetSemanticModelsAsync(operation.ClusterAddress, token, cancellationToken),
+            cancellationToken);
     }
 
     /// <summary>

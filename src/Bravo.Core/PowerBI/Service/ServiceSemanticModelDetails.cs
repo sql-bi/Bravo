@@ -24,7 +24,7 @@ internal sealed record ServiceSemanticModelDetails(
     /// Gets a name that no other semantic model in the workspace has. A connection to the workspace accepts it in place
     /// of <see cref="Name"/>.
     /// </summary>
-    public string UniqueName => $"{Name}-{Id}";
+    public string UniqueName => ServiceSemanticModelName.CreateUniqueName(Name, Id);
 
     /// <summary>
     /// Creates the connection string for a live connection, which can only query the semantic model. Excel uses the

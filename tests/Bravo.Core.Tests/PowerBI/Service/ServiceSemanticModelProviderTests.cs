@@ -48,6 +48,69 @@ public sealed class ServiceSemanticModelProviderTests : IDisposable
         _folder.Dispose();
     }
 
+    [Theory]
+    [InlineData("myorg")]
+    [InlineData(FakeServiceAuthenticator.TenantId)]
+    public async Task FindSemanticModel_ReturnsModelWithName(string organization)
+    {
+        await SignInAsync();
+        _handler.SemanticModels =
+        [
+            new("1", "Sales"),
+            new("2", "Budget"),
+            new("3", "Budget") { WorkspaceName = "Marketing" },
+        ];
+
+        var model = await FindAsync(organization, "Budget");
+
+        Assert.Equal("2", model.Value.Id);
+    }
+
+    [Fact]
+    public async Task FindSemanticModel_NeverChoosesBetweenEqualNames()
+    {
+        await SignInAsync();
+        _handler.SemanticModels = [new("1", "Sales"), new("2", "Sales")];
+
+        var model = await FindAsync("myorg", "Sales");
+        var modelWithId = await FindAsync("myorg", "Sales-2");
+
+        Assert.Equal(ServiceErrors.SemanticModelNameNotUnique, model.Error);
+        Assert.Equal("2", modelWithId.Value.Id);
+    }
+
+    [Fact]
+    public async Task FindSemanticModel_ReportsUnknownName()
+    {
+        await SignInAsync();
+
+        var model = await FindAsync("myorg", "Unknown");
+
+        Assert.Equal("power-bi/service/semantic-model-not-found", model.Error?.Code);
+    }
+
+    /// <summary>
+    /// The user's own organization has a semantic model with the same name, which isn't the one to open.
+    /// </summary>
+    [Fact]
+    public async Task FindSemanticModel_RejectsOtherOrganization()
+    {
+        await SignInAsync();
+
+        var model = await FindAsync("fabrikam.com", "Sales");
+
+        Assert.Equal(ServiceErrors.OtherOrganization, model.Error);
+    }
+
+    [Fact]
+    public async Task FindSemanticModel_RequiresSignIn()
+    {
+        var model = await FindAsync("fabrikam.com", "Sales");
+
+        Assert.Equal(ServiceErrors.SignInRequired, model.Error);
+        Assert.Empty(_handler.Requests);
+    }
+
     [Fact]
     public async Task GetSemanticModels_RequiresSignIn()
     {
@@ -293,6 +356,13 @@ public sealed class ServiceSemanticModelProviderTests : IDisposable
     private Task<Result<string[]>> ReadTableNamesAsync(string id)
     {
         return _provider.ReadTablesAsync<string[]>(id, tables => tables.TableNames.ToArray(), CancellationToken);
+    }
+
+    private Task<Result<ServiceSemanticModel>> FindAsync(string organization, string name)
+    {
+        return _provider.FindSemanticModelAsync(
+            new ServiceSemanticModelName(organization, "Finance", name),
+            CancellationToken);
     }
 
     private async Task SignInAsync()

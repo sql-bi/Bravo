@@ -56,12 +56,12 @@ internal sealed record DesktopInstance(int ProcessId, int EngineProcessId, int E
         return names.Contains(fileName, StringComparer.OrdinalIgnoreCase);
     }
 
-    public DesktopReport ToReport(bool isLoading)
+    public DesktopReport ToReport()
     {
         var title = Title;
         var name = title.ReportName.Length > 0 ? title.ReportName : Server;
 
-        return new DesktopReport(Id, name, isLoading);
+        return new DesktopReport(Id, name);
     }
 
     public Error GetMissingModelError(int databaseCount)

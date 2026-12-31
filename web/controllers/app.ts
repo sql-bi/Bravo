@@ -7,7 +7,7 @@
 import { Dic, _, __, Utils } from "../helpers/utils";
 import { strings } from '../model/strings';
 import { Sidebar } from '../view/sidebar';
-import { Tabs, RemovedTabInfo } from '../view/tabs';
+import { Tabs } from '../view/tabs';
 import { WelcomeScene } from '../view/scene-welcome';
 import { Doc, DocType } from '../model/doc';
 import { Confirm } from '../view/confirm';
@@ -18,6 +18,7 @@ import { host, logger, notificationCenter, optionsController, telemetry } from '
 import { i18n } from '../model/i18n'; 
 import { Notify } from './notifications';
 import { NotificationSidebar } from '../view/notification-sidebar';
+import { PBIDatasetReference } from '../model/pbi-dataset';
 import { PBIDesktopReport } from '../model/pbi-report';
 import { ErrorAlert } from '../view/error-alert';
 import { AppError } from '../model/exceptions';
@@ -196,18 +197,18 @@ export class App {
             this.connect(this.defaultConnectSelectedMenu);
         });
 
-        this.tabs.on("close", (data: RemovedTabInfo) => {
-            if (data.id in this.sheets) {
-                if (this.sheets[data.id].doc.isDirty) {
+        this.tabs.on("close", (id: string) => {
+            if (id in this.sheets) {
+                if (this.sheets[id].doc.isDirty) {
 
                     let dialog = new Confirm("close-tab");
                     dialog.show(i18n(strings.confirmTabCloseMessage)).then((response: DialogResponse) => {
                         if (response.action == "ok")
-                            this.tabs.closeTab(data.element);
+                            this.tabs.closeTab(id);
                     });
 
                 }else {
-                    this.tabs.closeTab(data.element);
+                    this.tabs.closeTab(id);
                 }
             }
         });
@@ -312,14 +313,30 @@ export class App {
         sheet.showPage(page);
     }
 
-    switchToDoc(docId: string) {
-        for (let id in this.sheets) {
-            if (this.sheets[id].doc.id == docId) {
-                this.tabs.changeTab(id);
-                return true;
-            }
-        }
-        return false;
+    // Returns the ID of the tab in which a document is open, if any.
+    private findTab(docId: string, excludedId?: string): string | undefined {
+        return Object.keys(this.sheets).find(id => id != excludedId && this.sheets[id].doc.id == docId);
+    }
+
+    switchToDoc(docId: string): boolean {
+        const id = this.findTab(docId);
+        if (!id) return false;
+
+        this.tabs.changeTab(id);
+
+        return true;
+    }
+
+    // Closes a tab if its document is also open in another one. Returns whether it has closed the tab.
+    closeDuplicate(id: string): boolean {
+        const originalId = this.findTab(this.sheets[id].doc.id, id);
+        if (!originalId) return false;
+
+        if (this.tabs.currentTab == id)
+            this.tabs.changeTab(originalId);
+        this.tabs.closeTab(id);
+
+        return true;
     }
 
     showWelcome() {
@@ -381,12 +398,20 @@ export class App {
         this.openDoc(new Doc(report.name, DocType.pbix, report));
     }
 
-    async openStartupReports() {
+    openDataset(dataset: PBIDatasetReference) {
+        this.openDoc(new Doc("", DocType.dataset, dataset));
+    }
+
+    async openStartupModels() {
         while (true) {
             try {
                 const startup = await host.waitForStartup();
                 if (startup?.report)
                     this.openReport(startup.report);
+                if (startup?.semanticModelId)
+                    this.openDataset({ id: startup.semanticModelId });
+                if (startup?.semanticModelName)
+                    this.openDataset(startup.semanticModelName);
                 if (startup?.problem)
                     this.showError(AppError.InitFromProblem(startup.problem));
             } catch (error) {

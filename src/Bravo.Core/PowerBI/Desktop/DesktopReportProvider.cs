@@ -19,20 +19,15 @@ internal sealed class DesktopReportProvider(
     private readonly IDesktopEngineClient _engineClient = engineClient;
     private readonly IDesktopInstanceDiscovery _instanceDiscovery = instanceDiscovery;
 
-    public async Task<Result<DesktopReport>> FindReportAsync(string server, CancellationToken cancellationToken)
+    /// <summary>
+    /// Finds the report whose engine has an address. It doesn't ask the engine for the state of the report, which could
+    /// take a while.
+    /// </summary>
+    public Result<DesktopReport> FindReport(string server)
     {
-        if (!DesktopInstance.IsEngineAddress(server))
-        {
-            return DesktopReportErrors.LiveConnection;
-        }
-
         var instance = _instanceDiscovery.GetInstances().SingleOrDefault(instance => instance.Server == server);
-        if (instance is null)
-        {
-            return DesktopReportErrors.ReportClosed;
-        }
 
-        return await GetReportAsync(instance, cancellationToken);
+        return instance is null ? DesktopReportErrors.ReportClosed : instance.ToReport();
     }
 
     /// <summary>
@@ -135,7 +130,7 @@ internal sealed class DesktopReportProvider(
         // The title alone can't tell a report that is loading from one that was never saved.
         var isLoading = instance.Title.MayBeLoading && !await _engineClient.HasModelAsync(instance, cancellationToken);
 
-        return instance.ToReport(isLoading);
+        return instance.ToReport() with { IsLoading = isLoading };
     }
 
     private async Task<Result<T>> RunAsync<T>(string reportId, Func<DesktopInstance, Task<Result<T>>> operation)

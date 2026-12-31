@@ -139,7 +139,7 @@ public sealed class PbixFileTests
     });
 
     [Theory]
-    [InlineData("live-connection", "This report uses a live connection")]
+    [InlineData("live-connection", "click the Bravo icon on the External Tools ribbon")]
     [InlineData("read-failed", "Bravo couldn't read the report's model.")]
     public Task Browse_ShowsProblemOfModelInTab(string code, string message) => RunAsync(async webView =>
     {

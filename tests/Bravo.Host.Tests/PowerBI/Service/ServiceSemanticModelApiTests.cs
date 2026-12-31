@@ -43,6 +43,7 @@ public sealed class ServiceSemanticModelApiTests : IAsyncLifetime
 
     [Theory]
     [InlineData("GET", ModelsPath)]
+    [InlineData("POST", $"{ModelsPath}/find")]
     [InlineData("POST", $"{ModelsPath}/{ModelId}/analyze")]
     public async Task Api_RequiresApiKey(string method, string path)
     {
@@ -86,6 +87,36 @@ public sealed class ServiceSemanticModelApiTests : IAsyncLifetime
             ]
             """,
             response);
+    }
+
+    [Fact]
+    public async Task FindSemanticModel_ReturnsModel()
+    {
+        using var response = await FindSemanticModelAsync("myorg", "Finance", "Sales");
+
+        await AssertJsonAsync(
+            """
+            {
+                "id": "11111111-0000-0000-0000-000000000000",
+                "name": "Sales",
+                "workspaceName": "Finance",
+                "owner": "Ada Rossi",
+                "endorsement": "none",
+                "isOnPremises": false
+            }
+            """,
+            response);
+    }
+
+    [Theory]
+    [InlineData("myorg", "Unknown", "semantic-model-not-found")]
+    [InlineData("fabrikam.com", "Sales", "other-organization")]
+    public async Task FindSemanticModel_ReturnsProblem(string organization, string name, string code)
+    {
+        using var response = await FindSemanticModelAsync(organization, "Finance", name);
+
+        var problem = await response.ReadProblemAsync(HttpStatusCode.BadRequest);
+        Assert.Equal(ProblemAddress + code, problem.Type);
     }
 
     [Fact]
@@ -283,6 +314,14 @@ public sealed class ServiceSemanticModelApiTests : IAsyncLifetime
         return _fixture.Client.PostAsJsonAsync(
             $"{AccountPath}/sign-in",
             new { email, cloudName = "GlobalCloud" },
+            CancellationToken);
+    }
+
+    private Task<HttpResponseMessage> FindSemanticModelAsync(string organization, string workspaceName, string name)
+    {
+        return _fixture.Client.PostAsJsonAsync(
+            $"{ModelsPath}/find",
+            new { organization, workspaceName, name },
             CancellationToken);
     }
 

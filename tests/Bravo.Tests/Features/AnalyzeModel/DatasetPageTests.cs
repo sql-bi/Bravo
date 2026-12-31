@@ -139,7 +139,7 @@ public sealed class DatasetPageTests : IAsyncLifetime
         await webView.ClickAsync(SyncButton);
 
         Assert.Contains(
-            "The dataset no longer exists, or this account does not have access to it.",
+            "The dataset no longer exists, or the account that is signed in to Bravo does not have access to it.",
             await webView.ReadTextAsync("#dialog-error"));
         await WaitForColumnCountAsync(webView, 2);
     });

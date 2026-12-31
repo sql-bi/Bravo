@@ -18,10 +18,6 @@ export interface AddedTabInfo {
     id: string
     doc: Doc
 }
-export interface RemovedTabInfo {
-    id: string
-    element: HTMLElement
-}
 
 export class Tabs extends View {
 
@@ -121,11 +117,15 @@ export class Tabs extends View {
     // Notify the tab is closing to the parent controller who will call the closeTab method
     notifyClosingTab(tabEl: HTMLElement) {
         if (tabEl)
-            this.trigger("close", <RemovedTabInfo>{ id: tabEl.dataset.tabId, element: tabEl});
+            this.trigger("close", tabEl.dataset.tabId);
     }
 
-    closeTab(tabEl: HTMLElement) {
-        this.chromeTabs.removeTab(tabEl);
+    private getTabElement(id: string): HTMLElement {
+        return _(`[data-tab-id=${id}]`, this.chromeTabsElement);
+    }
+
+    closeTab(id: string) {
+        this.chromeTabs.removeTab(this.getTabElement(id));
     }
 
     removeTab(id: string) {
@@ -142,7 +142,7 @@ export class Tabs extends View {
     }
 
     updateTab(id: string, title: string) {
-        let tabEl = _(`[data-tab-id=${id}]`, this.chromeTabsElement);
+        let tabEl = this.getTabElement(id);
         if (tabEl) {
             this.chromeTabs.updateTab(tabEl, { title: title });
             this.chromeTabs.layoutTabs();
@@ -150,7 +150,7 @@ export class Tabs extends View {
     }
 
     changeTab(id: string) {
-        let tabEl = _(`[data-tab-id=${id}]`, this.chromeTabsElement);
+        let tabEl = this.getTabElement(id);
         if (tabEl)
             this.chromeTabs.setCurrentTab(tabEl);
     }

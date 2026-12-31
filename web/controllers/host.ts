@@ -8,7 +8,7 @@ import { Dic, Utils } from '../helpers/utils';
 import { auth, debug, logger } from '../main';
 import { Doc, DocType } from '../model/doc';
 import { AppError, AppProblem, signInRequiredProblem } from '../model/exceptions';
-import { DatasetMetadataAccess, PBIDataset } from '../model/pbi-dataset';
+import { DatasetMetadataAccess, PBIDataset, PBIDatasetName } from '../model/pbi-dataset';
 import { DaxError, TabularMeasure } from '../model/tabular';
 import { Account } from './auth';
 import { DiagnosticLevelType, Options, Policies } from './options';
@@ -222,9 +222,11 @@ export interface DatasetTableInfo {
     hasColumns: boolean
 }
 
-// The report to open when the user starts Bravo and the problem to display, if any.
+// The report or the dataset to open when the user starts Bravo, and the problem to display, if any.
 export interface StartupInfo {
     report?: PBIDesktopReport
+    semanticModelId?: string
+    semanticModelName?: PBIDatasetName
     problem?: ProblemDetails
 }
 
@@ -480,7 +482,11 @@ export class Host {
         this.apiAbortByAction(`api/power-bi/desktop/reports/${report.id}/analyze`);
     }
 
-    analyzeDataset(dataset: PBIDataset, signal: AbortSignal) {
+    findDataset(name: PBIDatasetName, signal: AbortSignal) {
+        return <Promise<PBIDataset>>this.apiCall("api/power-bi/service/semantic-models/find", name, { method: "POST", signal });
+    }
+
+    analyzeDataset(dataset: Pick<PBIDataset, "id">, signal: AbortSignal) {
         const logSettings: ApiLogSettings = {};
 
         return <Promise<DatasetContent>>this.apiCall(`api/power-bi/service/semantic-models/${encodeURIComponent(dataset.id)}/analyze`, {}, { method: "POST", signal }, true, logSettings);

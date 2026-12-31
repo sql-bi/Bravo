@@ -24,9 +24,18 @@ internal static class SignInDialogExtensions
     public static async Task SignInAsync(this WebViewControl webView, string email)
     {
         await webView.ShowSignInDialogAsync();
+        await webView.CompleteSignInAsync(email);
+        await webView.WaitForRemovalAsync(Dialog);
+    }
+
+    /// <summary>
+    /// Waits for the sign-in dialog, which the page shows by itself when it needs an account, and signs in.
+    /// </summary>
+    public static async Task CompleteSignInAsync(this WebViewControl webView, string email)
+    {
+        await webView.WaitForElementAsync(Dialog);
         await webView.TypeEmailAsync(email);
         await webView.ClickSignInAsync();
-        await webView.WaitForRemovalAsync(Dialog);
     }
 
     /// <summary>

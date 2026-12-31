@@ -28,7 +28,7 @@ public sealed class DesktopReportProviderTests
     }
 
     [Fact]
-    public async Task FindReportAsync_ReturnsReportOfServer()
+    public void FindReport_ReturnsReportOfServer()
     {
         _instanceDiscovery.Instances =
         [
@@ -36,42 +36,19 @@ public sealed class DesktopReportProviderTests
             new DesktopInstance(101, 1001, 50001, "Budget"),
         ];
 
-        var report = await _provider.FindReportAsync("localhost:50001", TestContext.Current.CancellationToken);
+        var report = _provider.FindReport("localhost:50001");
 
-        Assert.Equal(new DesktopReport("1001-50001", "Budget", IsLoading: false), report.Value);
-    }
-
-    [Fact]
-    public async Task FindReportAsync_ReturnsReportThatIsLoading()
-    {
-        _engineClient.HasModel = false;
-        _instanceDiscovery.Instances = [new DesktopInstance(100, 1000, 50000, "Untitled - Power BI Desktop")];
-
-        var report = await _provider.FindReportAsync("localhost:50000", TestContext.Current.CancellationToken);
-
-        Assert.Equal(new DesktopReport("1000-50000", "Untitled", IsLoading: true), report.Value);
+        Assert.Equal(new DesktopReport("1001-50001", "Budget"), report.Value);
     }
 
     [Theory]
     [InlineData("localhost:50001")]
     [InlineData("localhost:50000;Timeout=1")]
-    public async Task FindReportAsync_ReturnsReportClosedForUnknownEngine(string server)
+    public void FindReport_ReturnsReportClosedForUnknownEngine(string server)
     {
-        var report = await _provider.FindReportAsync(server, TestContext.Current.CancellationToken);
+        var report = _provider.FindReport(server);
 
         Assert.Same(DesktopReportErrors.ReportClosed, report.Error);
-    }
-
-    [Theory]
-    [InlineData("pbiazure://api.powerbi.com")]
-    [InlineData("powerbi://api.powerbi.com/v1.0/myorg/Sales")]
-    [InlineData(@"SERVER\TABULAR")]
-    [InlineData("localhost")]
-    public async Task FindReportAsync_ReturnsLiveConnectionForOtherServer(string server)
-    {
-        var report = await _provider.FindReportAsync(server, TestContext.Current.CancellationToken);
-
-        Assert.Same(DesktopReportErrors.LiveConnection, report.Error);
     }
 
     [Fact]
@@ -165,7 +142,7 @@ public sealed class DesktopReportProviderTests
 
         var reports = await _provider.GetReportsAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal([new DesktopReport("1000-50000", name, isLoading)], reports);
+        Assert.Equal([new DesktopReport("1000-50000", name) { IsLoading = isLoading }], reports);
     }
 
     [Fact]
