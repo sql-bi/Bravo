@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.Threading;
 using Microsoft.AnalysisServices.AdomdClient;
 
-namespace Bravo.Core.PowerBI.Service;
+namespace Bravo.Core.AnalysisServices;
 
 /// <summary>
-/// Reads the list of a semantic model's tables over a connection that can only query the model.
+/// Reads the list of a model's tables over a connection that can only query the model.
 /// </summary>
-internal sealed class ServiceTableListReader(AdomdConnection connection)
+internal sealed class AdomdTableListReader(AdomdConnection connection)
 {
     // In these rowsets, a dimension is a table and a hierarchy is a column. Dimension type 2 contains the measures.
     private const string ColumnsQuery =
@@ -32,12 +32,12 @@ internal sealed class ServiceTableListReader(AdomdConnection connection)
     /// <summary>
     /// Returns the tables, except those that Power BI Desktop's auto date/time option added.
     /// </summary>
-    public ServiceTable[] Read(CancellationToken cancellationToken)
+    public QueryableTable[] Read(CancellationToken cancellationToken)
     {
         var tablesWithColumns = ReadTablesWithColumns();
         cancellationToken.ThrowIfCancellationRequested();
 
-        var tables = new List<ServiceTable>();
+        var tables = new List<QueryableTable>();
         using var reader = ExecuteReader(TablesQuery);
         while (reader.Read())
         {
@@ -45,7 +45,7 @@ internal sealed class ServiceTableListReader(AdomdConnection connection)
             var name = ParseUniqueName(uniqueName);
             if (!IsAutoDateTable(name))
             {
-                tables.Add(new ServiceTable(
+                tables.Add(new QueryableTable(
                     name,
                     Convert.ToInt64(reader.GetValue(1)),
                     IsDateTable: Convert.ToInt32(reader.GetValue(2)) == DateTableType,

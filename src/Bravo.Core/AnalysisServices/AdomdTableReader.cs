@@ -3,16 +3,15 @@ using System.Collections.Generic;
 using System.Data;
 using System.Linq;
 using System.Threading;
-using Bravo.Core.AnalysisServices;
 using Microsoft.AnalysisServices.AdomdClient;
 
-namespace Bravo.Core.PowerBI.Service;
+namespace Bravo.Core.AnalysisServices;
 
 /// <summary>
-/// Reads the data of a semantic model over a connection that can only query it. Without the model's definition, it
+/// Reads the data of a model over a connection that can only query it. Without the model's definition, it
 /// can't tell how a table stores its data or which tables were refreshed.
 /// </summary>
-internal sealed class ServiceTableReader : TableReader
+internal sealed class AdomdTableReader : TableReader
 {
     private const string UpdateTimeQuery =
         "SELECT [LAST_DATA_UPDATE] FROM $SYSTEM.MDSCHEMA_CUBES WHERE [CATALOG_NAME] = @database";
@@ -21,7 +20,7 @@ internal sealed class ServiceTableReader : TableReader
     private readonly Dictionary<string, long> _rowCounts;
     private readonly DateTime _updateTime;
 
-    private ServiceTableReader(AdomdConnection connection, int batchSize, DateTime updateTime, ServiceTable[] tables)
+    private AdomdTableReader(AdomdConnection connection, int batchSize, DateTime updateTime, QueryableTable[] tables)
         : base(batchSize)
     {
         _connection = connection;
@@ -35,20 +34,20 @@ internal sealed class ServiceTableReader : TableReader
     /// <summary>
     /// Reads the list of the tables and creates a reader for them.
     /// </summary>
-    public static ServiceTableReader Create(
+    public static AdomdTableReader Create(
         AdomdConnection connection,
         int batchSize,
         CancellationToken cancellationToken)
     {
         // Read the time first, so that a refresh that ends in the meantime counts as a change.
         var updateTime = ReadUpdateTime(connection);
-        var tables = new ServiceTableListReader(connection).Read(cancellationToken);
+        var tables = new AdomdTableListReader(connection).Read(cancellationToken);
 
-        return new ServiceTableReader(connection, batchSize, updateTime, tables);
+        return new AdomdTableReader(connection, batchSize, updateTime, tables);
     }
 
     /// <summary>
-    /// Returns an error after any change to the semantic model, even one that has nothing to do with the tables, such
+    /// Returns an error after any change to the model, even one that has nothing to do with the tables, such
     /// as a new measure. The engine reports only the time of the last change.
     /// </summary>
     public override Result CheckForChanges(IEnumerable<string> tableNames)

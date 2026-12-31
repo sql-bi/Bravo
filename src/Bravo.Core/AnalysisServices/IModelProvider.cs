@@ -1,15 +1,13 @@
 ﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Bravo.Core.AnalysisServices;
 using Dax.Vpax.Tools;
 using Microsoft.AnalysisServices.Tabular;
 
-namespace Bravo.Core.PowerBI;
+namespace Bravo.Core.AnalysisServices;
 
 /// <summary>
-/// Gives the features access to the models of one source: the reports that are open in Power BI Desktop or the semantic
-/// models of the Power BI service.
+/// Gives the features access to the models of one source, such as the reports that are open in Power BI Desktop.
 /// </summary>
 internal interface IModelProvider
 {

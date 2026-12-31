@@ -17,7 +17,7 @@ internal interface IServiceEngineClient
     /// <summary>
     /// Returns the tables of a semantic model. The user only needs permission to query it.
     /// </summary>
-    Task<Result<ServiceTable[]>> GetTablesAsync(
+    Task<Result<QueryableTable[]>> GetTablesAsync(
         ServiceSemanticModelDetails model,
         ServiceOperation operation,
         CancellationToken cancellationToken);

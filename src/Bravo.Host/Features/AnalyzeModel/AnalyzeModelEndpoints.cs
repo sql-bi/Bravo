@@ -1,14 +1,14 @@
 ﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Bravo.Core.AnalysisServices;
 using Bravo.Core.Files;
-using Bravo.Core.PowerBI;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Core.PowerBI.Service;
 using Bravo.Core.Vpax;
+using Bravo.Host.DataModel;
 using Bravo.Host.Diagnostics;
 using Bravo.Host.Files;
-using Bravo.Host.PowerBI;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;

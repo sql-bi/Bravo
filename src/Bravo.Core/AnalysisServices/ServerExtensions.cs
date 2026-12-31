@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Threading.Tasks;
 using Microsoft.AnalysisServices.Core;
 
 namespace Bravo.Core.AnalysisServices;
@@ -7,6 +8,16 @@ internal static class ServerExtensions
 {
     extension(Server server)
     {
+        /// <summary>
+        /// Cancels the query that this connection is running, if any, and closes the connection to prevent the next
+        /// one. Closing it isn't enough, because over HTTP the engine would go on with the query.
+        /// </summary>
+        public void Stop()
+        {
+            Task.Run(server.TryCancelCommand).Wait(EngineConnection.CancellationTimeout);
+            server.TryDisconnect();
+        }
+
         /// <summary>
         /// Asks the engine to cancel the command that this connection is running, if any. The command itself reports
         /// whether the engine canceled it.

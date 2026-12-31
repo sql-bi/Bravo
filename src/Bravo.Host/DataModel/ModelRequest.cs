@@ -1,6 +1,6 @@
-﻿using Bravo.Core.PowerBI;
+﻿using Bravo.Core.AnalysisServices;
 
-namespace Bravo.Host.PowerBI;
+namespace Bravo.Host.DataModel;
 
 /// <summary>
 /// Represents the model that a request is about. The ID comes from the route and the provider from the services.

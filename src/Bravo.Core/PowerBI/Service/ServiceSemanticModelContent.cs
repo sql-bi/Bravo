@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using Bravo.Core.AnalysisServices;
 using Bravo.Core.DataModel;
 
 namespace Bravo.Core.PowerBI.Service;
@@ -17,5 +18,5 @@ internal sealed record ServiceSemanticModelContent(
     ServiceMetadataAccess MetadataAccess,
     bool IsReadOnly,
     Model? Model,
-    IReadOnlyList<ServiceTable> Tables,
+    IReadOnlyList<QueryableTable> Tables,
     Error? XmlaError = null);

@@ -5,7 +5,6 @@ using System.Linq;
 using System.Threading;
 using Bravo.Core.AnalysisServices;
 using Bravo.Core.Files;
-using Bravo.Core.PowerBI;
 
 namespace Bravo.Core.Features.ExportData;
 

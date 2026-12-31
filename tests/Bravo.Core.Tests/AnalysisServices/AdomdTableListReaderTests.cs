@@ -1,9 +1,9 @@
-﻿using Bravo.Core.PowerBI.Service;
+﻿using Bravo.Core.AnalysisServices;
 using Xunit;
 
-namespace Bravo.Core.Tests.PowerBI.Service;
+namespace Bravo.Core.Tests.AnalysisServices;
 
-public sealed class ServiceTableListReaderTests
+public sealed class AdomdTableListReaderTests
 {
     [Theory]
     [InlineData("[Sales]", "Sales")]
@@ -12,7 +12,7 @@ public sealed class ServiceTableListReaderTests
     [InlineData("Sales", "Sales")]
     public void ParseUniqueName_ReturnsName(string uniqueName, string name)
     {
-        Assert.Equal(name, ServiceTableListReader.ParseUniqueName(uniqueName));
+        Assert.Equal(name, AdomdTableListReader.ParseUniqueName(uniqueName));
     }
 
     [Theory]
@@ -23,6 +23,6 @@ public sealed class ServiceTableListReaderTests
     [InlineData("Date", false)]
     public void IsAutoDateTable_RecognizesNamesOfPowerBIDesktop(string name, bool isAutoDateTable)
     {
-        Assert.Equal(isAutoDateTable, ServiceTableListReader.IsAutoDateTable(name));
+        Assert.Equal(isAutoDateTable, AdomdTableListReader.IsAutoDateTable(name));
     }
 }

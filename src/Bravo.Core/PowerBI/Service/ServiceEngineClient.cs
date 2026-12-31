@@ -10,7 +10,6 @@ using Microsoft.AnalysisServices;
 using Microsoft.AnalysisServices.AdomdClient;
 using Polly;
 using Polly.Retry;
-using Action = System.Action;
 using Database = Microsoft.AnalysisServices.Tabular.Database;
 using Model = Microsoft.AnalysisServices.Tabular.Model;
 using Server = Microsoft.AnalysisServices.Tabular.Server;
@@ -30,9 +29,6 @@ internal sealed class ServiceEngineClient(ApplicationSession session) : IService
     // The engine returns this error when several semantic models in the workspace have the same name.
     private const int DuplicateNameErrorCode = unchecked((int)0xC101002B);
 
-    // The service answers in less than half a second. Without a connection, the library would wait for a minute.
-    private static readonly TimeSpan s_cancellationTimeout = TimeSpan.FromSeconds(3);
-
     private static readonly ResiliencePipeline s_retryPipeline = new ResiliencePipelineBuilder()
         .AddRetry(new RetryStrategyOptions
         {
@@ -47,7 +43,7 @@ internal sealed class ServiceEngineClient(ApplicationSession session) : IService
 
     private readonly ApplicationSession _session = session;
 
-    public async Task<Result<ServiceTable[]>> GetTablesAsync(
+    public async Task<Result<QueryableTable[]>> GetTablesAsync(
         ServiceSemanticModelDetails model,
         ServiceOperation operation,
         CancellationToken cancellationToken)
@@ -58,10 +54,10 @@ internal sealed class ServiceEngineClient(ApplicationSession session) : IService
             return token.Error;
         }
 
-        return await RunAsync<AdomdConnection, ServiceTable[]>(
+        return await RunAsync<AdomdConnection, QueryableTable[]>(
             () => OpenLiveConnection(model, operation, token.Value, cancellationToken),
-            connection => new ServiceTableListReader(connection).Read(cancellationToken),
-            Stop,
+            connection => new AdomdTableListReader(connection).Read(cancellationToken),
+            connection => connection.Stop(),
             operation,
             cancellationToken);
     }
@@ -74,7 +70,7 @@ internal sealed class ServiceEngineClient(ApplicationSession session) : IService
         return RunOnDatabaseAsync<VpaxTools.VpaxContent>(
             model,
             database => VpaxContentExtractor.Extract(database),
-            Stop,
+            server => server.Stop(),
             operation,
             cancellationToken);
     }
@@ -87,7 +83,7 @@ internal sealed class ServiceEngineClient(ApplicationSession session) : IService
         return RunOnDatabaseAsync<VpaxTools.VpaxContent>(
             model,
             database => VpaxContentExtractor.ExtractWithStatistics(database),
-            Stop,
+            server => server.Stop(),
             operation,
             cancellationToken);
     }
@@ -103,7 +99,7 @@ internal sealed class ServiceEngineClient(ApplicationSession session) : IService
             ? RunOnDatabaseAsync(
                 model,
                 database => read(new TabularTableReader(database, BatchSize)),
-                Stop,
+                server => server.Stop(),
                 operation,
                 cancellationToken)
             : ReadTablesOverLiveConnectionAsync(model, read, operation, cancellationToken);
@@ -226,9 +222,9 @@ internal sealed class ServiceEngineClient(ApplicationSession session) : IService
             {
                 canRenewToken = connection.OnAccessTokenExpired is not null;
 
-                return read(ServiceTableReader.Create(connection, BatchSize, cancellationToken));
+                return read(AdomdTableReader.Create(connection, BatchSize, cancellationToken));
             },
-            Stop,
+            connection => connection.Stop(),
             operation,
             cancellationToken);
         // This is a known limitation: an export that outlasts the token stops. To remove it, open another connection
@@ -295,12 +291,7 @@ internal sealed class ServiceEngineClient(ApplicationSession session) : IService
         }
     }
 
-    /// <summary>
-    /// Opens a connection, runs a function that uses it, and translates the exceptions of the client libraries. If the
-    /// call is canceled, this doesn't wait for the connection to open. It always waits for the function to end, because
-    /// the caller may have files to clean up, so <paramref name="stop"/> has to end it.
-    /// </summary>
-    private static async Task<Result<T>> RunAsync<TConnection, T>(
+    private static Task<Result<T>> RunAsync<TConnection, T>(
         Func<Result<TConnection>> connect,
         Func<TConnection, Result<T>> function,
         Action<TConnection> stop,
@@ -309,65 +300,12 @@ internal sealed class ServiceEngineClient(ApplicationSession session) : IService
         where TConnection : IDisposable
         where T : notnull
     {
-        try
-        {
-            // The libraries have no asynchronous methods, so WaitAsync stops the wait but not the call.
-            var connection = await Task.Run(connect, cancellationToken).WaitAsync(cancellationToken);
-            if (!connection.IsSuccess)
-            {
-                return connection.Error;
-            }
-
-            return await Task.Run(() => RunFunction(connection.Value), CancellationToken.None);
-        }
-        catch (Exception exception)
-        {
-            // A canceled function can throw any exception. The libraries also cancel their own requests when they take
-            // too long, so check who canceled.
-            cancellationToken.ThrowIfCancellationRequested();
-
-            return operation.TokenError ?? ServiceErrors.EngineFailed(exception);
-        }
-
-        Result<T> RunFunction(TConnection connection)
-        {
-            using (connection)
-            // Disposing the registration waits for the callback, so the connection stays valid until it ends.
-            using (cancellationToken.Register(() => stop(connection)))
-            {
-                return function(connection);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Cancels the query that a connection is running, if any, and closes the connection to prevent the next one.
-    /// Closing it isn't enough, because the engine would go on with the query.
-    /// </summary>
-    private static void Stop(AdomdConnection connection)
-    {
-        using var command = connection.CreateCommand();
-        Task.Run(() => TryRun(command.Cancel)).Wait(s_cancellationTimeout);
-        TryRun(() => connection.Close(endSession: false));
-
-        static void TryRun(Action action)
-        {
-            try
-            {
-                action();
-            }
-            catch (Exception)
-            {
-                // Closing a connection that is waiting for a response throws an exception, but closes it.
-            }
-        }
-    }
-
-    /// <inheritdoc cref="Stop(AdomdConnection)"/>
-    private static void Stop(Server server)
-    {
-        Task.Run(server.TryCancelCommand).Wait(s_cancellationTimeout);
-        server.TryDisconnect();
+        return EngineConnection.RunAsync(
+            connect,
+            function,
+            stop,
+            exception => operation.TokenError ?? ServiceErrors.EngineFailed(exception),
+            cancellationToken);
     }
 
     /// <summary>
