@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Diagnostics;
+using System.Threading;
 using System.Threading.Tasks;
 using Bravo.Platform.Windows.AnalysisServices;
 using Xunit;
@@ -15,10 +16,11 @@ public sealed class ProcessExtensionsTests
 
         var parentId = child.GetParentId();
         await EndChildAsync(child);
-        var parentIdAfterExit = child.GetParentId();
+        // Windows can still list a process for a moment after its exit.
+        var isUnlisted = SpinWait.SpinUntil(() => child.GetParentId() is null, TimeSpan.FromSeconds(5));
 
         Assert.Equal(Environment.ProcessId, parentId);
-        Assert.Null(parentIdAfterExit);
+        Assert.True(isUnlisted);
     }
 
     [Fact]
