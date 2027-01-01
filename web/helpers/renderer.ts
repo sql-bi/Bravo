@@ -135,7 +135,7 @@ export module Renderer {
                     ctrlHtml = `
                         <div class="validation-container${!valid ? " invalid" : ""}">
                             <div class="validation-input">
-                                <input type="text" class="listener" value="${value}" ${struct.attributes ? struct.attributes : ""} ${struct.readonly || struct.lockedByPolicy ? "disabled" : ""} ${struct.placeholder ? ` placeholder="${struct.placeholder}"` : ""}>
+                                <input type="text" class="listener" ${struct.attributes ? struct.attributes : ""} ${struct.readonly || struct.lockedByPolicy ? "disabled" : ""} ${struct.placeholder ? ` placeholder="${struct.placeholder}"` : ""}>
                                 <div class="status icon"></div>
                             </div>
                             <div class="validation-desc">${!valid ? i18n(strings.optionInvalidValue) : ""}</div>
@@ -257,6 +257,9 @@ export module Renderer {
             toggleOptionContainer();
 
             const listener = _(`#${id} .listener`, element);
+            // The name of a table can come from a date template that somebody else made, so don't insert it as markup.
+            if (struct.type == OptionType.text)
+                (<HTMLInputElement>listener).value = value;
             
             if (!struct.readonly && ! struct.lockedByPolicy) {
                 Options.validateOption(listener, struct);

@@ -9,14 +9,22 @@ import { Utils } from '../helpers/utils';
 
 // Shows the value of a cell as text, because it can be a name from someone else's dataset. With "tooltip: true", Tabulator
 // would insert it as markup. The library's type declarations don't support a function here yet.
-export const tabulatorTextTooltip = <any>((e: MouseEvent, cell: Tabulator.CellComponent): HTMLElement | string => {
-    const value = cell.getValue();
-    if (!value) return "";
+export const tabulatorTextTooltip = <any>((e: MouseEvent, cell: Tabulator.CellComponent) => createTextTooltip(cell.getValue()));
+
+// The defaults for the columns of a table whose titles are names too.
+export const tabulatorTextColumn: Partial<Tabulator.ColumnDefinition> = {
+    titleFormatter: "plaintext",
+    tooltip: tabulatorTextTooltip,
+    headerTooltip: <any>((e: MouseEvent, column: Tabulator.ColumnComponent) => createTextTooltip(column.getDefinition().title))
+};
+
+function createTextTooltip(text: string): HTMLElement | string {
+    if (!text) return "";
 
     const element = document.createElement("div");
-    element.textContent = value;
+    element.textContent = text;
     return element;
-});
+}
 
 export interface TabulatorTreeChildrenFilterParams {
     column: string

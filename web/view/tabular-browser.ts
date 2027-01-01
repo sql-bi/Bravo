@@ -11,7 +11,7 @@ import { Dic, Utils, _, __ } from '../helpers/utils';
 import { strings } from '../model/strings';
 import { i18n } from '../model/i18n';
 import { ContextMenu } from '../helpers/contextmenu';
-import { tabulatorGetAllRows, tabulatorTreeChildrenFilter, TabulatorTreeChildrenFilterParams } from '../model/extend-tabulator';
+import { tabulatorGetAllRows, tabulatorTextTooltip, tabulatorTreeChildrenFilter, TabulatorTreeChildrenFilterParams } from '../model/extend-tabulator';
 
 
 export enum BranchType {
@@ -196,12 +196,18 @@ export class TabularBrowser extends View {
                 resizable: false,
                 headerSort: false,
                 cssClass: "column-name",
-                tooltip: true,
+                tooltip: tabulatorTextTooltip,
                 bottomCalc: this.config.selectable && this.config.showSelectionCount ? "count" : null,
                 bottomCalcFormatter: cell=> i18n(strings.tableSelectedCount, {count: this.table.getSelectedData().length}),
                 formatter: (cell) => {
                     const item = <Branch>cell.getData();
-                    return `<span class="item-type icon-type-${item.dataType}"></span>${item.name}`;
+                    const icon = document.createElement("span");
+                    icon.classList.add("item-type", `icon-type-${item.dataType}`);
+
+                    // The name can come from a date template that somebody else made, so don't insert it as markup.
+                    const content = document.createElement("span");
+                    content.append(icon, item.name);
+                    return content;
                 }
             });
 

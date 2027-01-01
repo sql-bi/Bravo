@@ -18,6 +18,7 @@ export enum AppProblem {
 
 export const accountNotFoundProblem = "https://docs.sqlbi.com/bravo/problems/power-bi/service/account-not-found";
 export const settingsReadFailedProblem = "https://docs.sqlbi.com/bravo/problems/settings/read-failed";
+export const dateTemplateFileNotFoundProblem = "https://docs.sqlbi.com/bravo/problems/manage-dates/template-file-not-found";
 export const signInRequiredProblem = "https://docs.sqlbi.com/bravo/problems/power-bi/service/sign-in-required";
 
 // The localized message for each type of problem that the API reports.
@@ -48,9 +49,13 @@ const problemMessages: Dic<strings> = {
     "https://docs.sqlbi.com/bravo/problems/links/open-failed": strings.errorLinkOpenFailed,
     "https://docs.sqlbi.com/bravo/problems/links/untrusted-site": strings.errorLinkUntrustedSite,
     "https://docs.sqlbi.com/bravo/problems/manage-dates/configuration-not-readable": strings.errorManageDatesConfigurationNotReadable,
+    "https://docs.sqlbi.com/bravo/problems/manage-dates/organization-templates-not-readable": strings.errorManageDatesOrganizationTemplatesNotReadable,
     "https://docs.sqlbi.com/bravo/problems/manage-dates/table-name-not-available": strings.errorManageDatesTableNameNotAvailable,
     "https://docs.sqlbi.com/bravo/problems/manage-dates/template-failed": strings.errorManageDateTemplateError,
-    "https://docs.sqlbi.com/bravo/problems/manage-dates/template-not-available": strings.errorManageDatesTemplateNotAvailable,
+    "https://docs.sqlbi.com/bravo/problems/manage-dates/template-name-not-unique": strings.errorManageDatesTemplateNameNotUnique,
+    "https://docs.sqlbi.com/bravo/problems/manage-dates/template-not-found": strings.errorManageDatesTemplateNotFound,
+    "https://docs.sqlbi.com/bravo/problems/manage-dates/template-not-readable": strings.errorManageDatesTemplateNotReadable,
+    "https://docs.sqlbi.com/bravo/problems/manage-dates/workspace-package-not-found": strings.errorManageDatesWorkspacePackageNotFound,
     "https://docs.sqlbi.com/bravo/problems/policies/discovery-address-read-failed": strings.errorPoliciesDiscoveryAddressReadFailed,
     "https://docs.sqlbi.com/bravo/problems/policies/invalid-discovery-address": strings.errorPoliciesInvalidDiscoveryAddress,
     "https://docs.sqlbi.com/bravo/problems/policies/read-failed": strings.errorPoliciesReadFailed,
@@ -96,6 +101,7 @@ const problemMessages: Dic<strings> = {
     "https://docs.sqlbi.com/bravo/problems/vpax/obfuscation-failed": strings.errorVpaxObfuscationError,
     "https://docs.sqlbi.com/bravo/problems/vpax/save-failed": strings.errorVpaxFileExportError,
     [accountNotFoundProblem]: strings.errorGetEnvironments,
+    [dateTemplateFileNotFoundProblem]: strings.devTemplatesNotAvailable,
     [settingsReadFailedProblem]: strings.errorSettingsReadFailed,
     [signInRequiredProblem]: strings.errorNotConnected
 };

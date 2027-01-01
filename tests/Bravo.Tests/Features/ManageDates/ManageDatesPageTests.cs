@@ -229,35 +229,6 @@ public sealed class ManageDatesPageTests : IAsyncLifetime
     });
 
     [Fact]
-    public Task CustomTemplate_CannotBeReplaced() => RunAsync(
-        async webView =>
-        {
-            const string Reason = "This report uses a custom date template, which Bravo does not support yet.";
-            await webView.WaitForModelCheckAsync(Reason);
-            Assert.True(await webView.ExistsAsync($"{PreviewButton}[disabled]"));
-            Assert.Equal("R&D <b>dates</b> (Current)", await webView.ReadDateOptionAsync("configurationindex"));
-
-            await webView.ChangeDateOptionAsync("configurationindex", "1");
-
-            Assert.Equal("Standard", await webView.ReadDateOptionAsync("configurationindex"));
-            await webView.WaitForRemovalAsync($"{Page} .model-check .message");
-            await webView.WaitForModelCheckAsync(Reason);
-            Assert.True(await webView.ExistsAsync($"{PreviewButton}[disabled]"));
-        },
-        prepare: () =>
-        {
-            SampleDateModel.ApplyTo(Model);
-            SampleDateModel.SetConfiguration(Model, """
-                {
-                  "templateUri": "file:///C:/Company.package.json",
-                  "isCustom": true,
-                  "name": "R&D <b>dates</b>",
-                  "isoCountry": "IT"
-                }
-                """);
-        });
-
-    [Fact]
     public Task UnreadableOptions_AreAnErrorThatUserCanRetry() => RunAsync(
         async webView =>
         {
@@ -636,6 +607,32 @@ public sealed class ManageDatesPageTests : IAsyncLifetime
 
             Assert.Contains(
                 "Check whether the administrator has disabled them.",
+                await webView.ReadTextAsync(ErrorPage));
+        });
+    }
+
+    /// <summary>
+    /// Some organizations want only their own templates to be used.
+    /// </summary>
+    [Fact]
+    public async Task Policy_ShowsWhyOnlyTemplatesAreMissing()
+    {
+        var policies = new ApplicationPolicies
+        {
+            BuiltInTemplatesEnabled = false,
+            CustomTemplatesOrganizationRepositoryPath = @"C:\Missing",
+        };
+        await using var fixture = await MainFormFixture.StartAsync(
+            new FakePolicyReader(policies),
+            _instanceDiscovery,
+            _engineClient);
+
+        await fixture.RunOnHomePageAsync(async webView =>
+        {
+            await webView.OpenManageDatesAsync("Sales");
+
+            Assert.Contains(
+                "Bravo cannot read the folder that contains your organization's date templates.",
                 await webView.ReadTextAsync(ErrorPage));
         });
     }

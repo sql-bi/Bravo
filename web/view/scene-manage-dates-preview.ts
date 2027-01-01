@@ -13,6 +13,7 @@ import { i18n } from '../model/i18n';
 import { strings } from '../model/strings';
 import { PBIDesktopReport } from '../model/pbi-report';
 import { AppError } from '../model/exceptions';
+import { tabulatorTextColumn } from '../model/extend-tabulator';
 import { ErrorScene } from './scene-error';
 import { LoaderScene } from './scene-loader';
 import { SuccessScene } from './scene-success';
@@ -592,8 +593,7 @@ export class ManageDatesPreviewScene extends DocScene {
             placeholder: " ", // This fixes scrollbar appearing with empty tables
             columnDefaults:{
                 maxWidth: (columnsCount > 4 ? 100 : 1000),
-                tooltip: true,
-                headerTooltip: true
+                ...tabulatorTextColumn
             },
             autoColumns: true,
             data: data

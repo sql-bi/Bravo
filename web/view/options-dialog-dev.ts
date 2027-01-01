@@ -5,13 +5,14 @@
 */
 
 import { OptionStruct, OptionType, Renderer } from '../helpers/renderer';
-import { Utils, _, __ } from '../helpers/utils';
+import { Utils, _ } from '../helpers/utils';
 import { host, logger, optionsController, telemetry } from '../main';
-import { AppError } from '../model/exceptions';
+import { AppError, dateTemplateFileNotFoundProblem } from '../model/exceptions';
 import { i18n } from '../model/i18n'; 
 import { strings } from '../model/strings';
 import { Tabulator } from 'tabulator-tables';
-import { DateConfiguration, DateTemplate, DateTemplateType } from '../model/dates';
+import { CustomDateTemplate, DateConfiguration, DateTemplateType, dateTemplateName, dateTemplateTypeName } from '../model/dates';
+import { CustomDateTemplatesResponse } from '../controllers/host';
 import { Confirm } from './confirm';
 import { DialogResponse } from './dialog';
 import { CreateTemplate, CreateTemplateResponse } from './create-template';
@@ -19,14 +20,14 @@ import { ErrorAlert } from './error-alert';
 import { Alert } from './alert';
 import { HelpDialog } from './help-dialog';
 import { help } from '../model/help';
+import { showTemplatesNotice } from './templates-notice';
 
 export class OptionsDialogDev {
- 
-    orgTemplates: DateTemplate[] = [];
-    userTemplates: DateTemplate[] = [];
 
     table: Tabulator;
     tableId: string;
+    noticeElement: HTMLElement;
+    templatesRequest: AbortController | null = null; // The request that is running, or the last one
 
     render(element: HTMLElement) {
 
@@ -48,6 +49,7 @@ export class OptionsDialogDev {
                 customHtml: ()=>`
                     <div class="templates-table">
                         <div id="${this.tableId}" class="table"></div>
+                        <div class="templates-notice option-notice" hidden></div>
                         <div class="templates-ctrl">
                             <div class="button create-template">${i18n(strings.devTemplatesCreate)}</div>
                             <div class="browse-templates link">${i18n(strings.devTemplatesBrowse)}...</div>
@@ -61,6 +63,8 @@ export class OptionsDialogDev {
         optionsStruct.forEach(struct => {
             Renderer.Options.render(struct, element, optionsController);
         });
+
+        this.noticeElement = _(".templates-notice", element);
 
         _(".create-template", element).addEventListener("click", e => {
             e.preventDefault();
@@ -81,39 +85,16 @@ export class OptionsDialogDev {
             new HelpDialog(help["templates"]);
         });
 
-        element.addLiveEventListener("click", `#${this.tableId} .remove-template`, (e, el)=>{
-            if (!this.table) return;
-            const rowElement = <HTMLElement>el.closest("[role=row]");
-            const row = this.table.getRow(rowElement);
-            const template = <DateTemplate>row.getData();
-            const dialog = new Confirm("remove-template");
-            dialog.show(i18n(strings.devTemplateRemoveConfirmation, { template: template.name }))
-                .then((response: DialogResponse) => {
-                    if (response.action == "ok") {
-                        const index = (this.userTemplates.findIndex(t => t.workspacePath == template.workspacePath || t.path == template.path));
-                        if (index >= 0) {
-                            this.userTemplates.splice(index, 1);
-                            optionsController.update("customOptions.templates", this.userTemplates);
-                        }
-                        row.delete();
-                    }
-                });
-            
+        element.addLiveEventListener("click", `#${this.tableId} .remove-template`, (e, el) => {
+            this.removeTemplate(this.getTemplate(el));
         });
 
-        element.addLiveEventListener("click", `#${this.tableId} .show-folder`, (e, el)=>{
-            if (!this.table) return;
-            const rowElement = <HTMLElement>el.closest("[role=row]");
-            const row = this.table.getRow(rowElement);
-            const template = <DateTemplate>row.getData();
-            this.openTemplateFolder(template);
+        element.addLiveEventListener("click", `#${this.tableId} .show-folder`, (e, el) => {
+            this.openTemplateFolder(this.getTemplate(el));
         });
 
-        element.addLiveEventListener("click", `#${this.tableId} .edit-template`, async (e, el)=>{
-            if (!this.table) return;
-            const rowElement = <HTMLElement>el.closest("[role=row]");
-            const row = this.table.getRow(rowElement);
-            const template = <DateTemplate>row.getData();
+        element.addLiveEventListener("click", `#${this.tableId} .edit-template`, async (e, el) => {
+            const template = this.getTemplate(el);
             el.toggleAttr("disabled", true);
 
             if (await this.editTemplate(template)) {
@@ -124,40 +105,46 @@ export class OptionsDialogDev {
         });
 
         this.initTable();
-
         this.loadTemplates();
     }
 
-    /**
-     * Get user and org templates
-     */ 
-    async loadTemplates() {
-
-        this.orgTemplates = [];
-        try {
-            this.orgTemplates = await host.getOrganizationTemplates();
-        } catch(error) {
-            try { logger.logError(error); } catch(ignore) {}
-        }
-    
-        this.userTemplates = [];
-        for (let i = 0; i < optionsController.options.customOptions.templates.length; i++) {
-            let template = optionsController.options.customOptions.templates[i];
-            try {
-                template = await host.verifyDateTemplate(template);
-            } catch(error) {
-                // Keep the template. updateData saves this list, so skipping it would delete it from the user's options.
-                try { logger.logError(error); } catch(ignore) {}
-            }
-            this.userTemplates.push(template);
-        }
-    
-        this.updateData();
+    destroy() {
+        this.templatesRequest?.abort();
+        this.table?.destroy();
+        this.table = null;
     }
 
-    /**
-     * Draw templates table
-     */ 
+    getTemplate(rowItem: HTMLElement): CustomDateTemplate {
+        return <CustomDateTemplate>this.table.getRow(<HTMLElement>rowItem.closest("[role=row]")).getData();
+    }
+
+    // Shows the templates that the host can read at once, and then the ones that take longer.
+    async loadTemplates() {
+        this.templatesRequest?.abort();
+        const request = new AbortController();
+        this.templatesRequest = request;
+
+        try {
+            const response = await host.getCustomDateTemplates(false, request.signal);
+            this.showTemplates(response);
+            if (!response.isComplete)
+                this.showTemplates(await host.getCustomDateTemplates(true, request.signal));
+        } catch (error) {
+            if (!error.requestAborted)
+                this.showError(error);
+        }
+    }
+
+    showTemplates(response: CustomDateTemplatesResponse) {
+        // The dialog was closed in the meantime.
+        if (!this.table) return;
+
+        this.table.setData(response.templates);
+        this.table.redraw();
+
+        showTemplatesNotice(this.noticeElement, response);
+    }
+
     initTable() {
 
         this.table = new Tabulator(`#${this.tableId}`, {
@@ -170,38 +157,29 @@ export class OptionsDialogDev {
                     field: "name", 
                     resizable: true,
                     title: i18n(strings.devTemplatesColName),
-                    formatter: (cell) => {
-                        const template = <DateTemplate>cell.getData();
-                        return `
-                            <span class="${!template.hasPackage && !template.hasWorkspace ? "not-available" : (template.hasWorkspace ? "icon-template-project" : (template.type == DateTemplateType.Organization ? "icon-template-org" : "icon-template-user"))}" title="${(template.hasWorkspace? template.workspacePath : ( template.hasPackage ? template.path : i18n(strings.devTemplatesNotAvailable)))}">
-                                ${template.name}
-                            </span>
-                        `;
-                    }
+                    formatter: (cell) => this.createNameElement(<CustomDateTemplate>cell.getData())
                 },
                 { 
                     field: "type", 
                     width: 100,
                     resizable: true,
                     title: i18n(strings.devTemplatesColType),
-                    formatter: (cell) => {
-                        const template = <DateTemplate>cell.getData();
-                        return i18n(strings[`devTemplatesType${template.type == DateTemplateType.User ? "User" : "Organization"}`]);
-                    }
+                    formatter: (cell) => dateTemplateTypeName((<CustomDateTemplate>cell.getData()).type)
                 },
                 { 
                     title: i18n(strings.devTemplatesColAction),
                     width: 150,
                     headerSort: false,
                     formatter: (cell) => {
-                        const template = <DateTemplate>cell.getData();
+                        const template = <CustomDateTemplate>cell.getData();
+                        const hasFolder = (template.workspacePath || template.problem?.type != dateTemplateFileNotFoundProblem);
                         return `
                             <div class="actions-ctrl">
-                                ${template.hasWorkspace ? `
+                                ${template.workspacePath ? `
                                     <span class="edit-template ctrl caption icon-edit" title="${i18n(strings.devTemplatesEditTitle)}">${i18n(strings.devTemplatesEdit)}</span>
                                 ` : ""}
                                 ${template.type == DateTemplateType.User ? `
-                                    ${template.hasWorkspace || template.hasPackage ? `
+                                    ${hasFolder ? `
                                         <span class="show-folder ctrl icon-folder-open solo" title="${i18n(strings.devShowInFolder)}"></span>
                                     ` : ""}
                                     <span class="remove-template ctrl icon-trash solo" title="${i18n(strings.devTemplatesRemove)}"></span>
@@ -220,31 +198,34 @@ export class OptionsDialogDev {
         
     }
 
-    /**
-     * Update table data
-     */ 
-    updateData() {
-        if (this.table) {
-            this.table.setData([...this.orgTemplates, ...this.userTemplates]);
-            this.table.redraw();
+    // The name and the paths come from files that somebody else may have written, so add them as text.
+    createNameElement(template: CustomDateTemplate): HTMLElement {
+        const element = document.createElement("span");
+        element.textContent = dateTemplateName(template.name);
+
+        if (template.problem) {
+            const error = AppError.InitFromProblem(template.problem);
+            element.classList.add("not-available");
+            element.title = [error.message, error.details].filter(text => text).join("\n");
+        } else {
+            const icon = (template.workspacePath ? "project" : (template.type == DateTemplateType.Organization ? "org" : "user"));
+            element.classList.add(`icon-template-${icon}`);
+            element.title = template.workspacePath ?? template.path ?? "";
         }
-        optionsController.update("customOptions.templates", this.userTemplates);
+
+        return element;
     }
 
-    /**
-     * Add template to recent list and on-screen table
-     */ 
-    addUserTemplate(template: DateTemplate) {
+    // Updates the table, and the Manage Dates pages that are open.
+    onTemplatesChanged() {
+        this.loadTemplates();
+        optionsController.trigger("customDateTemplates.change");
+    }
 
-        const existingIndex = (this.userTemplates.findIndex(t => (t.workspacePath == template.workspacePath || t.path == template.path) && t.name == template.name));
-        if (existingIndex == -1) {
-            this.userTemplates.push(template);
-        } else {
-            this.userTemplates[existingIndex] = template;
-            //const dialog = new Alert("generic");
-            //dialog.show(i18n(strings.errorTemplateAlreadyExists, { name: existingTemplate.name }));
-        }
-        this.updateData();   
+    showError(error: AppError) {
+        const alert = new ErrorAlert(error, i18n(strings.error));
+        alert.show();
+        try { logger.logError(error); } catch(ignore) {}
     }
 
     /**
@@ -260,42 +241,26 @@ export class OptionsDialogDev {
             if (template) {
 
                 this.editTemplate(template);
-                this.addUserTemplate(template);
+                this.onTemplatesChanged();
 
                 telemetry.track("Templates: Create");
             }
         })
-        .catch((error: AppError) => { 
-            
-            const alert = new ErrorAlert(error, i18n(strings.error));
-            alert.show();
-            try { logger.logError(error); } catch(ignore) {}
-        });
+        .catch((error: AppError) => this.showError(error));
     }
 
     /**
      * Edit an existing template
      */ 
-    async editTemplate(template: DateTemplate) {
-        let ok = false;
-        if (template && template.hasWorkspace){
-
-            const response = <DialogResponse>await this.showVSCodeDialog();
-            ok = (response.action == "ok");
-            if (ok)
-                host.editDateTemplate(template.workspacePath)
-                    .catch((error: AppError) => { 
-                        if (error.code == Utils.ResponseStatusCode.NotFound) {
-                            this.templateNotFound(template);
-                        } else {
-                            const alert = new ErrorAlert(error, i18n(strings.error));
-                            alert.show();
-                            try { logger.logError(error); } catch(ignore) {}
-                        }
-                    });
-            
-            telemetry.track("Templates: Edit");
+    async editTemplate(template: CustomDateTemplate) {
+        const response = <DialogResponse>await this.showVSCodeDialog();
+        const ok = (response.action == "ok");
+        if (ok) {
+            host.editDateTemplate(template.workspacePath)
+                .catch((error: AppError) => this.showError(error));
         }
+
+        telemetry.track("Templates: Edit");
 
         return ok;
     }
@@ -303,20 +268,32 @@ export class OptionsDialogDev {
     /**
      * Load an existing template
      */ 
-    browseTemplate() {
-        host.browseDateTemplate()
-            .then(template => {
-                if (template) {
-                    this.addUserTemplate(template);
-                    telemetry.track("Templates: Load");
-                }
-            })
-            .catch((error: AppError) => { 
-                        
-                const alert = new ErrorAlert(error, i18n(strings.error));
-                alert.show();
-                try { logger.logError(error); } catch(ignore) {}
-            });
+    async browseTemplate() {
+        try {
+            const template = await host.addCustomDateTemplate();
+            if (!template) return;
+
+            telemetry.track("Templates: Load");
+            this.onTemplatesChanged();
+
+        } catch (error) {
+            this.showError(error);
+        }
+    }
+
+    async removeTemplate(template: CustomDateTemplate) {
+        const dialog = new Confirm("remove-template");
+        const answer = dialog.show(i18n(strings.devTemplateRemoveConfirmation, { template: "" }));
+        // i18n removes whatever looks like a tag, so add the name as text.
+        _(".content b", dialog.element).textContent = dateTemplateName(template.name);
+        if ((<DialogResponse>await answer).action != "ok") return;
+
+        try {
+            await host.removeCustomDateTemplate(template);
+            this.onTemplatesChanged();
+        } catch (error) {
+            this.showError(error);
+        }
     }
 
     /**
@@ -339,30 +316,13 @@ export class OptionsDialogDev {
     /**
      * Open template folder
      */ 
-    openTemplateFolder(template: DateTemplate) {
-        let path = template.workspacePath;
-        if (!path) {
-            if (template.path) {
-                let components = template.path.split("\\");
-                components.pop();
-                path = components.join("\\");
-            }
+    async openTemplateFolder(template: CustomDateTemplate) {
+        try {
+            await host.openCustomDateTemplateFolder(template);
+        } catch (error) {
+            this.showError(error);
+            // The template may be gone too.
+            this.loadTemplates();
         }
-        if (path) {
-            host.fileSystemOpen(path)
-                .catch(error => {
-                    this.templateNotFound(template);
-                    try { logger.logError(AppError.InitFromError(error)); } catch(ignore) {}
-                });
-        }
-    }
-
-    templateNotFound(template: DateTemplate) {
-        const alert = new ErrorAlert(AppError.InitFromString(i18n(strings.errorPathNotFound)));
-        alert.show();
-
-        template.hasPackage = false;
-        template.hasWorkspace = false;
-        this.table.redraw(true);
     }
 }

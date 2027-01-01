@@ -18,7 +18,7 @@ import { ThemeType } from './theme';
 import { i18n } from '../model/i18n';
 import { strings } from '../model/strings';
 import { LogMessageObj } from './logger';
-import { DateConfiguration, DateOptions, DateTemplate, sanitizeTemplates, TableNameStatus } from '../model/dates';
+import { CustomDateTemplate, DateConfiguration, DateOptions, TableNameStatus } from '../model/dates';
 import { ModelChanges, SampleRow } from '../model/model-changes';
 import { CloudEnvironment } from '../model/pbi-cloud';
 import { PowerBISignin } from '../view/powerbi-signin';
@@ -137,8 +137,21 @@ export interface ExportedTable {
     textTruncated: boolean
 }
 
-// A template that comes with Bravo, and the options to apply it with. Without an ID, the host answers that the template
-// isn't available.
+// The templates that the user can choose for a report.
+export interface DateConfigurationsResponse {
+    configurations: DateConfiguration[]
+    isComplete: boolean // False if Windows is still looking for some custom templates, usually on the network
+    organizationProblem?: ProblemDetails // Set if the organization's folder can't be read
+}
+
+// The templates of the organization and of the user.
+export interface CustomDateTemplatesResponse {
+    templates: CustomDateTemplate[]
+    isComplete: boolean
+    organizationProblem?: ProblemDetails
+}
+
+// A template and the options to apply it with. Without an ID, the host answers that it can't find the template.
 export interface DateTablesRequest {
     templateId?: string
     options: DateOptions
@@ -602,9 +615,15 @@ export class Host {
     }
 
     /* Manage Dates */
-    // The options that were last applied to the report come first, if any. The others are the ones of each template.
-    getReportDateConfigurations(report: PBIDesktopReport, signal?: AbortSignal) {
-        return <Promise<DateConfiguration[]>>this.apiCall(this.getDateConfigurationsPath(report), {}, { signal }, false);
+    // The options that were last applied to the report come first, if any. The others are the ones of each template. If
+    // waitForAll is false, the host leaves out the templates that take more than a second.
+    getReportDateConfigurations(report: PBIDesktopReport, waitForAll: boolean, signal?: AbortSignal) {
+        return <Promise<DateConfigurationsResponse>>this.apiCall(this.getDateConfigurationsPath(report), { waitForAll }, { signal }, false);
+    }
+
+    // Asks the user for a template to use only on the page. Returns null if the user cancels.
+    pickDateTemplate() {
+        return <Promise<DateConfiguration | null>>this.apiCall("api/custom-date-templates/pick", {}, { method: "POST" }, false);
     }
 
     // Returns the statuses in the same order as the names.
@@ -695,30 +714,32 @@ export class Host {
         this.apiCall("api/OpenControlPanelItem", { canonicalName: "/name Microsoft.CredentialManager /page ?SelectedVault=CredmanVault" });
     }
 
-    /* Templates Development */
+    /* Date templates */
 
+    getCustomDateTemplates(waitForAll: boolean, signal?: AbortSignal) {
+        return <Promise<CustomDateTemplatesResponse>>this.apiCall("api/custom-date-templates", { waitForAll }, { signal }, false);
+    }
+
+    // Asks the user for a template and adds it to the list. Returns null if the user cancels.
+    addCustomDateTemplate() {
+        return <Promise<CustomDateTemplate | null>>this.apiCall("api/custom-date-templates", {}, { method: "POST" }, false);
+    }
+
+    removeCustomDateTemplate(template: CustomDateTemplate) {
+        return <Promise<void>>this.apiCall(`api/custom-date-templates/${template.id}`, {}, { method: "DELETE" }, false);
+    }
+
+    openCustomDateTemplateFolder(template: CustomDateTemplate) {
+        return <Promise<void>>this.apiCall(`api/custom-date-templates/${template.id}/open-folder`, {}, { method: "POST" }, false);
+    }
+
+    // The host doesn't have the next three routes yet.
     getDateConfigurations() {
         return <Promise<DateConfiguration[]>>this.apiCall("TemplateDevelopment/GetConfigurations");
     }
 
-    getOrganizationTemplates() {
-        return this.apiCall("TemplateDevelopment/GetOrganizationCustomPackages")
-            .then((templates: DateTemplate[]) => templates && sanitizeTemplates(templates));
-    }
-
-    browseDateTemplate(includeWorkspaces = true) {
-
-        return this.apiCall("TemplateDevelopment/BrowseUserCustomPackage", { includeWorkspaces: includeWorkspaces})
-            .then((template: DateTemplate) => template && sanitizeTemplates([template])[0]);
-    }
-
     createDateTemplate(request: CreateDateTemplateRequest) {
-        return this.apiCall("TemplateDevelopment/CreateWorkspace", request, { method: "POST" })
-            .then((template: DateTemplate) => template && sanitizeTemplates([template])[0]);
-    }
-
-    verifyDateTemplate(template: DateTemplate) {
-        return <Promise<DateTemplate>>this.apiCall("TemplateDevelopment/ValidateCustomPackage", template, { method: "POST" }); 
+        return <Promise<CustomDateTemplate>>this.apiCall("TemplateDevelopment/CreateWorkspace", request, { method: "POST" });
     }
 
     editDateTemplate(path: string) {

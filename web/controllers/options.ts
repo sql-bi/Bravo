@@ -7,7 +7,6 @@
 import { Dispatchable } from '../helpers/dispatchable';
 import { Dic, Utils } from '../helpers/utils';
 import { applicationInfo, host } from '../main';
-import { DateTemplate } from '../model/dates';
 import { AppError, settingsReadFailedProblem } from '../model/exceptions';
 import { I18n } from '../model/i18n';
 import { DaxLineBreakStyle } from '../model/tabular';
@@ -30,9 +29,7 @@ export interface Policies {
     telemetryEnabled?: boolean | null
     updateCheckEnabled?: boolean | null
     useSystemBrowserForAuthentication?: boolean | null
-    builtInTemplatesEnabled?: boolean | null
     customTemplatesEnabled?: boolean | null
-    customTemplatesOrganizationRepositoryPath?: string | null
 }
 
 export interface ProxyOptions {
@@ -55,7 +52,6 @@ export interface ClientOptions {
     formatting: ClientOptionsFormatting
     editor: ClientOptionsEditor
     sizes: Dic<number[]>
-    templates: DateTemplate[]
     alerts: Dic<boolean>
 }
 
@@ -218,7 +214,6 @@ export class OptionsController extends OptionsStore<Options> {
                 manageDates: [75, 25],
                 manageDatesPreview: [20, 80]
             },
-            templates: [],
             alerts: {}
         }
     };

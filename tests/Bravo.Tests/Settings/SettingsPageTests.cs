@@ -136,7 +136,7 @@ public sealed class SettingsPageTests(MainFormFixture fixture) : IClassFixture<M
     });
 
     [Fact]
-    public Task OpenTemplates_KeepsTemplatesOfUser() => UIThread.RunAsync(async () =>
+    public Task ChangeOption_KeepsTemplatesOfUser() => UIThread.RunAsync(async () =>
     {
         WriteSettings("""{ "customOptions": { "templates": [{ "name": "Fiscal calendar", "type": 0 }] } }""");
         using var window = _fixture.CreateWindow();
@@ -144,12 +144,14 @@ public sealed class SettingsPageTests(MainFormFixture fixture) : IClassFixture<M
 
         await webView.ClickAsync("#ctrl-options");
         await webView.ClickAsync("#item-dev");
-        await webView.WaitUntilAsync("document.querySelector('.templates-table .tabulator-row') !== null");
+        await webView.WaitForElementAsync(".templates-table .tabulator-row");
+        await webView.ClickAsync("#customtemplatesenabled .listener");
         await webView.WaitForSaveAsync();
 
         var settings = JsonNode.Parse(File.ReadAllText(_fixture.SettingsPath))!;
         var templates = settings["customOptions"]!["templates"]!.AsArray();
         Assert.Equal("Fiscal calendar", (string?)Assert.Single(templates)?["name"]);
+        Assert.False((bool?)settings["customTemplatesEnabled"]);
     });
 
     /// <summary>

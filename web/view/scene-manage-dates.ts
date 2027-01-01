@@ -11,6 +11,7 @@ import { host, logger, optionsController, telemetry } from '../main';
 import { DateConfiguration, DateOptions, TableNameStatus, isSameTableName } from '../model/dates';
 import { Doc } from '../model/doc';
 import { AppError } from '../model/exceptions';
+import { tabulatorTextColumn } from '../model/extend-tabulator';
 import { i18n } from '../model/i18n';
 import { PBIDesktopReport } from '../model/pbi-report';
 import { strings } from '../model/strings';
@@ -27,11 +28,15 @@ import { PageType } from '../controllers/page';
 import { ManageDatesScenePane } from './scene-manage-dates-pane';
 import Split, { SplitObject } from "split.js";
 import { Tabulator } from 'tabulator-tables';
-import { DateTablesRequest } from '../controllers/host';
+import { DateConfigurationsResponse, DateTablesRequest } from '../controllers/host';
 import { SampleRow } from '../model/model-changes';
+import { TemplatesState } from './templates-notice';
 
 export const TableNameOptions = ["dateTableName", "dateReferenceTableName", "holidaysTableName", "holidaysDefinitionTableName"] as const;
 export type TableNameOption = typeof TableNameOptions[number];
+
+// Raised when the user turns custom templates on or off, or changes the list.
+const TEMPLATE_EVENTS = ["customTemplatesEnabled.change", "customDateTemplates.change"];
 
 export interface ManageDatesConfig extends DateOptions {
     configurationIndex: number // The template that the user has chosen, in the list of the configurations
@@ -49,12 +54,14 @@ export class ManageDatesScene extends DocScene {
     loadedConfiguration: string; // The first one as the report returned it, because the panes change its options
     previewButton: HTMLElement;
     panes: ManageDatesScenePane[] = [];
+    calendarPane: ManageDatesSceneCalendar;
     scheduledUpdateTimeout: number;
     sampleDataTable: Tabulator;
     sampleDataSplit: SplitObject;
     toggleSampleDataButton: HTMLElement;
     configurationsRequest: AbortController | null = null; // The request that is running, or the last one
     modelCheck: AbortController | null = null; // The check that is running, or the last one
+    templatesState: TemplatesState = { isComplete: true };
     
     constructor(id: string, container: HTMLElement, doc: Doc, type: PageType) {
         super(id, container, [doc.name, i18n(strings.ManageDates)], doc, type, true); 
@@ -134,7 +141,9 @@ export class ManageDatesScene extends DocScene {
                 loader.remove();
 
                 const dateConfigurations = this.dateConfigurations;
-                let calendarPane = new ManageDatesSceneCalendar(this.config, this.doc, dateConfigurations);
+                const calendarPane = new ManageDatesSceneCalendar(this.config, this.doc, dateConfigurations);
+                calendarPane.templatesState = this.templatesState;
+                this.calendarPane = calendarPane;
                 this.panes.push(calendarPane);
                 let intervalPane = new ManageDatesSceneInterval(this.config, this.doc, dateConfigurations);
                 this.panes.push(intervalPane);
@@ -197,22 +206,99 @@ export class ManageDatesScene extends DocScene {
     }
 
     async loadDateConfigurations() {
-        // A synchronization can come before the answer to the previous request.
+        const { signal } = this.createConfigurationsRequest();
+
+        let response = await host.getReportDateConfigurations(this.report, false, signal);
+        // If the only templates are on a slow network, there's nothing to show in the meantime.
+        if (!response.configurations.length && !response.isComplete)
+            response = await host.getReportDateConfigurations(this.report, true, signal);
+        if (!response.configurations.length)
+            throw (response.organizationProblem ?
+                AppError.InitFromProblem(response.organizationProblem) :
+                AppError.InitFromString(i18n(strings.errorManageDateNoTemplates)));
+        if (this.destroyed) return;
+
+        this.setDateConfigurations(response.configurations, response);
+        // If the report already has options, they come first.
+        this.loadedConfiguration = JSON.stringify(response.configurations[0]);
+        this.config.options = {
+            ...response.configurations[0].options,
+            configurationIndex: 0
+        };
+
+        if (!response.isComplete)
+            this.updateTemplates(true);
+    }
+
+    // Updates the list of the templates, and keeps what the user has chosen.
+    async updateTemplates(waitForAll = false) {
+        if (this.doc.orphan) return;
+
+        const { signal } = this.createConfigurationsRequest();
+        try {
+            const response = await host.getReportDateConfigurations(this.report, waitForAll, signal);
+            if (this.destroyed || !this.menu) return;
+
+            const chosenConfiguration = this.dateConfiguration;
+            const configurations = this.mergeDateConfigurations(response);
+            if (!configurations.includes(chosenConfiguration)) {
+                this.update();
+                return;
+            }
+
+            this.setDateConfigurations(configurations, response);
+            this.config.options.configurationIndex = configurations.indexOf(chosenConfiguration);
+            this.calendarPane.update();
+
+            // The template that was missing may be in the list now.
+            if (!_(".status-incompatible", this.modelCheckElement).empty) {
+                this.scheduleLoadSampleData();
+                this.loadSampleData();
+            }
+
+            if (!response.isComplete && !waitForAll)
+                this.updateTemplates(true);
+
+        } catch (error) {
+            // The page still works with the templates that it has.
+            if (!error.requestAborted)
+                try { logger.logError(error); } catch(ignore) {}
+        }
+    }
+
+    // Combines the templates of a response with the ones that the page already has, which hold what the user has changed.
+    mergeDateConfigurations(response: DateConfigurationsResponse): DateConfiguration[] {
+        const configurations = response.configurations.map(configuration => {
+            const knownConfiguration = this.dateConfigurations.find(({ templateId }) => templateId === configuration.templateId);
+            // The user may have picked the template for this page before adding it to the list.
+            return (knownConfiguration ? Object.assign(knownConfiguration, { templateType: configuration.templateType }) : configuration);
+        });
+
+        // The host doesn't list the templates that the user has picked only for this page. Until it has read all the
+        // files, it can also leave out a template that still exists.
+        const canUsePicked = optionsController.getOption("customTemplatesEnabled");
+        const isPicked = ({ isCustom, isCurrent, templateType }: DateConfiguration) => (isCustom && !isCurrent && !templateType);
+        const otherConfigurations = this.dateConfigurations
+            .filter(configuration => !configurations.includes(configuration))
+            .filter(configuration => isPicked(configuration) ? canUsePicked : !response.isComplete);
+
+        return [...configurations, ...otherConfigurations];
+    }
+
+    setDateConfigurations(configurations: DateConfiguration[], templatesState: TemplatesState) {
+        this.dateConfigurations = configurations;
+        this.templatesState = templatesState;
+        this.panes.forEach(pane => pane.dateConfigurations = configurations);
+        if (this.calendarPane)
+            this.calendarPane.templatesState = templatesState;
+    }
+
+    // Cancels the previous request, because a synchronization can come before its answer.
+    createConfigurationsRequest(): AbortController {
         this.configurationsRequest?.abort();
         this.configurationsRequest = this.doc.createAbortController();
 
-        const dateConfigurations = await host.getReportDateConfigurations(this.report, this.configurationsRequest.signal);
-        if (!dateConfigurations.length)
-            throw AppError.InitFromString(i18n(strings.errorManageDateNoTemplates));
-        if (this.destroyed) return;
-
-        // If the report already has options, they come first.
-        this.dateConfigurations = dateConfigurations;
-        this.loadedConfiguration = JSON.stringify(dateConfigurations[0]);
-        this.config.options = {
-            ...dateConfigurations[0].options,
-            configurationIndex: 0
-        };
+        return this.configurationsRequest;
     }
 
     // Shows some rows of the date table and whether the options can be applied. Only the last call counts.
@@ -275,8 +361,7 @@ export class ManageDatesScene extends DocScene {
             placeholder: " ", // This fixes scrollbar appearing with empty tables
             columnDefaults:{
                 maxWidth: 100,
-                tooltip: true,
-                headerTooltip: true
+                ...tabulatorTextColumn
             },
             autoColumns: true,
             data: data
@@ -319,6 +404,8 @@ export class ManageDatesScene extends DocScene {
         this.config.on("availability.change", (changedOptions: any)=>{
             this.updateAvailableFeatures();
         });
+
+        optionsController.on(TEMPLATE_EVENTS, () => this.updateTemplates(), this.id);
 
         this.previewButton.addEventListener("click", e => {
             e.preventDefault();
@@ -376,10 +463,7 @@ export class ManageDatesScene extends DocScene {
                 if (this.destroyed) return;
 
                 this.updateAvailableFeatures();
-                this.panes.forEach(pane => {
-                    pane.dateConfigurations = this.dateConfigurations;
-                    pane.update();
-                });
+                this.panes.forEach(pane => pane.update());
             }
             this.loadSampleData();
 
@@ -392,8 +476,8 @@ export class ManageDatesScene extends DocScene {
     // Power BI Desktop can accept the changes just before the user cancels them. The preview is then out of date.
     async syncIfReportHasChanged(previewScene: ManageDatesPreviewScene) {
         try {
-            const [configuration] = await host.getReportDateConfigurations(this.report, this.doc.createAbortController().signal);
-            if (this.destroyed || JSON.stringify(configuration) == this.loadedConfiguration) return;
+            const { configurations } = await host.getReportDateConfigurations(this.report, false, this.doc.createAbortController().signal);
+            if (this.destroyed || JSON.stringify(configurations[0]) == this.loadedConfiguration) return;
 
             this.doc.updateCount++;
             this.trigger("sync");
@@ -448,6 +532,7 @@ export class ManageDatesScene extends DocScene {
     }
 
     destroy() {
+        TEMPLATE_EVENTS.forEach(event => optionsController.off(event, this.id));
         this.configurationsRequest?.abort();
         this.cancelModelCheck();
         this.clearSampleData();

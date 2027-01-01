@@ -52,6 +52,7 @@ export class OptionsDialog extends Dialog {
             "dev": {
                 name: i18n(strings.optionsDialogDevMenu),  
                 onRender: element => { devPane.render(element) },
+                onDestroy: () => { devPane.destroy() }
             },  
             "about": {
                 name: i18n(strings.optionsDialogAboutMenu), 
