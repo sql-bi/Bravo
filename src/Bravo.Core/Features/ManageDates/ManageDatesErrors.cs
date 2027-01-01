@@ -11,10 +11,10 @@ internal static class ManageDatesErrors
         new("manage-dates/table-name-not-available", "Bravo can't create tables with the chosen names.");
 
     /// <summary>
-    /// Gets the error for a template that a user or an organization made.
+    /// Gets the error for a template in the user's list whose file is gone.
     /// </summary>
-    public static Error TemplateNotAvailable { get; } =
-        new("manage-dates/template-not-available", "Bravo doesn't support custom templates yet.");
+    public static Error TemplateFileNotFound { get; } =
+        new("manage-dates/template-file-not-found", "The file of the date template no longer exists.");
 
     /// <summary>
     /// Creates the error for a model whose stored options aren't valid, for example because somebody edited them.
@@ -27,8 +27,57 @@ internal static class ManageDatesErrors
             exception);
     }
 
+    public static Error OrganizationTemplatesNotReadable(Exception exception)
+    {
+        return new(
+            "manage-dates/organization-templates-not-readable",
+            "Bravo can't read the folder of the organization's date templates.",
+            exception);
+    }
+
     public static Error TemplateFailed(Exception exception)
     {
         return new("manage-dates/template-failed", "Bravo can't apply the date template.", exception);
+    }
+
+    /// <summary>
+    /// Creates the error for a report whose template has moved, when several templates in the lists have its name.
+    /// </summary>
+    public static Error TemplateNameNotUnique(string name)
+    {
+        return new("manage-dates/template-name-not-unique", "Several date templates have the same name.")
+        {
+            Detail = $"Template: {name}",
+        };
+    }
+
+    /// <summary>
+    /// Creates the error for a template that is neither at its path nor in the lists.
+    /// </summary>
+    public static Error TemplateNotFound(string? name)
+    {
+        return new("manage-dates/template-not-found", "Bravo can't find the date template.")
+        {
+            Detail = name is null ? null : $"Template: {name}",
+        };
+    }
+
+    /// <summary>
+    /// Creates the error for a file that isn't a date template, is damaged or can't be opened.
+    /// </summary>
+    public static Error TemplateNotReadable(Exception exception)
+    {
+        return new("manage-dates/template-not-readable", "Bravo can't read the date template.", exception);
+    }
+
+    /// <summary>
+    /// Creates the error for a workspace without a package, or with several and none that has its name.
+    /// </summary>
+    public static Error WorkspacePackageNotFound(string folder)
+    {
+        return new("manage-dates/workspace-package-not-found", "Bravo can't tell which package the workspace builds.")
+        {
+            Detail = folder,
+        };
     }
 }

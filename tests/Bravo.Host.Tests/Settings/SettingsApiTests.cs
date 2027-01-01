@@ -113,6 +113,31 @@ public sealed class SettingsApiTests : IAsyncLifetime
         Assert.Equal("The settings file can't be opened.", (string?)problem["title"]);
     }
 
+    /// <summary>
+    /// The list of the user's date templates is among the page's options in the file, where Bravo 1.x saved it. If the
+    /// page could change it, it could make Bravo read any file.
+    /// </summary>
+    [Fact]
+    public async Task SaveSettings_KeepsDateTemplatesThatPageDoesNotKnow()
+    {
+        const string Templates = """[{"type":0,"path":"C:\\Templates\\Sales.package.json","name":"Sales"}]""";
+        File.WriteAllText(
+            _fixture.SettingsPath,
+            $$"""{ "customOptions": { "locale": "de", "templates": {{Templates}} } }""");
+
+        var response = await GetSettingsAsync();
+
+        AssertJson("""{ "locale": "de" }""", response["settings"]!["customOptions"]);
+
+        var settings = JsonNode.Parse(CustomSettings)!;
+        settings["customOptions"]!["templates"] = new JsonArray("Something else");
+        await SaveSettingsAsync(settings.ToJsonString());
+
+        var file = JsonNode.Parse(File.ReadAllText(_fixture.SettingsPath))!;
+        Assert.Equal("it", (string?)file["customOptions"]!["locale"]);
+        Assert.Equal(Templates, file["customOptions"]!["templates"]!.ToJsonString());
+    }
+
     [Fact]
     public async Task SaveSettings_ReturnsProblemWhenFileCannotBeReplaced()
     {

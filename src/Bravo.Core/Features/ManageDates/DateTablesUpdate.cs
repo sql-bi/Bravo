@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.Json;
 using System.Threading;
 using Dax.Template;
 using Dax.Template.Constants;
@@ -124,7 +123,8 @@ internal sealed class DateTablesUpdate(DateTemplate template, DateConfiguration 
     /// </summary>
     private static bool CanUseTableNames(Model model, TemplateConfiguration template, bool hasCalendar)
     {
-        var entries = template.Templates!;
+        // The measures create no table, whatever the template says.
+        var entries = template.Templates!.Where(entry => !entry.IsMeasures);
         var newNames = GetTableNames(entries.Where(entry => entry.IsEnabled));
         var names = hasCalendar ? newNames : GetTableNames(entries);
 
@@ -143,14 +143,15 @@ internal sealed class DateTablesUpdate(DateTemplate template, DateConfiguration 
     {
         try
         {
-            var current = DateConfigurationProperty.Read(model);
-            // Another template would delete what the custom one has created, and Bravo couldn't bring it back.
-            if (current is { IsCustom: true })
+            // Somebody can edit the options of the model while the page is open.
+            var stored = StoredDateConfiguration.Read(model);
+            if (!stored.IsSuccess)
             {
-                return ManageDatesErrors.TemplateNotAvailable;
+                return stored.Error;
             }
 
-            var configuration = current is null ? _configuration : _configuration.WithHiddenOptions(current);
+            var current = stored.Value.Configuration;
+            var configuration = _configuration.WithHiddenOptions(current, _template.Configuration);
             var engine = _template.CreateEngine(configuration);
 
             // The page checks the names too, but the user can ask for a preview before it has finished, and the model
@@ -158,11 +159,6 @@ internal sealed class DateTablesUpdate(DateTemplate template, DateConfiguration 
             return CanUseTableNames(model, engine.Configuration, hasCalendar: current is not null)
                 ? run(engine, configuration)
                 : ManageDatesErrors.TableNameNotAvailable;
-        }
-        // Somebody can edit the options of the model while the page is open.
-        catch (JsonException exception)
-        {
-            return ManageDatesErrors.ConfigurationNotReadable(exception);
         }
         // The library doesn't document the exceptions that it throws.
         catch (Exception exception) when (exception is not OperationCanceledException)

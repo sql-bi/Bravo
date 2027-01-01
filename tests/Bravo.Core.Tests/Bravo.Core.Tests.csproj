@@ -26,11 +26,13 @@
     <Compile Include="..\Shared\FakeServiceHandler.cs" Link="Shared\FakeServiceHandler.cs" />
     <Compile Include="..\Shared\FakeTableReader.cs" Link="Shared\FakeTableReader.cs" />
     <Compile Include="..\Shared\SampleDateModel.cs" Link="Shared\SampleDateModel.cs" />
+    <Compile Include="..\Shared\SampleDateTemplate.cs" Link="Shared\SampleDateTemplate.cs" />
     <Compile Include="..\Shared\SampleDaxModel.cs" Link="Shared\SampleDaxModel.cs" />
     <Compile Include="..\Shared\SampleSemanticModel.cs" Link="Shared\SampleSemanticModel.cs" />
     <Compile Include="..\Shared\SampleTable.cs" Link="Shared\SampleTable.cs" />
     <Compile Include="..\Shared\SampleVpaxFile.cs" Link="Shared\SampleVpaxFile.cs" />
     <Compile Include="..\Shared\SavedWorkbook.cs" Link="Shared\SavedWorkbook.cs" />
+    <Compile Include="..\Shared\SlowFile.cs" Link="Shared\SlowFile.cs" />
     <Compile Include="..\Shared\TemporaryFolder.cs" Link="Shared\TemporaryFolder.cs" />
     <Compile Include="..\Shared\TestDataFolder.cs" Link="Shared\TestDataFolder.cs" />
     <Compile Include="..\Shared\TomDatabaseExtensions.cs" Link="Shared\TomDatabaseExtensions.cs" />

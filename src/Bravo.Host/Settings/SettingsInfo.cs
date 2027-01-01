@@ -24,7 +24,7 @@ internal sealed record SettingsInfo(
             new ProxyInfo(settings.Proxy),
             settings.UseSystemBrowserForAuthentication,
             settings.CustomTemplatesEnabled,
-            settings.CustomOptions)
+            settings.WithDateTemplates(null).CustomOptions)
     {
     }
 

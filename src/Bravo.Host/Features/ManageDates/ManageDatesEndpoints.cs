@@ -6,6 +6,7 @@ using Bravo.Core.Features.ManageDates;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Host.Diagnostics;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 
@@ -23,6 +24,7 @@ internal static class ManageDatesEndpoints
         configurations.MapPost("/check-table-names", CheckTableNamesAsync);
         configurations.MapPost("/preview", PreviewAsync);
         configurations.MapPost("/sample", GetSampleAsync);
+        endpoints.MapCustomDateTemplateEndpoints();
     }
 
     /// <summary>
@@ -32,11 +34,11 @@ internal static class ManageDatesEndpoints
     private static async Task<Results<NoContent, ProblemHttpResult>> ApplyAsync(
         string reportId,
         DateTablesRequest request,
-        DateTemplates templates,
+        DateTemplateProvider templateProvider,
         DesktopReportProvider reportProvider,
         CancellationToken cancellationToken)
     {
-        var update = request.CreateUpdate(templates);
+        var update = await request.CreateUpdateAsync(templateProvider, cancellationToken);
         if (!update.IsSuccess)
         {
             return update.Error.ToBadRequest();
@@ -53,17 +55,26 @@ internal static class ManageDatesEndpoints
     /// <summary>
     /// Returns the templates that the user can choose. If the report already has date tables, their options come first.
     /// </summary>
-    private static async Task<Results<Ok<DateConfigurationInfo[]>, ProblemHttpResult>> GetConfigurationsAsync(
+    private static async Task<Results<Ok<DateConfigurationsResponse>, ProblemHttpResult>> GetConfigurationsAsync(
         string reportId,
-        DateTemplates templates,
+        [AsParameters] DateTemplatesQuery query,
+        DateTemplateProvider templateProvider,
         DesktopReportProvider reportProvider,
         CancellationToken cancellationToken)
     {
-        var result = await reportProvider.ReadModelAsync(reportId, templates.GetConfigurations, cancellationToken);
+        var stored = await reportProvider.ReadModelAsync(reportId, StoredDateConfiguration.Read, cancellationToken);
+        if (!stored.IsSuccess)
+        {
+            return stored.Error.ToBadRequest();
+        }
 
-        return result.ToHttpResult(configurations => configurations
-            .Select(configuration => new DateConfigurationInfo(configuration, templates.Find(configuration)))
-            .ToArray());
+        // Don't keep the connection to the report open while Windows looks for the files.
+        var choices = await templateProvider.GetChoicesAsync(
+            stored.Value.Configuration,
+            query.Timeout,
+            cancellationToken);
+
+        return TypedResults.Ok(new DateConfigurationsResponse(choices));
     }
 
     /// <summary>
@@ -89,11 +100,11 @@ internal static class ManageDatesEndpoints
     private static async Task<Results<Ok<ModelChangesInfo>, ProblemHttpResult>> PreviewAsync(
         string reportId,
         DateTablesRequest request,
-        DateTemplates templates,
+        DateTemplateProvider templateProvider,
         DesktopReportProvider reportProvider,
         CancellationToken cancellationToken)
     {
-        var update = request.CreateUpdate(templates);
+        var update = await request.CreateUpdateAsync(templateProvider, cancellationToken);
         if (!update.IsSuccess)
         {
             return update.Error.ToBadRequest();
@@ -114,11 +125,11 @@ internal static class ManageDatesEndpoints
     private static async Task<Results<Ok<IReadOnlyList<object>>, ProblemHttpResult>> GetSampleAsync(
         string reportId,
         DateTablesRequest request,
-        DateTemplates templates,
+        DateTemplateProvider templateProvider,
         DesktopReportProvider reportProvider,
         CancellationToken cancellationToken)
     {
-        var update = request.CreateUpdate(templates);
+        var update = await request.CreateUpdateAsync(templateProvider, cancellationToken);
         if (!update.IsSuccess)
         {
             return update.Error.ToBadRequest();

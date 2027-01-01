@@ -56,6 +56,22 @@ internal sealed class UserSettingsFile
         }
     }
 
+    /// <summary>
+    /// Changes some of the settings and keeps the others as they are in the file. Returns an error if the file can't be
+    /// opened, because saving could overwrite valid settings.
+    /// </summary>
+    public Result Update(Func<UserSettings, UserSettings> update)
+    {
+        lock (_lock)
+        {
+            var result = Read();
+
+            return result.Error?.Code == UserSettingsErrors.ReadFailedCode
+                ? result.Error
+                : Save(update(result.Settings));
+        }
+    }
+
     public Result Save(UserSettings settings)
     {
         var json = UserSettingsSerializer.Serialize(settings);

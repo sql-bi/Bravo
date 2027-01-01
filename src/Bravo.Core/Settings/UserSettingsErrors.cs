@@ -8,6 +8,8 @@ namespace Bravo.Core.Settings;
 
 internal static class UserSettingsErrors
 {
+    public const string ReadFailedCode = "settings/read-failed";
+
     public static Error InvalidFile(JsonException exception)
     {
         return new("settings/invalid-file", "The settings file isn't valid.", exception);
@@ -28,7 +30,7 @@ internal static class UserSettingsErrors
     /// </summary>
     public static Error ReadFailed(Exception exception)
     {
-        return new("settings/read-failed", "The settings file can't be opened.", exception);
+        return new(ReadFailedCode, "The settings file can't be opened.", exception);
     }
 
     public static Error SaveFailed(Exception exception)

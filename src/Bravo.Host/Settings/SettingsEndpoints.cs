@@ -38,6 +38,10 @@ internal static class SettingsEndpoints
         SettingsInfo settings,
         UserSettingsFile settingsFile)
     {
-        return settingsFile.Save(settings.ToUserSettings()).ToHttpResult();
+        var newSettings = settings.ToUserSettings();
+
+        return settingsFile
+            .Update(current => newSettings.WithDateTemplates(current.DateTemplates))
+            .ToHttpResult();
     }
 }

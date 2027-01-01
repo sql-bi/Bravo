@@ -1,20 +1,25 @@
-﻿using Bravo.Core;
+﻿using System.Threading;
+using System.Threading.Tasks;
+using Bravo.Core;
 using Bravo.Core.Features.ManageDates;
 
 namespace Bravo.Host.Features.ManageDates;
 
 /// <summary>
-/// Represents a template and the options to apply it with. The template has no ID if it doesn't come with Bravo.
+/// Represents a template and the options to apply it with.
 /// </summary>
 internal sealed record DateTablesRequest(DateOptionsInfo Options, string? TemplateId = null)
 {
-    public Result<DateTablesUpdate> CreateUpdate(DateTemplates templates)
+    public async Task<Result<DateTablesUpdate>> CreateUpdateAsync(
+        DateTemplateProvider templateProvider,
+        CancellationToken cancellationToken)
     {
-        if (templates.Find(TemplateId) is not { } template)
+        var template = await templateProvider.FindAsync(TemplateId, cancellationToken);
+        if (!template.IsSuccess)
         {
-            return ManageDatesErrors.TemplateNotAvailable;
+            return template.Error;
         }
 
-        return new DateTablesUpdate(template, Options.ToDateConfiguration(template));
+        return new DateTablesUpdate(template.Value, Options.ToDateConfiguration(template.Value));
     }
 }

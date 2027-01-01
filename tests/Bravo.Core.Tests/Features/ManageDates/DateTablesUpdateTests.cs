@@ -1,10 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading;
 using Bravo.Core.Features.ManageDates;
-using Bravo.Core.Policies;
 using Bravo.Tests.Shared;
 using Dax.Template.Enums;
 using Dax.Template.Model;
@@ -14,15 +14,21 @@ using Model = Microsoft.AnalysisServices.Tabular.Model;
 
 namespace Bravo.Core.Tests.Features.ManageDates;
 
-public sealed class DateTablesUpdateTests
+public sealed class DateTablesUpdateTests : IDisposable
 {
-    private static readonly DateTemplates s_templates = new(ApplicationPolicies.None);
+    private static readonly DateTemplateProvider s_templateProvider = SampleDateTemplate.CreateProvider();
 
+    private readonly TemporaryFolder _folder = new();
     private readonly Model _model = SampleVpaxFile.CreateDatabase().CreateTrackedModel();
 
     public DateTablesUpdateTests()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "The library can only load templates from Windows paths.");
+    }
+
+    public void Dispose()
+    {
+        _folder.Dispose();
     }
 
     [Fact]
@@ -103,7 +109,7 @@ public sealed class DateTablesUpdateTests
     }
 
     [Theory]
-    [InlineData(nameof(DateScanMode.Combined), 3)]
+    [InlineData(nameof(DateScanMode.Custom), 3)]
     [InlineData(nameof(DateScanMode.Full), 127)]
     [InlineData(nameof(DateScanMode.ActiveRelationships), 2)]
     public void Apply_KeepsCombinedScanUntilUserChoosesAnother(string mode, int expectedScan)
@@ -240,7 +246,7 @@ public sealed class DateTablesUpdateTests
     {
         var changes = Preview("Config-01", configuration => configuration with
         {
-            Defaults = s_templates.Find("Config-07")!.Configuration.Defaults,
+            Defaults = FindTemplate("Config-07").Configuration.Defaults,
         });
 
         Assert.DoesNotContain("__WeeklyType", GetTable(changes, "DateAutoTemplate").Expression);
@@ -412,20 +418,62 @@ public sealed class DateTablesUpdateTests
         Assert.Contains("DateAutoTemplate", GetExpression("Holidays"));
     }
 
+    /// <summary>
+    /// Bravo 1.x finds the template again through the address, and shows the name.
+    /// </summary>
     [Fact]
-    public void Apply_LeavesCustomTemplateAsItIs()
+    public void Apply_StoresAddressOfCustomTemplate()
     {
-        SampleDateModel.ApplyTo(_model);
-        SampleDateModel.SetOption(_model, "isCustom", true);
-        var update = CreateUpdate("Config-01");
+        var path = SampleDateTemplate.SavePackage(_folder.Path, "R&D dates", "Config-07");
 
-        Assert.Equal(ManageDatesErrors.TemplateNotAvailable, update.Apply(_model, CancellationToken.None).Error);
-        Assert.Equal(ManageDatesErrors.TemplateNotAvailable, update.Preview(_model, CancellationToken.None).Error);
-        Assert.Equal(
-            ManageDatesErrors.TemplateNotAvailable,
-            update.PreviewTables(_model, CancellationToken.None).Error);
-        Assert.True(_model.Tables.Contains("Holidays"));
-        Assert.True(DateConfigurationProperty.Read(_model)!.IsCustom);
+        var result = CreateUpdate(LoadPackage(path)).Apply(_model, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var current = DateConfigurationProperty.Read(_model)!;
+        Assert.True(current.IsCustom);
+        Assert.Equal("R&D dates", current.Name);
+        Assert.Equal(new Uri(path).AbsoluteUri, current.TemplateUri);
+        Assert.Equal(path, current.TemplatePath);
+    }
+
+    /// <summary>
+    /// Bravo 1.x does the same. The author changes the package between the two updates.
+    /// </summary>
+    [Theory]
+    [InlineData(true, "12", "Old")]
+    [InlineData(false, "13", "New")]
+    public void Apply_UsesStoredVariablesIfTemplateIsSame(
+        bool isSameTemplate,
+        string expectedMonths,
+        string expectedName)
+    {
+        var path = SavePackage("Old", "12");
+        CreateUpdate(LoadPackage(path)).Apply(_model, CancellationToken.None);
+        var newPath = SavePackage("New", "13");
+        if (isSameTemplate)
+        {
+            File.Move(newPath, path, overwrite: true);
+            newPath = path;
+        }
+
+        // The page doesn't know this variable, so it doesn't send it.
+        var update = CreateUpdate(LoadPackage(newPath), configuration => configuration with
+        {
+            Defaults = new DateDefaults(),
+        });
+        update.Apply(_model, CancellationToken.None);
+
+        Assert.Contains($"VAR __MonthsInYear = {expectedMonths}", GetExpression("DateAutoTemplate"));
+        Assert.Equal(expectedName, DateConfigurationProperty.Read(_model)!.Name);
+
+        string SavePackage(string name, string months)
+        {
+            return SampleDateTemplate.SavePackage(
+                _folder.Path,
+                name,
+                "Config-03",
+                configuration => configuration["DefaultVariables"]!["__MonthsInYear"] = months);
+        }
     }
 
     /// <summary>
@@ -488,6 +536,90 @@ public sealed class DateTablesUpdateTests
         Assert.Same(rows, update.GetDateTableRows(changes));
     }
 
+    /// <summary>
+    /// The range belongs to the template, so it stays only as long as the user keeps the template.
+    /// </summary>
+    [Fact]
+    public void Apply_KeepsFixedRangeOfCustomTemplate()
+    {
+        var path = SampleDateTemplate.SavePackage(_folder.Path, "Fixed range", configure: configuration =>
+        {
+            configuration["AutoScan"] = "Disabled";
+            configuration["FirstYearMin"] = 2015;
+            configuration["LastYearMax"] = 2030;
+        });
+        var template = LoadPackage(path);
+
+        // Once for a new report, and once for the same report.
+        for (var i = 0; i < 2; i++)
+        {
+            var configuration = DateConfigurationProperty.Read(_model) ?? template.Configuration;
+            CreateUpdate(template, _ => configuration.WithScan(configuration.ScanMode, []))
+                .Apply(_model, CancellationToken.None);
+
+            Assert.Contains("VAR __FirstYear = 2015", GetExpression("DateAutoTemplate"));
+            Assert.Contains("VAR __LastYear = 2030", GetExpression("DateAutoTemplate"));
+            Assert.Equal(AutoScanEnum.Disabled, DateConfigurationProperty.Read(_model)!.AutoScan);
+        }
+
+        var scanMode = DateConfigurationProperty.Read(_model)!.ScanMode;
+        CreateUpdate("Config-01", configuration => configuration.WithScan(scanMode, []))
+            .Apply(_model, CancellationToken.None);
+
+        Assert.Contains("'Sales'[Order Date]", GetExpression("DateAutoTemplate"));
+    }
+
+    /// <summary>
+    /// The page has no switch for the calendar, so it's always on. Bravo 1.x does the same.
+    /// </summary>
+    [Fact]
+    public void Apply_CreatesCalendarEvenIfTemplateTurnsItOff()
+    {
+        var path = SampleDateTemplate.SavePackage(_folder.Path, "Off", configure: configuration =>
+            FindEntry(configuration, "CustomDateTable")["IsEnabled"] = false);
+
+        Assert.True(CreateUpdate(LoadPackage(path)).Apply(_model, CancellationToken.None).IsSuccess);
+
+        Assert.True(_model.Tables.Contains("DateAutoTemplate"));
+    }
+
+    /// <summary>
+    /// The page doesn't offer holidays for this template. Bravo 1.x refused it.
+    /// </summary>
+    [Fact]
+    public void Apply_CreatesNoHolidaysTableIfTemplateLacksRules()
+    {
+        var path = SampleDateTemplate.SavePackage(_folder.Path, "Incomplete", configure: configuration =>
+            configuration["Templates"]!.AsArray().Remove(FindEntry(configuration, "HolidaysDefinitionTable")));
+        var template = LoadPackage(path);
+
+        Assert.False(template.Configuration.HolidaysAvailable);
+        Assert.True(CreateUpdate(template).Apply(_model, CancellationToken.None).IsSuccess);
+
+        Assert.True(_model.Tables.Contains("DateAutoTemplate"));
+        Assert.False(_model.Tables.Contains("Holidays"));
+    }
+
+    [Fact]
+    public void Apply_CreatesOnlyMeasuresIfTemplateHasNoDates()
+    {
+        _model.Tables.Add(CreateCalculatedTable("Date"));
+        var path = SampleDateTemplate.SavePackage(_folder.Path, "Measures", configure: configuration =>
+        {
+            var measures = configuration["Templates"]!.AsArray().Last()!.DeepClone();
+            configuration["Templates"] = new JsonArray(measures);
+        });
+        var template = LoadPackage(path);
+
+        Assert.Equal("Date", template.Configuration.DateTableName);
+        Assert.Equal("DateAutoTemplate", template.Configuration.DateReferenceTableName);
+        // The measures of this template look for a date table that Bravo has made.
+        var error = CreateUpdate(template).Apply(_model, CancellationToken.None).Error;
+        Assert.Equal("manage-dates/template-failed", error?.Code);
+        Assert.Contains("No target tables found", error?.Detail);
+        Assert.False(_model.Tables.Contains("DateAutoTemplate"));
+    }
+
     private static void AddShipDate(Model model)
     {
         model.Tables["Sales"].Columns.Add(new DataColumn
@@ -502,10 +634,49 @@ public sealed class DateTablesUpdateTests
         string id,
         Func<DateConfiguration, DateConfiguration>? configure = null)
     {
-        var template = s_templates.Find(id)!;
+        return CreateUpdate(FindTemplate(id), configure);
+    }
+
+    private static DateTablesUpdate CreateUpdate(
+        DateTemplate template,
+        Func<DateConfiguration, DateConfiguration>? configure = null)
+    {
         var configuration = template.Configuration;
 
         return new DateTablesUpdate(template, configure is null ? configuration : configure(configuration));
+    }
+
+    private static Table CreateCalculatedTable(string name)
+    {
+        var table = new Table
+        {
+            Name = name,
+        };
+        table.Partitions.Add(new Partition
+        {
+            Name = name,
+            Source = new CalculatedPartitionSource
+            {
+                Expression = "CALENDARAUTO()",
+            },
+        });
+
+        return table;
+    }
+
+    private static JsonNode FindEntry(JsonObject configuration, string className)
+    {
+        return configuration["Templates"]!.AsArray().First(entry => (string?)entry!["Class"] == className)!;
+    }
+
+    private static DateTemplate FindTemplate(string id)
+    {
+        return s_templateProvider.FindAsync(id, CancellationToken.None).GetAwaiter().GetResult().Value;
+    }
+
+    private static DateTemplate LoadPackage(string path)
+    {
+        return DateTemplate.LoadPackage(path).Value;
     }
 
     private static ModelChanges.TableChanges GetTable(ModelChanges changes, string name)

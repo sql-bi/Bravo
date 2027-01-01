@@ -39,6 +39,8 @@ public sealed class DateConfigurationPropertyTests
             TypeStartFiscalYear = TypeStartFiscalYear.LastDayOfFiscalYear,
             QuarterWeekType = QuarterWeekType.Weekly454,
             WeeklyType = WeeklyType.Nearest,
+            WorkingDayType = "Working day",
+            NonWorkingDayType = "Non-working day",
         };
         Assert.Equal(defaults, configuration.Defaults);
         Assert.Equal("Date", configuration.DateTableName);
@@ -49,27 +51,6 @@ public sealed class DateConfigurationPropertyTests
         Assert.Equal("HolidaysDefinition", configuration.HolidaysDefinitionTableName);
         Assert.True(configuration.TimeIntelligenceAvailable);
         Assert.True(configuration.TimeIntelligenceEnabled);
-    }
-
-    [Fact]
-    public void Read_LeavesOutValuesThatBravoDoesNotKnow()
-    {
-        SampleDateModel.SetOption(_model, "defaults", new JsonObject
-        {
-            ["firstFiscalMonth"] = 7,
-            ["firstDayOfWeek"] = 9,
-            ["typeStartFiscalYear"] = 2,
-            ["quarterWeekType"] = 455,
-            ["weeklyType"] = 2,
-        });
-
-        var configuration = DateConfigurationProperty.Read(_model)!;
-
-        Assert.Equal(new DateDefaults { FirstFiscalMonth = 7 }, configuration.Defaults);
-
-        SampleDateModel.SetOption(_model, "autoNaming", 5);
-
-        Assert.Null(DateConfigurationProperty.Read(_model)!.AutoNaming);
     }
 
     [Fact]
@@ -154,6 +135,13 @@ public sealed class DateConfigurationPropertyTests
             ExceptTablesColumns = ["Customers"],
             TableSingleInstanceMeasures = "Sales",
         };
+        configuration = configuration with
+        {
+            Defaults = configuration.Defaults with
+            {
+                MonthsInYear = 13,
+            },
+        };
 
         DateConfigurationProperty.Write(_model, configuration);
 
@@ -179,7 +167,10 @@ public sealed class DateConfigurationPropertyTests
                 "firstDayOfWeek": 1,
                 "typeStartFiscalYear": 1,
                 "quarterWeekType": 454,
-                "weeklyType": 1
+                "weeklyType": 1,
+                "monthsInYear": 13,
+                "workingDayType": "Working day",
+                "nonWorkingDayType": "Non-working day"
               },
               "dateAvailable": true,
               "dateEnabled": true,

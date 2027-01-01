@@ -1,5 +1,8 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
+using System.IO;
 using System.Text.Json.Serialization;
 using Dax.Template.Enums;
 
@@ -15,6 +18,17 @@ internal sealed record DateConfiguration
     /// Gets the address of the template's file. For a template that comes with Bravo, only the file name matters.
     /// </summary>
     public string? TemplateUri { get; init; }
+
+    /// <summary>
+    /// Gets the path of the template's file, or <see langword="null"/> if the address isn't a complete path.
+    /// </summary>
+    [JsonIgnore]
+    public string? TemplatePath =>
+        Uri.TryCreate(TemplateUri, UriKind.Absolute, out var address)
+            && address.IsFile
+            && Path.IsPathFullyQualified(address.LocalPath)
+            ? address.LocalPath
+            : null;
 
     /// <summary>
     /// Gets a value indicating whether a user or an organization made the template.
@@ -92,7 +106,8 @@ internal sealed record DateConfiguration
     /// Gets the options that only some templates have. The name comes from Bravo 1.x: these are the values in use, not
     /// only the initial ones.
     /// </summary>
-    public DateDefaults? Defaults { get; init; }
+    [AllowNull]
+    public DateDefaults Defaults { get; init => field = value ?? new DateDefaults(); } = new();
 
     /// <summary>
     /// Gets a value indicating whether the template can create a date table. Every template of Bravo can, but Bravo 1.x
@@ -158,23 +173,41 @@ internal sealed record DateConfiguration
     [JsonIgnore]
     public DateScanMode ScanMode => AutoScan switch
     {
+        // The template has its own range of years.
+        AutoScanEnum.Disabled when IsCustom && !HasFixedYears => DateScanMode.Custom,
         AutoScanEnum.SelectedTablesColumns => DateScanMode.SelectedColumns,
         AutoScanEnum.ScanActiveRelationships => DateScanMode.ActiveRelationships,
         AutoScanEnum.ScanInactiveRelationships => DateScanMode.InactiveRelationships,
         AutoScanEnum.Full or AutoScanEnum.Disabled or null => DateScanMode.Full,
-        _ => DateScanMode.Combined,
+        _ => DateScanMode.Custom,
     };
 
+    private bool HasFixedYears => FirstYear is not null && LastYear is not null;
+
     /// <summary>
-    /// Returns a copy of the options that keeps what the model stores but the page doesn't show.
+    /// Returns a copy of the options with the ones that the page doesn't show.
     /// </summary>
-    public DateConfiguration WithHiddenOptions(DateConfiguration current)
+    /// <param name="current">The options that the model stores, if any.</param>
+    /// <param name="initial">The options that the chosen template starts from.</param>
+    public DateConfiguration WithHiddenOptions(DateConfiguration? current, DateConfiguration initial)
     {
+        // The author may have changed the template since the last update. As in Bravo 1.x, the stored options win.
+        var template = current is not null && HasSameTemplate(current) ? current : initial;
+        // If the scan is off, the years come from the template. Any other scan belongs to the model.
+        var hasScan = current?.AutoScan is not (null or AutoScanEnum.Disabled);
+
         return this with
         {
-            AutoScan = AutoScan ?? current.AutoScan,
-            ExceptTablesColumns = current.ExceptTablesColumns,
-            TableSingleInstanceMeasures = current.TableSingleInstanceMeasures,
+            // These options change with the template.
+            Name = template.Name,
+            HolidaysAvailable = template.HolidaysAvailable,
+            TimeIntelligenceAvailable = template.TimeIntelligenceAvailable,
+            Defaults = Defaults.WithMissingOptions(template.Defaults),
+            // These options stay in the model, whatever template the user chooses.
+            AutoScan = AutoScan ?? (hasScan ? current!.AutoScan : template.AutoScan),
+            AutoNaming = AutoNaming ?? current?.AutoNaming,
+            ExceptTablesColumns = current?.ExceptTablesColumns,
+            TableSingleInstanceMeasures = current?.TableSingleInstanceMeasures,
         };
     }
 
@@ -184,23 +217,34 @@ internal sealed record DateConfiguration
     /// </summary>
     public DateConfiguration WithScan(DateScanMode mode, IReadOnlyList<string> columns)
     {
-        var hasFixedYears = FirstYear is not null && LastYear is not null;
-        var isFullScan = mode == DateScanMode.Full && !hasFixedYears;
+        var isFullScan = mode == DateScanMode.Full && !HasFixedYears;
         AutoScanEnum? autoScan = mode switch
         {
             DateScanMode.SelectedColumns => AutoScanEnum.SelectedTablesColumns,
             DateScanMode.ActiveRelationships => AutoScanEnum.ScanActiveRelationships,
             DateScanMode.InactiveRelationships => AutoScanEnum.ScanInactiveRelationships,
             DateScanMode.Full => AutoScanEnum.Full,
-            // Only the model knows which modes are combined.
-            DateScanMode.Combined => null,
+            // Only the model or the template knows what it is.
+            DateScanMode.Custom => null,
             _ => throw new UnreachableException(),
         };
 
         return this with
         {
-            AutoScan = hasFixedYears ? AutoScanEnum.Disabled : autoScan,
+            AutoScan = HasFixedYears ? AutoScanEnum.Disabled : autoScan,
             OnlyTablesColumns = isFullScan ? [] : columns,
         };
+    }
+
+    /// <summary>
+    /// Determines whether two sets of options belong to the same custom template. The ones that come with Bravo don't
+    /// count, because nobody changes them.
+    /// </summary>
+    private bool HasSameTemplate(DateConfiguration other)
+    {
+        return IsCustom && other.IsCustom && string.Equals(
+            TemplatePath ?? TemplateUri,
+            other.TemplatePath ?? other.TemplateUri,
+            StringComparison.OrdinalIgnoreCase);
     }
 }

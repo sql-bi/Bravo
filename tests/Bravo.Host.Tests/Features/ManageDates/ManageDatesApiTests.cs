@@ -1,4 +1,5 @@
 ﻿using System;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -6,9 +7,11 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
+using Bravo.Core.Files;
 using Bravo.Core.Policies;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Tests.Shared;
+using Microsoft.AnalysisServices.Tabular;
 using Xunit;
 
 namespace Bravo.Host.Tests.Features.ManageDates;
@@ -70,6 +73,7 @@ public sealed class ManageDatesApiTests : IAsyncLifetime
               "isCurrent": false,
               "holidaysAvailable": true,
               "timeIntelligenceAvailable": true,
+              "isCustom": false,
               "templateId": "Config-07",
               "name": "Config-07"
             }
@@ -95,7 +99,7 @@ public sealed class ManageDatesApiTests : IAsyncLifetime
         var current = configurations[0]!;
         Assert.True((bool)current["isCurrent"]!);
         Assert.Equal("Company", (string?)current["name"]);
-        Assert.Null(current["templateId"]);
+        Assert.True((bool)current["isCustom"]!);
         // The table has this name now, whatever the options say.
         Assert.Equal("Date", (string?)current["options"]!["dateTableName"]);
         // The page never needs the address, which has the name of a Windows user.
@@ -160,6 +164,53 @@ public sealed class ManageDatesApiTests : IAsyncLifetime
         Assert.Equal("Config-01", (string?)current["templateId"]);
         Assert.Equal("Calendar", (string?)current["options"]!["dateTableName"]);
         Assert.Equal("prefix", (string?)current["options"]!["autoNaming"]);
+    }
+
+    /// <summary>
+    /// The user chooses a template in "(Browse...)", applies it, and then changes an option. In the meantime the author
+    /// has changed a variable that the page doesn't show. As in Bravo 1.x, the value in the report wins.
+    /// </summary>
+    [Fact]
+    public async Task Apply_WorksWithCustomTemplate()
+    {
+        using var folder = new TemporaryFolder();
+        SavePackage("12");
+        var filePicker = new FakeFilePicker();
+        filePicker.Close(Path.Combine(folder.Path, "Contoso.package.json"));
+        await using var fixture = await StartHostAsync(filePicker: filePicker);
+        using var picked = await fixture.Client.PostAsync(
+            "/api/custom-date-templates/pick",
+            content: null,
+            TestContext.Current.CancellationToken);
+        var request = CreateRequest();
+        request["templateId"] = (string?)(await picked.ReadJsonAsync())["templateId"];
+
+        using var firstResponse = await PostAsync(fixture.Client, "apply", request);
+        SavePackage("13");
+        request["options"]!["isoCountry"] = "IT";
+        using var secondResponse = await PostAsync(fixture.Client, "apply", request);
+
+        Assert.Equal(HttpStatusCode.NoContent, firstResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, secondResponse.StatusCode);
+        var property = (JsonExtendedProperty)Assert.Single(_engineClient.TomDatabase.Model.ExtendedProperties);
+        var stored = JsonNode.Parse(property.Value)!;
+        Assert.True((bool)stored["isCustom"]!);
+        Assert.Equal("Contoso", (string?)stored["name"]);
+        Assert.EndsWith("/Contoso.package.json", (string?)stored["templateUri"]);
+        Assert.Equal("IT", (string?)stored["isoCountry"]);
+        Assert.Equal(12, (int?)stored["defaults"]!["monthsInYear"]);
+        var configurations = await GetConfigurationsAsync(fixture);
+        Assert.True((bool)configurations[0]!["isCurrent"]!);
+        Assert.Equal("Contoso", (string?)configurations[0]!["name"]);
+
+        void SavePackage(string months)
+        {
+            SampleDateTemplate.SavePackage(
+                folder.Path,
+                "Contoso",
+                "Config-03",
+                configuration => configuration["DefaultVariables"]!["__MonthsInYear"] = months);
+        }
     }
 
     [Fact]
@@ -281,7 +332,7 @@ public sealed class ManageDatesApiTests : IAsyncLifetime
         using var response = await PostAsync(_fixture.Client, action, request);
 
         var problem = await response.ReadProblemAsync(HttpStatusCode.BadRequest);
-        Assert.Equal("https://docs.sqlbi.com/bravo/problems/manage-dates/template-not-available", problem.Type);
+        Assert.Equal("https://docs.sqlbi.com/bravo/problems/manage-dates/template-not-found", problem.Type);
         Assert.False(_engineClient.PreviewStarted.IsCompleted);
         Assert.False(_engineClient.UpdateStarted.IsCompleted);
     }
@@ -364,11 +415,12 @@ public sealed class ManageDatesApiTests : IAsyncLifetime
 
     private static async Task<JsonArray> GetConfigurationsAsync(BravoHostFixture fixture)
     {
-        var configurations = await fixture.Client.GetFromJsonAsync<JsonArray>(
-            ConfigurationsPath,
+        var response = await fixture.Client.GetFromJsonAsync<JsonObject>(
+            $"{ConfigurationsPath}?waitForAll=true",
             TestContext.Current.CancellationToken);
+        Assert.True((bool)response!["isComplete"]!);
 
-        return configurations!;
+        return response["configurations"]!.AsArray();
     }
 
     private static string?[] GetNames(JsonNode tables)
@@ -384,11 +436,12 @@ public sealed class ManageDatesApiTests : IAsyncLifetime
             TestContext.Current.CancellationToken);
     }
 
-    private Task<BravoHostFixture> StartHostAsync(IPolicyReader? policyReader = null)
+    private Task<BravoHostFixture> StartHostAsync(IPolicyReader? policyReader = null, IFilePicker? filePicker = null)
     {
         return BravoHostFixture.StartAsync(
             policyReader,
             new FakeDesktopInstanceDiscovery(new DesktopInstance(100, 1000, 50000, "Sales")),
-            _engineClient);
+            _engineClient,
+            filePicker);
     }
 }

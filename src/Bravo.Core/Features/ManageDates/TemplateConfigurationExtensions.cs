@@ -19,9 +19,7 @@ internal static class TemplateConfigurationExtensions
 
     extension(TemplateConfiguration template)
     {
-        public ITemplates.TemplateEntry DatesEntry =>
-            template.FindEntry(nameof(CustomDateTable))
-                ?? throw new InvalidOperationException("The template has no dates.");
+        public ITemplates.TemplateEntry? DatesEntry => template.FindEntry(nameof(CustomDateTable));
 
         public ITemplates.TemplateEntry? HolidaysEntry => template.FindEntry(nameof(HolidaysTable));
 
@@ -31,7 +29,12 @@ internal static class TemplateConfigurationExtensions
 
         private ITemplates.TemplateEntry? FindEntry(string className)
         {
-            return template.Templates?.SingleOrDefault(entry => entry.Class == className);
+            var entries = template.Templates?.Where(entry => entry.Class == className).ToArray() ?? [];
+
+            // The library would apply them all, but the page has one set of options for each part.
+            return entries.Length > 1
+                ? throw new InvalidOperationException($"The template has more than one part of the class {className}.")
+                : entries.FirstOrDefault();
         }
     }
 }

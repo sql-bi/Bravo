@@ -2,6 +2,7 @@
 using System.IO;
 using System.Runtime.Versioning;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Bravo.Core.Settings;
 using Bravo.Tests.Shared;
@@ -179,6 +180,37 @@ public sealed class UserSettingsFileTests : IDisposable
     public void Save_AcceptsCallsFromSeveralThreads()
     {
         Parallel.For(0, 20, _ => Save(_settingsFile, s_darkTheme));
+
+        Assert.Equal(new UserSettingsReadResult(s_darkTheme), _settingsFile.Read());
+    }
+
+    /// <summary>
+    /// The page saves its options while the user adds a date template, for example.
+    /// </summary>
+    [Fact]
+    public void Update_KeepsChangesFromSeveralThreads()
+    {
+        Save(_settingsFile, new UserSettings { CustomOptions = new JsonObject { ["count"] = 0 } });
+
+        Parallel.For(0, 20, _ => _settingsFile.Update(settings => settings with
+        {
+            CustomOptions = new JsonObject { ["count"] = (int)settings.CustomOptions!["count"]! + 1 },
+        }));
+
+        Assert.Equal(20, (int?)_settingsFile.Read().Settings.CustomOptions!["count"]);
+    }
+
+    [Fact]
+    public void Update_ChangesNothingIfFileCannotBeOpened()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Linux doesn't lock an open file.");
+        Save(_settingsFile, s_darkTheme);
+        using (File.Open(_path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            var result = _settingsFile.Update(_ => throw new InvalidOperationException("The settings aren't known."));
+
+            Assert.Equal("settings/read-failed", result.Error?.Code);
+        }
 
         Assert.Equal(new UserSettingsReadResult(s_darkTheme), _settingsFile.Read());
     }

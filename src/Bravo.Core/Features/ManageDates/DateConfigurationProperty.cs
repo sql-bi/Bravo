@@ -1,5 +1,4 @@
-﻿using System;
-using System.Linq;
+﻿using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Dax.Template.Constants;
@@ -40,7 +39,7 @@ internal static class DateConfigurationProperty
             return null;
         }
 
-        return RemoveUnknownValues(UpdateTableNames(model, configuration)) with
+        return UpdateTableNames(model, configuration) with
         {
             IsCurrent = true,
         };
@@ -64,33 +63,6 @@ internal static class DateConfigurationProperty
                 Value = value,
             });
         }
-    }
-
-    /// <summary>
-    /// Removes the values that Bravo doesn't know, such as the quarter pattern of a custom template. Without a value,
-    /// the template's own applies.
-    /// </summary>
-    private static DateConfiguration RemoveUnknownValues(DateConfiguration configuration)
-    {
-        var defaults = configuration.Defaults ?? new DateDefaults();
-
-        return configuration with
-        {
-            AutoNaming = GetKnownValue(configuration.AutoNaming),
-            Defaults = defaults with
-            {
-                FirstDayOfWeek = GetKnownValue(defaults.FirstDayOfWeek),
-                TypeStartFiscalYear = GetKnownValue(defaults.TypeStartFiscalYear),
-                QuarterWeekType = GetKnownValue(defaults.QuarterWeekType),
-                WeeklyType = GetKnownValue(defaults.WeeklyType),
-            },
-        };
-    }
-
-    private static TEnum? GetKnownValue<TEnum>(TEnum? value)
-        where TEnum : struct, Enum
-    {
-        return value is { } number && Enum.IsDefined(number) ? number : null;
     }
 
     private static bool HasTables(Model model, DateConfiguration configuration)

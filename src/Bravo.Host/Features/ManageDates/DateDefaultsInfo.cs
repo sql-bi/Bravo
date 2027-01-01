@@ -18,10 +18,10 @@ internal sealed record DateDefaultsInfo(
     public DateDefaultsInfo(DateDefaults defaults)
         : this(
             defaults.FirstFiscalMonth,
-            defaults.FirstDayOfWeek,
-            defaults.TypeStartFiscalYear,
-            defaults.QuarterWeekType,
-            defaults.WeeklyType)
+            defaults.FirstDayOfWeek?.KnownValue,
+            defaults.TypeStartFiscalYear?.KnownValue,
+            defaults.QuarterWeekType?.KnownValue,
+            defaults.WeeklyType?.KnownValue)
     {
     }
 

@@ -1,5 +1,8 @@
-﻿using System.IO;
+﻿using System;
+using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using Dax.Template;
 using Dax.Template.Interfaces;
 using Dax.Template.Tables;
@@ -7,33 +10,103 @@ using Dax.Template.Tables;
 namespace Bravo.Core.Features.ManageDates;
 
 /// <summary>
-/// Represents one of the templates that come with Bravo.
+/// Represents a template that Manage Dates can apply: one that comes with Bravo, or the package of a custom one.
 /// </summary>
 internal sealed class DateTemplate
 {
+    private const string DefaultDateReferenceTableName = "DateAutoTemplate";
+    private const string DefaultDateTableName = "Date";
+
     private readonly string _path;
 
-    private DateTemplate(string path, DateConfiguration configuration)
+    private DateTemplate(string id, string path, DateConfiguration configuration)
     {
+        Id = id;
         _path = path;
         Configuration = configuration;
     }
 
     /// <summary>
-    /// Gets the name of the template's file without its extension, such as <c>Config-01</c>.
+    /// Gets the ID of the template. For one that comes with Bravo, it's the name of the file without its extension,
+    /// such as <c>Config-01</c>.
     /// </summary>
-    public string Id => Configuration.Name!;
+    public string Id { get; }
 
     /// <summary>
     /// Gets the options that a new calendar starts from.
     /// </summary>
     public DateConfiguration Configuration { get; }
 
-    public static DateTemplate LoadFromFile(string path)
+    /// <summary>
+    /// Creates the ID of a custom template. A file always gets the same ID.
+    /// </summary>
+    public static string CreateId(string path)
+    {
+        // Hash the path, because it can contain the name of a Windows user and the Manage Dates page doesn't need it.
+        // Windows ignores the case of paths.
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path.ToUpperInvariant())));
+    }
+
+    /// <summary>
+    /// Loads a template that comes with Bravo.
+    /// </summary>
+    public static DateTemplate LoadBuiltIn(string path)
     {
         var template = Package.LoadFromFile(path).Configuration;
+        var configuration = CreateConfiguration(template) with
+        {
+            // Bravo 1.x stores the path on the user's computer, but reads only the file name.
+            TemplateUri = $"file:///{Path.GetFileName(path)}",
+        };
 
-        return new DateTemplate(path, CreateConfiguration(template, Path.GetFileName(path)));
+        return new DateTemplate(template.Name!, path, configuration);
+    }
+
+    /// <summary>
+    /// Loads a custom template. Returns an error if the file is gone, can't be opened or isn't a template. Errors
+    /// inside a template, such as a missing part or wrong DAX, appear only when it's applied.
+    /// </summary>
+    public static Result<DateTemplate> LoadPackage(string path)
+    {
+        try
+        {
+            var template = Package.LoadFromFile(path).Configuration;
+            if (template.Templates is not { Length: > 0 })
+            {
+                // The library accepts any JSON object.
+                throw new InvalidDataException("The file doesn't contain a date template.");
+            }
+
+            var configuration = CreateConfiguration(template) with
+            {
+                TemplateUri = template.TemplateUri,
+                IsCustom = true,
+            };
+
+            return new DateTemplate(CreateId(path), path, configuration);
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return ManageDatesErrors.TemplateFileNotFound;
+        }
+        // The library doesn't document the exceptions that it throws.
+        catch (Exception exception)
+        {
+            return ManageDatesErrors.TemplateNotReadable(exception);
+        }
+    }
+
+    /// <summary>
+    /// Returns a copy of the template with the address that a report stores.
+    /// </summary>
+    public DateTemplate WithAddress(string? templateUri)
+    {
+        var configuration = Configuration with
+        {
+            TemplateUri = templateUri,
+        };
+
+        return new DateTemplate(Id, _path, configuration);
     }
 
     /// <summary>
@@ -52,12 +125,10 @@ internal sealed class DateTemplate
         return new Engine(package);
     }
 
-    private static DateConfiguration CreateConfiguration(TemplateConfiguration template, string fileName)
+    private static DateConfiguration CreateConfiguration(TemplateConfiguration template)
     {
         return new DateConfiguration
         {
-            // Bravo 1.x stores the path on the user's computer, but reads only the file name.
-            TemplateUri = $"file:///{fileName}",
             Name = template.Name,
             IsoFormat = template.IsoFormat,
             IsoTranslation = template.IsoTranslation,
@@ -69,8 +140,9 @@ internal sealed class DateTemplate
             AutoNaming = template.AutoNaming,
             TargetMeasures = template.TargetMeasures?.Select(measure => measure.Name!).ToArray(),
             Defaults = DateDefaults.FromVariables(template.DefaultVariables),
-            DateTableName = template.DatesEntry.Table,
-            DateReferenceTableName = template.DatesEntry.ReferenceTable,
+            // A custom template can leave out the names, or the whole date table, but the page always asks for them.
+            DateTableName = template.DatesEntry?.Table ?? DefaultDateTableName,
+            DateReferenceTableName = template.DatesEntry?.ReferenceTable ?? DefaultDateReferenceTableName,
             HolidaysAvailable = template.HolidaysEntry is not null && template.HolidaysDefinitionEntry is not null,
             HolidaysTableName = template.HolidaysEntry?.Table,
             HolidaysDefinitionTableName = template.HolidaysDefinitionEntry?.Table,
@@ -87,7 +159,7 @@ internal sealed class DateTemplate
         template.AutoNaming = configuration.AutoNaming ?? template.AutoNaming;
         template.TableSingleInstanceMeasures =
             configuration.TableSingleInstanceMeasures ?? template.TableSingleInstanceMeasures;
-        configuration.Defaults?.CopyTo(template.DefaultVariables);
+        configuration.Defaults.CopyTo(template.DefaultVariables);
 
         if (configuration.OnlyTablesColumns is { Count: > 0 } columns)
         {
@@ -121,8 +193,12 @@ internal sealed class DateTemplate
 
     private static void SetTables(TemplateConfiguration template, DateConfiguration configuration)
     {
-        template.DatesEntry.Table = configuration.DateTableName ?? template.DatesEntry.Table;
-        template.DatesEntry.ReferenceTable = configuration.DateReferenceTableName ?? template.DatesEntry.ReferenceTable;
+        if (template.DatesEntry is { } dates)
+        {
+            dates.IsEnabled = configuration.DateEnabled;
+            dates.Table = configuration.DateTableName ?? dates.Table;
+            dates.ReferenceTable = configuration.DateReferenceTableName ?? dates.ReferenceTable;
+        }
 
         if (template.MeasuresEntry is { } measures)
         {
@@ -134,6 +210,12 @@ internal sealed class DateTemplate
     {
         if (template.HolidaysEntry is not { } holidays || template.HolidaysDefinitionEntry is not { } definition)
         {
+            // The page doesn't offer holidays for this template. Without the rules, their table would be of no use.
+            if (template.HolidaysDefinitionEntry is null)
+            {
+                template.HolidaysEntry?.IsEnabled = false;
+            }
+
             return;
         }
 

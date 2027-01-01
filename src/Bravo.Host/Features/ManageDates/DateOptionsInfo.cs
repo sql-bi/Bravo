@@ -30,7 +30,7 @@ internal sealed record DateOptionsInfo(
 {
     public DateOptionsInfo(DateConfiguration configuration)
         : this(
-            new DateDefaultsInfo(configuration.Defaults ?? new DateDefaults()),
+            new DateDefaultsInfo(configuration.Defaults),
             configuration.ScanMode,
             configuration.OnlyTablesColumns ?? [],
             configuration.TargetMeasures ?? [],
@@ -41,7 +41,7 @@ internal sealed record DateOptionsInfo(
             configuration.IsoCountry,
             configuration.FirstYear,
             configuration.LastYear,
-            configuration.AutoNaming,
+            configuration.AutoNaming?.KnownValue,
             configuration.DateTableName,
             configuration.DateReferenceTableName,
             configuration.HolidaysTableName,
