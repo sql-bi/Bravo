@@ -77,6 +77,14 @@
         <decimal value="0" />
       </disabledValue>
     </policy>
+
+    <policy name="CustomTemplatesOrganizationRepositoryPath" class="Both" displayName="$(string.CustomTemplatesOrganizationRepositoryPath)" explainText="$(string.CustomTemplatesOrganizationRepositoryPath_explanation)" presentation="$(presentation.CustomTemplatesOrganizationRepositoryPath)" key="Software\Policies\SQLBI\Bravo\OptionSettings">
+      <parentCategory ref="OptionSettings"/>
+      <supportedOn ref="windows:SUPPORTED_Windows7" />
+      <elements>
+        <text id="CustomTemplatesOrganizationRepositoryPath" valueName="CustomTemplatesOrganizationRepositoryPath" required="true" />
+      </elements>
+    </policy>
     
   </policies>
 

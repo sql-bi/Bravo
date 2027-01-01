@@ -25,7 +25,15 @@ internal sealed record ApplicationPolicies
     /// </summary>
     public bool? BuiltInTemplatesEnabled { get; init; }
 
+    /// <summary>
+    /// Gets the policy for the user's own date templates. The organization's are always available.
+    /// </summary>
     public bool? CustomTemplatesEnabled { get; init; }
+
+    /// <summary>
+    /// Gets the folder with the organization's date templates, which is usually on the network.
+    /// </summary>
+    public string? CustomTemplatesOrganizationRepositoryPath { get; init; }
 
     /// <summary>
     /// Gets the address to ask for the clouds of a Power BI account, or the error if the computer's setting can't be

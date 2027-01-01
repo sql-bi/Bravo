@@ -84,6 +84,39 @@ public sealed class RegistryPolicyReaderTests : IDisposable
     }
 
     [Fact]
+    public void Read_ReturnsFolderOfOrganizationTemplates()
+    {
+        const string Name = "CustomTemplatesOrganizationRepositoryPath";
+        Assert.Null(ReadPolicies().CustomTemplatesOrganizationRepositoryPath);
+
+        SetPolicy(_currentUser, Name, @"\\user\templates", RegistryValueKind.String);
+        Assert.Equal(@"\\user\templates", ReadPolicies().CustomTemplatesOrganizationRepositoryPath);
+
+        SetPolicy(_localMachine, Name, @"\\computer\%USERNAME%", RegistryValueKind.String);
+        Assert.Equal(@"\\computer\%USERNAME%", ReadPolicies().CustomTemplatesOrganizationRepositoryPath);
+
+        // Bravo 1.x ignored this type.
+        SetPolicy(_localMachine, Name, @"\\computer\%USERNAME%", RegistryValueKind.ExpandString);
+        var expectedPath = $@"\\computer\{Environment.UserName}";
+        Assert.Equal(expectedPath, ReadPolicies().CustomTemplatesOrganizationRepositoryPath, ignoreCase: true);
+
+        // As in Bravo 1.x, the computer's policy takes precedence even if its value is empty.
+        SetPolicy(_localMachine, Name, "", RegistryValueKind.String);
+        Assert.Null(ReadPolicies().CustomTemplatesOrganizationRepositoryPath);
+    }
+
+    [Theory]
+    [InlineData(RegistryValueKind.DWord, 1)]
+    [InlineData(RegistryValueKind.String, " ")]
+    [InlineData(RegistryValueKind.MultiString, new[] { @"\\computer\templates" })]
+    public void Read_IgnoresInvalidFolder(RegistryValueKind kind, object value)
+    {
+        SetPolicy(_localMachine, "CustomTemplatesOrganizationRepositoryPath", value, kind);
+
+        Assert.Equal(ApplicationPolicies.None, ReadPolicies());
+    }
+
+    [Fact]
     public void Read_ReturnsFirstDiscoveryUrlOfPowerBI()
     {
         // Microsoft documents this value for Power BI Desktop, so the test doesn't take the names from the code.
@@ -178,18 +211,27 @@ public sealed class RegistryPolicyReaderTests : IDisposable
     {
         var template = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "bravo.admx"));
         var policies = template.Descendants("policy").ToList();
+        var textPolicies = policies.Where(policy => policy.Element("elements") is not null).ToList();
+        var switches = policies.Except(textPolicies).ToList();
 
-        Assert.Equal(
-            PolicyNames.Select(row => row.Data).Order(),
-            policies.Select(policy => (string)policy.Attribute("valueName")!).Order());
         Assert.All(policies, policy =>
         {
             Assert.Equal(KeyPath, (string?)policy.Attribute("key"));
             // The policy can be set for the computer and for the user.
             Assert.Equal("Both", (string?)policy.Attribute("class"));
+        });
+        Assert.Equal(
+            PolicyNames.Select(row => row.Data).Order(),
+            switches.Select(policy => (string)policy.Attribute("valueName")!).Order());
+        Assert.All(switches, policy =>
+        {
             Assert.Equal(1, GetValue(policy, "enabledValue"));
             Assert.Equal(0, GetValue(policy, "disabledValue"));
         });
+        var text = Assert.Single(textPolicies.Descendants("text"));
+        Assert.Equal("CustomTemplatesOrganizationRepositoryPath", (string?)text.Attribute("valueName"));
+        // Group Policy would write a REG_EXPAND_SZ value, which Bravo 1.x ignores.
+        Assert.Null(text.Attribute("expandable"));
 
         static int GetValue(XElement policy, string state)
         {

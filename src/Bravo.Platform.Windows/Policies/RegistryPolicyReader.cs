@@ -45,6 +45,8 @@ internal sealed class RegistryPolicyReader : IPolicyReader
                     ReadPolicy("UseSystemBrowserForAuthentication", computerKey, userKey),
                 BuiltInTemplatesEnabled = ReadPolicy("BuiltInTemplatesEnabled", computerKey, userKey),
                 CustomTemplatesEnabled = ReadPolicy("CustomTemplatesEnabled", computerKey, userKey),
+                CustomTemplatesOrganizationRepositoryPath =
+                    ReadText("CustomTemplatesOrganizationRepositoryPath", computerKey, userKey),
                 PowerBIDiscoveryAddress = ReadPowerBIDiscoveryAddress(localMachine),
             };
         }
@@ -62,6 +64,15 @@ internal sealed class RegistryPolicyReader : IPolicyReader
     private static bool? ReadPolicy(string name, RegistryKey? computerKey, RegistryKey? userKey)
     {
         return ReadBoolean(computerKey, name) ?? ReadBoolean(userKey, name);
+    }
+
+    private static string? ReadText(string name, RegistryKey? computerKey, RegistryKey? userKey)
+    {
+        // In a REG_EXPAND_SZ value, GetValue replaces variables such as %USERPROFILE%. Bravo 1.x ignored those values.
+        var text = computerKey?.GetValue(name) as string ?? userKey?.GetValue(name) as string;
+
+        // As in Bravo 1.x, an empty value for the computer hides the one for the user.
+        return string.IsNullOrWhiteSpace(text) ? null : text;
     }
 
     /// <summary>

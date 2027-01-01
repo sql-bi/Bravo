@@ -57,16 +57,37 @@
       
       <string id="CustomTemplatesEnabled">Configure the custom templates status</string>
       <string id="CustomTemplatesEnabled_explanation">
+        Custom templates are the date templates that users have made themselves or received from others. This setting does not affect the built-in templates or the organization's templates.
+
         If the status is set to Not Configured, this setting is configured according to user preferences.
 
         If the status is set to Enabled, custom templates usage is forcibly enabled.
 
-        If the status is set to Disabled, custom templates usage is forcibly disabled.
+        If the status is set to Disabled, custom templates usage is forcibly disabled. Users can still update the date tables that they have already created with one of them.
 
         If the policy is set for both the computer and the user, the computer's setting takes precedence.
       </string>
       
+      <string id="CustomTemplatesOrganizationRepositoryPath">Configure the folder for the organization's date templates</string>
+      <string id="CustomTemplatesOrganizationRepositoryPath_explanation">
+        Bravo shows the date templates in this folder on the Manage Dates page. Users cannot edit or remove them in Bravo.
+
+        If the status is set to Not Configured or Disabled, this setting does not provide a folder.
+
+        If the status is set to Enabled, enter the path of a folder that all users can read, such as \\server\share\templates. Bravo reads the files in this folder that have the .package.json extension. It does not read subfolders.
+
+        If a folder is set for both the computer and the user, the computer's folder takes precedence.
+      </string>
+      
     </stringTable>
+
+    <presentationTable>
+      <presentation id="CustomTemplatesOrganizationRepositoryPath">
+        <textBox refId="CustomTemplatesOrganizationRepositoryPath">
+          <label>Folder:</label>
+        </textBox>
+      </presentation>
+    </presentationTable>
 
   </resources>
 </policyDefinitionResources>
