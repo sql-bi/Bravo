@@ -1,7 +1,7 @@
 ﻿using System;
 using System.IO;
 using System.Reflection;
-using System.Threading.Tasks;
+using System.Threading;
 using Bravo.Tests.Shared;
 using Xunit;
 
@@ -32,18 +32,23 @@ public sealed class DataFolderTests : IDisposable
     }
 
     [Fact]
-    public async Task ReadFile_WaitsForFileInUse()
+    public void ReadFile_WaitsForFileInUse()
     {
         using var folder = new TemporaryFolder();
         var dataFolder = new DataFolder(folder.Path);
         dataFolder.WriteFile("data.bin", [1]);
         var stream = new FileStream(dataFolder.GetPath("data.bin"), FileMode.Open, FileAccess.Read, FileShare.None);
 
-        var reading = Task.Run(() => dataFolder.ReadFile("data.bin"), TestContext.Current.CancellationToken);
-        await Task.Delay(TimeSpan.FromMilliseconds(50), TestContext.Current.CancellationToken);
-        await stream.DisposeAsync();
+        // The tests that run at the same time can keep the thread pool busy for longer than the reading waits.
+        var closing = new Thread(() =>
+        {
+            Thread.Sleep(50);
+            stream.Dispose();
+        });
+        closing.Start();
 
-        Assert.Equal([1], await reading);
+        Assert.Equal([1], dataFolder.ReadFile("data.bin"));
+        closing.Join();
     }
 
     [Fact]
