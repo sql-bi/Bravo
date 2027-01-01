@@ -1,10 +1,13 @@
 ﻿using System;
-using System.IO;
 
 namespace Bravo.Core.Files;
 
 internal sealed record FileType(string Name, string Extension)
 {
+    public static FileType CodeWorkspace { get; } = new("Visual Studio Code workspace", ".code-workspace");
+
+    public static FileType DateTemplatePackage { get; } = new("Bravo template", ".package.json");
+
     public static FileType ObfuscatedVpax { get; } = new("Obfuscated VPAX", ".ovpax");
 
     public static FileType Pbix { get; } = new("PBIX", ".pbix");
@@ -24,6 +27,7 @@ internal sealed record FileType(string Name, string Extension)
 
     public bool Matches(string path)
     {
-        return string.Equals(Path.GetExtension(path), Extension, StringComparison.OrdinalIgnoreCase);
+        // Path.GetExtension returns only ".json" for a template package.
+        return path.EndsWith(Extension, StringComparison.OrdinalIgnoreCase);
     }
 }

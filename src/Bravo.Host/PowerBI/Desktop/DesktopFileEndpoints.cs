@@ -28,7 +28,7 @@ internal static class DesktopFileEndpoints
         PickedFiles pickedFiles,
         CancellationToken cancellationToken)
     {
-        var path = await filePicker.PickFileAsync(FileType.Pbix, cancellationToken);
+        var path = await filePicker.PickFileAsync([FileType.Pbix], cancellationToken);
 
         return path is null
             ? TypedResults.NoContent()

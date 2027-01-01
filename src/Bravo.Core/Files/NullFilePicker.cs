@@ -11,7 +11,7 @@ namespace Bravo.Core.Files;
 /// </summary>
 internal sealed class NullFilePicker : IFilePicker
 {
-    public Task<string?> PickFileAsync(FileType fileType, CancellationToken cancellationToken)
+    public Task<string?> PickFileAsync(IReadOnlyList<FileType> fileTypes, CancellationToken cancellationToken)
     {
         return Task.FromResult<string?>(null);
     }

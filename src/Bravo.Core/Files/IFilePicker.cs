@@ -12,10 +12,10 @@ namespace Bravo.Core.Files;
 internal interface IFilePicker
 {
     /// <summary>
-    /// Asks the user for an existing file of the given type. Returns its path, or <see langword="null"/> if the user
-    /// cancels. Canceling the call doesn't close a dialog that is already open.
+    /// Asks the user for an existing file of one of the given types. Returns its path, or <see langword="null"/> if the
+    /// user cancels. Canceling the call doesn't close a dialog that is already open.
     /// </summary>
-    Task<string?> PickFileAsync(FileType fileType, CancellationToken cancellationToken);
+    Task<string?> PickFileAsync(IReadOnlyList<FileType> fileTypes, CancellationToken cancellationToken);
 
     /// <summary>
     /// Asks the user where to save a file and which of the given types to use. Returns the path, which always has the

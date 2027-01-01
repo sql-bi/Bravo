@@ -19,10 +19,10 @@ internal sealed class FilePicker(MainForm mainForm, IDialogService dialogService
     private readonly IDialogService _dialogService = dialogService;
     private readonly MainForm _mainForm = mainForm;
 
-    public Task<string?> PickFileAsync(FileType fileType, CancellationToken cancellationToken)
+    public Task<string?> PickFileAsync(IReadOnlyList<FileType> fileTypes, CancellationToken cancellationToken)
     {
         // The dialog runs a message loop, so the window's thread keeps working while the dialog is open.
-        return _mainForm.InvokeAsync(() => ShowOpenDialog(fileType), cancellationToken);
+        return _mainForm.InvokeAsync(() => ShowOpenDialog(fileTypes), cancellationToken);
     }
 
     public Task<string?> PickSaveFileAsync(
@@ -62,21 +62,23 @@ internal sealed class FilePicker(MainForm mainForm, IDialogService dialogService
             "&Replace");
     }
 
-    private string? ShowOpenDialog(FileType fileType)
+    private string? ShowOpenDialog(IReadOnlyList<FileType> fileTypes)
     {
+        var names = string.Join(" or ", fileTypes.Select(type => type.Name));
+        var patterns = string.Join(';', fileTypes.Select(type => $"*{type.Extension}"));
         // Don't set the initial folder: Windows opens both dialogs in the last folder that the user visited.
         using var dialog = new OpenFileDialog
         {
-            Filter = $"{fileType.Name} files (*{fileType.Extension})|*{fileType.Extension}",
+            Filter = $"{names} files ({patterns})|{patterns}",
             Title = "Open file",
         };
         dialog.FileOk += (_, e) =>
         {
             // The filter only hides the other files. The user can still type the name of one.
-            if (!fileType.Matches(dialog.FileName))
+            if (!fileTypes.Any(type => type.Matches(dialog.FileName)))
             {
                 e.Cancel = true;
-                _dialogService.ShowWarning(_mainForm, FilePickerErrors.WrongFileType(dialog.FileName, fileType));
+                _dialogService.ShowWarning(_mainForm, FilePickerErrors.WrongFileType(dialog.FileName, fileTypes));
             }
         };
 

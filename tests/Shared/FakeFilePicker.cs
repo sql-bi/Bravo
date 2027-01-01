@@ -34,9 +34,9 @@ internal sealed class FakeFilePicker : IFilePicker
     /// </summary>
     public Func<string, Result>? Validate { get; private set; }
 
-    public Task<string?> PickFileAsync(FileType fileType, CancellationToken cancellationToken)
+    public Task<string?> PickFileAsync(IReadOnlyList<FileType> fileTypes, CancellationToken cancellationToken)
     {
-        return PickAsync([fileType], cancellationToken);
+        return PickAsync(fileTypes, cancellationToken);
     }
 
     public Task<string?> PickSaveFileAsync(

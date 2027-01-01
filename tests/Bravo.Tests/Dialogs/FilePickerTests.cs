@@ -60,6 +60,38 @@ public sealed class FilePickerTests(MainFormFixture fixture) : IClassFixture<Mai
             expected: sales);
     }
 
+    /// <summary>
+    /// Windows takes only ".json" for the extension of a template package.
+    /// </summary>
+    [Theory]
+    [InlineData("Sales.package.json")]
+    [InlineData("Sales.CODE-WORKSPACE")]
+    public Task PickFileAsync_AcceptsSeveralTypes(string fileName)
+    {
+        var settings = CreateFile("settings.json");
+        var template = CreateFile(fileName);
+
+        return RunAsync(
+            (filePicker, cancellationToken) => filePicker.PickFileAsync(
+                [FileType.DateTemplatePackage, FileType.CodeWorkspace],
+                cancellationToken),
+            async dialog =>
+            {
+                Assert.Equal(
+                    "Bravo template or Visual Studio Code workspace files (*.package.json;*.code-workspace)",
+                    dialog.FileType);
+                await dialog.ConfirmAsync(settings);
+                var message = await dialog.WaitForTaskDialogAsync();
+                Assert.Equal(
+                    "\"settings.json\" is not a Bravo template or Visual Studio Code workspace file. "
+                        + "Choose a file with the .package.json or .code-workspace extension.",
+                    message.Text);
+                await message.ClickAsync("Close");
+                await dialog.ConfirmAsync(template);
+            },
+            expected: template);
+    }
+
     [Fact]
     public Task PickFileAsync_AcceptsOnlyFileThatExists()
     {
@@ -300,7 +332,7 @@ public sealed class FilePickerTests(MainFormFixture fixture) : IClassFixture<Mai
     public Task PickFileAsync_KeepsWindowWorking()
     {
         return RunWithLaterStartAsync(
-            (filePicker, cancellationToken) => filePicker.PickFileAsync(FileType.Pbix, cancellationToken));
+            (filePicker, cancellationToken) => filePicker.PickFileAsync([FileType.Pbix], cancellationToken));
     }
 
     [Fact]
@@ -345,7 +377,7 @@ public sealed class FilePickerTests(MainFormFixture fixture) : IClassFixture<Mai
     private Task RunAsync(Func<FileDialogWindow, Task> test, string? expected)
     {
         return RunAsync(
-            (filePicker, cancellationToken) => filePicker.PickFileAsync(FileType.Pbix, cancellationToken),
+            (filePicker, cancellationToken) => filePicker.PickFileAsync([FileType.Pbix], cancellationToken),
             test,
             expected);
     }

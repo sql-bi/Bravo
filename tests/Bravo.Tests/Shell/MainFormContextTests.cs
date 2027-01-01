@@ -55,7 +55,7 @@ public sealed class MainFormContextTests(MainFormFixture fixture) : IClassFixtur
         window.Show();
         var handle = window.Handle;
         var filePicker = new FilePicker(window, new TaskDialogService());
-        var picking = filePicker.PickFileAsync(FileType.Pbix, TestContext.Current.CancellationToken);
+        var picking = filePicker.PickFileAsync([FileType.Pbix], TestContext.Current.CancellationToken);
         var dialog = await Task.Run(() => FileDialogWindow.WaitAsync(handle));
 
         var hasReplaced = await StartOtherAsync(["--server=localhost:50000", "--database=Sales"]);
@@ -79,7 +79,7 @@ public sealed class MainFormContextTests(MainFormFixture fixture) : IClassFixtur
         window.Show();
         var handle = window.Handle;
         var filePicker = new FilePicker(window, new TaskDialogService());
-        var picking = filePicker.PickFileAsync(FileType.Pbix, TestContext.Current.CancellationToken);
+        var picking = filePicker.PickFileAsync([FileType.Pbix], TestContext.Current.CancellationToken);
         var dialog = await Task.Run(() => FileDialogWindow.WaitAsync(handle));
         await Task.Run(() => dialog.ConfirmAsync(notes));
         var message = await Task.Run(dialog.WaitForTaskDialogAsync);
