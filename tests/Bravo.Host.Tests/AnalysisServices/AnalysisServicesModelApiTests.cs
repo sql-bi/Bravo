@@ -61,7 +61,7 @@ public sealed class AnalysisServicesModelApiTests : IAsyncLifetime
     [Fact]
     public async Task Analyze_ReturnsTablesToUserWhoCanOnlyQuery()
     {
-        _engineClient.Content = FakeAnalysisServicesEngineClient.CreateReaderContent();
+        _engineClient.Content = FakeAnalysisServicesEngineClient.CreateTablesOnlyContent();
 
         using var response = await PostAsync($"{_modelPath}/analyze");
 
@@ -141,7 +141,9 @@ public sealed class AnalysisServicesModelApiTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("SUM ( Sales[Amount] )", _engineClient.Measures["Total Amount"].Expression);
-        Assert.StartsWith("Data Source=secret-server;", _engineClient.Models.Single().ConnectionString);
+        Assert.StartsWith(
+            "Data Source=secret-server;",
+            _engineClient.Models.Single().CreateConnectionString("Bravo-1"));
     }
 
     [Fact]

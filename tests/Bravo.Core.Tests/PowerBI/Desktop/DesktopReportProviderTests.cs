@@ -55,6 +55,18 @@ public sealed class DesktopReportProviderTests
     }
 
     [Fact]
+    public async Task GetModelAsync_RecognizesPowerBIDesktopForReportServer()
+    {
+        var model = await _provider.GetModelAsync("1000-50000", TestContext.Current.CancellationToken);
+        // A server that isn't connected isn't in the mode of the regular Power BI Desktop.
+        new Server().Databases.Add(_engineClient.TomDatabase);
+        var otherModel = await _provider.GetModelAsync("1000-50000", TestContext.Current.CancellationToken);
+
+        Assert.False(model.Value.IsForReportServer);
+        Assert.True(otherModel.Value.IsForReportServer);
+    }
+
+    [Fact]
     public async Task GetModelAsync_ReturnsModelOfReport()
     {
         var model = await _provider.GetModelAsync("1000-50000", TestContext.Current.CancellationToken);

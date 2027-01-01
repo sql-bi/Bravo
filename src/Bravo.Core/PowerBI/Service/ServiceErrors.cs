@@ -81,25 +81,6 @@ internal static class ServiceErrors
         return new("power-bi/service/account-not-saved", "Bravo can't save the account.", exception);
     }
 
-    /// <summary>
-    /// Returns the error that matches an exception of the sign-in library.
-    /// </summary>
-    public static Error AuthenticationFailed(Exception exception)
-    {
-        return exception switch
-        {
-            HttpRequestException requestException => RequestFailed(requestException),
-            JsonException => ServiceUnavailable(exception),
-            // The browser returns AccessDenied when the user declines.
-            MsalException { ErrorCode: MsalError.AuthenticationCanceledError or MsalError.AccessDenied } =>
-                SignInCanceled,
-            MsalServiceException { IsRetryable: true, StatusCode: not 0 } => ServiceUnavailable(exception),
-            MsalException { IsRetryable: true } => NotConnected(exception),
-            MsalException msalException when IsWindowError(msalException) => SignInWindowFailed(exception),
-            _ => SignInFailed(exception),
-        };
-    }
-
     public static Error ConnectionFailed(Exception exception)
     {
         return new("power-bi/service/connection-failed", "Bravo can't connect to the semantic model.", exception);
@@ -109,11 +90,41 @@ internal static class ServiceErrors
     /// Returns the error that matches an exception from the Analysis Services client libraries, which don't document
     /// all the exceptions that they throw.
     /// </summary>
-    public static Error EngineFailed(Exception exception)
+    public static Error FromEngineException(Exception exception)
     {
         return exception is ConnectionException or AdomdConnectionException
             ? ConnectionFailed(exception)
             : ReadFailed(exception);
+    }
+
+    public static Error FromRequestException(HttpRequestException exception)
+    {
+        return exception.StatusCode switch
+        {
+            null => NotConnected(exception),
+            HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => AccessDenied(exception),
+            HttpStatusCode.ProxyAuthenticationRequired => ProxyAuthenticationRequired(exception),
+            _ => ServiceUnavailable(exception),
+        };
+    }
+
+    /// <summary>
+    /// Returns the error that matches an exception of the sign-in library.
+    /// </summary>
+    public static Error FromSignInException(Exception exception)
+    {
+        return exception switch
+        {
+            HttpRequestException requestException => FromRequestException(requestException),
+            JsonException => ServiceUnavailable(exception),
+            // The browser returns AccessDenied when the user declines.
+            MsalException { ErrorCode: MsalError.AuthenticationCanceledError or MsalError.AccessDenied } =>
+                SignInCanceled,
+            MsalServiceException { IsRetryable: true, StatusCode: not 0 } => ServiceUnavailable(exception),
+            MsalException { IsRetryable: true } => NotConnected(exception),
+            MsalException msalException when IsWindowError(msalException) => SignInWindowFailed(exception),
+            _ => SignInFailed(exception),
+        };
     }
 
     public static Error NotConnected(Exception exception)
@@ -137,17 +148,6 @@ internal static class ServiceErrors
     public static Error ReadFailed(Exception exception)
     {
         return new("power-bi/service/read-failed", "Bravo can't read the semantic model.", exception);
-    }
-
-    public static Error RequestFailed(HttpRequestException exception)
-    {
-        return exception.StatusCode switch
-        {
-            null => NotConnected(exception),
-            HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => AccessDenied(exception),
-            HttpStatusCode.ProxyAuthenticationRequired => ProxyAuthenticationRequired(exception),
-            _ => ServiceUnavailable(exception),
-        };
     }
 
     /// <summary>

@@ -4,12 +4,12 @@ using System.Threading.Tasks;
 using Dax.Vpax.Tools;
 using Microsoft.AnalysisServices.Tabular;
 
-namespace Bravo.Core.AnalysisServices;
+namespace Bravo.Core.AnalysisServices.Servers;
 
 /// <summary>
 /// Reads and updates the models on Analysis Services servers. Only an administrator of the database can use the methods
 /// that need the definition of the model. For anyone else, they return
-/// <see cref="AnalysisServicesErrors.AdministratorRequired"/>.
+/// <see cref="AnalysisServicesErrors.AdministratorRequired"/>. Canceling a call also stops its query in the engine.
 /// </summary>
 internal interface IAnalysisServicesEngineClient
 {
@@ -20,28 +20,22 @@ internal interface IAnalysisServicesEngineClient
         AnalysisServicesModel model,
         CancellationToken cancellationToken);
 
-    /// <summary>
-    /// Extracts what a VPAX file holds, including the statistics that come from querying the data. This can take
-    /// minutes, so let the user cancel it, which also stops the query in the engine.
-    /// </summary>
+    /// <inheritdoc cref="IModelProvider.GetVpaxContentAsync"/>
     Task<Result<VpaxTools.VpaxContent>> GetVpaxContentWithStatisticsAsync(
         AnalysisServicesModel model,
         CancellationToken cancellationToken);
 
-    /// <summary>
-    /// Reads the data of a model. The user only needs permission to query it. Canceling also stops the query in the
-    /// engine. The returned task completes only after <paramref name="read"/> has ended.
-    /// </summary>
+    /// <inheritdoc cref="IModelProvider.ReadTablesAsync{T}"/>
+    /// <remarks>
+    /// The user only needs permission to query the model.
+    /// </remarks>
     Task<Result<T>> ReadTablesAsync<T>(
         AnalysisServicesModel model,
         Func<TableReader, Result<T>> read,
         CancellationToken cancellationToken)
         where T : notnull;
 
-    /// <summary>
-    /// Updates a model and saves all the changes in one transaction. If the update returns an error, nothing is saved.
-    /// Canceling waits for the engine to answer, and throws only if nothing was saved.
-    /// </summary>
+    /// <inheritdoc cref="IModelProvider.UpdateModelAsync{T}"/>
     Task<Result<T>> UpdateModelAsync<T>(
         AnalysisServicesModel model,
         Func<Model, Result<T>> update,

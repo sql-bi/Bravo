@@ -14,7 +14,7 @@ internal sealed record ServiceSemanticModelContentInfo(
     string Name,
     ServiceMetadataAccess MetadataAccess,
     ModelInfo? Model,
-    IReadOnlyList<QueryableTableInfo> Tables,
+    IReadOnlyList<TableItemInfo> Tables,
     ProblemDetails? Problem)
 {
     public ServiceSemanticModelContentInfo(ServiceSemanticModelContent content)
@@ -22,7 +22,7 @@ internal sealed record ServiceSemanticModelContentInfo(
             content.Name,
             content.MetadataAccess,
             CreateModelInfo(content),
-            [.. content.Tables.Select(table => new QueryableTableInfo(table))],
+            [.. content.Tables.Select(table => new TableItemInfo(table))],
             content.XmlaError?.ToProblemDetails())
     {
     }

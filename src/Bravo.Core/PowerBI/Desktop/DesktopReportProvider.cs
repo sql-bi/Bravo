@@ -7,6 +7,7 @@ using Bravo.Core.AnalysisServices;
 using Dax.Template.Model;
 using Dax.Vpax.Tools;
 using Model = Bravo.Core.DataModel.Model;
+using ServerMode = Microsoft.AnalysisServices.ServerMode;
 using TabularModel = Microsoft.AnalysisServices.Tabular.Model;
 
 namespace Bravo.Core.PowerBI.Desktop;
@@ -20,12 +21,12 @@ internal sealed class DesktopReportProvider(
     private readonly IDesktopInstanceDiscovery _instanceDiscovery = instanceDiscovery;
 
     /// <summary>
-    /// Finds the report whose engine has an address, or returns <see langword="null"/> if Power BI Desktop has no
-    /// engine there. It doesn't ask the engine for the state of the report, which could take a while.
+    /// Finds the report whose engine listens on the given address. Returns <see langword="null"/> if there's none. It
+    /// doesn't ask the engine for the state of the report, which could take a while.
     /// </summary>
     public DesktopReport? FindReport(string server)
     {
-        var instance = _instanceDiscovery.GetInstances().SingleOrDefault(instance => instance.HasEngineAddress(server));
+        var instance = _instanceDiscovery.GetInstances().SingleOrDefault(instance => instance.IsEngineAddress(server));
 
         return instance?.ToReport();
     }
@@ -50,9 +51,18 @@ internal sealed class DesktopReportProvider(
             reportId,
             instance => _engineClient.GetVpaxContentAsync(instance, cancellationToken));
 
-        return content.IsSuccess
-            ? new Model(content.Value.DaxModel, content.Value.TomDatabase)
-            : content.Error;
+        if (!content.IsSuccess)
+        {
+            return content.Error;
+        }
+
+        var database = content.Value.TomDatabase;
+
+        return new Model(content.Value.DaxModel, database)
+        {
+            // The engine of the regular Power BI Desktop runs in SharePoint mode.
+            IsForReportServer = database.Server is { ServerMode: not ServerMode.SharePoint },
+        };
     }
 
     public async Task<IReadOnlyList<DesktopReport>> GetReportsAsync(CancellationToken cancellationToken)

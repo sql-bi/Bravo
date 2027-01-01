@@ -37,7 +37,7 @@ internal sealed class FakeServiceEngineClient : FakeEngineClient, IServiceEngine
     /// <summary>
     /// The result of <see cref="GetTablesAsync"/>.
     /// </summary>
-    public Result<QueryableTable[]> TableList { get; set; } = new QueryableTable[]
+    public Result<TableItem[]> TableList { get; set; } = new TableItem[]
     {
         new("Sales", RowCount: 12_527_442, IsDateTable: false, HasColumns: true),
         new("Date", RowCount: 4_018, IsDateTable: true, HasColumns: true),
@@ -49,7 +49,7 @@ internal sealed class FakeServiceEngineClient : FakeEngineClient, IServiceEngine
     /// </summary>
     public Result<VpaxTools.VpaxContent> VpaxContent { get; set; } = SampleVpaxFile.CreateContent();
 
-    public Task<Result<QueryableTable[]>> GetTablesAsync(
+    public Task<Result<TableItem[]>> GetTablesAsync(
         ServiceSemanticModelDetails model,
         ServiceOperation operation,
         CancellationToken cancellationToken)

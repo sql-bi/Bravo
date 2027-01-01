@@ -14,7 +14,7 @@ namespace Bravo.Tests.Features.AnalyzeModel;
 /// <summary>
 /// Tests the datasets that an Analysis Services server hosts instead of the Power BI service.
 /// </summary>
-public sealed class OnPremisesDatasetPageTests : IAsyncLifetime
+public sealed class ExternallyHostedDatasetPageTests : IAsyncLifetime
 {
     private const string Email = "user@contoso.com";
     private const string SyncButton = ".analyze-model .ctrl-sync:not([disabled])";
@@ -46,7 +46,9 @@ public sealed class OnPremisesDatasetPageTests : IAsyncLifetime
     [Fact]
     public Task Open_ConnectsToServer() => RunWithDatasetAsync(webView =>
     {
-        Assert.StartsWith("Data Source=server;Initial Catalog=Legacy;", _engineClient.Models[0].ConnectionString);
+        Assert.StartsWith(
+            "Data Source=server;Initial Catalog=Legacy;",
+            _engineClient.Models[0].CreateConnectionString("Bravo-1"));
 
         return Task.CompletedTask;
     });
@@ -69,7 +71,7 @@ public sealed class OnPremisesDatasetPageTests : IAsyncLifetime
         await webView.ClickAsync(SyncButton);
 
         await webView.WaitForTabsAsync("Legacy 2027");
-        Assert.StartsWith("Data Source=new;", _engineClient.Models.Last().ConnectionString);
+        Assert.StartsWith("Data Source=new;", _engineClient.Models.Last().CreateConnectionString("Bravo-1"));
     });
 
     [Fact]

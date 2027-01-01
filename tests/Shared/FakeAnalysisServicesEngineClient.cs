@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Bravo.Core;
 using Bravo.Core.AnalysisServices;
+using Bravo.Core.AnalysisServices.Servers;
 using Dax.Vpax.Tools;
 using Microsoft.AnalysisServices.Tabular;
 
@@ -30,11 +31,11 @@ internal sealed class FakeAnalysisServicesEngineClient : FakeEngineClient, IAnal
     /// <summary>
     /// Creates what a user who can only query the model gets.
     /// </summary>
-    public static AnalysisServicesModelContent CreateReaderContent()
+    public static AnalysisServicesModelContent CreateTablesOnlyContent()
     {
         return new AnalysisServicesModelContent(
             Model: null,
-            [new QueryableTable("Sales", RowCount: 2, IsDateTable: false, HasColumns: true)]);
+            [new TableItem("Sales", RowCount: 2, IsDateTable: false, HasColumns: true)]);
     }
 
     public Task<Result<AnalysisServicesModelContent>> GetContentAsync(

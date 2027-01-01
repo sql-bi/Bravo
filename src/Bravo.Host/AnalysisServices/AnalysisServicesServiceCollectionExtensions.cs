@@ -1,4 +1,4 @@
-﻿using Bravo.Core.AnalysisServices;
+﻿using Bravo.Core.AnalysisServices.Servers;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Bravo.Host.AnalysisServices;

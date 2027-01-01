@@ -6,7 +6,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Threading.Tasks;
 using Bravo.Core;
-using Bravo.Core.AnalysisServices;
+using Bravo.Core.AnalysisServices.Servers;
 using Bravo.Core.Files;
 using Bravo.Core.Links;
 using Bravo.Core.Policies;

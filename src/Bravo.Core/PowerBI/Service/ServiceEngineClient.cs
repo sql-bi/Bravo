@@ -43,7 +43,7 @@ internal sealed class ServiceEngineClient(ApplicationSession session) : IService
 
     private readonly ApplicationSession _session = session;
 
-    public async Task<Result<QueryableTable[]>> GetTablesAsync(
+    public async Task<Result<TableItem[]>> GetTablesAsync(
         ServiceSemanticModelDetails model,
         ServiceOperation operation,
         CancellationToken cancellationToken)
@@ -54,7 +54,7 @@ internal sealed class ServiceEngineClient(ApplicationSession session) : IService
             return token.Error;
         }
 
-        return await RunAsync<AdomdConnection, QueryableTable[]>(
+        return await RunAsync<AdomdConnection, TableItem[]>(
             () => OpenLiveConnection(model, operation, token.Value, cancellationToken),
             connection => new AdomdTableListReader(connection).Read(cancellationToken),
             connection => connection.Stop(),
@@ -115,7 +115,7 @@ internal sealed class ServiceEngineClient(ApplicationSession session) : IService
         return RunOnDatabaseAsync(
             model,
             database => database.Update(update, ServiceErrors.UpdateFailed, cancellationToken),
-            // Update reacts to the cancellation by itself, because it must not close the connection while it saves.
+            // Update handles the cancellation itself, because the connection must stay open while it saves.
             stop: _ => { },
             operation,
             cancellationToken);
@@ -145,7 +145,7 @@ internal sealed class ServiceEngineClient(ApplicationSession session) : IService
             s_retryPipeline.Execute(_ => server.Connect(connectionString), cancellationToken);
             // The endpoint lists only the semantic models whose definition the user can read.
             var databases = server.Databases;
-            // Nobody waits for a connection that opens after a cancellation.
+            // If the call was canceled in the meantime, nobody is waiting for this connection.
             cancellationToken.ThrowIfCancellationRequested();
             hasModel = databases.Contains(model.Id);
 
@@ -278,7 +278,7 @@ internal sealed class ServiceEngineClient(ApplicationSession session) : IService
         try
         {
             s_retryPipeline.Execute(_ => connection.Open(), cancellationToken);
-            // Nobody waits for a connection that opens after a cancellation.
+            // If the call was canceled in the meantime, nobody is waiting for this connection.
             cancellationToken.ThrowIfCancellationRequested();
 
             return connection;
@@ -304,7 +304,7 @@ internal sealed class ServiceEngineClient(ApplicationSession session) : IService
             connect,
             function,
             stop,
-            exception => operation.TokenError ?? ServiceErrors.EngineFailed(exception),
+            exception => operation.TokenError ?? ServiceErrors.FromEngineException(exception),
             cancellationToken);
     }
 

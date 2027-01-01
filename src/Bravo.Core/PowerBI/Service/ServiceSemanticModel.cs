@@ -21,9 +21,9 @@ internal sealed record ServiceSemanticModel(
     string? ServerConnectionString)
 {
     /// <summary>
-    /// Gets a value indicating whether an Analysis Services server hosts the model.
+    /// Gets a value indicating whether an Analysis Services server, on premises or in Azure, hosts the model.
     /// </summary>
-    public bool IsOnPremises => ServerConnectionString is not null;
+    public bool IsExternallyHosted => ServerConnectionString is not null;
 
     // By default, a record prints all its properties.
     public override string ToString()

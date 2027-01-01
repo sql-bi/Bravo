@@ -6,7 +6,7 @@ using Microsoft.Identity.Client;
 namespace Bravo.Core.AnalysisServices;
 
 /// <summary>
-/// Lists the errors of Analysis Services servers, and those that don't depend on where the engine runs.
+/// Defines the errors for models on Analysis Services servers, and those that every engine has in common.
 /// </summary>
 internal static class AnalysisServicesErrors
 {
@@ -64,12 +64,27 @@ internal static class AnalysisServicesErrors
     }
 
     /// <summary>
+    /// Returns the error that matches an exception thrown while connecting.
+    /// </summary>
+    public static Error FromConnectException(Exception exception)
+    {
+        return exception switch
+        {
+            // The library can't parse the address.
+            ArgumentException or NotSupportedException => ConnectionFailed(exception),
+            // The engine refused to open a session on the database.
+            OperationException => DatabaseNotFound(exception),
+            _ => FromException(exception),
+        };
+    }
+
+    /// <summary>
     /// Returns the error that matches an exception from the client libraries, which don't document all the exceptions
     /// that they throw.
     /// </summary>
-    public static Error EngineFailed(Exception exception)
+    public static Error FromException(Exception exception)
     {
-        // The libraries wrap only the exceptions of an interactive sign-in.
+        // The libraries wrap the MSAL exception of an interactive sign-in, but not that of a silent one.
         var signInException = exception as MsalException ?? exception.InnerException as MsalException;
 
         return (signInException ?? exception) switch

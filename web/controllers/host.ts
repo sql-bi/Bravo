@@ -209,7 +209,7 @@ export interface ModelSource {
 // The part of a model that the user can read: its definition, or only its tables.
 export interface ModelContent {
     model?: ModelInfo
-    tables: QueryableTableInfo[]
+    tables: TableItemInfo[]
 }
 
 // The part of a dataset that the user can read.
@@ -219,7 +219,7 @@ export interface DatasetContent extends ModelContent {
     problem?: ProblemDetails // The error from the XMLA endpoint, if Bravo tried to use it and failed
 }
 
-export interface QueryableTableInfo {
+export interface TableItemInfo {
     name: string
     rowCount: number
     isDateTable: boolean
@@ -497,7 +497,7 @@ export class Host {
         return <Promise<DatasetContent>>this.apiCall(`api/power-bi/service/semantic-models/${encodeURIComponent(dataset.id)}/analyze`, {}, { method: "POST", signal }, true, logSettings);
     }
 
-    // Finds the server that hosts an on-premises dataset, and returns the model to use from then on.
+    // Finds the server of an externally hosted dataset, and returns the model to use from then on.
     findServerModel(dataset: Pick<PBIDataset, "id">, signal: AbortSignal) {
         return <Promise<ServerModel>>this.apiCall(`api/power-bi/service/semantic-models/${encodeURIComponent(dataset.id)}/find-server-model`, {}, { method: "POST", signal });
     }

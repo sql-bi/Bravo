@@ -48,7 +48,7 @@ internal sealed class ServiceAuthenticator(IOptions<ServiceAuthenticatorOptions>
             // The library reports a canceled token as a cancellation by the user.
             cancellationToken.ThrowIfCancellationRequested();
 
-            return ServiceErrors.AuthenticationFailed(exception);
+            return ServiceErrors.FromSignInException(exception);
         }
     }
 
@@ -77,7 +77,7 @@ internal sealed class ServiceAuthenticator(IOptions<ServiceAuthenticatorOptions>
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            return ServiceErrors.AuthenticationFailed(exception);
+            return ServiceErrors.FromSignInException(exception);
         }
     }
 

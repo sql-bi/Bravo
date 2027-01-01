@@ -1,10 +1,10 @@
 ﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Bravo.Core.AnalysisServices;
+using Bravo.Core.AnalysisServices.Servers;
 using Xunit;
 
-namespace Bravo.Core.Tests.AnalysisServices;
+namespace Bravo.Core.Tests.AnalysisServices.Servers;
 
 /// <summary>
 /// Tests the real client without a server: nothing listens on port 1.
@@ -13,7 +13,7 @@ public sealed class AnalysisServicesEngineClientTests
 {
     private const string ClosedPort = "Data Source=127.0.0.1:1;Initial Catalog=Sales";
 
-    private readonly AnalysisServicesEngineClient _client = new();
+    private readonly AnalysisServicesEngineClient _client = new(new ApplicationSession());
 
     private static CancellationToken CancellationToken => TestContext.Current.CancellationToken;
 
@@ -24,7 +24,7 @@ public sealed class AnalysisServicesEngineClientTests
     [InlineData("Data Source=localhost:port;Initial Catalog=Sales")]
     [InlineData("Data Source=*;Initial Catalog=Sales")]
     [InlineData("Initial Catalog=Sales")]
-    public async Task GetContent_SaysThatItCannotConnect(string connectionString)
+    public async Task GetContent_ReturnsConnectionFailed(string connectionString)
     {
         var content = await _client.GetContentAsync(CreateModel(connectionString), CancellationToken);
 

@@ -82,7 +82,7 @@ public sealed class StartupServerModelTests : IAsyncLifetime
     [Fact]
     public Task Start_OpensExportDataForUserWhoCanOnlyQuery() => _fixture.RunOnHomePageAsync(async webView =>
     {
-        _engineClient.Content = FakeAnalysisServicesEngineClient.CreateReaderContent();
+        _engineClient.Content = FakeAnalysisServicesEngineClient.CreateTablesOnlyContent();
 
         Start(Server, "Report");
 

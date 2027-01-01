@@ -1,4 +1,4 @@
-﻿using Bravo.Core.AnalysisServices;
+﻿using Bravo.Core.AnalysisServices.Servers;
 
 namespace Bravo.Host.AnalysisServices;
 

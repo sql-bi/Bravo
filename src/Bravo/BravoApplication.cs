@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Windows.Forms;
-using Bravo.Core.AnalysisServices;
+using Bravo.Core.AnalysisServices.Servers;
 using Bravo.Core.Files;
 using Bravo.Core.Links;
 using Bravo.Core.PowerBI.Service;

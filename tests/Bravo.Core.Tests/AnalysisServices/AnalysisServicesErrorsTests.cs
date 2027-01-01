@@ -24,8 +24,8 @@ public sealed class AnalysisServicesErrorsTests
 
     [Theory]
     [MemberData(nameof(Failures))]
-    public void EngineFailed_ReturnsReasonOfFailure(Exception exception, string code)
+    public void FromException_ReturnsReasonOfFailure(Exception exception, string code)
     {
-        Assert.Equal($"analysis-services/{code}", AnalysisServicesErrors.EngineFailed(exception).Code);
+        Assert.Equal($"analysis-services/{code}", AnalysisServicesErrors.FromException(exception).Code);
     }
 }

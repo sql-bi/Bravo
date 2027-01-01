@@ -44,19 +44,19 @@ public sealed class ServiceErrorsTests
 
     [Theory]
     [MemberData(nameof(Failures))]
-    public void AuthenticationFailed_ReturnsReasonOfFailure(Exception exception, string code)
+    public void FromSignInException_ReturnsReasonOfFailure(Exception exception, string code)
     {
-        var error = ServiceErrors.AuthenticationFailed(exception);
+        var error = ServiceErrors.FromSignInException(exception);
 
         Assert.Equal($"power-bi/service/{code}", error.Code);
     }
 
     [Fact]
-    public void AuthenticationFailed_KeepsReasonThatMicrosoftGives()
+    public void FromSignInException_KeepsReasonThatMicrosoftGives()
     {
         const string Reason = "AADSTS65001: The administrator has not consented to use the application.";
 
-        var error = ServiceErrors.AuthenticationFailed(new MsalUiRequiredException("invalid_grant", Reason));
+        var error = ServiceErrors.FromSignInException(new MsalUiRequiredException("invalid_grant", Reason));
 
         Assert.Equal(Reason, error.Detail);
     }
@@ -66,12 +66,12 @@ public sealed class ServiceErrorsTests
     [InlineData(typeof(AdomdConnectionException), "connection-failed")]
     [InlineData(typeof(OperationCanceledException), "read-failed")]
     [InlineData(typeof(InvalidOperationException), "read-failed")]
-    public void EngineFailed_DistinguishesConnectionErrors(Type exceptionType, string code)
+    public void FromEngineException_DistinguishesConnectionErrors(Type exceptionType, string code)
     {
         // The constructors of the library's exceptions aren't public.
         var exception = (Exception)Activator.CreateInstance(exceptionType, nonPublic: true)!;
 
-        var error = ServiceErrors.EngineFailed(exception);
+        var error = ServiceErrors.FromEngineException(exception);
 
         Assert.Equal($"power-bi/service/{code}", error.Code);
         Assert.Same(exception, error.Exception);

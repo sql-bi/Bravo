@@ -75,7 +75,7 @@ public sealed class ServiceSemanticModelApiTests : IAsyncLifetime
                     "workspaceName": "Finance",
                     "owner": "Ada Rossi",
                     "endorsement": "certified",
-                    "isOnPremises": false
+                    "isExternallyHosted": false
                 },
                 {
                     "id": "2",
@@ -83,7 +83,7 @@ public sealed class ServiceSemanticModelApiTests : IAsyncLifetime
                     "workspaceName": "Finance",
                     "owner": "Ada Rossi",
                     "endorsement": "none",
-                    "isOnPremises": true
+                    "isExternallyHosted": true
                 }
             ]
             """,
@@ -103,7 +103,7 @@ public sealed class ServiceSemanticModelApiTests : IAsyncLifetime
                 "workspaceName": "Finance",
                 "owner": "Ada Rossi",
                 "endorsement": "none",
-                "isOnPremises": false
+                "isExternallyHosted": false
             }
             """,
             response);

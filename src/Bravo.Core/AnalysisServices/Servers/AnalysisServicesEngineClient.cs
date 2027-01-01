@@ -11,33 +11,35 @@ using Database = Microsoft.AnalysisServices.Tabular.Database;
 using Model = Microsoft.AnalysisServices.Tabular.Model;
 using Server = Microsoft.AnalysisServices.Tabular.Server;
 
-namespace Bravo.Core.AnalysisServices;
+namespace Bravo.Core.AnalysisServices.Servers;
 
 /// <summary>
-/// Connects to the servers with the Analysis Services client libraries. They sign in to a server in the network as the
-/// Windows user. For a server in Azure, they first try the account of Windows, then ask the user for one and remember
-/// it until Bravo closes.
+/// Connects to the servers with the Analysis Services client libraries. On-premises servers authenticate the Windows
+/// user. For a server in Azure, the libraries try the user's Windows account first. If they can't sign in with it, they
+/// ask for an account and remember it until Bravo closes.
 /// </summary>
 /// <remarks>
-/// The libraries can connect over TCP only on Windows. Bravo doesn't limit the time of a request, but over HTTPS, which
-/// Azure requires, the libraries stop it after 20 minutes.
+/// The libraries can connect over TCP only on Windows. Bravo sets no time limit on requests, but over HTTPS, which
+/// Azure requires, the libraries cancel them after 20 minutes.
 /// </remarks>
-internal sealed class AnalysisServicesEngineClient : IAnalysisServicesEngineClient
+internal sealed class AnalysisServicesEngineClient(ApplicationSession session) : IAnalysisServicesEngineClient
 {
     // Each batch costs a round trip to the server.
     private const int BatchSize = 100_000;
 
-    // The first level whose models the library can read. SQL Server 2016 introduced it.
+    // The library can't read models with a lower compatibility level. SQL Server 2016 introduced this one.
     private const int MinimumCompatibilityLevel = 1200;
 
-    // These properties apply only to servers in Azure. The libraries ignore them for any other server:
+    // The libraries ignore these properties unless the server is in Azure:
     // https://learn.microsoft.com/analysis-services/instances/connection-string-properties-analysis-services#authentication-and-security-properties
-    private const string ChosenAccount = ";Identity Mode=Connection";
-    private const string AskForAccount = $"{ChosenAccount};Interactive Login=Always";
+    private const string ChosenAccountProperties = ";Identity Mode=Connection";
+    private const string AccountPromptProperties = $"{ChosenAccountProperties};Interactive Login=Always";
 
-    // What to add to each connection string whose server may have refused the account. Otherwise, the libraries would
-    // keep using that account, and the user would have to restart Bravo to choose another one.
+    // The properties to add for a server that may have refused the account, by the ID of the model. Without them, the
+    // libraries would keep trying the same account. If it's the Windows account, not even restarting Bravo would let
+    // the user choose another one.
     private readonly ConcurrentDictionary<string, string> _accountProperties = new();
+    private readonly ApplicationSession _session = session;
 
     public async Task<Result<AnalysisServicesModelContent>> GetContentAsync(
         AnalysisServicesModel model,
@@ -55,7 +57,7 @@ internal sealed class AnalysisServicesEngineClient : IAnalysisServicesEngineClie
             cancellationToken);
 
         return content.Error == AnalysisServicesErrors.AdministratorRequired
-            ? await RunOnQueryConnectionAsync<AnalysisServicesModelContent>(
+            ? await RunOnAdomdConnectionAsync<AnalysisServicesModelContent>(
                 model,
                 connection =>
                 {
@@ -91,7 +93,7 @@ internal sealed class AnalysisServicesEngineClient : IAnalysisServicesEngineClie
             cancellationToken);
 
         return result.Error == AnalysisServicesErrors.AdministratorRequired
-            ? await RunOnQueryConnectionAsync(
+            ? await RunOnAdomdConnectionAsync(
                 model,
                 connection => read(AdomdTableReader.Create(connection, BatchSize, cancellationToken)),
                 cancellationToken)
@@ -107,7 +109,7 @@ internal sealed class AnalysisServicesEngineClient : IAnalysisServicesEngineClie
         return RunOnDatabaseAsync(
             model,
             database => database.Update(update, AnalysisServicesErrors.UpdateFailed, cancellationToken),
-            // Update reacts to the cancellation by itself, because it must not close the connection while it saves.
+            // Update handles the cancellation itself, because the connection must stay open while it saves.
             stop: _ => { },
             cancellationToken);
     }
@@ -118,8 +120,8 @@ internal sealed class AnalysisServicesEngineClient : IAnalysisServicesEngineClie
         try
         {
             server.Connect(GetConnectionString(model));
-            _accountProperties.TryUpdate(model.ConnectionString, ChosenAccount, comparisonValue: AskForAccount);
-            // Nobody waits for a connection that opens after a cancellation.
+            KeepChosenAccount(model);
+            // If the call was canceled in the meantime, nobody is waiting for this connection.
             cancellationToken.ThrowIfCancellationRequested();
 
             return server;
@@ -127,33 +129,21 @@ internal sealed class AnalysisServicesEngineClient : IAnalysisServicesEngineClie
         catch (Exception exception)
         {
             server.Dispose();
-            // The engine gives the same error for an account without access and for a missing database.
-            if (exception is OperationException
-                or ConnectionException { ExceptionCause: ConnectionExceptionCause.AuthenticationFailed })
+            if (MayBeAccountRefusal(exception))
             {
-                _accountProperties[model.ConnectionString] = AskForAccount;
+                PromptForAccount(model);
             }
 
-            switch (exception)
-            {
-                // The library can't read the address.
-                case ArgumentException or NotSupportedException:
-                    return AnalysisServicesErrors.ConnectionFailed(exception);
+            cancellationToken.ThrowIfCancellationRequested();
 
-                // The engine refused to open a session on the database.
-                case OperationException:
-                    return AnalysisServicesErrors.DatabaseNotFound(exception);
-
-                default:
-                    throw;
-            }
+            return AnalysisServicesErrors.FromConnectException(exception);
         }
     }
 
     /// <summary>
-    /// Opens a connection for a user who isn't an administrator of the database.
+    /// Opens an ADOMD.NET connection, which needs only permission to query the database.
     /// </summary>
-    private AdomdConnection OpenQueryConnection(AnalysisServicesModel model, CancellationToken cancellationToken)
+    private AdomdConnection OpenAdomdConnection(AnalysisServicesModel model, CancellationToken cancellationToken)
     {
         var connection = new AdomdConnection(GetConnectionString(model));
         try
@@ -173,11 +163,29 @@ internal sealed class AnalysisServicesEngineClient : IAnalysisServicesEngineClie
 
     private string GetConnectionString(AnalysisServicesModel model)
     {
-        return model.ConnectionString + _accountProperties.GetValueOrDefault(model.ConnectionString);
+        return model.CreateConnectionString(_session.ApplicationName) + _accountProperties.GetValueOrDefault(model.Id);
+    }
+
+    private void KeepChosenAccount(AnalysisServicesModel model)
+    {
+        _accountProperties.TryUpdate(model.Id, ChosenAccountProperties, comparisonValue: AccountPromptProperties);
+    }
+
+    private void PromptForAccount(AnalysisServicesModel model)
+    {
+        _accountProperties[model.Id] = AccountPromptProperties;
+    }
+
+    private static bool MayBeAccountRefusal(Exception exception)
+    {
+        // The engine returns the same error when the database doesn't exist and when the account has no access to it.
+        return exception is OperationException
+            or ConnectionException { ExceptionCause: ConnectionExceptionCause.AuthenticationFailed };
     }
 
     /// <summary>
-    /// Returns the database that the connection string names.
+    /// Returns the database that the connection string names, or an error that says why Bravo can't read its
+    /// definition.
     /// </summary>
     private static Result<Database> GetDatabase(Server server)
     {
@@ -186,7 +194,7 @@ internal sealed class AnalysisServicesEngineClient : IAnalysisServicesEngineClie
             return AnalysisServicesErrors.UnsupportedModel;
         }
 
-        // Without a name, a connection that only queries would silently use another database.
+        // Without a name, an ADOMD.NET connection would silently use another database.
         if (server.ConnectionInfo.Catalog is not { Length: > 0 } name)
         {
             return AnalysisServicesErrors.DatabaseNotFound();
@@ -219,21 +227,21 @@ internal sealed class AnalysisServicesEngineClient : IAnalysisServicesEngineClie
                 return database.IsSuccess ? function(database.Value) : database.Error;
             },
             stop,
-            AnalysisServicesErrors.EngineFailed,
+            AnalysisServicesErrors.FromException,
             cancellationToken);
     }
 
-    private Task<Result<T>> RunOnQueryConnectionAsync<T>(
+    private Task<Result<T>> RunOnAdomdConnectionAsync<T>(
         AnalysisServicesModel model,
         Func<AdomdConnection, Result<T>> function,
         CancellationToken cancellationToken)
         where T : notnull
     {
         return EngineConnection.RunAsync<AdomdConnection, T>(
-            () => OpenQueryConnection(model, cancellationToken),
+            () => OpenAdomdConnection(model, cancellationToken),
             function,
             connection => connection.Stop(),
-            AnalysisServicesErrors.EngineFailed,
+            AnalysisServicesErrors.FromException,
             cancellationToken);
     }
 }

@@ -2,6 +2,7 @@
 using System.Threading;
 using System.Threading.Tasks;
 using Bravo.Core.AnalysisServices;
+using Bravo.Core.AnalysisServices.Servers;
 using Bravo.Core.Files;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Core.PowerBI.Service;

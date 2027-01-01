@@ -132,7 +132,7 @@ const locale: Locale = {
         [_.error]: "Error",
         [_.errorAborted]: "Operation aborted.",
         [_.errorAnalysisServicesAccessDenied]: "The Analysis Services server did not accept your account.",
-        [_.errorAnalysisServicesCannotConnect]: "Bravo cannot connect to the Analysis Services server. Bravo connects directly from this computer, so a server that only a data gateway can reach is not supported.",
+        [_.errorAnalysisServicesConnectionFailed]: "Bravo cannot connect to the Analysis Services server. Bravo connects directly from this computer, so a server that only a data gateway can reach is not supported.",
         [_.errorAnalysisServicesDataChanged]: "The data was refreshed or changed during the export. Export the tables again.",
         [_.errorAnalysisServicesDatabaseNotFound]: "The database does not exist on the server, or your account does not have access to it.",
         [_.errorAnalysisServicesQueryFailed]: "The data of a table could not be read.",

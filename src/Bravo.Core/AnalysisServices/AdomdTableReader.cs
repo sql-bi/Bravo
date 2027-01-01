@@ -20,7 +20,7 @@ internal sealed class AdomdTableReader : TableReader
     private readonly Dictionary<string, long> _rowCounts;
     private readonly DateTime _updateTime;
 
-    private AdomdTableReader(AdomdConnection connection, int batchSize, DateTime updateTime, QueryableTable[] tables)
+    private AdomdTableReader(AdomdConnection connection, int batchSize, DateTime updateTime, TableItem[] tables)
         : base(batchSize)
     {
         _connection = connection;
@@ -78,7 +78,7 @@ internal sealed class AdomdTableReader : TableReader
         using var command = new AdomdCommand(UpdateTimeQuery, connection);
         command.Parameters.Add(new AdomdParameter("database", connection.Database));
         using var reader = command.ExecuteReader();
-        // The model has a row, and each of its perspectives has one too.
+        // There's one row for the model and one for each perspective.
         var updateTimes = new List<DateTime>();
         while (reader.Read())
         {

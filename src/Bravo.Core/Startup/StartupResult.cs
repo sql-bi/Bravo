@@ -1,4 +1,4 @@
-﻿using Bravo.Core.AnalysisServices;
+﻿using Bravo.Core.AnalysisServices.Servers;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Core.PowerBI.Service;
 
@@ -23,9 +23,6 @@ internal sealed record StartupResult
     /// </summary>
     public ServiceSemanticModelName? SemanticModelName { get; init; }
 
-    /// <summary>
-    /// Gets a model on an Analysis Services server.
-    /// </summary>
     public AnalysisServicesModel? ServerModel { get; init; }
 
     public Error? Error { get; init; }

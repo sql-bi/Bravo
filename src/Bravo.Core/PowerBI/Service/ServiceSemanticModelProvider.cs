@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Bravo.Core.AnalysisServices;
+using Bravo.Core.AnalysisServices.Servers;
 using Bravo.Core.DataModel;
 using Bravo.Core.Files;
 using Dax.Vpax.Tools;
@@ -16,18 +17,16 @@ namespace Bravo.Core.PowerBI.Service;
 internal sealed class ServiceSemanticModelProvider(
     ServiceSignInManager signInManager,
     ServiceClient client,
-    IServiceEngineClient engineClient,
-    AnalysisServicesModelProvider serverModelProvider)
+    IServiceEngineClient engineClient)
     : IModelProvider
 {
     private readonly ServiceClient _client = client;
     private readonly IServiceEngineClient _engineClient = engineClient;
-    private readonly AnalysisServicesModelProvider _serverModelProvider = serverModelProvider;
     private readonly ServiceSignInManager _signInManager = signInManager;
 
     /// <summary>
-    /// Finds the server that hosts an on-premises model, so that <see cref="AnalysisServicesModelProvider"/> can open
-    /// the model. From then on, Bravo works with the server directly and no longer needs the user's account.
+    /// Finds the server of an externally hosted model. To open the model, add it to
+    /// <see cref="AnalysisServicesModelProvider"/>.
     /// </summary>
     public async Task<Result<AnalysisServicesModel>> FindServerModelAsync(
         string id,
@@ -43,7 +42,7 @@ internal sealed class ServiceSemanticModelProvider(
         var semanticModel = models.Value.FirstOrDefault(model => model.Id == id);
 
         return semanticModel?.ServerConnectionString is { } connectionString
-            ? _serverModelProvider.AddSemanticModel(id, semanticModel.Name, connectionString)
+            ? new AnalysisServicesModel(id, semanticModel.Name, connectionString)
             : ServiceErrors.SemanticModelNotFound();
     }
 
@@ -66,7 +65,7 @@ internal sealed class ServiceSemanticModelProvider(
 
             // The user's own organization can have a workspace and a semantic model with the same names. Bravo must not
             // open that one instead.
-            if (!name.IsInOrganizationOf(token.Value))
+            if (!token.Value.IsInOrganization(name.Organization))
             {
                 return ServiceErrors.OtherOrganization;
             }
@@ -135,9 +134,9 @@ internal sealed class ServiceSemanticModelProvider(
             var result = await _engineClient.ReadTablesAsync(details, read, operation, cancellationToken);
 
             // The user may still be able to query the semantic model.
-            return GetDeniedAccess(result.Error) is { } deniedAccess
+            return GetAccessProblem(result.Error) is { } accessProblem
                 ? await _engineClient.ReadTablesAsync(
-                    details with { MetadataAccess = deniedAccess },
+                    details with { MetadataAccess = accessProblem },
                     read,
                     operation,
                     cancellationToken)
@@ -158,10 +157,10 @@ internal sealed class ServiceSemanticModelProvider(
     }
 
     /// <summary>
-    /// Returns the kind of access that an error of the XMLA endpoint denies, or <see langword="null"/> for any other
-    /// error.
+    /// Returns why an error of the XMLA endpoint keeps the user from reading the definition of the model, or
+    /// <see langword="null"/> if the error has another cause.
     /// </summary>
-    private static ServiceMetadataAccess? GetDeniedAccess(Error? error)
+    private static ServiceMetadataAccess? GetAccessProblem(Error? error)
     {
         return error?.Code switch
         {
@@ -202,9 +201,9 @@ internal sealed class ServiceSemanticModelProvider(
                 Tables: []);
         }
 
-        return GetDeniedAccess(content.Error) is { } deniedAccess
+        return GetAccessProblem(content.Error) is { } accessProblem
             ? await ReadTableListAsync(
-                details with { MetadataAccess = deniedAccess },
+                details with { MetadataAccess = accessProblem },
                 content.Error,
                 operation,
                 cancellationToken)

@@ -4,8 +4,6 @@ using Bravo.Core.Vpax;
 using Dax.Template.Constants;
 using Microsoft.AnalysisServices.Tabular;
 using ReadWriteMode = Microsoft.AnalysisServices.ReadWriteMode;
-using ServerLocation = Microsoft.AnalysisServices.ServerLocation;
-using ServerMode = Microsoft.AnalysisServices.ServerMode;
 
 namespace Bravo.Core.DataModel;
 
@@ -30,13 +28,6 @@ internal sealed class Model
         Culture = daxModel.Culture;
         HasAutoDateTables = daxModel.Tables.Any(IsAutoDateTable);
         IsReadOnly = database?.ReadWriteMode == ReadWriteMode.ReadOnly;
-        // The engine of the regular Power BI Desktop runs in SharePoint mode. The engines of the Power BI service don't,
-        // but they're in the cloud.
-        IsForReportServer = database?.Server is
-        {
-            ServerMode: not ServerMode.SharePoint,
-            ServerLocation: not ServerLocation.Azure,
-        };
         IsObfuscated = daxModel.IsObfuscated;
         var daxMeasures = daxModel.Tables.SelectMany(table => table.Measures);
         Measures = [.. daxMeasures.Select(measure => new Measure(measure, database))];
@@ -67,7 +58,7 @@ internal sealed class Model
     /// <summary>
     /// Gets a value indicating whether the report is open in Power BI Desktop for Report Server.
     /// </summary>
-    public bool IsForReportServer { get; }
+    public bool IsForReportServer { get; init; }
 
     public bool IsObfuscated { get; }
 

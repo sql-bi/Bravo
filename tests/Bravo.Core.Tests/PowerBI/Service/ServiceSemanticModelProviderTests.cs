@@ -24,8 +24,6 @@ public sealed class ServiceSemanticModelProviderTests : IDisposable
     private readonly FakeServiceHandler _handler = new();
     private readonly HttpClient _httpClient;
     private readonly ServiceSemanticModelProvider _provider;
-    private readonly AnalysisServicesModelProvider _serverModelProvider =
-        new(new FakeAnalysisServicesEngineClient(), new ApplicationSession());
     private readonly ServiceSignInManager _signInManager;
 
     public ServiceSemanticModelProviderTests()
@@ -39,7 +37,7 @@ public sealed class ServiceSemanticModelProviderTests : IDisposable
             new ServiceAccountFile(dataFolder, new NullServiceAccountProtector()),
             new UserSettingsFile(dataFolder),
             ApplicationPolicies.None);
-        _provider = new ServiceSemanticModelProvider(_signInManager, client, _engineClient, _serverModelProvider);
+        _provider = new ServiceSemanticModelProvider(_signInManager, client, _engineClient);
     }
 
     private static CancellationToken CancellationToken => TestContext.Current.CancellationToken;
@@ -51,7 +49,7 @@ public sealed class ServiceSemanticModelProviderTests : IDisposable
     }
 
     [Fact]
-    public async Task FindServerModel_AddsModelThatNoLongerNeedsAccount()
+    public async Task FindServerModel_ReturnsModelOfServer()
     {
         await SignInAsync();
         _handler.SemanticModels =
@@ -61,13 +59,10 @@ public sealed class ServiceSemanticModelProviderTests : IDisposable
         ];
 
         var model = await _provider.FindServerModelAsync("2", CancellationToken);
-        var signOut = await _signInManager.SignOutAsync(CancellationToken);
-        var content = await _serverModelProvider.GetContentAsync("2", CancellationToken);
 
+        Assert.Equal("2", model.Value.Id);
         Assert.Equal("Legacy", model.Value.Name);
-        Assert.StartsWith("Data Source=server;", model.Value.ConnectionString);
-        Assert.True(signOut.IsSuccess);
-        Assert.True(content.IsSuccess);
+        Assert.StartsWith("Data Source=server;", model.Value.CreateConnectionString("Bravo-1"));
     }
 
     [Theory]

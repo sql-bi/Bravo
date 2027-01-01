@@ -1,6 +1,4 @@
-﻿using System;
-using Bravo.Core.PowerBI.Service;
-using Bravo.Tests.Shared;
+﻿using Bravo.Core.PowerBI.Service;
 using Xunit;
 
 namespace Bravo.Core.Tests.PowerBI.Service;
@@ -18,9 +16,9 @@ public sealed class ServiceSemanticModelNameTests
     [InlineData("powerbi://api.powerbi.com/v1.0/myorg/R%26D%2050%25%20%2F%20EU%3F%23", "myorg", "R&D 50% / EU?#")]
     // Power BI Desktop passes this address when the user edits a semantic model of the service.
     [InlineData($"powerbi://api.powerbi.com/v1.0/{Id}/Finance?readwrite", Id, "Finance")]
-    public void TryParse_ReadsWorkspaceAddress(string address, string organization, string workspaceName)
+    public void TryCreate_ReadsWorkspaceAddress(string address, string organization, string workspaceName)
     {
-        Assert.True(ServiceSemanticModelName.TryParse(address, "Sales", out var name));
+        Assert.True(ServiceSemanticModelName.TryCreate(address, "Sales", out var name));
 
         Assert.Equal(new ServiceSemanticModelName(organization, workspaceName, "Sales"), name);
     }
@@ -34,34 +32,11 @@ public sealed class ServiceSemanticModelNameTests
     [InlineData("asazure://westeurope.asazure.windows.net/v1.0/myorg/Finance")]
     [InlineData(@"SERVER\TABULAR")]
     [InlineData("")]
-    public void TryParse_RejectsOtherAddress(string address)
+    public void TryCreate_RejectsOtherAddress(string address)
     {
-        Assert.False(ServiceSemanticModelName.TryParse(address, "Sales", out var name));
+        Assert.False(ServiceSemanticModelName.TryCreate(address, "Sales", out var name));
 
         Assert.Null(name);
-    }
-
-    [Theory]
-    [InlineData("myorg", true)]
-    [InlineData("MyOrg", true)]
-    [InlineData("99999999-0000-0000-0000-00000000000A", true)]
-    [InlineData("Contoso.com", true)]
-    [InlineData("fabrikam.com", false)]
-    [InlineData("toso.com", false)]
-    [InlineData(Id, false)]
-    [InlineData("", false)]
-    public void IsInOrganizationOf_RecognizesOrganizationOfAccount(string organization, bool isInOrganization)
-    {
-        var token = new ServiceToken(
-            "token",
-            DateTimeOffset.MaxValue,
-            "user@contoso.com",
-            "99999999-0000-0000-0000-00000000000a",
-            FakeServiceHandler.CreateCloud("GlobalCloud"));
-
-        var name = new ServiceSemanticModelName(organization, "Finance", "Sales");
-
-        Assert.Equal(isInOrganization, name.IsInOrganizationOf(token));
     }
 
     [Theory]

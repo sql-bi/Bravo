@@ -123,7 +123,7 @@ export enum strings {
     error,
     errorAborted,
     errorAnalysisServicesAccessDenied,
-    errorAnalysisServicesCannotConnect,
+    errorAnalysisServicesConnectionFailed,
     errorAnalysisServicesDataChanged,
     errorAnalysisServicesDatabaseNotFound,
     errorAnalysisServicesQueryFailed,

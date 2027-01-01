@@ -22,9 +22,9 @@ internal sealed record DesktopInstance(int ProcessId, int EngineProcessId, int E
     public DesktopWindowTitle Title => DesktopWindowTitle.Parse(WindowTitle);
 
     /// <summary>
-    /// Determines whether an address, such as localhost:50000 or 127.0.0.1:50000, is that of the engine.
+    /// Determines whether an address, such as localhost:50000 or 127.0.0.1:50000, is the engine's.
     /// </summary>
-    public bool HasEngineAddress(string server)
+    public bool IsEngineAddress(string server)
     {
         return Uri.TryCreate($"tcp://{server}", UriKind.Absolute, out var address)
             && address.IsLoopback

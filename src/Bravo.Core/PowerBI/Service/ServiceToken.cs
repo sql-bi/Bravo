@@ -25,6 +25,20 @@ internal sealed class ServiceToken(
     public ServiceCloud Cloud { get; } = cloud;
 
     /// <summary>
+    /// Determines whether the account belongs to an organization. An organization can have several domains, but Bravo
+    /// knows only the one in the account's email address.
+    /// </summary>
+    /// <param name="organization">
+    /// A tenant ID, a domain, or "myorg" for the account's own organization.
+    /// </param>
+    public bool IsInOrganization(string organization)
+    {
+        return string.Equals(organization, "myorg", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(organization, TenantId, StringComparison.OrdinalIgnoreCase)
+            || Email.EndsWith($"@{organization}", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
     /// Converts the token to the type that the Analysis Services client libraries use.
     /// </summary>
     public AccessToken ToAccessToken()

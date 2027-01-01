@@ -2,9 +2,9 @@
 
 namespace Bravo.Host.DataModel;
 
-internal sealed record QueryableTableInfo(string Name, long RowCount, bool IsDateTable, bool HasColumns)
+internal sealed record TableItemInfo(string Name, long RowCount, bool IsDateTable, bool HasColumns)
 {
-    public QueryableTableInfo(QueryableTable table)
+    public TableItemInfo(TableItem table)
         : this(table.Name, table.RowCount, table.IsDateTable, table.HasColumns)
     {
     }

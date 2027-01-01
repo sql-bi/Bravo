@@ -29,5 +29,5 @@ export interface PBIDataset {
     workspaceName?: string
     owner?: string
     endorsement: DatasetEndorsement
-    isOnPremises: boolean // An Analysis Services server hosts the model
+    isExternallyHosted: boolean // An Analysis Services server hosts the model
 }

@@ -5,7 +5,7 @@
 */
 
 import { host } from "../main";
-import { DatasetContent, ModelContent, ModelInfo, ModelSource, QueryableTableInfo } from '../controllers/host';
+import { DatasetContent, ModelContent, ModelInfo, ModelSource, TableItemInfo } from '../controllers/host';
 import { Dic, Utils } from '../helpers/utils';
 import { daxName, FormattedMeasure, PreviewOptions, TabularDatabaseFeature, TabularDatabaseFeatureUnsupportedReason, TabularDatabaseInfo, TabularMeasure } from './tabular';
 import { deepEqual } from 'fast-equals';
@@ -126,8 +126,8 @@ export class Doc {
                     .then(model => this.loadModel(model));
 
             } else if (this.type == DocType.dataset) {
-                if ((<PBIDataset>this.sourceData).isOnPremises)
-                    return this.syncOnPremisesDataset();
+                if ((<PBIDataset>this.sourceData).isExternallyHosted)
+                    return this.syncExternallyHostedDataset();
 
                 return this.read(() => host.analyzeDataset(<PBIDataset>this.sourceData, this.closing.signal))
                     .then(content => this.loadDataset(content));
@@ -148,7 +148,7 @@ export class Doc {
     }
 
     // Finds the server again each time, because someone may have renamed the dataset or moved it to another server.
-    private async syncOnPremisesDataset() {
+    private async syncExternallyHostedDataset() {
         const serverModel = await host.findServerModel(<PBIDataset>this.sourceData, this.closing.signal);
         this.serverModelId = serverModel.id;
         await this.syncServerModel();
@@ -276,7 +276,7 @@ export class Doc {
     }
 
     // Creates a model whose definition the user can't read. The sizes of its tables are unknown.
-    private static createTablesOnlyModel(tables: QueryableTableInfo[]): TabularDatabaseInfo {
+    private static createTablesOnlyModel(tables: TableItemInfo[]): TabularDatabaseInfo {
         return {
             size: 0,
             columnsCount: 0,

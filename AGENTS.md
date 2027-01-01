@@ -41,7 +41,7 @@ a report with a live connection, use `--server=pbiazure://api.powerbi.com --data
 Desktop does for most reports, or
 `--server=powerbi://api.powerbi.com/v1.0/myorg/<workspace> --database=<dataset name>`, as it does for most
 projects (PBIP). To open a model on an Analysis Services server, use `--server=<server> --database=<database name>`.
-If you don't have a server, make one of the engine of an open report: create another report with a live connection to
+If you don't have a server, use the engine of an open report as one: create another report with a live connection to
 `localhost.:<port>`, and click Bravo there. Because of the dot after `localhost`, Bravo doesn't recognize the engine.
 
 "Format Selected" on the Format DAX page and "Apply Changes" on the Manage Dates page change the open report,

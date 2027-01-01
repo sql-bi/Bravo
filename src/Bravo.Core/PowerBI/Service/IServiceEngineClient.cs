@@ -17,7 +17,7 @@ internal interface IServiceEngineClient
     /// <summary>
     /// Returns the tables of a semantic model. The user only needs permission to query it.
     /// </summary>
-    Task<Result<QueryableTable[]>> GetTablesAsync(
+    Task<Result<TableItem[]>> GetTablesAsync(
         ServiceSemanticModelDetails model,
         ServiceOperation operation,
         CancellationToken cancellationToken);
@@ -51,10 +51,7 @@ internal interface IServiceEngineClient
         CancellationToken cancellationToken)
         where T : notnull;
 
-    /// <summary>
-    /// Updates a semantic model and saves all the changes in one transaction. If the update returns an error, nothing
-    /// is saved. Canceling waits for the engine to answer, and throws only if nothing was saved.
-    /// </summary>
+    /// <inheritdoc cref="IModelProvider.UpdateModelAsync{T}"/>
     Task<Result<T>> UpdateModelAsync<T>(
         ServiceSemanticModelDetails model,
         Func<Model, Result<T>> update,

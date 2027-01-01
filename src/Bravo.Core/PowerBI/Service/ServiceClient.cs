@@ -200,7 +200,7 @@ internal sealed class ServiceClient(HttpClient httpClient, ApplicationPolicies p
         }
         catch (HttpRequestException exception)
         {
-            return ServiceErrors.RequestFailed(exception);
+            return ServiceErrors.FromRequestException(exception);
         }
         catch (TaskCanceledException exception) when (exception.InnerException is TimeoutException)
         {

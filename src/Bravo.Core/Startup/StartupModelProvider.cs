@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Bravo.Core.AnalysisServices;
+using Bravo.Core.AnalysisServices.Servers;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Core.PowerBI.Service;
 
@@ -70,11 +70,14 @@ internal sealed class StartupModelProvider(
 
         if (server.StartsWith(WorkspacePrefix, StringComparison.OrdinalIgnoreCase))
         {
-            return ServiceSemanticModelName.TryParse(server, database, out var name)
+            return ServiceSemanticModelName.TryCreate(server, database, out var name)
                 ? new StartupResult { SemanticModelName = name }
                 : new StartupResult { Error = StartupErrors.InvalidWorkspaceAddress };
         }
 
-        return new StartupResult { ServerModel = _serverModelProvider.AddModel(server, database, reportName) };
+        var serverModel = AnalysisServicesModel.Create(server, database, reportName);
+        _serverModelProvider.Add(serverModel);
+
+        return new StartupResult { ServerModel = serverModel };
     }
 }

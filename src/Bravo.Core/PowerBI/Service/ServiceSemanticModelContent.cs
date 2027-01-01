@@ -18,5 +18,5 @@ internal sealed record ServiceSemanticModelContent(
     ServiceMetadataAccess MetadataAccess,
     bool IsReadOnly,
     Model? Model,
-    IReadOnlyList<QueryableTable> Tables,
+    IReadOnlyList<TableItem> Tables,
     Error? XmlaError = null);

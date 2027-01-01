@@ -20,12 +20,12 @@ internal static class DatabaseExtensions
         /// already accepted them, this returns the result of the update.
         /// </summary>
         /// <param name="update">Changes the model.</param>
-        /// <param name="createRefusal">Creates the error for changes that the engine or the library refuses.</param>
+        /// <param name="createError">Creates the error for changes that the engine or the library refuses.</param>
         /// <param name="cancellationToken">The token that cancels the changes.</param>
         /// <exception cref="OperationCanceledException">The changes were canceled, so nothing was saved.</exception>
         public Result<T> Update<T>(
             Func<Model, Result<T>> update,
-            Func<Exception, Error> createRefusal,
+            Func<Exception, Error> createError,
             CancellationToken cancellationToken)
             where T : notnull
         {
@@ -59,7 +59,7 @@ internal static class DatabaseExtensions
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                return createRefusal(exception);
+                return createError(exception);
             }
             // The connection was lost, or something went wrong after the engine had accepted the changes.
             catch (Exception exception)

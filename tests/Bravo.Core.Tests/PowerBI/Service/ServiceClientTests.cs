@@ -349,7 +349,7 @@ public sealed class ServiceClientTests : IDisposable
         Assert.Equal([null, "Finance"], models.Value.Select(model => model.WorkspaceName));
         Assert.Equal([null, "Ada"], models.Value.Select(model => model.Owner));
         Assert.All(models.Value, model => Assert.Equal(ServiceEndorsement.None, model.Endorsement));
-        Assert.All(models.Value, model => Assert.False(model.IsOnPremises));
+        Assert.All(models.Value, model => Assert.False(model.IsExternallyHosted));
     }
 
     [Theory]

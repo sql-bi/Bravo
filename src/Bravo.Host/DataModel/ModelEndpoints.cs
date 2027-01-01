@@ -1,6 +1,6 @@
 ﻿using System.Threading;
 using System.Threading.Tasks;
-using Bravo.Core.AnalysisServices;
+using Bravo.Core.AnalysisServices.Servers;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Core.PowerBI.Service;
 using Bravo.Core.Vpax;
@@ -30,7 +30,7 @@ internal static class ModelEndpoints
 
     public static void MapModelEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/analysis-services/models/{modelId}/analyze", AnalyzeAnalysisServicesModelAsync);
+        endpoints.MapPost("/analysis-services/models/{modelId}/analyze", AnalyzeServerModelAsync);
         endpoints.MapPost("/power-bi/desktop/reports/{reportId}/analyze", AnalyzeDesktopReportAsync);
         endpoints.MapPost("/power-bi/service/semantic-models/{semanticModelId}/analyze", AnalyzeSemanticModelAsync);
         endpoints.MapPost("/vpax/analyze", AnalyzeVpax)
@@ -44,7 +44,7 @@ internal static class ModelEndpoints
     }
 
     private static async Task<Results<Ok<AnalysisServicesModelContentInfo>, ProblemHttpResult>>
-        AnalyzeAnalysisServicesModelAsync(
+        AnalyzeServerModelAsync(
             string modelId,
             AnalysisServicesModelProvider modelProvider,
             CancellationToken cancellationToken)

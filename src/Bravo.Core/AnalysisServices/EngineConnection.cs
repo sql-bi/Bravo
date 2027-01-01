@@ -5,8 +5,8 @@ using System.Threading.Tasks;
 namespace Bravo.Core.AnalysisServices;
 
 /// <summary>
-/// Works with an engine over a connection of an Analysis Services client library. The libraries have no asynchronous
-/// methods, so this class calls them on another thread.
+/// Runs work over a connection of an Analysis Services client library. The libraries have no asynchronous methods, so
+/// this class calls them on another thread.
 /// </summary>
 internal static class EngineConnection
 {

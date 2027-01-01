@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Bravo.Core.AnalysisServices;
+using Bravo.Core.AnalysisServices.Servers;
 using Bravo.Core.PowerBI.Desktop;
 using Bravo.Core.PowerBI.Service;
 using Bravo.Core.Startup;
@@ -109,7 +109,7 @@ public sealed class StartupModelProviderTests
 
         Assert.Null(result.Report);
         Assert.Equal("Report", result.ServerModel?.Name);
-        Assert.StartsWith($"Data Source={server};", result.ServerModel?.ConnectionString);
+        Assert.StartsWith($"Data Source={server};", result.ServerModel?.CreateConnectionString("Bravo-1"));
         Assert.Same(s_argumentsError, result.Error);
     }
 
@@ -117,7 +117,7 @@ public sealed class StartupModelProviderTests
     [InlineData("powerbi://api.powerbi.com")]
     [InlineData("POWERBI://api.powerbi.com/v2.0/myorg/Finance")]
     [InlineData("powerbi://api.powerbi.com/v1.0/myorg/Finance#1")]
-    public async Task GetNextAsync_NeverTakesInvalidWorkspaceForServer(string server)
+    public async Task GetNextAsync_RejectsInvalidWorkspaceAddress(string server)
     {
         Start(server, error: s_argumentsError);
 
@@ -148,7 +148,7 @@ public sealed class StartupModelProviderTests
 
     private static AnalysisServicesModelProvider CreateServerModelProvider()
     {
-        return new AnalysisServicesModelProvider(new FakeAnalysisServicesEngineClient(), new ApplicationSession());
+        return new AnalysisServicesModelProvider(new FakeAnalysisServicesEngineClient());
     }
 
     /// <summary>

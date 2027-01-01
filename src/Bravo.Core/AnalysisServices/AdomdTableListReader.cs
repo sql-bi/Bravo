@@ -10,8 +10,8 @@ namespace Bravo.Core.AnalysisServices;
 /// </summary>
 internal sealed class AdomdTableListReader(AdomdConnection connection)
 {
-    // In these rowsets, a dimension is a table and a hierarchy is a column. Dimension type 2 contains the measures. The
-    // rows of a table appear again for each perspective that includes it, hence DISTINCT.
+    // In these rowsets, a dimension is a table and a hierarchy is a column. Dimension type 2 contains the measures.
+    // Each perspective repeats the rows of its tables, hence DISTINCT.
     private const string ColumnsQuery =
         """
         SELECT DISTINCT [DIMENSION_UNIQUE_NAME] FROM $SYSTEM.MDSCHEMA_HIERARCHIES
@@ -34,12 +34,12 @@ internal sealed class AdomdTableListReader(AdomdConnection connection)
     /// <summary>
     /// Returns the tables, except those that Power BI Desktop's auto date/time option added.
     /// </summary>
-    public QueryableTable[] Read(CancellationToken cancellationToken)
+    public TableItem[] Read(CancellationToken cancellationToken)
     {
         var tablesWithColumns = ReadTablesWithColumns();
         cancellationToken.ThrowIfCancellationRequested();
 
-        var tables = new List<QueryableTable>();
+        var tables = new List<TableItem>();
         using var reader = ExecuteReader(TablesQuery);
         while (reader.Read())
         {
@@ -47,7 +47,7 @@ internal sealed class AdomdTableListReader(AdomdConnection connection)
             var name = ParseUniqueName(uniqueName);
             if (!IsAutoDateTable(name))
             {
-                tables.Add(new QueryableTable(
+                tables.Add(new TableItem(
                     name,
                     Convert.ToInt64(reader.GetValue(1)),
                     IsDateTable: Convert.ToInt32(reader.GetValue(2)) == DateTableType,

@@ -1,6 +1,7 @@
 ﻿using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Bravo.Core.AnalysisServices.Servers;
 using Bravo.Core.PowerBI.Service;
 using Bravo.Host.AnalysisServices;
 using Bravo.Host.Diagnostics;
@@ -36,9 +37,15 @@ internal static class ServiceSemanticModelEndpoints
     private static async Task<Results<Ok<AnalysisServicesModelInfo>, ProblemHttpResult>> FindServerModelAsync(
         string semanticModelId,
         ServiceSemanticModelProvider semanticModelProvider,
+        AnalysisServicesModelProvider serverModelProvider,
         CancellationToken cancellationToken)
     {
         var result = await semanticModelProvider.FindServerModelAsync(semanticModelId, cancellationToken);
+        if (result.IsSuccess)
+        {
+            // From now on, Bravo works with the server and no longer needs the Power BI account.
+            serverModelProvider.Add(result.Value);
+        }
 
         return result.ToHttpResult(model => new AnalysisServicesModelInfo(model));
     }

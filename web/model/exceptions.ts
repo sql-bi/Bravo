@@ -24,7 +24,7 @@ export const signInRequiredProblem = "https://docs.sqlbi.com/bravo/problems/powe
 const problemMessages: Dic<strings> = {
     "https://docs.sqlbi.com/bravo/problems/analysis-services/access-denied": strings.errorAnalysisServicesAccessDenied,
     "https://docs.sqlbi.com/bravo/problems/analysis-services/administrator-required": strings.sceneUnsupportedReasonAdministratorPermissionRequired,
-    "https://docs.sqlbi.com/bravo/problems/analysis-services/connection-failed": strings.errorAnalysisServicesCannotConnect,
+    "https://docs.sqlbi.com/bravo/problems/analysis-services/connection-failed": strings.errorAnalysisServicesConnectionFailed,
     "https://docs.sqlbi.com/bravo/problems/analysis-services/data-changed": strings.errorAnalysisServicesDataChanged,
     "https://docs.sqlbi.com/bravo/problems/analysis-services/database-not-found": strings.errorAnalysisServicesDatabaseNotFound,
     "https://docs.sqlbi.com/bravo/problems/analysis-services/query-failed": strings.errorAnalysisServicesQueryFailed,

@@ -15,8 +15,6 @@ namespace Bravo.Core.PowerBI.Service;
 /// </param>
 internal sealed record ServiceSemanticModelName(string Organization, string WorkspaceName, string Name)
 {
-    // The name that stands for the user's own organization.
-    private const string OwnOrganization = "myorg";
     private const string Scheme = "powerbi";
 
     /// <summary>
@@ -28,11 +26,12 @@ internal sealed record ServiceSemanticModelName(string Organization, string Work
     }
 
     /// <summary>
-    /// Parses the address of a workspace, such as powerbi://api.powerbi.com/v1.0/myorg/Sales%20Workspace. The v2.0
-    /// address of a personal workspace isn't supported. For the format, see
+    /// Creates a name from the address of a workspace, such as
+    /// powerbi://api.powerbi.com/v1.0/myorg/Sales%20Workspace. The v2.0 address of a personal workspace isn't
+    /// supported. For the format, see
     /// https://learn.microsoft.com/fabric/enterprise/powerbi/service-premium-connect-tools#connecting-to-a-premium-workspace
     /// </summary>
-    public static bool TryParse(
+    public static bool TryCreate(
         string workspaceAddress,
         string name,
         [NotNullWhen(true)] out ServiceSemanticModelName? result)
@@ -50,17 +49,6 @@ internal sealed record ServiceSemanticModelName(string Organization, string Work
         result = null;
 
         return false;
-    }
-
-    /// <summary>
-    /// Determines whether the semantic model is in the organization of an account. An organization can have several
-    /// domains, but Bravo knows only the one in the account's email address.
-    /// </summary>
-    public bool IsInOrganizationOf(ServiceToken token)
-    {
-        return AreEqual(Organization, OwnOrganization)
-            || AreEqual(Organization, token.TenantId)
-            || token.Email.EndsWith($"@{Organization}", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

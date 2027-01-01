@@ -226,24 +226,17 @@ public sealed class ModelTests
     }
 
     [Fact]
-    public void Constructor_ReadsKindOfReport()
+    public void Constructor_ReadsWhetherModelIsReadOnly()
     {
         var daxModel = new Dax.Metadata.Model();
         var database = new Database("Sales");
 
         var model = new Model(daxModel, database);
+        database.ReadWriteMode = ReadWriteMode.ReadOnly;
+        var readOnlyModel = new Model(daxModel, database);
 
         Assert.False(model.IsReadOnly);
-        Assert.False(model.IsForReportServer);
-
-        // A server that isn't connected isn't in the mode of the regular Power BI Desktop.
-        new Server().Databases.Add(database);
-        database.ReadWriteMode = ReadWriteMode.ReadOnly;
-
-        var otherModel = new Model(daxModel, database);
-
-        Assert.True(otherModel.IsReadOnly);
-        Assert.True(otherModel.IsForReportServer);
+        Assert.True(readOnlyModel.IsReadOnly);
     }
 
     [Fact]
