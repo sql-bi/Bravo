@@ -181,7 +181,6 @@
           "Annotations": {
             "type": "object",
             "additionalProperties": {
-              "type": "object",
               "description": "List of annotations added to the column. The annotations might be required by measure templates to identify measures, columns, and tables referenced by the template."
             },
             "description": "List of annotations added to the column. The annotations might be required by measure templates to identify measures, columns, and tables referenced by the template."
