@@ -354,6 +354,97 @@ public sealed class DateTemplateProviderTests : IDisposable
     }
 
     /// <summary>
+    /// The author has renamed the template in the workspace, so the Visual Studio Code extension builds another
+    /// package. The user's list still has the old one.
+    /// </summary>
+    [Fact]
+    public async Task GetChoices_ReturnsPackageThatExtensionBuildsNow()
+    {
+        var oldPath = SampleDateTemplate.SaveWorkspace(_folder.Path, "Contoso", "Contoso", sourceName: "Contoso 2027");
+        var packageFolder = Path.GetDirectoryName(oldPath)!;
+        AddUserTemplate(oldPath, "Contoso");
+        Assert.Equal("Contoso", (await GetChoicesAsync(_templateProvider, current: null)).Items[^1].Configuration.Name);
+
+        var newPath = SampleDateTemplate.SavePackage(packageFolder, "Contoso 2027");
+        Assert.Equal(
+            "Contoso 2027",
+            (await GetChoicesAsync(_templateProvider, current: null)).Items[^1].Configuration.Name);
+
+        // A report that already uses the old template keeps it, even if the report comes from another computer.
+        string[] addresses = [oldPath, @"C:\Users\author\Contoso.package.json"];
+        foreach (var address in addresses)
+        {
+            var choices = await GetChoicesAsync(_templateProvider, CreateStoredConfiguration(address, "Contoso"));
+            Assert.Equal("Contoso", (await FindAsync(choices.Items[0])).Value.Configuration.Name);
+            Assert.Equal("Contoso 2027", choices.Items[^1].Configuration.Name);
+        }
+
+        // A user who has added both packages wants both.
+        AddUserTemplate(newPath, "Contoso 2027");
+        Assert.Equal(
+            ["Contoso", "Contoso 2027"],
+            (await GetChoicesAsync(_templateProvider, current: null)).Items.TakeLast(2)
+                .Select(choice => choice.Configuration.Name));
+    }
+
+    /// <summary>
+    /// The author goes on with the template, but the user wants the copy that was approved.
+    /// </summary>
+    [Theory]
+    [InlineData("approved", "Contoso.package.json")]
+    [InlineData("dist", "Contoso approved.package.json")]
+    public async Task GetChoices_ReturnsCopyThatUserHasAdded(string folderName, string fileName)
+    {
+        var builtPath = SampleDateTemplate.SaveWorkspace(_folder.Path, "Contoso", "Contoso");
+        var copyFolder = Directory.CreateDirectory(Path.Combine(_folder.Path, "Contoso", folderName)).FullName;
+        var copyPath = Path.Combine(copyFolder, fileName);
+        File.Copy(builtPath, copyPath);
+        AddUserTemplate(copyPath, "Contoso");
+
+        var choices = await GetChoicesAsync(_templateProvider, current: null);
+
+        Assert.Equal(copyPath, choices.Items[^1].Configuration.TemplatePath);
+    }
+
+    /// <summary>
+    /// The author builds several templates from one workspace by changing the name in the source.
+    /// </summary>
+    [Fact]
+    public async Task GetChoices_ReturnsEveryPackageOfWorkspaceThatUserHasAdded()
+    {
+        var path = SampleDateTemplate.SaveWorkspace(_folder.Path, "FY24", "FY24", sourceName: "Draft");
+        AddUserTemplate(path, "FY24");
+        AddUserTemplate(SampleDateTemplate.SavePackage(Path.GetDirectoryName(path)!, "FY25"), "FY25");
+        SampleDateTemplate.SavePackage(Path.GetDirectoryName(path)!, "Draft");
+
+        var choices = await GetChoicesAsync(_templateProvider, current: null);
+
+        Assert.Equal(["FY24", "FY25"], choices.Items.TakeLast(2).Select(choice => choice.Configuration.Name));
+    }
+
+    /// <summary>
+    /// The user also has the workspace, but it isn't built yet.
+    /// </summary>
+    [Fact]
+    public async Task Find_IgnoresWorkspaceWithoutPackage()
+    {
+        var builtPath = SampleDateTemplate.SaveWorkspace(_folder.Path, "Contoso", "Contoso");
+        File.Delete(builtPath);
+        _userTemplates.Add(new UserDateTemplateEntry
+        {
+            Name = "Contoso",
+            WorkspacePath = Path.Combine(_folder.Path, "Contoso"),
+        });
+        AddUserTemplate(SampleDateTemplate.SavePackage(_folder.Path, "Contoso"), "Contoso");
+
+        var choices = await GetChoicesAsync(
+            _templateProvider,
+            CreateStoredConfiguration(@"C:\Users\author\Contoso.package.json", "Contoso"));
+
+        Assert.True((await FindAsync(choices.Items[0])).IsSuccess);
+    }
+
+    /// <summary>
     /// The organization's template could be a different one.
     /// </summary>
     [Fact]

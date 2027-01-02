@@ -71,11 +71,19 @@ internal static class SampleDateTemplate
     /// <summary>
     /// Saves a workspace for Visual Studio Code with its package, and returns the path of the package.
     /// </summary>
-    public static string SaveWorkspace(string parentFolder, string folderName, string workspaceName)
+    public static string SaveWorkspace(
+        string parentFolder,
+        string folderName,
+        string workspaceName,
+        string? sourceName = null)
     {
         var folder = Path.Combine(parentFolder, folderName);
+        var source = new JsonObject
+        {
+            ["Name"] = sourceName ?? workspaceName,
+        };
         SaveFile(folder, $"{workspaceName}.code-workspace", """{ "folders": [{ "path": "." }] }""");
-        SaveFile(Path.Combine(folder, "src"), "Config-01.template.json", "{}");
+        SaveFile(Path.Combine(folder, "src"), "Config-01.template.json", source.ToJsonString());
 
         return SavePackage(Path.Combine(folder, "dist"), workspaceName);
     }

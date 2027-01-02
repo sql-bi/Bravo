@@ -39,7 +39,8 @@ internal sealed class UserDateTemplates(UserSettingsFile settingsFile)
     }
 
     /// <summary>
-    /// Adds a template to the end of the list, or replaces the entry for the same one.
+    /// Adds a template to the end of the list, or replaces the entry for the same one. An entry that has only a
+    /// workspace never replaces another, which may have a package.
     /// </summary>
     public Result Add(UserDateTemplateEntry entry)
     {
@@ -47,6 +48,11 @@ internal sealed class UserDateTemplates(UserSettingsFile settingsFile)
         {
             var templates = CopyEntries(settings.DateTemplates);
             var index = templates.ToList().FindIndex(node => Parse(node)?.HasSameTemplate(entry) is true);
+            if (index >= 0 && entry.Path is null)
+            {
+                return settings;
+            }
+
             var newNode = JsonSerializer.SerializeToNode(entry, s_serializerOptions);
             if (index >= 0)
             {

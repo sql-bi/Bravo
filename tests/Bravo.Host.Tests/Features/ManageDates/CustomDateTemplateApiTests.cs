@@ -1,4 +1,5 @@
 ﻿using System;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -209,6 +210,203 @@ public sealed class CustomDateTemplateApiTests : IDisposable
 
         using var unknownResponse = await PostAsync(fixture, "/Unknown/open-folder");
         Assert.Equal(HttpStatusCode.NotFound, unknownResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetBuiltInTemplates_ReturnsNamesUnlessPolicyHidesThem()
+    {
+        await using var fixture = await StartHostAsync();
+        var templates = await fixture.Client.GetFromJsonAsync<JsonArray>(
+            "/api/date-templates",
+            TestContext.Current.CancellationToken);
+        Assert.Equal(7, templates!.Count);
+        Assert.Equal("""{"id":"Config-01","name":"Config-01"}""", templates[0]!.ToJsonString());
+
+        var policies = new ApplicationPolicies
+        {
+            BuiltInTemplatesEnabled = false,
+        };
+        await using var managedFixture = await BravoHostFixture.StartAsync(new FakePolicyReader(policies));
+        Assert.Equal(
+            "[]",
+            await managedFixture.Client.GetStringAsync("/api/date-templates", TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>
+    /// The entry must have all the members that Bravo 1.x reads.
+    /// </summary>
+    [Fact]
+    public async Task CreateWorkspace_AddsTemplateToList()
+    {
+        _filePicker.Close(_folder.Path);
+        await using var fixture = await StartHostAsync();
+
+        using var response = await CreateWorkspaceAsync(fixture, "R&D", "Config-07");
+
+        var template = await response.ReadJsonAsync();
+        var folder = Path.Combine(_folder.Path, "R_D");
+        Assert.Equal("R_D", (string?)template["name"]);
+        Assert.Equal(folder, (string?)template["workspacePath"]);
+        var expected = new JsonObject
+        {
+            ["type"] = 0,
+            ["path"] = Path.Combine(folder, "dist", "R_D.package.json"),
+            ["name"] = "R_D",
+            ["workspacePath"] = folder,
+            ["workspaceName"] = "R_D",
+            ["hasWorkspace"] = true,
+            ["hasPackage"] = true,
+        };
+        var entry = Assert.Single(ReadList(fixture));
+        Assert.True(JsonNode.DeepEquals(expected, entry), entry!.ToJsonString());
+        var listedTemplate = Assert.Single((await GetTemplatesAsync(fixture))["templates"]!.AsArray())!.AsObject();
+        Assert.Equal((string?)template["id"], (string?)listedTemplate["id"]);
+        Assert.False(listedTemplate.ContainsKey("problem"));
+    }
+
+    /// <summary>
+    /// The key is saved in a file, so it must not be the API key that the page uses.
+    /// </summary>
+    [Fact]
+    public async Task CreateWorkspace_SavesAddressAndKeyForEditor()
+    {
+        _filePicker.Close(_folder.Path);
+        await using var fixture = await StartHostAsync();
+
+        using var response = await CreateWorkspaceAsync(fixture, "Sales", "Config-01");
+
+        var path = Path.Combine(_folder.Path, "Sales", "bravo-config.json");
+        var connection = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        Assert.Equal(["address", "token"], connection.Select(member => member.Key));
+        // The extension adds the slash.
+        Assert.Equal(fixture.Client.BaseAddress!.ToString().TrimEnd('/'), (string?)connection["address"]);
+        Assert.Equal(32, ((string?)connection["token"])?.Length);
+        Assert.NotEqual(fixture.ApiKey, (string?)connection["token"]);
+    }
+
+    [Fact]
+    public async Task CreateWorkspace_ReturnsNothingIfUserCancels()
+    {
+        _filePicker.Close(null);
+        await using var fixture = await StartHostAsync();
+
+        using var response = await CreateWorkspaceAsync(fixture, "Sales", "Config-01");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Empty(Directory.GetFileSystemEntries(_folder.Path));
+        Assert.False(File.Exists(fixture.SettingsPath));
+    }
+
+    [Fact]
+    public async Task CreateWorkspace_ReturnsReasonOfFailure()
+    {
+        Directory.CreateDirectory(Path.Combine(_folder.Path, "Sales"));
+        _filePicker.Close(_folder.Path);
+        await using var fixture = await StartHostAsync();
+
+        using var response = await CreateWorkspaceAsync(fixture, "Sales", "Config-01");
+
+        var problem = await response.ReadProblemAsync(HttpStatusCode.BadRequest);
+        Assert.Equal(
+            "https://docs.sqlbi.com/bravo/problems/manage-dates/workspace-already-exists",
+            problem.Type);
+        Assert.False(File.Exists(fixture.SettingsPath));
+    }
+
+    [Theory]
+    [InlineData(" ", "Config-01")]
+    [InlineData("Sales", "Config-08")]
+    [InlineData("Sales", "../Config-01")]
+    public async Task CreateWorkspace_RefusesWhatPageNeverSends(string name, string baseTemplateId)
+    {
+        await using var fixture = await StartHostAsync();
+
+        using var response = await CreateWorkspaceAsync(fixture, name, baseTemplateId);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(0, _filePicker.Count);
+    }
+
+    /// <summary>
+    /// A colleague has sent the user the workspace without its package, which the extension builds later.
+    /// </summary>
+    [Fact]
+    public async Task Add_AddsWorkspaceWithoutPackage()
+    {
+        var packagePath = SampleDateTemplate.SaveWorkspace(_folder.Path, "Sales", "Sales", sourceName: "Sales 2027");
+        var folder = Path.Combine(_folder.Path, "Sales");
+        var package = File.ReadAllText(packagePath);
+        Directory.Delete(Path.Combine(folder, "dist"), recursive: true);
+        _filePicker.Close(Path.Combine(folder, "Sales.code-workspace"));
+        await using var fixture = await StartHostAsync();
+
+        using var response = await PostAsync(fixture, "");
+
+        var id = (string?)(await response.ReadJsonAsync())["id"];
+        var template = Assert.Single((await GetTemplatesAsync(fixture))["templates"]!.AsArray())!;
+        Assert.Equal("Sales 2027", (string?)template["name"]);
+        Assert.Equal(folder, (string?)template["workspacePath"]);
+        Assert.EndsWith("/workspace-package-not-found", (string?)template["problem"]!["type"]);
+
+        using var openResponse = await PostAsync(fixture, $"/{id}/open-workspace");
+        Assert.Equal(HttpStatusCode.NoContent, openResponse.StatusCode);
+        Assert.Equal([Path.Combine(folder, "Sales.code-workspace")], _fileLauncher.Files);
+
+        SampleDateTemplate.SaveFile(Path.Combine(folder, "dist"), "Sales 2027.package.json", package);
+        template = Assert.Single((await GetTemplatesAsync(fixture))["templates"]!.AsArray())!;
+        Assert.Null(template["problem"]);
+    }
+
+    [Fact]
+    public async Task OpenWorkspace_OpensWorkspaceWhosePackageIsGone()
+    {
+        var packagePath = SampleDateTemplate.SaveWorkspace(_folder.Path, "My.Template", "My");
+        var folder = Path.Combine(_folder.Path, "My.Template");
+        File.Delete(packagePath);
+        await using var fixture = await StartHostAsync();
+        SaveList(fixture, (packagePath, "My"));
+        var template = Assert.Single((await GetTemplatesAsync(fixture))["templates"]!.AsArray())!;
+        Assert.Equal(folder, (string?)template["workspacePath"]);
+
+        using var response = await PostAsync(fixture, $"/{(string?)template["id"]}/open-workspace");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal([Path.Combine(folder, "My.code-workspace")], _fileLauncher.Files);
+        Assert.True(File.Exists(Path.Combine(folder, "bravo-config.json")));
+    }
+
+    [Fact]
+    public async Task OpenWorkspace_ReturnsReasonOfFailure()
+    {
+        var packagePath = SampleDateTemplate.SaveWorkspace(_folder.Path, "Sales", "Sales");
+        await using var fixture = await StartHostAsync();
+        SaveList(fixture, (packagePath, "Sales"));
+        var template = Assert.Single((await GetTemplatesAsync(fixture))["templates"]!.AsArray())!;
+        var action = $"/{(string?)template["id"]}/open-workspace";
+
+        _fileLauncher.Result = FileErrors.FileOpenFailed(new Win32Exception(1155));
+        using var launchResponse = await PostAsync(fixture, action);
+        var problem = await launchResponse.ReadProblemAsync(HttpStatusCode.BadRequest);
+        Assert.Equal("https://docs.sqlbi.com/bravo/problems/files/file-open-failed", problem.Type);
+
+        Directory.Delete(Path.Combine(_folder.Path, "Sales"), recursive: true);
+        using var folderResponse = await PostAsync(fixture, action);
+        problem = await folderResponse.ReadProblemAsync(HttpStatusCode.BadRequest);
+        Assert.Equal("https://docs.sqlbi.com/bravo/problems/files/folder-not-found", problem.Type);
+
+        using var unknownResponse = await PostAsync(fixture, "/Unknown/open-workspace");
+        Assert.Equal(HttpStatusCode.NotFound, unknownResponse.StatusCode);
+    }
+
+    private static Task<HttpResponseMessage> CreateWorkspaceAsync(
+        BravoHostFixture fixture,
+        string name,
+        string baseTemplateId)
+    {
+        return fixture.Client.PostAsJsonAsync(
+            "/api/date-template-workspaces",
+            new { name, baseTemplateId },
+            TestContext.Current.CancellationToken);
     }
 
     private static async Task<JsonObject> GetTemplatesAsync(BravoHostFixture fixture)

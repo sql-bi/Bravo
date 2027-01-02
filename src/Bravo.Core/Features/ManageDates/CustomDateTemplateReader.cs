@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -24,10 +25,24 @@ internal sealed class CustomDateTemplateReader(
     /// </summary>
     public async Task<Result<DateTemplate>> FindByNameAsync(string? name, CancellationToken cancellationToken)
     {
-        var userTemplates = await Task.WhenAll(_userTemplates.Read().Select(LoadAsync)).WaitAsync(cancellationToken);
-        if (CustomDateTemplate.FindByName(userTemplates, name) is { } userTemplate)
+        var entries = _userTemplates.Read();
+        var templates = await Task
+            .WhenAll(entries.Select(entry => LoadAsync(entry, entries)))
+            .WaitAsync(cancellationToken);
+        if (CustomDateTemplate.FindByName(templates, name) is { } template)
         {
-            return userTemplate;
+            return template;
+        }
+
+        // The author may have renamed the template since the report was made. The old package still has the old name.
+        var oldEntries = entries.Where(
+            entry => entry.Path is not null && templates.All(template => template.Path != entry.Path));
+        var oldTemplates = await Task
+            .WhenAll(oldEntries.Select(LoadOldPackageAsync))
+            .WaitAsync(cancellationToken);
+        if (CustomDateTemplate.FindByName(oldTemplates, name) is { } oldTemplate)
+        {
+            return oldTemplate;
         }
 
         var organizationTemplates = await Task.RunBlocking(_organizationTemplates.Read).WaitAsync(cancellationToken);
@@ -43,7 +58,7 @@ internal sealed class CustomDateTemplateReader(
     {
         var entries = _userTemplates.Read();
         var organization = Task.RunBlocking(_organizationTemplates.Read);
-        var user = entries.Select(LoadAsync).ToArray();
+        var user = entries.Select(entry => LoadAsync(entry, entries)).ToArray();
 
         var isComplete = await Task.WhenAll([organization, .. user]).TryWaitAsync(timeout, cancellationToken);
 
@@ -58,8 +73,15 @@ internal sealed class CustomDateTemplateReader(
             organizationResult.Error);
     }
 
-    private static Task<CustomDateTemplate> LoadAsync(UserDateTemplateEntry entry)
+    private static Task<CustomDateTemplate> LoadAsync(
+        UserDateTemplateEntry entry,
+        IReadOnlyList<UserDateTemplateEntry> entries)
     {
-        return Task.RunBlocking(() => CustomDateTemplate.Load(entry));
+        return Task.RunBlocking(() => CustomDateTemplate.Load(entry, entries));
+    }
+
+    private static Task<CustomDateTemplate> LoadOldPackageAsync(UserDateTemplateEntry entry)
+    {
+        return Task.RunBlocking(() => CustomDateTemplate.LoadPackage(entry, entry.Path!));
     }
 }

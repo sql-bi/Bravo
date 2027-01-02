@@ -1,10 +1,7 @@
 ﻿using System;
-using System.Linq;
 using System.Text.Json;
 using Bravo.Core.Settings;
 using Microsoft.AspNetCore.Hosting.Server;
-using Microsoft.AspNetCore.Hosting.Server.Features;
-using Microsoft.AspNetCore.Http.Features;
 
 namespace Bravo.Host.WebUI;
 
@@ -16,11 +13,10 @@ internal static class WebUIServerExtensions
     /// </summary>
     public static Uri GetWebUIAddress(this IServer server, string apiKey, Theme theme)
     {
-        var hostAddress = server.Features.GetRequiredFeature<IServerAddressesFeature>().Addresses.Single();
         var themeName = JsonNamingPolicy.CamelCase.ConvertName(theme.ToString());
 
         // The page needs the API key and the theme before its first API call. They go in the fragment because browsers
         // never send it to a server.
-        return new Uri($"{hostAddress}/#key={apiKey}&theme={themeName}");
+        return new Uri($"{server.Address}/#key={apiKey}&theme={themeName}");
     }
 }

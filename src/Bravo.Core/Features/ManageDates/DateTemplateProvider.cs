@@ -30,6 +30,12 @@ internal sealed class DateTemplateProvider(
     private readonly ApplicationPolicies _policies = policies;
     private readonly UserSettingsFile _settingsFile = settingsFile;
 
+    /// <summary>
+    /// Gets the templates that come with Bravo, or an empty list if the policy hides them.
+    /// </summary>
+    public IReadOnlyList<DateTemplate> BuiltInTemplates =>
+        _policies.BuiltInTemplatesEnabled is false ? [] : _builtInTemplates.Value;
+
     private bool CanUseUserTemplates =>
         _policies.CustomTemplatesEnabled ?? _settingsFile.Read().Settings.CustomTemplatesEnabled;
 
@@ -139,11 +145,8 @@ internal sealed class DateTemplateProvider(
             choices.Add(new DateTemplateChoice(current, GetId(current)));
         }
 
-        // The policy hides the templates. As in Bravo 1.x, the options of the report still work.
-        if (_policies.BuiltInTemplatesEnabled is not false)
-        {
-            choices.AddRange(_builtInTemplates.Value.Select(template => new DateTemplateChoice(template)));
-        }
+        // The policy can hide these templates. As in Bravo 1.x, a report that already uses one keeps its options.
+        choices.AddRange(BuiltInTemplates.Select(template => new DateTemplateChoice(template)));
 
         // The options of the report are already the first choice, so don't list its template too.
         var currentId = current is { IsCustom: true } ? FindListedId(current, hasFile, customTemplates) : null;

@@ -98,7 +98,6 @@ public sealed class UserDateTemplatesTests : IDisposable
         {
             Path = @"C:\TEMPLATES\B.package.json",
             Name = "Same",
-            HasPackage = true,
         });
 
         var expectedEntry = JsonNode.Parse("""
@@ -132,6 +131,25 @@ public sealed class UserDateTemplatesTests : IDisposable
 
         Assert.Equal(count, ReadEntries().Count);
         Assert.Equal($@"{workspacePath}\dist\New.package.json", _templates.Read()[3].Path);
+    }
+
+    /// <summary>
+    /// The package has been deleted, and the user picks the workspace again.
+    /// </summary>
+    [Fact]
+    public void Add_KeepsEntryWithPackageForSameWorkspace()
+    {
+        var entries = ReadEntries();
+        var workspacePath = _templates.Read()[0].WorkspacePath;
+        Assert.NotNull(_templates.Read()[0].Path);
+
+        _templates.Add(new UserDateTemplateEntry
+        {
+            Name = "Sales",
+            WorkspacePath = workspacePath,
+        });
+
+        Assert.True(JsonNode.DeepEquals(entries, ReadEntries()), ReadEntries().ToJsonString());
     }
 
     [Fact]

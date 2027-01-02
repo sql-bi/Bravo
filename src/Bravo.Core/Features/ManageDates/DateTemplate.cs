@@ -110,6 +110,15 @@ internal sealed class DateTemplate
     }
 
     /// <summary>
+    /// Creates the source of a new template, which starts as a copy of this one. Call this only on a template that
+    /// comes with Bravo.
+    /// </summary>
+    public DateTemplateSource CreateSource(string name)
+    {
+        return DateTemplateSource.Create(_path, name);
+    }
+
+    /// <summary>
     /// Creates the library's engine, which applies the template with the given options. If an option has no value, the
     /// template's own value applies.
     /// </summary>

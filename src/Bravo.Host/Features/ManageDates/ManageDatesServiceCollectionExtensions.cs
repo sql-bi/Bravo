@@ -1,5 +1,6 @@
 ﻿using Bravo.Core.Features.ManageDates;
 using Bravo.Core.Files;
+using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Bravo.Host.Features.ManageDates;
@@ -16,6 +17,9 @@ internal static class ManageDatesServiceCollectionExtensions
         services.AddSingleton<DateTemplateProvider>();
         services.AddSingleton<OrganizationDateTemplates>();
         services.AddSingleton<UserDateTemplates>();
+        // This runs when a request first needs the connection. By then the server has started, so it has an address.
+        services.AddSingleton(provider =>
+            TemplateEditorConnection.Create(provider.GetRequiredService<IServer>().Address));
 
         return services;
     }

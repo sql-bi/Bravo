@@ -30,10 +30,11 @@ internal sealed record CustomDateTemplate(
     /// </summary>
     public static Result<DateTemplate>? FindByName(IEnumerable<CustomDateTemplate> templates, string? name)
     {
-        // The user may have added a template again after moving it, and the entry for the old file is still there. Two
-        // entries can also be the same file, because Bravo 1.x added a workspace without its package.
+        // The user may have added a template again after moving it, and the entry for the old file is still there. An
+        // entry can also have only a workspace, with no package yet or with one that another entry has too.
         var candidates = templates
             .Where(template => template.Name == name)
+            .Where(template => template.Path is not null)
             .Where(template => template.Template?.Error != ManageDatesErrors.TemplateFileNotFound)
             .DistinctBy(template => template.Path, StringComparer.OrdinalIgnoreCase)
             .Take(2)
@@ -76,13 +77,28 @@ internal sealed record CustomDateTemplate(
     }
 
     /// <summary>
-    /// Creates a template from an entry of the user's list. Its name is the one in the file, because the author may
-    /// have changed it since the user added the template.
+    /// Creates a template from an entry of the user's list.
     /// </summary>
-    public static CustomDateTemplate Load(UserDateTemplateEntry entry)
+    /// <param name="entry">The entry to read.</param>
+    /// <param name="entries">All the entries of the list.</param>
+    public static CustomDateTemplate Load(UserDateTemplateEntry entry, IReadOnlyList<UserDateTemplateEntry> entries)
+    {
+        var workspace = entry.FindWorkspace();
+        var path = entry.FindPackage(workspace, entries);
+
+        return LoadPackage(entry, path) with
+        {
+            WorkspacePath = workspace?.Folder,
+        };
+    }
+
+    /// <summary>
+    /// Creates a template from the package of an entry. Its name is the one in the file, because the author may have
+    /// changed it since the user added the template.
+    /// </summary>
+    public static CustomDateTemplate LoadPackage(UserDateTemplateEntry entry, Result<string> path)
     {
         var unreadTemplate = CreateUnread(entry);
-        var path = entry.FindPackage();
         if (!path.IsSuccess)
         {
             return unreadTemplate with
@@ -97,7 +113,6 @@ internal sealed record CustomDateTemplate(
         {
             Name = template.IsSuccess ? template.Value.Configuration.Name : unreadTemplate.Name,
             Path = path.Value,
-            WorkspacePath = DateTemplateWorkspace.FindFolder(path.Value),
             Template = template,
         };
     }

@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Text.Json.Serialization;
 using Bravo.Core.Files;
@@ -15,7 +17,8 @@ internal sealed record UserDateTemplateEntry
     public DateTemplateType Type { get; init; }
 
     /// <summary>
-    /// Gets the path of the package. Bravo 1.x left it out for a workspace whose package didn't exist yet.
+    /// Gets the path of the package, or <see langword="null"/> for a workspace that had no package when the user added
+    /// it.
     /// </summary>
     public string? Path { get; init; }
 
@@ -26,15 +29,15 @@ internal sealed record UserDateTemplateEntry
 
     public string? WorkspacePath { get; init; }
 
-    public string? WorkspaceName { get; init; }
-
     /// <summary>
-    /// Gets a value indicating whether the template had a workspace when the user added it. Only Bravo 1.x reads this
-    /// and <see cref="HasPackage"/>.
+    /// Gets the name of the workspace's folder. Only Bravo 1.x reads this, <see cref="HasWorkspace"/> and
+    /// <see cref="HasPackage"/>.
     /// </summary>
-    public bool HasWorkspace { get; init; }
+    public string? WorkspaceName => IOPath.GetFileName(WorkspacePath);
 
-    public bool HasPackage { get; init; }
+    public bool HasWorkspace => WorkspacePath is not null;
+
+    public bool HasPackage => Path is not null;
 
     /// <summary>
     /// Gets the ID of the template. Entries for the same file have the same ID.
@@ -55,59 +58,72 @@ internal sealed record UserDateTemplateEntry
     /// </summary>
     public static Result<UserDateTemplateEntry> Create(string pickedPath)
     {
-        var path = FileType.CodeWorkspace.Matches(pickedPath)
-            ? DateTemplateWorkspace.FindPackage(
-                IOPath.GetDirectoryName(pickedPath)!,
-                IOPath.GetFileNameWithoutExtension(pickedPath))
-            : pickedPath;
-        if (!path.IsSuccess)
-        {
-            return path.Error;
-        }
-
-        var template = DateTemplate.LoadPackage(path.Value);
-        if (!template.IsSuccess)
-        {
-            return template.Error;
-        }
-
-        var workspacePath = DateTemplateWorkspace.FindFolder(path.Value);
-
-        return new UserDateTemplateEntry
-        {
-            Type = DateTemplateType.User,
-            Path = path.Value,
-            Name = template.Value.Configuration.Name,
-            WorkspacePath = workspacePath,
-            WorkspaceName = IOPath.GetFileName(workspacePath),
-            HasWorkspace = workspacePath is not null,
-            HasPackage = true,
-        };
+        return FileType.CodeWorkspace.Matches(pickedPath)
+            ? CreateFromWorkspace(new DateTemplateWorkspace(IOPath.GetDirectoryName(pickedPath)!))
+            : CreateFromPackage(pickedPath);
     }
 
     /// <summary>
-    /// Determines whether two entries are for the same template. In Bravo 1.x, one of them can have only the workspace.
+    /// Creates the workspace of a new template, and returns the entry for it.
+    /// </summary>
+    public static Result<UserDateTemplateEntry> CreateWithWorkspace(
+        string parentFolder,
+        string name,
+        DateTemplate baseTemplate,
+        TemplateEditorConnection connection)
+    {
+        var workspace = DateTemplateWorkspace.Create(parentFolder, name, baseTemplate, connection);
+
+        return workspace.IsSuccess ? CreateFromWorkspace(workspace.Value) : workspace.Error;
+    }
+
+    /// <summary>
+    /// Determines whether two entries are for the same template. An entry that has only a workspace is the same as any
+    /// other entry for that workspace.
     /// </summary>
     public bool HasSameTemplate(UserDateTemplateEntry other)
     {
+        var hasOnlyWorkspace = Path is null || other.Path is null;
+
         return Id == other.Id
-            || (Path is null && WorkspacePath is not null
+            || (hasOnlyWorkspace && WorkspacePath is not null
                 && WorkspacePath.Equals(other.WorkspacePath, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>
-    /// Returns the path of the package. An entry without one has only a workspace, which may have a package by now.
+    /// Returns the path of the package to use, which isn't always <see cref="Path"/>. If the author has renamed the
+    /// template in its workspace, this is the package with the new name.
     /// </summary>
-    public Result<string> FindPackage()
+    /// <param name="workspace">The result of <see cref="FindWorkspace"/>.</param>
+    /// <param name="entries">All the entries of the user's list.</param>
+    public Result<string> FindPackage(
+        DateTemplateWorkspace? workspace,
+        IReadOnlyList<UserDateTemplateEntry> entries)
+    {
+        if (Path is null)
+        {
+            return workspace?.FindPackage() ?? ManageDatesErrors.TemplateFileNotFound;
+        }
+
+        // A user who has added several packages from the same folder wants to use each of them.
+        var folder = IOPath.GetDirectoryName(Path);
+        var hasOtherPackages = entries.Any(entry => entry.Id != Id
+            && string.Equals(IOPath.GetDirectoryName(entry.Path), folder, StringComparison.OrdinalIgnoreCase));
+
+        return hasOtherPackages ? Path : workspace?.FindSuccessor(Path) ?? Path;
+    }
+
+    /// <summary>
+    /// Returns the workspace to edit the template in, or <see langword="null"/> if there's none.
+    /// </summary>
+    public DateTemplateWorkspace? FindWorkspace()
     {
         if (Path is not null)
         {
-            return Path;
+            return DateTemplateWorkspace.Find(Path);
         }
 
-        return WorkspacePath is null
-            ? ManageDatesErrors.TemplateFileNotFound
-            : DateTemplateWorkspace.FindPackage(WorkspacePath, WorkspaceName ?? IOPath.GetFileName(WorkspacePath));
+        return WorkspacePath is null ? null : new DateTemplateWorkspace(WorkspacePath);
     }
 
     /// <summary>
@@ -115,10 +131,56 @@ internal sealed record UserDateTemplateEntry
     /// </summary>
     public Result OpenFolder(IFileLauncher launcher)
     {
-        var folder = Path is null
-            ? WorkspacePath
-            : DateTemplateWorkspace.FindFolder(Path) ?? IOPath.GetDirectoryName(Path);
+        var folder = FindWorkspace()?.Folder ?? IOPath.GetDirectoryName(Path);
 
         return folder is null ? ManageDatesErrors.TemplateFileNotFound : launcher.LaunchFolder(folder);
+    }
+
+    /// <summary>
+    /// Lets the user edit the template in Visual Studio Code.
+    /// </summary>
+    public Result OpenWorkspace(IFileLauncher launcher, TemplateEditorConnection connection)
+    {
+        return FindWorkspace()?.OpenInEditor(launcher, connection) ?? FileErrors.FolderNotFound;
+    }
+
+    private static Result<UserDateTemplateEntry> CreateFromPackage(string path)
+    {
+        var template = DateTemplate.LoadPackage(path);
+        if (!template.IsSuccess)
+        {
+            return template.Error;
+        }
+
+        return new UserDateTemplateEntry
+        {
+            Path = path,
+            Name = template.Value.Configuration.Name,
+            WorkspacePath = DateTemplateWorkspace.Find(path)?.Folder,
+        };
+    }
+
+    /// <summary>
+    /// Creates an entry for a workspace. If the package is missing, the entry has only the workspace. The user can
+    /// still open it in Visual Studio Code, where the extension builds the package.
+    /// </summary>
+    private static Result<UserDateTemplateEntry> CreateFromWorkspace(DateTemplateWorkspace workspace)
+    {
+        var path = workspace.FindPackage();
+        if (path.IsSuccess)
+        {
+            return CreateFromPackage(path.Value);
+        }
+
+        if (workspace.ReadTemplateName() is not { } name)
+        {
+            return path.Error;
+        }
+
+        return new UserDateTemplateEntry
+        {
+            Name = name,
+            WorkspacePath = workspace.Folder,
+        };
     }
 }

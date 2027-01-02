@@ -1,5 +1,7 @@
-﻿using System.Threading;
+﻿using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Bravo.Core;
 using Bravo.Core.Features.ManageDates;
 using Bravo.Core.Files;
 using Bravo.Core.Threading;
@@ -7,13 +9,14 @@ using Bravo.Host.Diagnostics;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 
 namespace Bravo.Host.Features.ManageDates;
 
 /// <summary>
-/// Maps the routes for the templates of the user and of the organization. The page never sends a path: the user picks
-/// every file in a native dialog.
+/// Maps the routes for the user's and the organization's templates, and for creating new ones. The page never sends a
+/// path: the user picks every file and folder in a native dialog.
 /// </summary>
 internal static class CustomDateTemplateEndpoints
 {
@@ -25,6 +28,9 @@ internal static class CustomDateTemplateEndpoints
         templates.MapPost("/pick", PickTemplateAsync);
         templates.MapDelete("/{templateId}", RemoveTemplate);
         templates.MapPost("/{templateId}/open-folder", OpenFolderAsync);
+        templates.MapPost("/{templateId}/open-workspace", OpenWorkspaceAsync);
+        endpoints.MapGet("/date-templates", GetBuiltInTemplates);
+        endpoints.MapPost("/date-template-workspaces", CreateWorkspaceAsync);
     }
 
     /// <summary>
@@ -45,16 +51,75 @@ internal static class CustomDateTemplateEndpoints
         }
 
         var entry = await Task.RunBlocking(() => UserDateTemplateEntry.Create(path)).WaitAsync(cancellationToken);
+        var template = AddToList(entry, userTemplates);
+
+        return template.IsSuccess ? TypedResults.Ok(template.Value) : template.Error.ToBadRequest();
+    }
+
+    private static Result<CustomDateTemplateInfo> AddToList(
+        Result<UserDateTemplateEntry> entry,
+        UserDateTemplates userTemplates)
+    {
         if (!entry.IsSuccess)
         {
-            return entry.Error.ToBadRequest();
+            return entry.Error;
         }
 
         var result = userTemplates.Add(entry.Value);
 
         return result.IsSuccess
-            ? TypedResults.Ok(new CustomDateTemplateInfo(CustomDateTemplate.CreateUnread(entry.Value)))
-            : result.Error.ToBadRequest();
+            ? new CustomDateTemplateInfo(CustomDateTemplate.CreateUnread(entry.Value))
+            : result.Error;
+    }
+
+    /// <summary>
+    /// Asks the user for a folder, creates the workspace of a new template in it, and adds the template to the user's
+    /// list. Returns no content if the user cancels.
+    /// </summary>
+    private static async Task<Results<Ok<CustomDateTemplateInfo>, NoContent, BadRequest, ProblemHttpResult>>
+        CreateWorkspaceAsync(
+            CreateWorkspaceRequest request,
+            TemplateEditorConnection connection,
+            // Without this attribute, a host whose program adds no file picker, as in some tests, doesn't start.
+            [FromServices] IFilePicker filePicker,
+            DateTemplateProvider templateProvider,
+            UserDateTemplates userTemplates,
+            CancellationToken cancellationToken)
+    {
+        // The page never sends a blank name, or the ID of a template that isn't in the list.
+        var baseTemplate = templateProvider.BuiltInTemplates.FirstOrDefault(
+            template => template.Id == request.BaseTemplateId);
+        if (baseTemplate is null || string.IsNullOrWhiteSpace(request.Name))
+        {
+            return TypedResults.BadRequest();
+        }
+
+        var folder = await filePicker.PickSaveFolderAsync([], cancellationToken);
+        if (folder is null)
+        {
+            return TypedResults.NoContent();
+        }
+
+        var entry = await Task
+            .RunBlocking(() => UserDateTemplateEntry.CreateWithWorkspace(
+                folder.Path,
+                request.Name,
+                baseTemplate,
+                connection))
+            .WaitAsync(cancellationToken);
+        var template = AddToList(entry, userTemplates);
+
+        return template.IsSuccess ? TypedResults.Ok(template.Value) : template.Error.ToBadRequest();
+    }
+
+    /// <summary>
+    /// Returns the templates that a new one can start from.
+    /// </summary>
+    private static Ok<DateTemplateInfo[]> GetBuiltInTemplates(DateTemplateProvider templateProvider)
+    {
+        var templates = templateProvider.BuiltInTemplates.Select(template => new DateTemplateInfo(template));
+
+        return TypedResults.Ok(templates.ToArray());
     }
 
     private static async Task<Ok<CustomDateTemplatesResponse>> GetTemplatesAsync(
@@ -79,6 +144,28 @@ internal static class CustomDateTemplateEndpoints
         }
 
         var result = await Task.RunBlocking(() => entry.OpenFolder(fileLauncher)).WaitAsync(cancellationToken);
+
+        return result.IsSuccess ? TypedResults.NoContent() : result.Error.ToBadRequest();
+    }
+
+    /// <summary>
+    /// Opens the workspace of a template in Visual Studio Code.
+    /// </summary>
+    private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> OpenWorkspaceAsync(
+        string templateId,
+        TemplateEditorConnection connection,
+        UserDateTemplates userTemplates,
+        IFileLauncher fileLauncher,
+        CancellationToken cancellationToken)
+    {
+        if (userTemplates.Find(templateId) is not { } entry)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var result = await Task
+            .RunBlocking(() => entry.OpenWorkspace(fileLauncher, connection))
+            .WaitAsync(cancellationToken);
 
         return result.IsSuccess ? TypedResults.NoContent() : result.Error.ToBadRequest();
     }
