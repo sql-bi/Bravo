@@ -18,6 +18,8 @@ internal sealed class ApiKeyAuthenticationHandler(
     IOptions<BravoHostOptions> hostOptions)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, loggerFactory, encoder)
 {
+    public const string SchemeName = "ApiKey";
+
     private const string Bearer = "Bearer";
 
     private readonly string _apiKey = hostOptions.Value.ApiKey;

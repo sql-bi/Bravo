@@ -12,6 +12,7 @@ using Bravo.Host.Features.AnalyzeModel;
 using Bravo.Host.Features.ExportData;
 using Bravo.Host.Features.FormatDax;
 using Bravo.Host.Features.ManageDates;
+using Bravo.Host.Features.ManageDates.TemplateEditor;
 using Bravo.Host.Files;
 using Bravo.Host.Links;
 using Bravo.Host.Policies;
@@ -67,6 +68,7 @@ internal sealed class BravoHostBuilder
         Services.AddPowerBIService();
         Services.AddSettings();
         Services.AddStartup();
+        Services.AddTemplateEditor();
     }
 
     public IServiceCollection Services => _builder.Services;
@@ -100,6 +102,9 @@ internal sealed class BravoHostBuilder
         api.MapExportDataEndpoints();
         api.MapFormatDaxEndpoints();
         api.MapManageDatesEndpoints();
+
+        // These routes aren't under /api and have a key of their own, because the published extension can't change.
+        app.MapTemplateEditorEndpoints();
 
         return app;
     }

@@ -163,7 +163,7 @@ internal sealed class FakeDesktopEngineClient : FakeEngineClient, IDesktopEngine
             return PreviewFailure;
         }
 
-        foreach (var table in changes.Value.ModifiedObjects.Where(table => table.Columns.Count > 0))
+        foreach (var table in changes.Value.ModifiedObjects.Where(table => table.Columns.Count > 0 && rowCount > 0))
         {
             table.Preview = CreateRows(table, rowCount);
         }

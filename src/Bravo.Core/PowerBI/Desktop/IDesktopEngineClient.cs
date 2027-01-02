@@ -36,7 +36,7 @@ internal interface IDesktopEngineClient
 
     /// <summary>
     /// Lets the caller change a copy of the open report's model, and adds sample rows to the calculated tables that
-    /// have changed. Nothing is saved, so the report stays as it is.
+    /// have changed. If the number of rows is zero or less, adds none. Nothing is saved, so the report stays as it is.
     /// </summary>
     /// <remarks>
     /// The engine calculates the tables to return their rows, which can take a long time. There's no time limit, so let

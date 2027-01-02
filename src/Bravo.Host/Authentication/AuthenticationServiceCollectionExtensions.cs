@@ -12,7 +12,8 @@ internal static class AuthenticationServiceCollectionExtensions
         services.AddWebEncoders();
         services.AddAuthenticationCore(options =>
         {
-            options.AddScheme<ApiKeyAuthenticationHandler>("ApiKey", displayName: null);
+            options.AddScheme<ApiKeyAuthenticationHandler>(ApiKeyAuthenticationHandler.SchemeName, displayName: null);
+            options.DefaultScheme = ApiKeyAuthenticationHandler.SchemeName;
         });
 
         return services;

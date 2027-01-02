@@ -9,7 +9,7 @@ namespace Bravo.Tests.Shared;
 /// </summary>
 internal sealed class FakeDesktopLauncher(Result<DesktopLaunch> result) : IDesktopLauncher
 {
-    private readonly Result<DesktopLaunch> _result = result;
+    public Result<DesktopLaunch> Result { get; set; } = result;
 
     /// <summary>
     /// What happens when Power BI Desktop starts.
@@ -23,6 +23,6 @@ internal sealed class FakeDesktopLauncher(Result<DesktopLaunch> result) : IDeskt
         Path = path;
         OnLaunch?.Invoke();
 
-        return _result;
+        return Result;
     }
 }

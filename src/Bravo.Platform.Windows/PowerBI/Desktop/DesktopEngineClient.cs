@@ -136,7 +136,7 @@ internal sealed class DesktopEngineClient(ApplicationSession session) : IDesktop
     {
         // The changes stay in this copy of the model, because nothing saves them.
         var changes = change(database.Model);
-        if (!changes.IsSuccess)
+        if (!changes.IsSuccess || rowCount <= 0)
         {
             return changes;
         }

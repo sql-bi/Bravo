@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Http;
+﻿using Bravo.Host.Authentication;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Bravo.Host.Diagnostics;
@@ -21,7 +22,7 @@ internal static class DiagnosticsServiceCollectionExtensions
     /// </summary>
     private static void AddUnhandledException(ProblemDetailsContext context)
     {
-        var hasApiKey = context.HttpContext.User.Identity?.IsAuthenticated is true;
+        var hasApiKey = context.HttpContext.User.Identity?.AuthenticationType == ApiKeyAuthenticationHandler.SchemeName;
         if (context.Exception is not null && hasApiKey)
         {
             context.ProblemDetails.AddException(context.Exception);

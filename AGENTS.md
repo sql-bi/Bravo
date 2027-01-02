@@ -172,6 +172,9 @@ change.
   collections. An operation that doesn't create, read, update or delete a resource is
   `POST /api/<resource>/<action>`, such as `POST /api/vpax/analyze`. An endpoint answers with records of
   its own, built from the objects of `Bravo.Core`: never serialize a type of `Bravo.Core`.
+- The routes under `/TemplateDevelopment` are the only API routes outside `/api`. The published VS Code extension,
+  which can't be changed, calls them with a key of its own. They go away when a new version of the extension uses
+  `/api`, so don't add any.
 - Never enable CORS, and never let the API key travel in a cookie, in a query string or in a response
   of the host. A key in the `Authorization` header, which a page of another site can't send, is what
   keeps other sites out of the API.
