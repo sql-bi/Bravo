@@ -172,11 +172,11 @@ public sealed class CustomDateTemplatePageTests : IAsyncLifetime
             await webView.WaitForElementAsync(EditorDialog);
             await webView.ClickAsync($"{EditorDialog} [data-action=\"ok\"]");
             await Wait.UntilAsync(() => _fileLauncher.Files.Count == 1);
-            var folder = Path.Combine(_folder.Path, "R&D");
-            Assert.Equal([Path.Combine(folder, "R&D.code-workspace")], _fileLauncher.Files);
+            var folder = Path.Combine(_folder.Path, "R_D");
+            Assert.Equal([Path.Combine(folder, "R_D.code-workspace")], _fileLauncher.Files);
             Assert.True(File.Exists(Path.Combine(folder, "src", "Config-07.template.json")));
-            await WaitForRowsAsync(webView, "Contoso|Organization", "R&D|User");
-            Assert.Equal("edit-template|show-folder|remove-template", await ReadActionsAsync(webView, "R&D"));
+            await WaitForRowsAsync(webView, "Contoso|Organization", "R_D|User");
+            Assert.Equal("edit-template|show-folder|remove-template", await ReadActionsAsync(webView, "R_D"));
         });
     }
 
