@@ -105,10 +105,10 @@ toolkit and Bravo can be ported to other operating systems.
 Use the first row that applies. Project references point toward `Bravo.Core`, which doesn't reference any
 other Bravo project, ASP.NET Core or WinForms. Don't create a project until there's code to put in it.
 
-`src/Bravo.Core/Features/ManageDates/Assets/` holds the 1.x templates of Manage Dates, which the build copies
-next to the program. No code uses their schemas, which are in `src/Assets/ManageDates/Schemas/`, outside the
-projects: the templates that users write link to that address on the `main` branch, so never move or rename
-them. Until its redesign, Manage Dates does what Bravo 1.x does, known defects included: don't correct them.
+`src/Assets/ManageDates/Templates/` holds the 1.x templates of Manage Dates, which the build copies next to the
+program. No code uses their schemas, which are in `src/Assets/ManageDates/Schemas/`: the templates that users
+write link to that address on the `main` branch, so never move or rename them. Until its redesign, Manage Dates
+does what Bravo 1.x does, known defects included: don't correct them.
 
 ## Principles
 

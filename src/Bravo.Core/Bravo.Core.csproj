@@ -25,7 +25,7 @@
 
   <!-- The library that applies the date templates reads them from files. -->
   <ItemGroup>
-    <None Update="Features\ManageDates\Assets\Templates\*.json" Link="DateTemplates\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Assets\ManageDates\Templates\*.json" LinkBase="DateTemplates" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
