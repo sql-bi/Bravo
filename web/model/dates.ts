@@ -133,6 +133,12 @@ export enum DateTemplateType {
     Organization = "organization"
 }
 
+// A template that comes with Bravo
+export interface DateTemplate {
+    id: string
+    name?: string
+}
+
 // A template of the user or of the organization, as the options show it. The page identifies it by its ID.
 export interface CustomDateTemplate {
     id: string
@@ -154,11 +160,18 @@ export function dateTemplateTypeName(type: DateTemplateType): string {
     return i18n(type == DateTemplateType.User ? strings.devTemplatesTypeUser : strings.devTemplatesTypeOrganization);
 }
 
+export function builtInDateTemplateName(name: string | undefined): string {
+    const displayName = dateTemplateName(name);
+    const nameStr = `manageDatesTemplateName${Utils.Text.pascalCase(displayName)}`;
+
+    return (nameStr in strings ? i18n((<any>strings)[nameStr]) : displayName);
+}
+
 export function dateConfigurationName(dateConfiguration: DateConfiguration) {
-    let name = dateTemplateName(dateConfiguration.name, dateConfiguration.templateType);
-    const nameStr = `manageDatesTemplateName${Utils.Text.pascalCase(name)}`;
-    if (!dateConfiguration.isCustom && nameStr in strings)
-        name = i18n((<any>strings)[nameStr]);
+    let name = (dateConfiguration.isCustom ?
+        dateTemplateName(dateConfiguration.name, dateConfiguration.templateType) :
+        builtInDateTemplateName(dateConfiguration.name)
+    );
 
     if (dateConfiguration.isCurrent)
         name += ` (${i18n(strings.manageDatesTemplateNameCurrent)})`;

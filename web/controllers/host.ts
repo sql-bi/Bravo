@@ -18,7 +18,7 @@ import { ThemeType } from './theme';
 import { i18n } from '../model/i18n';
 import { strings } from '../model/strings';
 import { LogMessageObj } from './logger';
-import { CustomDateTemplate, DateConfiguration, DateOptions, TableNameStatus } from '../model/dates';
+import { CustomDateTemplate, DateConfiguration, DateOptions, DateTemplate, TableNameStatus } from '../model/dates';
 import { ModelChanges, SampleRow } from '../model/model-changes';
 import { CloudEnvironment } from '../model/pbi-cloud';
 import { PowerBISignin } from '../view/powerbi-signin';
@@ -157,9 +157,10 @@ export interface DateTablesRequest {
     options: DateOptions
 }
 
+// A new template, which starts as a copy of one of Bravo's own.
 export interface CreateDateTemplateRequest {
     name: string
-    configuration?: DateConfiguration
+    baseTemplateId: string
 }
 
 export interface ApplicationInfo {
@@ -733,16 +734,18 @@ export class Host {
         return <Promise<void>>this.apiCall(`api/custom-date-templates/${template.id}/open-folder`, {}, { method: "POST" }, false);
     }
 
-    // The host doesn't have the next three routes yet.
-    getDateConfigurations() {
-        return <Promise<DateConfiguration[]>>this.apiCall("TemplateDevelopment/GetConfigurations");
+    // Opens the workspace of the template in Visual Studio Code.
+    openCustomDateTemplateWorkspace(template: CustomDateTemplate) {
+        return <Promise<void>>this.apiCall(`api/custom-date-templates/${template.id}/open-workspace`, {}, { method: "POST" }, false);
     }
 
+    // Returns the templates that come with Bravo.
+    getDateTemplates() {
+        return <Promise<DateTemplate[]>>this.apiCall("api/date-templates", {}, {}, false);
+    }
+
+    // Asks the user for a folder, and creates the workspace of a new template in it. Returns null if the user cancels.
     createDateTemplate(request: CreateDateTemplateRequest) {
-        return <Promise<CustomDateTemplate>>this.apiCall("TemplateDevelopment/CreateWorkspace", request, { method: "POST" });
-    }
-
-    editDateTemplate(path: string) {
-        return this.apiCall("TemplateDevelopment/ConfigureWorkspace", { workspacePath: path, openCodeWorkspace: true });
+        return <Promise<CustomDateTemplate | null>>this.apiCall("api/date-template-workspaces", request, { method: "POST" }, false);
     }
 }

@@ -21,6 +21,8 @@ namespace Bravo.Tests.Features.ManageDates;
 public sealed class CustomDateTemplatePageTests : IAsyncLifetime
 {
     private const string Compatible = "This model is compatible with the Manage Dates feature.";
+    private const string CreateDialog = "#dialog-create-template";
+    private const string EditorDialog = "#dialog-vscode";
     private const string HasDateTables = "This model already contains some date tables compatible with Bravo.";
     private const string Tab = "#body-dev";
 
@@ -141,6 +143,85 @@ public sealed class CustomDateTemplatePageTests : IAsyncLifetime
                 await webView.ReadTextAsync("#dialog-error .message"));
             Assert.Equal(["Contoso|Organization"], await ReadRowsAsync(webView));
             Assert.Empty(UserTemplates.Read());
+        });
+    }
+
+    [Fact]
+    public Task Create_CreatesWorkspaceAndOpensIt()
+    {
+        _filePicker.Close(_folder.Path);
+
+        return _fixture.RunOnHomePageAsync(async webView =>
+        {
+            await OpenTabAsync(webView);
+            await webView.ClickAsync($"{Tab} .create-template");
+            await webView.WaitForElementAsync($"{CreateDialog} option");
+            Assert.Equal(
+                "Standard|Standard - Fiscal|Monthly|Monthly - Fiscal|Custom|Custom - Fiscal|Weekly",
+                await webView.EvaluateAsync(
+                    $"[...document.querySelectorAll('{CreateDialog} option')].map(option => option.text).join('|')"));
+            await EnterNameAsync(webView, " ");
+            Assert.True(await webView.ExistsAsync($"{CreateDialog} [data-action=\"ok\"][disabled]"));
+            await EnterNameAsync(webView, "R&D");
+            await webView.ExecuteScriptAsync(
+                $"{{ const list = document.querySelector('{CreateDialog} .template-model'); list.value = 'Config-07'; "
+                    + "list.dispatchEvent(new Event('change')); }");
+
+            await webView.ClickAsync($"{CreateDialog} [data-action=\"ok\"]");
+
+            await webView.WaitForElementAsync(EditorDialog);
+            await webView.ClickAsync($"{EditorDialog} [data-action=\"ok\"]");
+            await Wait.UntilAsync(() => _fileLauncher.Files.Count == 1);
+            var folder = Path.Combine(_folder.Path, "R&D");
+            Assert.Equal([Path.Combine(folder, "R&D.code-workspace")], _fileLauncher.Files);
+            Assert.True(File.Exists(Path.Combine(folder, "src", "Config-07.template.json")));
+            await WaitForRowsAsync(webView, "Contoso|Organization", "R&D|User");
+            Assert.Equal("edit-template|show-folder|remove-template", await ReadActionsAsync(webView, "R&D"));
+        });
+    }
+
+    [Fact]
+    public Task Create_ShowsWhyItFails()
+    {
+        Directory.CreateDirectory(Path.Combine(_folder.Path, "Sales"));
+        _filePicker.Close(_folder.Path);
+
+        return _fixture.RunOnHomePageAsync(async webView =>
+        {
+            await OpenTabAsync(webView);
+            await webView.ClickAsync($"{Tab} .create-template");
+            await webView.WaitForElementAsync($"{CreateDialog} option");
+            await EnterNameAsync(webView, "Sales");
+
+            await webView.ClickAsync($"{CreateDialog} [data-action=\"ok\"]");
+
+            Assert.Contains(
+                "Bravo does not overwrite it.",
+                await webView.ReadTextAsync("#dialog-error .message"));
+            Assert.Equal(["Contoso|Organization"], await ReadRowsAsync(webView));
+        });
+    }
+
+    [Fact]
+    public Task Edit_OpensWorkspaceOfThatTemplate()
+    {
+        AddTemplate(SampleDateTemplate.SaveWorkspace(_folder.Path, "Budget", "Budget"), "Budget");
+        AddTemplate(SampleDateTemplate.SaveWorkspace(_folder.Path, "My.Template", "My"), "My");
+
+        return _fixture.RunOnHomePageAsync(async webView =>
+        {
+            await OpenTabAsync(webView);
+
+            await ClickActionAsync(webView, "My", "edit-template");
+            Assert.Contains(
+                "requires the Bravo Template Editor extension",
+                await webView.ReadTextAsync($"{EditorDialog} .content"));
+            await webView.ClickAsync($"{EditorDialog} [data-action=\"ok\"]");
+
+            await Wait.UntilAsync(() => _fileLauncher.Files.Count == 1);
+            var folder = Path.Combine(_folder.Path, "My.Template");
+            Assert.Equal([Path.Combine(folder, "My.code-workspace")], _fileLauncher.Files);
+            Assert.True(File.Exists(Path.Combine(folder, "bravo-config.json")));
         });
     }
 
@@ -384,6 +465,13 @@ public sealed class CustomDateTemplatePageTests : IAsyncLifetime
     private static Task ClickActionAsync(WebViewControl webView, string name, string action)
     {
         return webView.ExecuteScriptAsync($"{FindTabRow(name)}.querySelector('.{action}').click()");
+    }
+
+    private static Task EnterNameAsync(WebViewControl webView, string name)
+    {
+        return webView.ExecuteScriptAsync(
+            $"{{ const input = document.querySelector('{CreateDialog} .template-name'); "
+                + $"input.value = {JsonSerializer.Serialize(name)}; input.dispatchEvent(new Event('keyup')); }}");
     }
 
     private static string FindTabRow(string name)

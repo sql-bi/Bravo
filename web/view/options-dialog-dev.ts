@@ -11,8 +11,8 @@ import { AppError, dateTemplateFileNotFoundProblem } from '../model/exceptions';
 import { i18n } from '../model/i18n'; 
 import { strings } from '../model/strings';
 import { Tabulator } from 'tabulator-tables';
-import { CustomDateTemplate, DateConfiguration, DateTemplateType, dateTemplateName, dateTemplateTypeName } from '../model/dates';
-import { CustomDateTemplatesResponse } from '../controllers/host';
+import { CustomDateTemplate, DateTemplateType, dateTemplateName, dateTemplateTypeName } from '../model/dates';
+import { CreateDateTemplateRequest, CustomDateTemplatesResponse } from '../controllers/host';
 import { Confirm } from './confirm';
 import { DialogResponse } from './dialog';
 import { CreateTemplate, CreateTemplateResponse } from './create-template';
@@ -71,7 +71,7 @@ export class OptionsDialogDev {
             const dialog = new CreateTemplate();
             dialog.show().then((response: CreateTemplateResponse) => {
                 if (response.action == "ok")
-                    this.createTemplate(response.data.name, response.data.model);
+                    this.createTemplate(response.data);
             });
         });
 
@@ -231,22 +231,18 @@ export class OptionsDialogDev {
     /**
      * Create a template dev workspace
      */ 
-    createTemplate(name: string, configuration: DateConfiguration) {
+    async createTemplate(data: CreateDateTemplateRequest) {
+        try {
+            const template = await host.createDateTemplate(data);
+            if (!template) return;
 
-        host.createDateTemplate({
-            name: name,
-            configuration: configuration
-        })
-        .then(template => {
-            if (template) {
+            telemetry.track("Templates: Create");
+            this.onTemplatesChanged();
+            this.editTemplate(template);
 
-                this.editTemplate(template);
-                this.onTemplatesChanged();
-
-                telemetry.track("Templates: Create");
-            }
-        })
-        .catch((error: AppError) => this.showError(error));
+        } catch (error) {
+            this.showError(error);
+        }
     }
 
     /**
@@ -256,8 +252,12 @@ export class OptionsDialogDev {
         const response = <DialogResponse>await this.showVSCodeDialog();
         const ok = (response.action == "ok");
         if (ok) {
-            host.editDateTemplate(template.workspacePath)
-                .catch((error: AppError) => this.showError(error));
+            host.openCustomDateTemplateWorkspace(template)
+                .catch((error: AppError) => {
+                    this.showError(error);
+                    // The workspace may be gone.
+                    this.loadTemplates();
+                });
         }
 
         telemetry.track("Templates: Edit");

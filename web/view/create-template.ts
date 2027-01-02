@@ -4,9 +4,10 @@
  * https://www.sqlbi.com
 */
 
-import { Dic, Utils, _ } from '../helpers/utils';
+import { CreateDateTemplateRequest } from '../controllers/host';
+import { _ } from '../helpers/utils';
 import { host, logger } from '../main';
-import { DateConfiguration, dateConfigurationName } from '../model/dates';
+import { builtInDateTemplateName } from '../model/dates';
 import { AppError } from '../model/exceptions';
 import { i18n } from '../model/i18n';
 import { strings } from '../model/strings';
@@ -14,12 +15,7 @@ import { Dialog } from './dialog';
 
 export interface CreateTemplateResponse {
     action: string
-    data: CreateTemplateData
-}
-
-export interface CreateTemplateData {
-    name: string
-    model: DateConfiguration
+    data: CreateDateTemplateRequest
 }
 
 export class CreateTemplate extends Dialog {
@@ -28,10 +24,9 @@ export class CreateTemplate extends Dialog {
     templateModelElement: HTMLSelectElement;
     templateNameElement: HTMLInputElement;
 
-    models: Dic<DateConfiguration> = {};
-    data: CreateTemplateData = {
+    data: CreateDateTemplateRequest = {
         name: "",
-        model: null
+        baseTemplateId: ""
     };
 
     constructor() {
@@ -73,36 +68,28 @@ export class CreateTemplate extends Dialog {
 
         this.templateModelElement = <HTMLSelectElement>_(".template-model", this.body);
         this.templateModelElement.addEventListener("change", e => {
-            this.data.model = this.models[(<HTMLSelectElement>e.target).value];
+            this.data.baseTemplateId = (<HTMLSelectElement>e.target).value;
         });
-        this.getModels();
+        this.loadTemplates();
 
         this.checkOk();
     }
 
-    getModels() {
-        host.getDateConfigurations()
-            .then(dateConfigurations => {
-                dateConfigurations.forEach((dateConfiguration, index) => {
-
-                    this.models[dateConfiguration.name] = dateConfiguration;
-
-                    let optionElement = <HTMLOptionElement>document.createElement("option");
-                    optionElement.value = dateConfiguration.name;
-                    optionElement.text = dateConfigurationName(dateConfiguration);
-                    this.templateModelElement.appendChild(optionElement);
-
-                    if (index == 0) 
-                        this.data.model = dateConfiguration;
-                });
-            })
-            .catch((error: AppError) => {
-                try { logger.logError(error); } catch(ignore) {}
+    async loadTemplates() {
+        try {
+            const templates = await host.getDateTemplates();
+            templates.forEach(template => {
+                this.templateModelElement.add(new Option(builtInDateTemplateName(template.name), template.id));
             });
+            this.data.baseTemplateId = this.templateModelElement.value;
+            this.checkOk();
+        } catch (error) {
+            try { logger.logError(<AppError>error); } catch(ignore) {}
+        }
     }
 
     checkOk() {
-        const ok = (this.data.model !== null && this.data.name != "");
+        const ok = (this.data.baseTemplateId != "" && this.data.name.trim() != "");
         this.okButton.toggleAttr("disabled", !ok);
         return ok;
     }
